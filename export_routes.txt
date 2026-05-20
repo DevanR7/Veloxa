@@ -1,0 +1,701 @@
+﻿================================================================
+File: routes\admin.php
+================================================================
+<?php
+
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+
+// Import Auth Controllers
+use App\Http\Controllers\Admin\GoogleAuthController;
+
+// Import Main Controllers
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\ProfileController;
+use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\RoleController;
+use App\Http\Controllers\Admin\SettingController;
+use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\DataMigrationController;
+use App\Http\Controllers\Admin\GlobalSearchController; // Pastikan ini di-import
+
+// Import Master Data Controllers
+use App\Http\Controllers\Admin\ProductController;
+use App\Http\Controllers\Admin\BrandController;
+use App\Http\Controllers\Admin\ProductHistoryController;
+use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\UnitController;
+use App\Http\Controllers\Admin\SupplierController;
+use App\Http\Controllers\Admin\ClientController;
+use App\Http\Controllers\Admin\AnnouncementController;
+use App\Http\Controllers\Admin\BranchController;
+use App\Http\Controllers\Admin\StockTransferController;
+
+// Import Sales Controllers
+use App\Http\Controllers\Admin\SalesOrderController;
+use App\Http\Controllers\Admin\SalesInvoiceController;
+use App\Http\Controllers\Admin\SalesReturnController;
+use App\Http\Controllers\Admin\ClientOrderReviewController;
+use App\Http\Controllers\Admin\OrderChangeRequestController;
+use App\Http\Controllers\Admin\InvoiceAdjustmentController;
+
+// Import Purchase Controllers
+use App\Http\Controllers\Admin\PurchaseOrderController;
+use App\Http\Controllers\Admin\PurchaseOrderPaymentController;
+use App\Http\Controllers\Admin\PurchaseOrderAdjustmentController;
+use App\Http\Controllers\Admin\PurchaseReturnController;
+use App\Http\Controllers\Admin\StockOpnameController;
+use App\Http\Controllers\Admin\StockCardController;
+
+// Import Finance & Payment Controllers
+use App\Http\Controllers\Admin\ExpenseController;
+use App\Http\Controllers\Admin\LoanController;
+use App\Http\Controllers\Admin\LoanPaymentController;
+use App\Http\Controllers\Admin\SalesInvoicePaymentController;
+use App\Http\Controllers\Admin\PaymentClearanceController;
+use App\Http\Controllers\Admin\BulkSalesPaymentController;
+use App\Http\Controllers\Admin\BulkPurchasePaymentController;
+use App\Http\Controllers\Admin\CompanyBankAccountController;
+use App\Http\Controllers\Admin\PaymentMethodController;
+use App\Http\Controllers\Admin\TaxController;
+use App\Http\Controllers\Admin\InternalTransferController;
+
+// Import Accounting Controllers
+use App\Http\Controllers\Admin\ChartOfAccountController;
+use App\Http\Controllers\Admin\ManualJournalController;
+use App\Http\Controllers\Admin\GeneralLedgerController;
+use App\Http\Controllers\Admin\ReportController;
+use App\Http\Controllers\Admin\FixedAssetController;
+use App\Http\Controllers\Admin\EquityTransactionController;
+use App\Http\Controllers\Admin\BankReconciliationController;
+use App\Http\Controllers\Admin\ClosingBookController;
+
+/*
+|--------------------------------------------------------------------------
+| Admin Routes
+| Prefix: /admin | Name: admin.
+|--------------------------------------------------------------------------
+*/
+
+// =============================================================================
+// 1. AUTHENTICATION & GUEST ROUTES
+// =============================================================================
+require __DIR__.'/admin-auth.php';
+
+// Google Auth Redirects
+Route::middleware('guest')->group(function() {
+    Route::get('auth/google', [GoogleAuthController::class, 'redirectToGoogle'])->name('auth.google');
+    Route::get('auth/google/callback', [GoogleAuthController::class, 'handleGoogleCallback'])->name('auth.google.callback');
+});
+
+// Root Redirect
+Route::get('/', function () {
+    return auth()->check() ? redirect()->route('admin.dashboard') : redirect()->route('admin.login');
+});
+
+Route::get('/playground', function () {
+        return Inertia::render('Playground');
+    })->name('playground');
+
+// =============================================================================
+// 2. PROTECTED ROUTES (Require Login & Verified Email)
+// =============================================================================
+Route::middleware(['auth'])->group(function () {
+
+    
+
+    // --- GLOBAL SEARCH ---
+    Route::get('/global-search', [GlobalSearchController::class, 'search'])->name('global-search');
+
+    // --- A. DASHBOARD & PROFILE ---
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    
+    Route::controller(ProfileController::class)->group(function () {
+        Route::get('/profile', 'edit')->name('profile.edit');
+        Route::patch('/profile', 'update')->name('profile.update');
+        Route::put('/profile/password', 'updatePassword')->name('profile.password.update');
+        Route::delete('/profile', 'destroy')->name('profile.destroy');
+    });
+
+    // --- B. MASTER DATA ---
+    
+    // 1. Products & Inventory
+    Route::prefix('products')->name('products.')->controller(ProductController::class)->group(function () {
+        Route::get('/{product}/print-barcode', 'printBarcode')->name('print-barcode'); // TAMBAHKAN INI
+        Route::patch('/{id}/restore', 'restore')->name('restore')->withTrashed();
+        Route::delete('/{id}/force-delete', 'forceDelete')->name('forceDelete')->withTrashed();
+        Route::patch('/{product}/toggle-status', 'toggleStatus')->name('toggle-status');
+    });
+    Route::resource('products', ProductController::class);
+    
+    Route::get('/reports/product-history', [ProductHistoryController::class, 'index'])->name('reports.product-history');
+    Route::get('/reports/stock-card', [StockCardController::class, 'index'])->name('reports.stock-card');
+    
+    // Categories
+    Route::prefix('categories')->name('categories.')->controller(CategoryController::class)->group(function () {
+        Route::patch('/{category}/restore', 'restore')->name('restore')->withTrashed();
+        Route::delete('/{category}/force-delete', 'forceDelete')->name('forceDelete')->withTrashed();
+    });
+    Route::resource('categories', CategoryController::class);
+
+    // Brands
+    Route::prefix('brands')->name('brands.')->controller(BrandController::class)->group(function () {
+        Route::patch('/{brand}/restore', 'restore')->name('restore')->withTrashed();
+        Route::delete('/{brand}/force-delete', 'forceDelete')->name('forceDelete')->withTrashed();
+    });
+    Route::resource('brands', BrandController::class)->except(['show']);
+    
+    // Units
+    Route::prefix('units')->name('units.')->controller(UnitController::class)->group(function () {
+        Route::patch('/{unit}/restore', 'restore')->name('restore')->withTrashed();
+        Route::delete('/{unit}/force-delete', 'forceDelete')->name('forceDelete')->withTrashed();
+    });
+    Route::resource('units', UnitController::class)->except(['show']);
+
+    // Stock Opname
+    Route::prefix('stock-opnames')->name('stock-opnames.')->controller(StockOpnameController::class)->group(function() {
+        Route::get('/worksheet', 'downloadWorksheet')->name('worksheet');
+    });
+    Route::resource('stock-opnames', StockOpnameController::class)->only(['index', 'create', 'store', 'show', 'destroy']);
+
+    // 2. Clients
+    Route::prefix('clients')->name('clients.')->controller(ClientController::class)->group(function () {
+        Route::patch('/{client}/approve', 'approve')->name('approve');
+        Route::patch('/{client}/lock', 'lock')->name('lock');
+        Route::patch('/{client}/unlock', 'unlock')->name('unlock');
+        Route::patch('/{client}/restore', 'restore')->name('restore')->withTrashed();
+        Route::get('/{client}/tab-content', 'getTabContent')->name('tab-content');
+    });
+    Route::resource('clients', ClientController::class);
+
+    // 3. Suppliers
+    Route::patch('suppliers/{supplier}/restore', [SupplierController::class, 'restore'])->name('suppliers.restore')->withTrashed();
+    Route::get('suppliers/{supplier}/tab-content', [SupplierController::class, 'getTabContent'])->name('suppliers.tab-content');
+    Route::resource('suppliers', SupplierController::class);
+
+    // 4. Announcements
+    Route::prefix('announcements')->name('announcements.')->controller(AnnouncementController::class)->group(function(){
+        Route::patch('/{announcement}/restore', 'restore')->name('restore')->withTrashed();
+        Route::delete('/{announcement}/force-delete', 'forceDelete')->name('forceDelete')->withTrashed();
+    });
+    Route::resource('announcements', AnnouncementController::class);
+
+
+    // --- C. SALES MODULE (PENJUALAN) ---
+
+    // 1. Sales Orders (Input by Sales/Admin)
+    // 1. Sales Orders (Input by Sales/Admin)
+    Route::prefix('sales-orders')->name('sales-orders.')->controller(SalesOrderController::class)->group(function () {
+        Route::post('/{order}/cancel', 'cancel')->name('cancel');
+        Route::get('/{order}/print', 'printOrder')->name('print');
+    });
+    Route::resource('sales-orders', SalesOrderController::class)->parameters(['sales-orders' => 'order'])->except(['destroy']);
+    
+    // 2. Client Order Reviews (Orders from Client Portal)
+    Route::prefix('client-order-reviews')->name('client-order-reviews.')->controller(ClientOrderReviewController::class)->group(function() {
+        Route::get('/', 'index')->name('index'); 
+        // FIX: Ubah {order} menjadi parameter biasa agar kita panggil manual via findOrFail
+        Route::get('/{id}', 'show')->name('show'); 
+        Route::post('/{id}/approve', 'approve')->name('approve'); 
+        Route::post('/{id}/reject', 'reject')->name('reject'); 
+    });
+
+    // 3. Order Change Requests (Ajuan Perubahan oleh Client)
+    Route::prefix('order-change-requests')->name('order-change-requests.')->controller(OrderChangeRequestController::class)->group(function() {
+        Route::get('/', 'index')->name('index');
+        Route::get('/{changeRequest}', 'show')->name('show');
+        Route::post('/{changeRequest}/process', 'process')->name('process');
+    });
+
+    // 4. Invoices
+    Route::prefix('invoices')->name('invoices.')->controller(SalesInvoiceController::class)->group(function(){
+        Route::get('/create/from-order/{order}', 'createFromOrder')->name('createFromOrder');
+        Route::patch('/{invoice}/update-coly', 'updateColy')->name('update-coly');
+        Route::post('/{invoice}/cancel', 'cancel')->name('cancel');
+        Route::post('/{invoice}/confirm', 'confirm')->name('confirm');
+        
+        Route::get('/{invoice}/download', 'downloadPDF')->name('pdf'); 
+        Route::get('/{invoice}/surat-jalan', 'downloadSuratJalan')->name('surat-jalan'); 
+        
+        Route::post('/{invoice}/refund', 'processRefund')->name('refund');
+        // ---> TAMBAHKAN BARIS INI <---
+        Route::delete('/{invoice}/refunds/{encoded_journal_id}', 'cancelRefund')->name('cancel-refund');
+        
+        Route::post('/{invoice}/get-snap-token', 'getSnapToken')->name('get-snap-token');
+        
+        Route::post('/{invoice}/reset-token', 'resetToken')->name('reset-token');
+    });
+    Route::get('invoices/{invoice}/tab/{tab}', [SalesInvoiceController::class, 'getTab'])->name('invoices.tab');
+    Route::resource('invoices', SalesInvoiceController::class)->except(['destroy']);
+    
+    // 5. Invoice Adjustments
+    Route::prefix('invoice-adjustments')->name('invoice-adjustments.')->controller(InvoiceAdjustmentController::class)->group(function () {
+        Route::get('/', 'index')->name('index'); // Ganti create menjadi index
+        Route::get('/create-manual/{invoice}', 'createManual')->name('create.manual');
+        Route::post('/store-manual', 'storeManual')->name('store.manual');
+        Route::get('/create-auto/{invoice}', 'createAuto')->name('create.auto');
+        Route::post('/store-auto/{invoice}', 'storeAuto')->name('store.auto');
+        Route::delete('/{invoiceAdjustment}', 'destroy')->name('destroy');
+    });
+
+    // 6. Sales Returns
+    Route::resource('sales-returns', SalesReturnController::class);
+
+
+    // --- D. PURCHASING MODULE (PEMBELIAN) ---
+
+    // 1. Purchase Orders
+    Route::prefix('purchase-orders')->name('purchase-orders.')->controller(PurchaseOrderController::class)->group(function(){
+        Route::post('/{purchaseOrder}/cancel', 'cancel')->name('cancel');
+        Route::post('/{purchaseOrder}/receive', 'receive')->name('receive');
+        Route::patch('/{purchaseOrder}/mark-ordered', 'markAsOrdered')->name('mark-ordered');
+        Route::post('/{purchaseOrder}/mark-as-paid', 'markAsPaid')->name('markAsPaid');
+        Route::post('/{purchaseOrder}/add-supplier-invoice', 'addSupplierInvoice')->name('addSupplierInvoice');
+        Route::get('/{purchaseOrder}/download-pdf', 'downloadPDF')->name('pdf');
+        Route::post('/{purchaseOrder}/refund', 'processRefund')->name('refund');
+        Route::delete('/{purchaseOrder}/refunds/{encoded_journal_id}', 'cancelRefund')->name('cancel-refund');
+    });
+    Route::resource('purchase-orders', PurchaseOrderController::class);
+    
+    // 2. Purchase Order Payment (Internal Outgoing)
+    Route::post('/purchase-orders/{purchaseOrder}/payments', [PurchaseOrderPaymentController::class, 'store'])->name('purchase-orders.payments.store');
+    Route::delete('/purchase-order-payments/{payment}', [PurchaseOrderPaymentController::class, 'destroy'])->name('purchase-orders.payments.destroy');
+
+    Route::prefix('stock-transfers')->name('stock-transfers.')->controller(StockTransferController::class)->group(function () {
+        Route::post('/{id}/send', 'send')->name('send');
+        Route::post('/{id}/receive', 'receive')->name('receive');
+        Route::post('/{id}/cancel', 'cancel')->name('cancel');
+    });
+    Route::resource('stock-transfers', StockTransferController::class)->except(['edit', 'update']);
+    
+    // 3. Purchase Adjustments
+    // 3. Purchase Adjustments
+    Route::prefix('purchase-order-adjustments')->name('purchase-order-adjustments.')->controller(PurchaseOrderAdjustmentController::class)->group(function () {
+        Route::get('/', 'index')->name('index'); // <--- TAMBAHKAN INI
+        Route::get('/create-manual/{purchaseOrder}', 'createManual')->name('create.manual');
+        Route::post('/store-manual', 'storeManual')->name('store.manual');
+        Route::get('/create-auto/{purchaseOrder}', 'createAuto')->name('create.auto');
+        Route::post('/store-auto/{purchaseOrder}', 'storeAuto')->name('store.auto');
+        Route::delete('/{purchaseOrderAdjustment}', 'destroy')->name('destroy');
+    });
+
+    // 4. Purchase Returns
+    Route::resource('purchase-returns', PurchaseReturnController::class);
+
+
+    // --- E. FINANCE MODULE (KEUANGAN) ---
+
+    // 1. Payment Clearance (Persetujuan Pembayaran Pending)
+    Route::prefix('payment-clearance')->name('payment-clearance.')->controller(PaymentClearanceController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/sales/{payment}/approve', 'approveSalesPayment')->name('sales.approve');
+        Route::post('/sales/{payment}/reject', 'rejectSalesPayment')->name('sales.reject');
+        Route::post('/purchase/{purchaseOrderPayment}/approve', 'approvePurchasePayment')->name('purchase.approve');
+        Route::post('/purchase/{purchaseOrderPayment}/reject', 'rejectPurchasePayment')->name('purchase.reject');
+    });
+
+    // 2. Bulk Sales Payment (Penerimaan Massal)
+    Route::prefix('bulk-sales-payments')->name('bulk-sales-payments.')->controller(BulkSalesPaymentController::class)->group(function () {
+        Route::get('/', 'index')->name('index'); 
+        Route::get('/create', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::get('/pending', 'pending')->name('pending'); 
+        Route::get('/pending/{bulkSalesPayment}', 'showPending')->name('showPending');
+        Route::get('/{bulkSalesPayment}', 'show')->name('show');
+        Route::post('/{bulkSalesPayment}/approve', 'approve')->name('approve');
+        Route::post('/{bulkSalesPayment}/reject', 'reject')->name('reject');
+        Route::get('/get-unpaid-invoices/{client}', 'getUnpaidInvoicesApi')->name('get-unpaid-invoices'); 
+        Route::delete('/{bulkSalesPayment}', 'destroy')->name('destroy');
+        Route::post('/generate-gateway', 'generateGatewayLink')->name('generate-gateway');
+    });
+
+    // 3. Bulk Purchase Payment (Pembayaran Massal ke Supplier)
+    Route::prefix('bulk-purchase-payments')->name('bulk-purchase-payments.')->controller(BulkPurchasePaymentController::class)->group(function () {
+        Route::get('/', 'index')->name('index'); // <--- TAMBAHKAN INI
+        Route::get('/create', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::get('/get-unpaid-pos/{supplier}', 'getUnpaidPurchaseOrdersApi')->name('get-unpaid-pos');
+        Route::get('/{bulkPayment}', 'show')->name('show'); // <--- TAMBAHKAN INI
+        Route::delete('/{bulkPayment}', 'destroy')->name('destroy'); // <--- TAMBAHKAN INI JIKA BELUM ADA
+    });
+
+    // 4. Single Payments (Manual Input by Admin/Sales)
+    Route::prefix('payments')->name('payments.')->controller(SalesInvoicePaymentController::class)->group(function() {
+        Route::delete('/{payment}', 'destroy')->name('destroy');
+        Route::post('/{payment}/approve', 'approve')->name('approve'); 
+        Route::post('/{payment}/reject', 'reject')->name('reject');
+    });
+    Route::post('/invoices/{invoice}/payments', [SalesInvoicePaymentController::class, 'store'])->name('payments.store');
+    Route::post('/invoices/{invoice}/generate-gateway', [SalesInvoicePaymentController::class, 'generateGatewayLink'])->name('invoices.generate-gateway');
+
+    // 5. Expenses (Pengeluaran Operasional)
+    Route::resource('expenses', ExpenseController::class);
+
+    // 6. Loans (Pinjaman)
+    Route::resource('loans', LoanController::class);
+    Route::prefix('loans/{loan}/payments')->name('loan-payments.')->controller(LoanPaymentController::class)->group(function () {
+        Route::get('create', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::delete('{payment}', 'destroy')->name('destroy');
+    });
+
+    Route::resource('internal-transfers', InternalTransferController::class)->except(['show', 'edit', 'update']);
+
+
+    // --- F. ACCOUNTING MODULE (AKUNTANSI) ---
+
+    // 1. Chart of Accounts
+    Route::resource('chart-of-accounts', ChartOfAccountController::class)->except(['show']);
+
+    // 2. Manual Journals
+    Route::resource('manual-journals', ManualJournalController::class)->except(['show']);
+    Route::get('manual-journals/{manualJournal}', [ManualJournalController::class, 'show'])->name('manual-journals.show');
+
+    // 3. Fixed Assets
+    Route::resource('fixed-assets', FixedAssetController::class);
+
+    // 4. Equity Transactions
+    Route::resource('equity-transactions', EquityTransactionController::class);
+
+    // 5. Bank Reconciliation
+    Route::resource('bank-reconciliations', BankReconciliationController::class)->except(['edit']);
+
+    // 6. Closing Book
+    Route::get('/closing-book', [ClosingBookController::class, 'index'])->name('closing-book.index');
+    Route::post('/closing-book', [ClosingBookController::class, 'store'])->name('closing-book.store');
+
+    // 7. Financial Reports
+    // File: routes/admin.php (Tetap seperti ini, tidak perlu diubah, sudah sangat aman)
+
+    Route::prefix('reports')->name('reports.')->group(function() {
+        Route::get('/', [ReportController::class, 'index'])->name('index'); 
+        Route::get('/print-pdf', [ReportController::class, 'printPDF'])->name('pdf');
+        
+        Route::get('/general-ledger', [GeneralLedgerController::class, 'index'])->name('general-ledger');
+        Route::get('/general-ledger/pdf', [GeneralLedgerController::class, 'exportPdf'])->name('general-ledger.pdf');
+    
+        Route::get('/aging-schedule', [ReportController::class, 'agingSchedule'])->name('aging-schedule');
+        Route::get('/aging-schedule/pdf', [ReportController::class, 'exportAgingPdf'])->name('aging-schedule.pdf');
+    
+        // Asumsi route existing untuk produk
+        Route::get('/product-history', [ProductHistoryController::class, 'index'])->name('product-history');
+        Route::get('/stock-card', [StockCardController::class, 'index'])->name('stock-card');
+    });
+
+
+    // --- G. SETTINGS & SYSTEM ---
+
+    // --- SETTINGS, SYSTEM & BRANCHES ---
+    Route::prefix('settings')->name('settings.')->controller(SettingController::class)->group(function() {
+        Route::get('/', 'index')->name('index');
+        Route::get('/edit', 'edit')->name('edit'); 
+        Route::put('/', 'update')->name('update'); 
+    });
+
+    // --- COMPANY GALLERY ---
+    Route::prefix('company-gallery')->name('company-gallery.')->controller(\App\Http\Controllers\Admin\CompanyGalleryController::class)->group(function() {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::patch('/{gallery}/toggle-status', 'toggleStatus')->name('toggle-status');
+        Route::delete('/{gallery}', 'destroy')->name('destroy');
+    });
+
+    // DAFTARKAN ROUTE BRANCH DI SINI
+    Route::prefix('branches')->name('branches.')->controller(BranchController::class)->group(function () {
+        Route::patch('/{id}/restore', 'restore')->name('restore')->withTrashed();
+        Route::delete('/{id}/force-delete', 'forceDelete')->name('forceDelete')->withTrashed();
+    });
+
+    Route::resource('branches', BranchController::class)->except(['show']);
+    
+    // 2. Users & Roles
+    Route::prefix('users')->name('users.')->controller(UserController::class)->group(function() {
+        Route::patch('/{user}/approve', 'approve')->name('approve');
+        Route::patch('/{user}/restore', 'restore')->name('restore')->withTrashed();
+        Route::delete('/{user}/archive', 'archive')->name('archive');
+    });
+    
+    Route::resource('users', UserController::class)->except(['destroy']);
+    Route::resource('roles', RoleController::class)->except(['show']);
+    
+    // 3. Finance Master Data
+    Route::prefix('company-bank-accounts')->name('company-bank-accounts.')->controller(CompanyBankAccountController::class)->group(function () {
+        Route::patch('/{id}/restore', 'restore')->name('restore')->withTrashed();
+        Route::delete('/{id}/force-delete', 'forceDelete')->name('forceDelete')->withTrashed();
+    });
+    Route::resource('company-bank-accounts', CompanyBankAccountController::class)->except(['show']);
+
+    // Taxes
+    Route::prefix('taxes')->name('taxes.')->controller(TaxController::class)->group(function () {
+        Route::patch('/{tax}/restore', 'restore')->name('restore')->withTrashed();
+        Route::delete('/{tax}/force-delete', 'forceDelete')->name('forceDelete')->withTrashed();
+    });
+    Route::resource('taxes', TaxController::class)->except(['show']);
+    
+    // Payment Methods
+    Route::prefix('payment-methods')->name('payment-methods.')->group(function () {
+        Route::patch('{id}/restore', [PaymentMethodController::class, 'restore'])->name('restore');
+        Route::delete('{id}/force-delete', [PaymentMethodController::class, 'forceDelete'])->name('force-delete');
+    });
+    Route::resource('payment-methods', PaymentMethodController::class);
+
+    // 4. Data Migration
+    Route::prefix('migration')->name('migration.')->controller(DataMigrationController::class)->group(function() {
+        Route::get('/', 'index')->name('index');
+        Route::post('/products', 'importProducts')->name('import-products');
+        Route::post('/clients', 'importClients')->name('import-clients');
+        Route::get('/template/{type}', 'downloadTemplate')->name('template');
+    });
+    
+    // 5. Audit Logs
+    Route::get('/system/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+    
+    // --- H. INTERNAL API HELPERS (AJAX) ---
+    // API Announcements untuk Notifikasi Lonceng Admin
+    // API Announcements untuk Notifikasi Lonceng Admin
+    Route::get('/api/announcements', function () {
+        // PERBAIKAN: Ambil yang bertipe 'internal', bukan 'broadcast'
+        $announcements = \App\Models\Announcement::where('is_active', true)
+            ->where('type', 'internal')
+            ->orderBy('created_at', 'desc')
+            ->take(10) // Tampilkan 10 terbaru
+            ->get()
+            ->map(function ($item) {
+                return [
+                    'id'      => $item->id,
+                    'title'   => $item->title,
+                    'content' => $item->content,
+                    'date'    => $item->created_at->diffForHumans(),
+                    'type'    => 'internal'
+                ];
+            });
+
+        return response()->json([
+            'count' => $announcements->count(),
+            'data'  => $announcements
+        ]);
+    })->name('api.announcements');
+
+    // Client Details (Helper untuk form input manual)
+    Route::get('/api/clients/{client}/details', function (\App\Models\Client $client) {
+        return response()->json([
+            'client_id' => $client->client_id,
+            'balance' => $client->balance,
+        ]);
+    })->name('api.clients.details');
+
+    // Invoice Items
+    Route::get('/api/invoices/{invoice}/items', function (Illuminate\Http\Request $request, \App\Models\SalesInvoice $invoice) {
+        if ($request->user()->cannot('view', $invoice)) { return response()->json(['message' => 'Unauthorized'], 403); }
+        $invoice->load('items.product');
+        return response()->json(['invoice' => $invoice, 'items' => $invoice->items]);
+    })->name('api.invoices.items');
+
+    // Supplier Details
+    Route::get('/api/suppliers/{supplier}/details', function (\App\Models\Supplier $supplier) {
+        return response()->json([
+            'supplier_id' => $supplier->supplier_id,
+            'balance' => $supplier->balance,
+        ]);
+    })->name('api.suppliers.details');
+
+    // PO Items
+    Route::get('/api/purchase-orders/{purchaseOrder}/items', function (Illuminate\Http\Request $request, \App\Models\PurchaseOrder $purchaseOrder) {
+        if ($request->user()->cannot('view', $purchaseOrder)) { return response()->json(['message' => 'Unauthorized'], 403); }
+        
+        $purchaseOrder->load(['items.product.unit', 'items.discounts', 'tax']);
+        return response()->json([
+            'items' => $purchaseOrder->items,
+            'po' => [
+                'tax_rate' => $purchaseOrder->tax->rate ?? 0,
+                'disc_fee_percent' => $purchaseOrder->disc_fee_percent ?? 0,
+                'use_custom_dpp' => $purchaseOrder->use_custom_dpp_factor,
+                'custom_dpp_factor' => $purchaseOrder->custom_dpp_factor ?? 1,
+            ]
+        ]);
+    })->name('api.purchase-orders.items');
+
+    /*// Fallback
+    Route::fallback(function () {
+        return auth()->check() ? redirect()->route('admin.dashboard') : redirect()->route('admin.login');
+    });*/
+
+});
+
+================================================================
+File: routes\api.php
+================================================================
+<?php
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/user', function (Request $request) {
+    return $request->user();
+})->middleware('auth:sanctum');
+
+
+================================================================
+File: routes\client.php
+================================================================
+<?php
+
+use App\Http\Controllers\Client\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Client\Auth\ClientGoogleController;
+use App\Http\Controllers\Client\DashboardController;
+use App\Http\Controllers\Client\InvoiceController;
+use App\Http\Controllers\Client\ProfileController;
+use App\Http\Controllers\Client\SalesPlacedOrderController; 
+use App\Http\Controllers\Client\ClientOnlineOrderController; 
+use App\Http\Controllers\Client\OrderChangeRequestController;
+use App\Http\Controllers\Client\Auth\ForgotPasswordController;
+use App\Http\Controllers\Client\Auth\ResetPasswordController;
+use App\Http\Controllers\Client\Auth\RegisteredClientController;
+use App\Http\Controllers\Client\AnnouncementController;
+// Import Controller Pembayaran Client
+use App\Http\Controllers\Client\ClientPaymentController; 
+
+use Illuminate\Support\Facades\Route;
+use App\Http\Middleware\CheckClientLockStatus;
+
+Route::prefix('client')->name('client.')->group(function () {
+
+    Route::get('/', function () {
+        return auth()->guard('client')->check() 
+            ? redirect()->route('client.dashboard') 
+            : redirect()->route('client.login');
+    });
+    
+    // === LOGIN GOOGLE ===
+    Route::get('auth/google', [ClientGoogleController::class, 'redirectToGoogle'])->name('auth.google');
+    Route::get('auth/google/callback', [ClientGoogleController::class, 'handleGoogleCallback']);
+
+    // === GUEST ROUTES ===
+    Route::middleware('guest:client')->group(function () {
+        Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
+        Route::post('login', [AuthenticatedSessionController::class, 'store']);
+        
+        Route::get('forgot-password', [ForgotPasswordController::class, 'showLinkRequestForm'])->name('password.request');
+        Route::post('forgot-password', [ForgotPasswordController::class, 'sendResetLinkEmail'])->name('password.email');
+        Route::get('reset-password/{token}', [ResetPasswordController::class, 'showResetForm'])->name('password.reset');
+        Route::post('reset-password', [ResetPasswordController::class, 'reset'])->name('password.update');
+        
+        Route::get('register', [RegisteredClientController::class, 'create'])->name('register');
+        Route::post('register', [RegisteredClientController::class, 'store']);
+    });
+
+    // === AUTHENTICATED ROUTES ===
+    Route::middleware(['auth:client', CheckClientLockStatus::class, 'client.approved'])
+     ->group(function () {
+        Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+        
+        Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
+        Route::patch('profile', [ProfileController::class, 'update'])->name('profile.update');
+        
+        // === MIDTRANS PAYMENT ROUTES (NEW) ===
+        // Single Invoice
+        Route::post('/invoices/{invoice}/pay-midtrans', [ClientPaymentController::class, 'payMidtrans'])
+            ->name('invoices.pay.midtrans');
+
+        Route::post('/invoices/{invoice}/reset-token', [ClientPaymentController::class, 'resetToken'])
+            ->name('invoices.reset-token');
+
+        Route::post('/payments/{payment}/cancel', [ClientPaymentController::class, 'cancelManualPayment'])
+            ->name('payments.cancel');
+        
+        // Bulk Payment
+        Route::post('/invoices/bulk-pay-midtrans', [ClientPaymentController::class, 'payBulkMidtrans'])
+            ->name('invoices.bulkPay.midtrans');
+
+        // === MAIN DASHBOARD & FEATURES ===
+        Route::middleware('ensure.client.profile.complete')->group(function() {
+            Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+            
+            // Invoices
+            Route::get('invoices', [InvoiceController::class, 'index'])->name('invoices.index');
+            
+            Route::get('invoices/bulk-pay', [InvoiceController::class, 'showBulkPay']) 
+                ->name('invoices.bulkPay.create'); 
+            
+            // Manual Transfer Proof Upload
+            Route::post('invoices/bulk-pay-manual', [InvoiceController::class, 'storeBulkProof'])
+                ->name('invoices.bulkPay.storeManual'); 
+            
+            Route::get('invoices/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
+            Route::post('invoices/{invoice}/upload-proof', [InvoiceController::class, 'uploadProof'])->name('invoices.uploadProof');
+
+            Route::get('bulk-payments', [ClientPaymentController::class, 'bulkIndex'])->name('bulk-payments.index');
+            Route::get('bulk-payments/{bulkPayment}', [ClientPaymentController::class, 'bulkShow'])->name('bulk-payments.show');
+            
+            // Client Orders
+            Route::prefix('client-orders')->name('client-orders.')->group(function() {
+                Route::get('/', [ClientOnlineOrderController::class, 'index'])->name('index'); 
+                Route::get('/create', [ClientOnlineOrderController::class, 'create'])->name('create'); 
+                Route::post('/', [ClientOnlineOrderController::class, 'store'])->name('store'); 
+                Route::get('/{order}', [ClientOnlineOrderController::class, 'show'])->name('show'); 
+            });
+
+            // Sales Placed Orders
+            Route::prefix('sales-orders')->name('sales-orders.')->group(function() {
+                Route::get('/', [SalesPlacedOrderController::class, 'index'])->name('index'); 
+                Route::get('/{order}', [SalesPlacedOrderController::class, 'show'])->name('show'); 
+                
+                Route::get('/{order}/request-change', [OrderChangeRequestController::class, 'create'])->name('requestChange.create'); 
+                Route::post('/{order}/request-change', [OrderChangeRequestController::class, 'store'])->name('requestChange.store'); 
+            });
+        });
+        
+        Route::get('/api/my-announcements', [AnnouncementController::class, 'index'])->name('api.announcements');
+    });
+
+    /*Route::fallback(function () {
+        // Jika user mengetik URL ngawur (misal: /client/asdfgh)
+        if (auth()->guard('client')->check()) {
+            // Jika sudah login, kembalikan ke dashboard dengan pesan error (opsional)
+            return redirect()->route('client.dashboard')->with('error', 'Halaman yang Anda cari tidak ditemukan.');
+        }
+        // Jika belum login, lempar ke login
+        return redirect()->route('client.login');
+    });*/
+    
+});
+
+================================================================
+File: routes\web.php
+================================================================
+<?php
+
+use App\Http\Controllers\Web\FrontController;
+use App\Http\Controllers\ProfileController;
+use Illuminate\Foundation\Application;
+use Illuminate\Support\Facades\Route;
+
+use Inertia\Inertia;
+
+Route::get('/', function () {
+    return Inertia::render('Welcome', [
+        'canLogin' => Route::has('login'),
+        'canRegister' => Route::has('register'),
+        'laravelVersion' => Application::VERSION,
+        'phpVersion' => PHP_VERSION,
+    ]);
+});
+    
+Route::get('/dashboard', function () {
+    return Inertia::render('Dashboard');
+})->middleware(['auth', 'verified'])->name('dashboard');
+
+Route::middleware('auth')->group(function () {
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+});
+
+Route::get('/', [FrontController::class, 'index'])->name('home');
+Route::get('/tentang-kami', [FrontController::class, 'about'])->name('about');
+Route::get('/katalog', [FrontController::class, 'catalog'])->name('catalog');
+
+require __DIR__.'/auth.php';
+
+
+

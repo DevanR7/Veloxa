@@ -54,6 +54,8 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    'allow_registration' => env('ALLOW_ADMIN_REGISTRATION', false),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

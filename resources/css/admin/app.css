@@ -1,0 +1,88 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================
+   GLOBAL UTILITIES & OVERRIDES
+========================================================== */
+
+/* Custom Scrollbar */
+.custom-scrollbar::-webkit-scrollbar { 
+    width: 6px; 
+}
+.custom-scrollbar::-webkit-scrollbar-track { 
+    background-color: transparent; 
+}
+.custom-scrollbar::-webkit-scrollbar-thumb { 
+    background-color: #e5e7eb; /* tailwind gray-200 */
+    border-radius: 9999px; 
+}
+.dark .custom-scrollbar::-webkit-scrollbar-thumb { 
+    background-color: #1f2937; /* tailwind gray-800 */
+}
+
+/* PrimeVue Global Overrides */
+.p-password input {
+    width: 100% !important;
+}
+
+.p-tooltip {
+    pointer-events: none !important;
+}
+
+/* ==========================================================
+   PRIMEVUE DATEPICKER COMPACT OVERRIDE
+========================================================== */
+/* PERBAIKAN: Gunakan .p-datepicker-panel agar yang mengecil HANYA popup kalendernya! */
+.p-datepicker-panel {
+    padding: 0.5rem !important;
+}
+
+/* Mengecilkan header (Bulan & Tahun) */
+.p-datepicker-header {
+    padding: 0.25rem 0.5rem !important;
+}
+
+/* Mengecilkan ukuran font nama hari (Sen, Sel, Rab...) */
+.p-datepicker-day-view th {
+    padding: 0.25rem !important;
+    font-size: 0.75rem !important;
+}
+
+/* Memaksa area klik (sel) tanggal menjadi bentuk dadu kecil yang rapi */
+.p-datepicker-day {
+    width: 2rem !important;
+    height: 2rem !important;
+    font-size: 0.85rem !important;
+}
+
+/* Mengecilkan padding tabel kalender */
+.p-datepicker-calendar td {
+    padding: 0.1rem !important;
+}
+
+/* ==========================================================
+   PRIMEVUE PAGINATOR MOBILE RESPONSIVE FIX
+========================================================== */
+@media (max-width: 768px) {
+    /* Sembunyikan tombol First (<<) dan Last (>>) di layar HP untuk menghemat ruang */
+    .p-paginator-first, 
+    .p-paginator-last {
+        display: none !important;
+    }
+
+    /* Kecilkan jarak antar tombol paginasi */
+    .p-paginator-pages {
+        gap: 0.15rem !important;
+    }
+
+    /* Kecilkan ukuran tombol angka dan panah (Prev/Next) */
+    .p-paginator-page, 
+    .p-paginator-next, 
+    .p-paginator-prev {
+        min-width: 2rem !important;
+        height: 2rem !important;
+        font-size: 0.8rem !important;
+        padding: 0 !important;
+    }
+}

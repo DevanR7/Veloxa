@@ -1,0 +1,1297 @@
+﻿================================================================
+File: resources\js\Components\ApplicationLogo.vue
+================================================================
+<script setup>
+</script>
+
+<template>
+    <img 
+        src="/images/TDS-Logo-White.svg" 
+        alt="Trois Dinamika Sentosa Logo" 
+        class="object-contain aspect-square"
+        v-bind="$attrs" 
+    />
+</template>
+
+<script>
+export default { inheritAttrs: false };
+</script>
+
+================================================================
+File: resources\js\Components\Card\CardHeader.vue
+================================================================
+<script setup>
+defineProps({
+    title: { type: String, required: true },
+    description: { type: String, default: null }
+});
+</script>
+
+<template>
+    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between p-6 border-b border-gray-200 dark:border-gray-800 gap-4 bg-gray-50/50 dark:bg-gray-900/50">
+        <div>
+            <h2 class="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                <slot name="icon"></slot> {{ title }}
+            </h2>
+            <p v-if="description" class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                {{ description }}
+            </p>
+        </div>
+
+        <div v-if="$slots.actions" class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <slot name="actions" />
+        </div>
+    </div>
+</template>
+
+================================================================
+File: resources\js\Components\Card\CardSection.vue
+================================================================
+<script setup>
+defineProps({
+    title: { type: String, default: null },
+    icon: { type: String, default: null } // Menggunakan Google Material Symbols
+});
+</script>
+
+<template>
+    <div class="p-6 border-b border-gray-100 dark:border-gray-800 last:border-0">
+        
+        <div v-if="title || icon" class="flex items-center gap-2 mb-5">
+            <span v-if="icon" class="material-symbols-rounded text-gray-400 dark:text-gray-500">{{ icon }}</span>
+            <h3 class="font-semibold text-gray-700 dark:text-gray-300">{{ title }}</h3>
+        </div>
+
+        <div>
+            <slot />
+        </div>
+        
+    </div>
+</template>
+
+================================================================
+File: resources\js\Components\Card\CardWrapper.vue
+================================================================
+<script setup>
+// Wrapper biasanya tidak butuh logic apa-apa, murni untuk styling container.
+</script>
+
+<template>
+    <div class="bg-white dark:bg-gray-900 shadow-sm border border-gray-200 dark:border-gray-800 rounded-2xl overflow-hidden">
+        <slot />
+    </div>
+</template>
+
+================================================================
+File: resources\js\Components\Dashboard\ChartCard.vue
+================================================================
+<script setup>
+import { computed } from 'vue';
+
+const props = defineProps({
+    title: { type: String, required: true },
+    option: { type: Object, required: true }, // ECharts HANYA butuh 1 object option
+    height: { type: String, default: '400px' }
+});
+
+// Deteksi Dark Mode dari class 'dark' di elemen HTML root
+const isDark = computed(() => document.documentElement.classList.contains('dark'));
+</script>
+
+<template>
+    <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 flex flex-col h-full w-full">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2 text-base">
+                <span class="w-1.5 h-5 bg-primary-600 rounded-full"></span>
+                {{ title }}
+            </h3>
+            <slot name="actions" />
+        </div>
+
+        <div :style="{ height: height }" class="relative w-full">
+            <v-chart 
+                class="w-full h-full" 
+                :option="option" 
+                :theme="isDark ? 'dark' : 'light'" 
+                autoresize 
+            />
+        </div>
+    </div>
+</template>
+
+================================================================
+File: resources\js\Components\Dashboard\StatCard.vue
+================================================================
+<script setup>
+defineProps({
+    title: { type: String, required: true },
+    value: { type: [String, Number], required: true },
+    icon: { type: String, required: true },
+    color: { type: String, default: 'primary' }, // primary, blue, green, red, orange, purple
+    trendValue: { type: String, default: null }, // Contoh: "12.5%"
+    trendUp: { type: Boolean, default: true },
+    isCurrency: { type: Boolean, default: false }, // Jika true, otomatis format Rp
+});
+
+const formatCurrency = (val) => {
+    return new Intl.NumberFormat('id-ID', {
+        style: 'currency',
+        currency: 'IDR',
+        minimumFractionDigits: 0
+    }).format(val);
+};
+</script>
+
+<template>
+    <div class="bg-white dark:bg-zinc-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 flex flex-col relative overflow-hidden group">
+        <div class="absolute -right-4 -top-4 w-24 h-24 rounded-full opacity-[0.03] dark:opacity-[0.05] group-hover:scale-110 transition-transform duration-500" :class="`bg-${color}-500`" />
+
+        <div class="flex items-start justify-between mb-4">
+            <div class="w-12 h-12 rounded-xl flex items-center justify-center transition-colors" 
+                :class="[
+                    color === 'primary' ? 'bg-primary-50 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400' : '',
+                    color === 'blue' ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400' : '',
+                    color === 'green' ? 'bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400' : '',
+                    color === 'red' ? 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400' : '',
+                    color === 'orange' ? 'bg-orange-50 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400' : '',
+                    color === 'purple' ? 'bg-purple-50 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400' : '',
+                ]">
+                <span class="material-symbols-rounded text-2xl">{{ icon }}</span>
+            </div>
+
+            <div v-if="trendValue" class="flex items-center px-2 py-1 rounded-lg text-[11px] font-bold"
+                :class="trendUp ? 'bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400'">
+                <span class="material-symbols-rounded text-[14px] mr-1">{{ trendUp ? 'trending_up' : 'trending_down' }}</span>
+                {{ trendValue }}
+            </div>
+        </div>
+
+        <div>
+            <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">{{ title }}</p>
+            <h3 class="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
+                {{ isCurrency ? formatCurrency(value) : value }}
+            </h3>
+        </div>
+    </div>
+</template>
+
+================================================================
+File: resources\js\Components\Form\CheckboxInput.vue
+================================================================
+<script setup>
+import { useId } from 'vue';
+import Checkbox from 'primevue/checkbox';
+
+const model = defineModel();
+
+defineProps({
+    label: { type: String, required: true }, // Label ditaruh di sebelah kanan kotak
+    errorMessage: { type: String, default: null },
+    binary: { type: Boolean, default: true }, // Default true agar langsung me-return nilai Boolean
+});
+
+const autoId = useId();
+</script>
+
+<template>
+    <div class="flex flex-col gap-1 w-full text-left">
+        <div class="flex items-center gap-2">
+            <Checkbox
+                v-model="model"
+                :inputId="$attrs.id || autoId"
+                :invalid="!!errorMessage"
+                :binary="binary"
+                v-bind="$attrs"
+            />
+            <label :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer select-none">
+                {{ label }}
+            </label>
+        </div>
+        
+        <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
+            <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ errorMessage }}
+        </small>
+    </div>
+</template>
+
+<script>
+export default { inheritAttrs: false };
+</script>
+
+================================================================
+File: resources\js\Components\Form\CurrencyInput.vue
+================================================================
+<script setup>
+import { useId } from 'vue';
+import InputNumber from 'primevue/inputnumber';
+
+const model = defineModel();
+
+defineProps({
+    label: { type: String, default: null },
+    placeholder: { type: String, default: '0' },
+    errorMessage: { type: String, default: null },
+    required: { type: Boolean, default: false },
+    prefix: { type: String, default: 'Rp ' }, // Bisa diubah jadi kosong jika untuk input Stok
+});
+
+const autoId = useId();
+</script>
+
+<template>
+    <div class="flex flex-col gap-1.5 w-full text-left">
+        <label v-if="label" :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300">
+            {{ label }} <span v-if="required" class="text-red-500">*</span>
+        </label>
+
+        <InputNumber
+            v-model="model"
+            :id="$attrs.id || autoId"
+            :placeholder="placeholder"
+            :invalid="!!errorMessage"
+            :prefix="prefix"
+            mode="decimal"
+            :minFractionDigits="0"
+            locale="id-ID" 
+            fluid
+            v-bind="$attrs"
+        />
+
+        <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
+            <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ errorMessage }}
+        </small>
+    </div>
+</template>
+
+================================================================
+File: resources\js\Components\Form\DateInput.vue
+================================================================
+<script setup>
+import { useId } from 'vue';
+import DatePicker from 'primevue/datepicker';
+
+const model = defineModel();
+
+defineProps({
+    label: { type: String, default: null },
+    placeholder: { type: String, default: 'Pilih tanggal...' },
+    errorMessage: { type: String, default: null },
+    required: { type: Boolean, default: false },
+    showIcon: { type: Boolean, default: true }, // Menampilkan icon kalender di sebelah input
+    dateFormat: { type: String, default: 'dd/mm/yy' } // Standar format Indonesia
+});
+
+const autoId = useId();
+</script>
+
+<template>
+    <div class="flex flex-col gap-1.5 w-full text-left">
+        <label v-if="label" :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300">
+            {{ label }} <span v-if="required" class="text-red-500">*</span>
+        </label>
+
+        <DatePicker
+            v-model="model"
+            :id="$attrs.id || autoId"
+            :placeholder="placeholder"
+            :invalid="!!errorMessage"
+            :showIcon="showIcon"
+            :dateFormat="dateFormat"
+            fluid
+            v-bind="$attrs"
+        />
+
+        <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
+            <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ errorMessage }}
+        </small>
+    </div>
+</template>
+
+<script>
+export default { inheritAttrs: false };
+</script>
+
+================================================================
+File: resources\js\Components\Form\FileInput.vue
+================================================================
+<script setup>
+import { useId } from 'vue';
+import FileUpload from 'primevue/fileupload';
+import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
+import DangerButton from '@/Components/UI/DangerButton.vue';
+
+const model = defineModel();
+const props = defineProps({
+    label: { type: String, default: null },
+    errorMessage: { type: String, default: null },
+    required: { type: Boolean, default: false },
+    mode: { type: String, default: 'advanced' }, 
+    multiple: { type: Boolean, default: false },
+    accept: { type: String, default: 'image/*' }, 
+    maxFileSize: { type: Number, default: 2000000 }, 
+    helpText: { type: String, default: 'Lepaskan file di sini atau klik tombol Pilih File.' }
+});
+
+const autoId = useId();
+
+const onSelect = (event) => {
+    model.value = props.multiple ? event.files : event.files[0];
+};
+
+const onRemove = () => {
+    model.value = props.multiple ? [] : null;
+};
+</script>
+
+<template>
+    <div class="flex flex-col gap-1.5 w-full text-left">
+        <label v-if="label" :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300">
+            {{ label }} <span v-if="required" class="text-red-500">*</span>
+        </label>
+
+        <FileUpload
+            :id="$attrs.id || autoId"
+            :multiple="multiple"
+            :accept="accept"
+            :maxFileSize="maxFileSize"
+            :mode="mode"
+            @select="onSelect"
+            @remove="onRemove"
+            @clear="onRemove"
+            :invalid="!!errorMessage"
+            :pt="{
+                pcButtonbar: { class: 'hidden' }, // MEMAKSA SEMBUNYIKAN TOMBOL BAWAAN
+                content: { class: '!border-0 !p-0 !bg-transparent' },
+                root: { class: '!border-0' }
+            }"
+        >
+            <template #header="{ chooseCallback, clearCallback, files }">
+                <div class="flex items-center gap-2 mb-3 border-b dark:border-gray-800 pb-3" v-if="mode === 'advanced'">
+                    <SecondaryButton icon="folder_open" label="Pilih File" @click="chooseCallback()" />
+                    <DangerButton v-if="files.length > 0" icon="delete" label="Bersihkan" outlined @click="clearCallback()" />
+                </div>
+            </template>
+
+            <template #empty v-if="mode === 'advanced' && (!model || model.length === 0)">
+                <div class="flex flex-col items-center justify-center py-10 border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-2xl bg-gray-50/50 dark:bg-gray-800/20 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all cursor-pointer">
+                    <span class="material-symbols-rounded text-5xl text-gray-300 mb-3">cloud_upload</span>
+                    <p class="text-sm text-gray-500 dark:text-gray-400 px-4 text-center">{{ helpText }}</p>
+                    <p class="text-[10px] font-bold text-gray-400 mt-2 uppercase tracking-widest">Maks {{ maxFileSize / 1000000 }}MB</p>
+                </div>
+            </template>
+
+            <template #content v-if="mode === 'basic' && model">
+                <div class="mt-2 text-xs text-primary-600 font-medium flex items-center gap-1">
+                    <span class="material-symbols-rounded text-sm">check_circle</span>
+                    Terpilih: {{ multiple ? model.length + ' file' : model.name }}
+                </div>
+            </template>
+        </FileUpload>
+
+        <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
+            <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ errorMessage }}
+        </small>
+    </div>
+</template>
+
+================================================================
+File: resources\js\Components\Form\InputError.vue
+================================================================
+<script setup>
+defineProps({
+    message: {
+        type: String,
+    },
+});
+</script>
+
+<template>
+    <div v-show="message">
+        <p class="text-sm text-red-600 dark:text-red-400">
+            {{ message }}
+        </p>
+    </div>
+</template>
+
+
+================================================================
+File: resources\js\Components\Form\InputLabel.vue
+================================================================
+<script setup>
+defineProps({
+    value: {
+        type: String,
+    },
+});
+</script>
+
+<template>
+    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+        <span v-if="value">{{ value }}</span>
+        <span v-else><slot /></span>
+    </label>
+</template>
+
+
+================================================================
+File: resources\js\Components\Form\MultiSelectInput.vue
+================================================================
+<script setup>
+import { useId } from 'vue';
+import MultiSelect from 'primevue/multiselect';
+
+const model = defineModel();
+
+defineProps({
+    label: { type: String, default: null },
+    options: { type: Array, required: true },
+    optionLabel: { type: String, default: 'label' },
+    optionValue: { type: String, default: 'value' },
+    placeholder: { type: String, default: 'Pilih beberapa opsi...' },
+    errorMessage: { type: String, default: null },
+    required: { type: Boolean, default: false },
+    filter: { type: Boolean, default: true }, // Otomatis ada kotak pencarian
+    maxSelectedLabels: { type: Number, default: 3 }, // Batas tampilan label sebelum diringkas
+});
+
+const autoId = useId();
+</script>
+
+<template>
+    <div class="flex flex-col gap-1.5 w-full text-left">
+        <label v-if="label" :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300">
+            {{ label }} <span v-if="required" class="text-red-500">*</span>
+        </label>
+
+        <MultiSelect
+            v-model="model"
+            :id="$attrs.id || autoId"
+            :options="options"
+            :optionLabel="optionLabel"
+            :optionValue="optionValue"
+            :placeholder="placeholder"
+            :filter="filter"
+            :maxSelectedLabels="maxSelectedLabels"
+            :invalid="!!errorMessage"
+            fluid
+            v-bind="$attrs"
+        />
+
+        <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
+            <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ errorMessage }}
+        </small>
+    </div>
+</template>
+
+<script>
+export default { inheritAttrs: false };
+</script>
+
+================================================================
+File: resources\js\Components\Form\SelectInput.vue
+================================================================
+<script setup>
+import { useId } from 'vue';
+import Select from 'primevue/select';
+
+const model = defineModel();
+
+defineProps({
+    label: { type: String, default: null },
+    options: { type: Array, required: true }, // Data array untuk dropdown
+    optionLabel: { type: String, default: 'label' }, // Field yang ditampilkan
+    optionValue: { type: String, default: 'value' }, // Field yang disimpan ke DB
+    placeholder: { type: String, default: 'Pilih opsi...' },
+    errorMessage: { type: String, default: null },
+    required: { type: Boolean, default: false },
+    filter: { type: Boolean, default: true }, // Fitur pencarian/search otomatis aktif
+});
+
+const autoId = useId();
+</script>
+
+<template>
+    <div class="flex flex-col gap-1.5 w-full text-left">
+        <label v-if="label" :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300">
+            {{ label }} <span v-if="required" class="text-red-500">*</span>
+        </label>
+
+        <Select
+            v-model="model"
+            :id="$attrs.id || autoId"
+            :options="options"
+            :optionLabel="optionLabel"
+            :optionValue="optionValue"
+            :placeholder="placeholder"
+            :filter="filter"
+            :invalid="!!errorMessage"
+            fluid
+            v-bind="$attrs"
+        />
+
+        <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
+            <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ errorMessage }}
+        </small>
+    </div>
+</template>
+
+================================================================
+File: resources\js\Components\Form\TextareaInput.vue
+================================================================
+<script setup>
+import { useId } from 'vue';
+import Textarea from 'primevue/textarea';
+
+const model = defineModel();
+
+defineProps({
+    label: { type: String, default: null },
+    placeholder: { type: String, default: '' },
+    errorMessage: { type: String, default: null },
+    required: { type: Boolean, default: false },
+    rows: { type: Number, default: 3 }, // Default tinggi kotak (3 baris)
+});
+
+const autoId = useId();
+</script>
+
+<template>
+    <div class="flex flex-col gap-1.5 w-full text-left">
+        <label v-if="label" :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300">
+            {{ label }} <span v-if="required" class="text-red-500">*</span>
+        </label>
+
+        <Textarea
+            v-model="model"
+            :id="$attrs.id || autoId"
+            :placeholder="placeholder"
+            :invalid="!!errorMessage"
+            :rows="rows"
+            fluid
+            autoResize
+            class="w-full"
+            v-bind="$attrs"
+        />
+
+        <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
+            <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ errorMessage }}
+        </small>
+    </div>
+</template>
+
+<script>
+export default { inheritAttrs: false };
+</script>
+
+================================================================
+File: resources\js\Components\Form\TextInput.vue
+================================================================
+<script setup>
+import { useId } from 'vue';
+import InputText from 'primevue/inputtext';
+import IconField from 'primevue/iconfield';
+import InputIcon from 'primevue/inputicon';
+
+const model = defineModel();
+
+defineProps({
+    label: { type: String, default: null },
+    errorMessage: { type: String, default: null },
+    leftIcon: { type: String, default: null },
+    rightIcon: { type: String, default: null },
+    required: { type: Boolean, default: false }
+});
+
+const autoId = useId(); 
+</script>
+
+<template>
+    <div class="flex flex-col gap-1.5 w-full">
+        <!-- 1. LABEL -->
+        <label v-if="label" :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300">
+            {{ label }} <span v-if="required" class="text-red-500">*</span>
+        </label>
+
+        <!-- 2. RENDER DENGAN ICON -->
+        <IconField v-if="leftIcon || rightIcon">
+            
+            <!-- KIRI: Icon dengan Vertical Divider -->
+            <InputIcon v-if="leftIcon" class="!mt-0 absolute top-1/2 -translate-y-1/2 flex items-center left-3 z-10 pointer-events-none">
+                <div class="flex items-center border-r border-gray-200 dark:border-gray-700 pr-2.5 py-0.5">
+                    <i class="material-symbols-rounded text-[20px] leading-none text-gray-400 dark:text-gray-500">
+                        {{ leftIcon }}
+                    </i>
+                </div>
+            </InputIcon>
+            
+            <InputText
+                :id="$attrs.id || autoId"
+                v-model="model"
+                :invalid="!!errorMessage"
+                fluid
+                v-bind="$attrs" 
+                :class="[
+                    leftIcon ? '!pl-12' : '', 
+                    (rightIcon || errorMessage) ? '!pr-12' : ''
+                ]"
+            />
+            
+            <!-- KANAN: Icon / Error dengan Vertical Divider -->
+            <InputIcon v-if="rightIcon || errorMessage" class="!mt-0 absolute top-1/2 -translate-y-1/2 flex items-center right-3 z-10 pointer-events-none">
+                <div class="flex items-center border-l border-gray-200 dark:border-gray-700 pl-2.5 py-0.5">
+                    <i v-if="errorMessage" class="material-symbols-rounded text-[20px] leading-none text-red-500">
+                        error
+                    </i>
+                    <i v-else class="material-symbols-rounded text-[20px] leading-none text-gray-400 dark:text-gray-500">
+                        {{ rightIcon }}
+                    </i>
+                </div>
+            </InputIcon>
+            
+        </IconField>
+
+        <!-- 3. RENDER POLOS -->
+        <InputText
+            v-else
+            :id="$attrs.id || autoId"
+            v-model="model"
+            :invalid="!!errorMessage"
+            fluid
+            v-bind="$attrs"
+        />
+
+        <!-- 4. ERROR MESSAGE -->
+        <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
+            <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ errorMessage }}
+        </small>
+    </div>
+</template>
+
+<script>
+export default { inheritAttrs: false };
+</script>
+
+================================================================
+File: resources\js\Components\Navigation\NavLink.vue
+================================================================
+<script setup>
+import { computed } from 'vue';
+import { Link } from '@inertiajs/vue3';
+
+const props = defineProps({
+    href: {
+        type: String,
+        required: true,
+    },
+    active: {
+        type: Boolean,
+    },
+});
+
+const classes = computed(() =>
+    props.active
+        ? 'inline-flex items-center px-1 pt-1 border-b-2 border-indigo-400 dark:border-indigo-600 text-sm font-medium leading-5 text-gray-900 dark:text-gray-100 focus:outline-none focus:border-indigo-700 transition duration-150 ease-in-out'
+        : 'inline-flex items-center px-1 pt-1 border-b-2 border-transparent text-sm font-medium leading-5 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300 dark:hover:border-gray-700 focus:outline-none focus:text-gray-700 dark:focus:text-gray-300 focus:border-gray-300 dark:focus:border-gray-700 transition duration-150 ease-in-out',
+);
+</script>
+
+<template>
+    <Link :href="href" :class="classes">
+        <slot />
+    </Link>
+</template>
+
+
+================================================================
+File: resources\js\Components\Navigation\ResponsiveNavLink.vue
+================================================================
+<script setup>
+import { computed } from 'vue';
+import { Link } from '@inertiajs/vue3';
+
+const props = defineProps({
+    href: {
+        type: String,
+        required: true,
+    },
+    active: {
+        type: Boolean,
+    },
+});
+
+const classes = computed(() =>
+    props.active
+        ? 'block w-full ps-3 pe-4 py-2 border-l-4 border-indigo-400 dark:border-indigo-600 text-start text-base font-medium text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-900/50 focus:outline-none focus:text-indigo-800 dark:focus:text-indigo-200 focus:bg-indigo-100 dark:focus:bg-indigo-900 focus:border-indigo-700 dark:focus:border-indigo-300 transition duration-150 ease-in-out'
+        : 'block w-full ps-3 pe-4 py-2 border-l-4 border-transparent text-start text-base font-medium text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-gray-300 dark:hover:border-gray-600 focus:outline-none focus:text-gray-800 dark:focus:text-gray-200 focus:bg-gray-50 dark:focus:bg-gray-700 focus:border-gray-300 dark:focus:border-gray-600 transition duration-150 ease-in-out',
+);
+</script>
+
+<template>
+    <Link :href="href" :class="classes">
+        <slot />
+    </Link>
+</template>
+
+
+================================================================
+File: resources\js\Components\UI\ActionMenu.vue
+================================================================
+<script setup>
+import { ref } from 'vue';
+import Menu from 'primevue/menu';
+import SecondaryButton from './SecondaryButton.vue'; // Kita pakai tombol buatan kita
+
+// Menerima prop 'items' yang berisi daftar menu (label, icon, fungsi klik)
+defineProps({
+    items: {
+        type: Array,
+        required: true
+    },
+    label: {
+        type: String,
+        default: 'Opsi'
+    },
+    icon: {
+        type: String,
+        default: 'expand_more' // Icon panah ke bawah dari Google Material
+    }
+});
+
+const menu = ref();
+
+// Fungsi untuk membuka/menutup dropdown tepat di bawah tombol yang diklik
+const toggleMenu = (event) => {
+    menu.value.toggle(event);
+};
+</script>
+
+<template>
+    <div>
+        <SecondaryButton 
+            :label="label" 
+            :icon="icon" 
+            @click="toggleMenu" 
+            aria-haspopup="true" 
+            aria-controls="overlay_menu" 
+        />
+
+        <Menu 
+            ref="menu" 
+            id="overlay_menu" 
+            :model="items" 
+            :popup="true" 
+            class="w-48"
+        >
+            <template #item="{ item, props }">
+                <a 
+                    v-ripple 
+                    class="flex items-center px-4 py-2 cursor-pointer text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors" 
+                    v-bind="props.action"
+                    @click="item.command ? item.command() : null"
+                >
+                    <span v-if="item.icon" class="material-symbols-rounded text-[18px] mr-3 text-gray-500">{{ item.icon }}</span>
+                    <span class="font-medium" :class="item.class">{{ item.label }}</span>
+                </a>
+            </template>
+        </Menu>
+    </div>
+</template>
+
+================================================================
+File: resources\js\Components\UI\ActivityTimeline.vue
+================================================================
+<script setup>
+import Timeline from 'primevue/timeline';
+
+defineProps({
+    events: { type: Array, required: true }
+});
+</script>
+
+<template>
+    <div class="px-1">
+        <Timeline :value="events" align="left" :pt="{
+            eventOpposite: { class: 'hidden' }, // MEMAKSA SEMBUNYIKAN SLOT KIRI YANG KOSONG
+            eventContent: { class: '!pl-4' }    // MEMBERI JARAK TIPIS KE KANAN DARI TITIK
+        }">
+            
+            <template #marker="slotProps">
+                <span 
+                    class="flex items-center justify-center w-8 h-8 rounded-full z-10 shadow-sm text-white ring-4 ring-white dark:ring-gray-950" 
+                    :class="slotProps.item.color || 'bg-primary-600'"
+                >
+                    <span class="material-symbols-rounded text-[16px] leading-none">{{ slotProps.item.icon }}</span>
+                </span>
+            </template>
+
+            <template #content="slotProps">
+                <div class="mb-8 bg-white dark:bg-zinc-900/50 p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 hover:border-primary-200 dark:hover:border-primary-900 transition-colors">
+                    <div class="flex items-center justify-between mb-2">
+                        <h4 class="font-bold text-gray-800 dark:text-gray-100 text-sm sm:text-base">{{ slotProps.item.title }}</h4>
+                        <span class="text-[10px] font-bold text-gray-400 bg-gray-50 dark:bg-gray-800 px-2 py-1 rounded border border-gray-100 dark:border-gray-700">
+                            {{ slotProps.item.date }}
+                        </span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-relaxed">{{ slotProps.item.description }}</p>
+                </div>
+            </template>
+            
+        </Timeline>
+    </div>
+</template>
+
+<style scoped>
+/* Menipiskan garis agar lebih elegan */
+:deep(.p-timeline-event-connector) {
+    @apply !bg-gray-200 dark:!bg-gray-800 !w-[2px];
+}
+</style>
+
+================================================================
+File: resources\js\Components\UI\BackButton.vue
+================================================================
+<script setup>
+import { Link } from '@inertiajs/vue3';
+import Button from 'primevue/button';
+
+defineProps({
+    href: {
+        type: String,
+        default: null, // URL spesifik (opsional)
+    },
+    label: {
+        type: String,
+        default: 'Kembali',
+    }
+});
+
+// Fungsi untuk kembali ke halaman sebelumnya di riwayat browser
+const goBack = () => {
+    window.history.back();
+};
+</script>
+
+<template>
+    <Link v-if="href" :href="href" class="inline-block">
+        <Button 
+            severity="secondary"
+            :label="label"
+            outlined
+            class="font-semibold tracking-wide transition-transform hover:scale-[1.02] active:scale-[0.98]"
+        >
+            <template #icon>
+                <span class="material-symbols-rounded text-[18px] mr-2 leading-none">arrow_back</span>
+            </template>
+        </Button>
+    </Link>
+
+    <Button 
+        v-else
+        severity="secondary"
+        :label="label"
+        outlined
+        @click="goBack"
+        class="font-semibold tracking-wide transition-transform hover:scale-[1.02] active:scale-[0.98]"
+    >
+        <template #icon>
+            <span class="material-symbols-rounded text-[18px] mr-2 leading-none">arrow_back</span>
+        </template>
+    </Button>
+</template>
+
+================================================================
+File: resources\js\Components\UI\DangerButton.vue
+================================================================
+<script setup>
+import Button from 'primevue/button';
+
+defineProps({
+    label: { type: String, required: true },
+    icon: { type: String, default: null },
+    isLoading: { type: Boolean, default: false },
+    outlined: { type: Boolean, default: false },
+});
+</script>
+
+<template>
+    <Button 
+        severity="danger"
+        :label="label"
+        :loading="isLoading" 
+        :outlined="outlined" 
+        v-bind="$attrs" 
+        class="font-semibold tracking-wide transition-transform hover:scale-[1.02] active:scale-[0.98]"
+    >
+        <template #icon v-if="icon && !isLoading">
+            <span class="material-symbols-rounded text-[18px] mr-2 leading-none">{{ icon }}</span>
+        </template>
+    </Button>
+</template>
+
+================================================================
+File: resources\js\Components\UI\DataTable.vue
+================================================================
+<script setup>
+import DataTable from 'primevue/datatable';
+
+// Kita tidak perlu mendefinisikan banyak props.
+// Semua atribut yang dilempar dari modul (seperti :value, :loading, v-model:filters)
+// akan otomatis ditangkap oleh v-bind="$attrs".
+</script>
+
+<template>
+    <div class="border border-gray-100 dark:border-gray-800 rounded-xl overflow-hidden">
+        <DataTable
+            paginator
+            :rows="10"
+            :rowsPerPageOptions="[5, 10, 25, 50]"
+            stripedRows
+            removableSort
+            v-bind="$attrs"
+            class="w-full text-sm"
+        >
+            <template #header v-if="$slots.header">
+                <slot name="header"></slot>
+            </template>
+
+            <slot />
+
+            <template #empty>
+                <div class="flex flex-col items-center justify-center py-10 text-gray-400">
+                    <span class="material-symbols-rounded text-5xl mb-3 opacity-50">inventory_2</span>
+                    <p class="font-medium text-gray-500 dark:text-gray-400">Tidak ada data yang ditemukan.</p>
+                </div>
+            </template>
+
+            <template #loading>
+                <div class="flex flex-col items-center justify-center py-10">
+                    <span class="material-symbols-rounded animate-spin text-4xl text-blue-500 mb-3">progress_activity</span>
+                    <p class="font-medium text-gray-500">Memuat data dari server...</p>
+                </div>
+            </template>
+        </DataTable>
+    </div>
+</template>
+
+<script>
+export default { inheritAttrs: false };
+</script>
+
+================================================================
+File: resources\js\Components\UI\Dropdown.vue
+================================================================
+<script setup>
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+
+const props = defineProps({
+    align: {
+        type: String,
+        default: 'right',
+    },
+    width: {
+        type: String,
+        default: '48',
+    },
+    contentClasses: {
+        type: String,
+        default: 'py-1 bg-white dark:bg-gray-700',
+    },
+});
+
+const closeOnEscape = (e) => {
+    if (open.value && e.key === 'Escape') {
+        open.value = false;
+    }
+};
+
+onMounted(() => document.addEventListener('keydown', closeOnEscape));
+onUnmounted(() => document.removeEventListener('keydown', closeOnEscape));
+
+const widthClass = computed(() => {
+    return {
+        48: 'w-48',
+    }[props.width.toString()];
+});
+
+const alignmentClasses = computed(() => {
+    if (props.align === 'left') {
+        return 'ltr:origin-top-left rtl:origin-top-right start-0';
+    } else if (props.align === 'right') {
+        return 'ltr:origin-top-right rtl:origin-top-left end-0';
+    } else {
+        return 'origin-top';
+    }
+});
+
+const open = ref(false);
+</script>
+
+<template>
+    <div class="relative">
+        <div @click="open = !open">
+            <slot name="trigger" />
+        </div>
+
+        <!-- Full Screen Dropdown Overlay -->
+        <div
+            v-show="open"
+            class="fixed inset-0 z-40"
+            @click="open = false"
+        ></div>
+
+        <Transition
+            enter-active-class="transition ease-out duration-200"
+            enter-from-class="opacity-0 scale-95"
+            enter-to-class="opacity-100 scale-100"
+            leave-active-class="transition ease-in duration-75"
+            leave-from-class="opacity-100 scale-100"
+            leave-to-class="opacity-0 scale-95"
+        >
+            <div
+                v-show="open"
+                class="absolute z-50 mt-2 rounded-md shadow-lg"
+                :class="[widthClass, alignmentClasses]"
+                style="display: none"
+                @click="open = false"
+            >
+                <div
+                    class="rounded-md ring-1 ring-black ring-opacity-5"
+                    :class="contentClasses"
+                >
+                    <slot name="content" />
+                </div>
+            </div>
+        </Transition>
+    </div>
+</template>
+
+
+================================================================
+File: resources\js\Components\UI\DropdownLink.vue
+================================================================
+<script setup>
+import { Link } from '@inertiajs/vue3';
+
+defineProps({
+    href: {
+        type: String,
+        required: true,
+    },
+});
+</script>
+
+<template>
+    <Link
+        :href="href"
+        class="block w-full px-4 py-2 text-start text-sm leading-5 text-gray-700 transition duration-150 ease-in-out hover:bg-gray-100 focus:bg-gray-100 focus:outline-none dark:text-gray-300 dark:hover:bg-gray-800 dark:focus:bg-gray-800"
+    >
+        <slot />
+    </Link>
+</template>
+
+
+================================================================
+File: resources\js\Components\UI\LiveClock.vue
+================================================================
+<script setup>
+import { ref, onMounted, onUnmounted } from 'vue';
+
+// MENERIMA PROPS VARIANT ('boxed' untuk Login, 'simple' untuk Topbar)
+defineProps({
+    variant: {
+        type: String,
+        default: 'boxed', 
+    }
+});
+
+const clockTime = ref('--:--:--');
+const clockDate = ref('...');
+let clockInterval;
+
+const updateClock = () => {
+    const now = new Date();
+    const dateOptions = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+    const timeOptions = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false };
+    
+    clockTime.value = now.toLocaleTimeString('id-ID', timeOptions).replace(/\./g, ':');
+    clockDate.value = now.toLocaleDateString('id-ID', dateOptions);
+};
+
+onMounted(() => {
+    updateClock();
+    clockInterval = setInterval(updateClock, 1000);
+});
+
+onUnmounted(() => {
+    clearInterval(clockInterval);
+});
+</script>
+
+<template>
+    <div v-if="variant === 'boxed'" class="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-slate-900/50 border border-white/5 backdrop-blur-sm shadow-inner">
+        <div class="flex flex-col">
+            <div class="text-xl font-mono font-bold tracking-tight text-white">{{ clockTime }} WIB</div>
+            <div class="text-[10px] text-slate-400 mt-0.5 uppercase tracking-widest font-medium">{{ clockDate }}</div>
+        </div>
+        <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse self-start mt-1"></span>
+    </div>
+
+    <div v-else-if="variant === 'simple'" class="hidden md:flex flex-col items-end leading-tight text-right select-none">
+        <span class="text-sm font-bold text-gray-800 dark:text-gray-100 tabular-nums tracking-tight">{{ clockTime }}</span>
+        <span class="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">{{ clockDate }}</span>
+    </div>
+</template>
+
+================================================================
+File: resources\js\Components\UI\Modal.vue
+================================================================
+<script setup>
+import Dialog from 'primevue/dialog';
+
+const props = defineProps({
+    show: {
+        type: Boolean,
+        default: false,
+    },
+    header: {
+        type: String,
+        default: ''
+    },
+    maxWidth: {
+        type: String,
+        default: '50rem', // Ukuran default PrimeVue
+    },
+});
+
+const emit = defineEmits(['close']);
+
+// Menangkap event ketika dialog ditutup (tombol silang atau klik luar)
+const handleClose = () => {
+    emit('close');
+};
+</script>
+
+<template>
+    <Dialog 
+        :visible="show" 
+        modal 
+        :header="header" 
+        :style="{ width: maxWidth }" 
+        :breakpoints="{ '1199px': '75vw', '575px': '90vw' }"
+        @update:visible="handleClose"
+        :draggable="false"
+    >
+        <slot />
+        
+        <!-- Slot opsional untuk area tombol di bawah -->
+        <template #footer v-if="$slots.footer">
+            <slot name="footer" />
+        </template>
+    </Dialog>
+</template>
+
+================================================================
+File: resources\js\Components\UI\PrimaryButton.vue
+================================================================
+<script setup>
+import Button from 'primevue/button';
+
+defineProps({
+    label: { type: String, required: true },
+    icon: { type: String, default: null },
+    isLoading: { type: Boolean, default: false },
+    outlined: { type: Boolean, default: false }, // 1. Kembalikan ke false agar terisi penuh
+});
+</script>
+
+<template>
+    <Button 
+        :label="label"
+        :loading="isLoading" 
+        :outlined="outlined" 
+        v-bind="$attrs" 
+        class="font-semibold tracking-wide"
+    > <!-- 2. Hapus severity="secondary" agar menggunakan default (primary) -->
+        <template #icon v-if="icon && !isLoading">
+            <span class="material-symbols-rounded text-[18px] mr-2 leading-none">{{ icon }}</span>
+        </template>
+    </Button>
+</template>
+
+================================================================
+File: resources\js\Components\UI\SecondaryButton.vue
+================================================================
+<script setup>
+import Button from 'primevue/button';
+
+defineProps({
+    label: { type: String, required: true },
+    icon: { type: String, default: null },
+    isLoading: { type: Boolean, default: false },
+    outlined: { type: Boolean, default: true }, 
+});
+</script>
+
+<template>
+    <Button 
+        severity="secondary"
+        :label="label"
+        :loading="isLoading" 
+        :outlined="outlined" 
+        v-bind="$attrs" 
+        class="font-semibold tracking-wide transition-transform hover:scale-[1.02] active:scale-[0.98]"
+    >
+        <template #icon v-if="icon && !isLoading">
+            <span class="material-symbols-rounded text-[18px] mr-2 leading-none">{{ icon }}</span>
+        </template>
+    </Button>
+</template>
+
+================================================================
+File: resources\js\Components\UI\TableActionButton.vue
+================================================================
+<script setup>
+import { Link } from '@inertiajs/vue3';
+import Button from 'primevue/button';
+
+defineProps({
+    icon: { type: String, required: true }, // Ikon Google, misal: 'edit', 'delete', 'visibility'
+    href: { type: String, default: null },  // Jika ada href, otomatis jadi Link Inertia
+    severity: { type: String, default: 'secondary' }, // Warna: info, success, warn, danger
+    title: { type: String, default: null }, // Muncul saat di-hover (Tooltip bawaan HTML)
+});
+
+defineEmits(['click']);
+</script>
+
+<template>
+    <Link v-if="href" :href="href">
+        <Button 
+            :severity="severity" 
+            text 
+            rounded 
+            v-tooltip.top="title" 
+            class="!w-9 !h-9 transition-transform hover:scale-110 active:scale-95"
+        >
+            <template #icon>
+                <span class="material-symbols-rounded text-[20px] leading-none">{{ icon }}</span>
+            </template>
+        </Button>
+    </Link>
+
+    <Button 
+        v-else 
+        :severity="severity" 
+        text 
+        rounded 
+        v-tooltip.top="title" 
+        @click="$emit('click')"
+        class="!w-9 !h-9 transition-transform hover:scale-110 active:scale-95"
+    >
+        <template #icon>
+            <span class="material-symbols-rounded text-[20px] leading-none">{{ icon }}</span>
+        </template>
+    </Button>
+</template>
+
+

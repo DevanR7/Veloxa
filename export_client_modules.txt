@@ -1,0 +1,1836 @@
+﻿================================================================
+File: app\Http\Controllers\Client\AnnouncementController.php
+================================================================
+<?php
+
+namespace App\Http\Controllers\Client;
+
+use App\Http\Controllers\Controller;
+use App\Models\Announcement;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\JsonResponse;
+
+class AnnouncementController extends Controller
+{
+    public function index(): JsonResponse
+    {
+        $clientId = Auth::guard('client')->id();
+        $announcements = Announcement::where('is_active', true)
+            ->where(function ($query) use ($clientId) {
+                $query->where('type', 'broadcast')
+                      ->orWhereHas('clients', function ($q) use ($clientId) {
+                          $q->where('clients.client_id', $clientId);
+                      });
+            })
+            ->latest() 
+            ->take(5)  
+            ->get()
+            ->map(function ($item) {
+                return [
+                    'id' => $item->id,
+                    'title' => $item->title ?? 'Informasi Penting',
+                    'content' => $item->content,
+                    'date' => $item->created_at->diffForHumans(), 
+                    'type' => $item->type,
+                ];
+            });
+
+        return response()->json([
+            'count' => $announcements->count(),
+            'data' => $announcements
+        ]);
+    }
+}
+
+================================================================
+File: app\Http\Controllers\Client\ClientOnlineOrderController.php
+================================================================
+<?php
+
+namespace App\Http\Controllers\Client;
+
+use App\Http\Controllers\Controller;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\ProductStock;
+use App\Models\Branch;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+use Illuminate\Http\RedirectResponse;
+use Carbon\Carbon;
+
+class ClientOnlineOrderController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $client = Auth::guard('client')->user();
+        $query = $client->orders()->where('order_source', 'client');
+
+        $uniqueDates = $client->orders()
+            ->where('order_source', 'client')
+            ->select(DB::raw("DATE_FORMAT(order_date, '%Y-%m') as ym"))
+            ->distinct()
+            ->orderBy('ym', 'desc')
+            ->get()
+            ->mapWithKeys(fn($item) => [
+                $item->ym => Carbon::createFromFormat('Y-m', $item->ym)->isoFormat('MMMM YYYY'),
+            ]);
+
+        if ($request->filled('search')) {
+            $query->where('order_number', 'like', "%{$request->search}%");
+        }
+        if ($request->filled('date_filter')) {
+            try {
+                $date = Carbon::createFromFormat('Y-m', $request->date_filter);
+                $query->whereYear('order_date', $date->year)->whereMonth('order_date', $date->month);
+            } catch (\Exception $e) {}
+        }
+        if ($request->filled('status_filter')) {
+            $query->where('status', $request->status_filter);
+        }
+
+        $sort = $request->get('sort', 'terbaru');
+        $query->orderBy('order_date', $sort === 'terlama' ? 'asc' : 'desc');
+
+        $myOrders = $query->paginate(15)->appends($request->query());
+
+        return view('client.client_online_orders.index', compact('myOrders', 'uniqueDates'));
+    }
+
+    public function show(Order $order): View|RedirectResponse
+    {
+        if ($order->client_id !== Auth::guard('client')->id() || $order->order_source !== 'client') {
+            return redirect()->route('client.client-orders.index')->with('error', 'Pesanan tidak ditemukan.');
+        }
+        $order->load(['items.product']);
+        return view('client.client_online_orders.show', compact('order'));
+    }
+
+    public function create(): View
+    {
+        // Cari ID cabang Pusat (HQ) karena ini pesanan dari klien online
+        $hqBranch = Branch::where('is_hq', true)->first();
+        $hqBranchId = $hqBranch ? $hqBranch->id : null;
+
+        // Query produk yang memiliki stok > 0 di cabang Pusat (HQ)
+        $products = Product::whereHas('stocks', function($query) use ($hqBranchId) {
+                if ($hqBranchId) {
+                    $query->where('branch_id', $hqBranchId);
+                }
+                $query->where('stock_quantity', '>', 0)
+                      ->whereNotNull('selling_price');
+            })
+            ->orderBy('product_name')
+            ->get();
+            
+        return view('client.client_online_orders.create', compact('products'));
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        // Sanitasi koma ke titik untuk kuantitas
+        $inputData = $request->all();
+        if (isset($inputData['products']) && is_array($inputData['products'])) {
+            foreach ($inputData['products'] as $key => $item) {
+                if (isset($item['quantity'])) {
+                    $inputData['products'][$key]['quantity'] = str_replace(',', '.', $item['quantity']);
+                }
+            }
+            $request->replace($inputData);
+        }
+
+        $validated = $request->validate([
+            'order_date' => 'required|date|before_or_equal:today',
+            'notes' => 'nullable|string|max:1000',
+            'products' => 'required|array|min:1',
+            'products.*.product_id' => 'required|exists:products,product_id',
+            // FIX DESIMAL: Gunakan numeric untuk mendukung desimal (1.5)
+            'products.*.quantity' => 'required|numeric|min:0.01',
+        ]);
+
+        $client = Auth::guard('client')->user();
+        $itemsDataForOrder = [];
+        
+        // SUNTIKAN WAJIB (FIX YATIM PIATU): Cari ID Cabang Pusat (HQ), jika tidak ada, buat otomatis
+        $hqBranch = Branch::where('is_hq', true)->first();
+        if (!$hqBranch) {
+            $hqBranch = Branch::create([
+                'name' => 'Kantor Pusat (HQ)',
+                'code' => 'HQ',
+                'is_hq' => true
+            ]);
+        }
+        $hqBranchId = $hqBranch->id;
+
+        try {
+            DB::beginTransaction();
+            $totalAmount = 0;
+
+            foreach ($validated['products'] as $productData) {
+                $product = Product::find($productData['product_id']);
+                if (!$product) throw new \Exception("Produk tidak valid.");
+
+                $stockRecord = ProductStock::where('product_id', $product->product_id)
+                    ->where('branch_id', $hqBranchId)
+                    ->lockForUpdate()
+                    ->first();
+
+                // Validasi Stok dengan Float
+                $reqQty = (float)$productData['quantity'];
+                if (!$stockRecord || (float)$stockRecord->stock_quantity < $reqQty) {
+                    $sisa = $stockRecord ? floatval($stockRecord->stock_quantity) : 0;
+                    throw new \Exception("Stok produk '{$product->product_name}' tidak mencukupi (Sisa: {$sisa}).");
+                }
+
+                $price = $stockRecord->selling_price ?? 0;
+                $subtotal = $reqQty * $price;
+                $totalAmount += $subtotal;
+
+                $itemsDataForOrder[] = [
+                    'product_id' => $product->product_id,
+                    'quantity' => $reqQty,
+                    'price_per_unit' => $price,
+                    'subtotal' => $subtotal,
+                ];
+            }
+
+            // SIMPAN KE DATABASE DENGAN CABANG HQ
+            $order = $client->orders()->create([
+                'branch_id' => $hqBranchId, // DIJAMIN TIDAK NULL AGAR TERBACA ADMIN
+                'order_number' => Order::generateOrderNumber(null), 
+                'user_id_sales' => null,
+                'order_date' => $validated['order_date'],
+                'notes' => $validated['notes'],
+                'total_amount' => $totalAmount,
+                'status' => 'pending_review',
+                'order_source' => 'client',
+            ]);
+
+            $order->items()->createMany($itemsDataForOrder);
+
+            DB::commit();
+
+            return redirect()->route('client.client-orders.index')
+                ->with('success', 'Pesanan Anda berhasil dikirim dan masuk ke antrean Admin.');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal membuat pesanan: ' . $e->getMessage())->withInput();
+        }
+    }
+}
+
+================================================================
+File: app\Http\Controllers\Client\ClientPaymentController.php
+================================================================
+<?php
+
+namespace App\Http\Controllers\Client;
+
+use App\Http\Controllers\Controller;
+use App\Models\SalesInvoice;
+use App\Models\BulkSalesPayment;
+use App\Models\ClientLedger;
+use App\Models\PaymentMethod;
+use App\Models\CompanyBankAccount;
+use App\Models\Payment;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Http\RedirectResponse;
+use Midtrans\Config;
+use Midtrans\Snap;
+use Exception;
+
+class ClientPaymentController extends Controller
+{
+    public function __construct()
+    {
+        // Konfigurasi Midtrans
+        Config::$serverKey = config('midtrans.server_key');
+        Config::$isProduction = config('midtrans.is_production');
+        Config::$isSanitized = config('midtrans.is_sanitized');
+        Config::$is3ds = config('midtrans.is_3ds');
+    }
+
+    /**
+     * Client melakukan pembayaran Single Invoice via Midtrans
+     */
+    public function payMidtrans(Request $request, SalesInvoice $invoice)
+    {
+        $client = Auth::guard('client')->user();
+
+        if ($invoice->client_id !== $client->client_id) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized Access'], 403);
+        }
+
+        $request->validate([
+            'payment_method_id' => 'required|exists:payment_methods,payment_method_id',
+            'custom_amount' => 'nullable|numeric|min:1000',
+            'use_credit' => 'boolean'
+        ]);
+
+        $sisaTagihan = $invoice->real_remaining_balance;
+        $saldoDeposit = $client->balance;
+
+        if ($sisaTagihan <= 0) {
+            return response()->json(['status' => 'error', 'message' => 'Invoice sudah lunas.']);
+        }
+
+        $useCredit = $request->boolean('use_credit');
+
+        // TENTUKAN JUMLAH YANG INGIN DIBAYAR (Ambil dari custom jika ada)
+        $amountToProcess = $sisaTagihan;
+        if ($request->filled('custom_amount')) {
+            $amountToProcess = min((float) $request->input('custom_amount'), $sisaTagihan);
+        }
+
+        // Kalkulasi Split (Potong Deposit Dulu)
+        $creditUsed = 0;
+        if ($useCredit && $saldoDeposit > 0) {
+            $creditUsed = min($saldoDeposit, $amountToProcess);
+        }
+
+        // Sisa setelah dipotong deposit inilah yang dilempar ke Midtrans
+        $grossAmount = round($amountToProcess - $creditUsed);
+
+        if ($grossAmount > 0 && $grossAmount < 1000) {
+            return response()->json(['status' => 'error', 'message' => 'Sisa tagihan untuk Gateway minimal Rp 1.000.'], 422);
+        }
+
+        if ($grossAmount <= 0) {
+            return response()->json([
+                'status' => 'full_credit', 
+                'message' => 'Saldo deposit mencukupi untuk pelunasan ini. Silakan gunakan tombol Transfer Manual untuk memproses pemotongan deposit.'
+            ]);
+        }
+
+        // CEK TOKEN YANG MASIH AKTIF SEBELUM GENERATE BARU (DIHAPUS untuk menghindari bug 'Payment Successful')
+
+        try {
+            $uniqueOrderId = 'INV-' . $invoice->invoice_id . '-T' . time() . '-C' . $creditUsed;
+
+            $params = [
+                'transaction_details' => [
+                    'order_id' => $uniqueOrderId,
+                    'gross_amount' => $grossAmount,
+                ],
+                'customer_details' => [
+                    'first_name' => $client->client_name,
+                    'email' => $client->email,
+                    'phone' => $client->phone_number,
+                ],
+                'item_details' => [
+                    [
+                        'id' => $invoice->invoice_number,
+                        'price' => $grossAmount,
+                        'quantity' => 1,
+                        'name' => "Pembayaran Invoice #" . $invoice->invoice_number . ($amountToProcess < $sisaTagihan ? " (Cicilan)" : "")
+                    ]
+                ]
+            ];
+
+            $snapToken = Snap::getSnapToken($params);
+            
+            // Token tidak disimpan ke database agar user selalu bisa men-generate ulang
+            // pembayaran jika terjadi error pada popup atau webhook gagal masuk.
+
+            return response()->json([
+                'status' => 'success',
+                'type' => 'snap_token',
+                'token' => $snapToken
+            ]);
+
+        } catch (Exception $e) {
+            Log::error('Client Midtrans Error: ' . $e->getMessage());
+            return response()->json(['status' => 'error', 'message' => 'Gagal memproses pembayaran: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Client melakukan Pembayaran Massal (Bulk) via Midtrans
+     */
+    public function payBulkMidtrans(Request $request)
+    {
+        $client = Auth::guard('client')->user();
+        
+        $request->validate([
+            'invoice_ids' => 'required|array|min:1',
+            'invoice_ids.*' => 'exists:sales_invoices,invoice_id',
+            'payment_method_id' => 'required|exists:payment_methods,payment_method_id',
+            'custom_amount' => 'nullable|numeric|min:1000',
+            'use_credit' => 'boolean'
+        ]);
+
+        $invoices = SalesInvoice::whereIn('invoice_id', $request->invoice_ids)
+            ->where('client_id', $client->client_id)
+            ->get();
+
+        if ($invoices->isEmpty()) {
+            return response()->json(['status' => 'error', 'message' => 'Invoice tidak valid.'], 422);
+        }
+
+        // Hitung Total Tagihan Real
+        $totalTagihan = 0;
+        foreach ($invoices as $inv) {
+            $paid = $inv->payments()->where('status', 'completed')->sum('amount');
+            $returns = $inv->deductingReturns()->sum('total_amount');
+            $inv->load('adjustments');
+            $totalAdj = $inv->adjustments->where('is_calculation_adjustment', true)
+                ->reduce(fn($c, $a) => $c + ($a->type === 'debit_note' ? $a->amount : -$a->amount), 0);
+            
+            $totalTagihan += max(0, round(($inv->total_amount + $totalAdj) - $paid - $returns, 2));
+        }
+
+        if ($totalTagihan <= 0) {
+            return response()->json(['status' => 'error', 'message' => 'Semua invoice yang dipilih sudah lunas.']);
+        }
+
+        $useCredit = $request->boolean('use_credit');
+        $saldoDeposit = $client->balance;
+
+        // TENTUKAN JUMLAH YANG INGIN DIBAYAR
+        $amountToProcess = $totalTagihan;
+        if ($request->filled('custom_amount')) {
+            $amountToProcess = min((float) $request->input('custom_amount'), $totalTagihan);
+        }
+
+        // Kalkulasi Split (Potong Deposit Dulu)
+        $creditUsed = 0;
+        if ($useCredit && $saldoDeposit > 0) {
+            $creditUsed = min($saldoDeposit, $amountToProcess);
+        }
+
+        $grossAmount = round($amountToProcess - $creditUsed);
+
+        if ($grossAmount > 0 && $grossAmount < 1000) {
+            return response()->json(['status' => 'error', 'message' => 'Total pembayaran via Midtrans minimal Rp 1.000.'], 422);
+        }
+
+        if ($grossAmount <= 0) {
+            return response()->json([
+                'status' => 'full_credit', 
+                'message' => 'Tagihan massal lunas dengan deposit. Silakan gunakan tombol Transfer Manual.'
+            ]);
+        }
+
+        DB::beginTransaction();
+        try {
+            // Buat Record Bulk Payment
+            $bulkPayment = BulkSalesPayment::create([
+                'client_id' => $client->client_id,
+                'payment_number' => BulkSalesPayment::generateNumber(),
+                'processed_by_user_id' => null, // Null karena dilakukan oleh Client sendiri
+                'payment_date' => now(),
+                'total_amount' => $grossAmount, 
+                'status' => 'pending_gateway', 
+                'details' => [
+                    'invoice_ids' => $request->invoice_ids,
+                    'credit_used_intent' => $creditUsed 
+                ],
+                'payment_method_id' => $request->payment_method_id, 
+            ]);
+
+            $uniqueOrderId = 'BULK-' . $bulkPayment->bulk_sales_payment_id . '-T' . time() . '-C' . $creditUsed;
+
+            $params = [
+                'transaction_details' => [
+                    'order_id' => $uniqueOrderId,
+                    'gross_amount' => $grossAmount,
+                ],
+                'customer_details' => [
+                    'first_name' => $client->client_name,
+                    'email' => $client->email,
+                    'phone' => $client->phone_number,
+                ],
+                'item_details' => [
+                    [
+                        'id' => "BULK-" . $bulkPayment->bulk_sales_payment_id,
+                        'price' => $grossAmount,
+                        'quantity' => 1,
+                        'name' => "Pembayaran Massal #" . $bulkPayment->payment_number . ($amountToProcess < $totalTagihan ? " (Cicilan)" : "")
+                    ]
+                ]
+            ];
+
+            $snapToken = Snap::getSnapToken($params);
+            
+            // Token tidak disimpan ke details agar user bisa mencoba ulang pembayaran massal
+
+            DB::commit();
+            
+            return response()->json([
+                'status' => 'success',
+                'type' => 'snap_token',
+                'token' => $snapToken
+            ]);
+
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error('Client Bulk Midtrans Error: ' . $e->getMessage());
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Klien membatalkan pengajuan pembayaran manual mereka sendiri
+     */
+    public function cancelManualPayment(Payment $payment): RedirectResponse
+    {
+        $client = Auth::guard('client')->user();
+
+        if ($payment->salesInvoice->client_id !== $client->client_id) {
+            return back()->with('error', 'Akses ditolak.');
+        }
+
+        if ($payment->status !== 'pending_verification') {
+            return back()->with('error', 'Pembayaran tidak dapat dibatalkan karena sudah diproses oleh Admin.');
+        }
+
+        try {
+            DB::beginTransaction();
+
+            $payment->update([
+                'status' => 'failed',
+                'notes' => '[DIBATALKAN KLIEN] ' . ($payment->notes ?? '')
+            ]);
+            
+            ClientLedger::where('reference_type', Payment::class)
+                ->where('reference_id', $payment->payment_id)
+                ->delete();
+
+            $payment->salesInvoice->updatePaymentStatus();
+
+            DB::commit();
+            return back()->with('success', 'Pengajuan pembayaran berhasil dibatalkan.');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Klien gagal batal bayar: ' . $e->getMessage());
+            return back()->with('error', 'Terjadi kesalahan sistem saat membatalkan pembayaran.');
+        }
+    }
+
+    /**
+     * Klien membatalkan token gateway yang menggantung
+     */
+    public function resetToken(SalesInvoice $invoice): RedirectResponse
+    {
+        $client = Auth::guard('client')->user();
+
+        if ($invoice->client_id !== $client->client_id) {
+            return back()->with('error', 'Akses ditolak.');
+        }
+
+        $invoice->update([
+            'pending_snap_token' => null,
+            'pending_snap_expires_at' => null
+        ]);
+
+        return back()->with('success', 'Sesi pembayaran sebelumnya telah dibatalkan. Silakan masukkan nominal baru.');
+    }
+
+    /**
+     * Menampilkan daftar riwayat Bulk Payment Klien
+     */
+    public function bulkIndex(Request $request): \Illuminate\View\View
+    {
+        $client = Auth::guard('client')->user();
+        
+        $query = BulkSalesPayment::where('client_id', $client->client_id)
+            ->with(['paymentMethod'])
+            ->orderBy('created_at', 'desc');
+
+        if ($request->filled('search')) {
+            $query->where('payment_number', 'like', '%' . $request->search . '%');
+        }
+
+        $bulkPayments = $query->paginate(15)->appends($request->query());
+
+        return view('client.bulk_payments.index', compact('bulkPayments'));
+    }
+
+    /**
+     * Menampilkan detail spesifik satu Bulk Payment Klien
+     */
+    public function bulkShow(BulkSalesPayment $bulkPayment): \Illuminate\View\View
+    {
+        // Proteksi: Pastikan ini benar-benar milik klien yang sedang login
+        if ($bulkPayment->client_id !== Auth::guard('client')->id()) {
+            abort(403, 'Akses Ditolak');
+        }
+
+        $bulkPayment->load(['paymentMethod', 'companyBankAccount']);
+
+        // Ambil daftar invoice yang terkait dengan pembayaran massal ini
+        $invoiceIds = $bulkPayment->details['invoice_ids'] ?? [];
+        $invoices = SalesInvoice::whereIn('invoice_id', $invoiceIds)->get();
+
+        return view('client.bulk_payments.show', compact('bulkPayment', 'invoices'));
+    }
+}
+
+================================================================
+File: app\Http\Controllers\Client\DashboardController.php
+================================================================
+<?php
+
+namespace App\Http\Controllers\Client;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+use App\Models\OrderChangeRequest;
+use App\Models\SalesInvoice;
+use App\Models\InvoiceItem;
+use Carbon\Carbon;
+
+class DashboardController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $client = Auth::guard('client')->user();
+        $clientId = $client->client_id;
+
+        // ========================================================
+        // 1. FILTER TAHUN (PERIOD)
+        // ========================================================
+        $selectedYear = $request->input('year', date('Y'));
+        
+        // Ambil daftar tahun dari invoice klien
+        $availableYears = SalesInvoice::where('client_id', $clientId)
+            ->selectRaw('YEAR(order_date) as year')
+            ->distinct()
+            ->orderBy('year', 'desc')
+            ->pluck('year')
+            ->toArray();
+            
+        if (empty($availableYears)) $availableYears = [date('Y')];
+        if (!in_array($selectedYear, $availableYears)) $availableYears[] = $selectedYear;
+        rsort($availableYears);
+
+        // ========================================================
+        // 2. TAGIHAN BERJALAN & OVERDUE (Selalu Global/Bukan YTD)
+        // ========================================================
+        // FIX PERFORMA: Gunakan withSum() agar tidak terjadi N+1 Query
+        $unpaidInvoices = $client->salesInvoices()
+            ->whereIn('status', ['unpaid', 'partially_paid'])
+            ->withSum(['payments as total_paid' => fn($q) => $q->where('status', 'completed')], 'amount')
+            ->withSum('deductingReturns as total_returned', 'total_amount')
+            ->withSum(['adjustments as total_adj_debit' => fn($q) => $q->where('is_calculation_adjustment', true)->where('type', 'debit_note')->where('reason', 'NOT LIKE', 'System: Pindah overpayment%')], 'amount')
+            ->withSum(['adjustments as total_adj_credit' => fn($q) => $q->where('is_calculation_adjustment', true)->where('type', 'credit_note')->where('reason', 'NOT LIKE', 'System: Pindah overpayment%')], 'amount')
+            ->get();
+
+        $totalPiutang = 0;
+        $overdueCount = 0;
+        $overdueAmount = 0;
+        $today = Carbon::today();
+
+        $aging = ['not_due' => 0, '1_30' => 0, '31_60' => 0, 'over_60' => 0];
+
+        foreach ($unpaidInvoices as $inv) {
+            $paid = $inv->total_paid ?? 0;
+            $returned = $inv->total_returned ?? 0;
+            $totalAdj = ($inv->total_adj_debit ?? 0) - ($inv->total_adj_credit ?? 0);
+            
+            // Kalkulasi manual super ringan dari database
+            $balance = max(0, round(($inv->total_amount + $totalAdj) - $paid - $returned, 2));
+            
+            // Simpan nilai balance ke object agar bisa dipakai di Blade (invoicesForCard)
+            $inv->sisa_tagihan_cepat = $balance;
+
+            $totalPiutang += $balance;
+
+            $dueDate = Carbon::parse($inv->due_date)->startOfDay();
+            $diffDays = $today->diffInDays($dueDate, false); // Negative if past due
+
+            if ($diffDays >= 0) {
+                $aging['not_due'] += $balance; // Belum jatuh tempo
+            } else {
+                $overdueCount++;
+                $overdueAmount += $balance;
+                
+                $lateDays = abs($diffDays);
+                if ($lateDays <= 30) {
+                    $aging['1_30'] += $balance;
+                } elseif ($lateDays <= 60) {
+                    $aging['31_60'] += $balance;
+                } else {
+                    $aging['over_60'] += $balance;
+                }
+            }
+        }
+
+        // ========================================================
+        // 3. STATISTIK PEMBAYARAN TAHUN TERPILIH (YTD)
+        // ========================================================
+        $totalPaidYear = DB::table('payments')
+            ->join('sales_invoices', 'payments.invoice_id', '=', 'sales_invoices.invoice_id')
+            ->where('sales_invoices.client_id', $clientId)
+            ->whereYear('payments.payment_date', $selectedYear)
+            ->where('payments.status', 'completed')
+            ->sum('payments.amount');
+
+        // ========================================================
+        // 4. TREND PEMBELIAN BULANAN (TAHUN TERPILIH)
+        // ========================================================
+        $monthlyPurchases = array_fill(1, 12, 0);
+        $invoicesYear = $client->salesInvoices()
+            ->whereYear('order_date', $selectedYear)
+            ->whereNotIn('status', ['cancelled', 'draft'])
+            ->selectRaw('MONTH(order_date) as month, SUM(total_amount) as total')
+            ->groupBy('month')
+            ->pluck('total', 'month');
+            
+        foreach ($invoicesYear as $m => $tot) {
+            $monthlyPurchases[$m] = (float) $tot;
+        }
+
+        // ========================================================
+        // 5. TOP 5 PRODUK YANG SERING DIBELI (TAHUN TERPILIH)
+        // ========================================================
+        $topProducts = InvoiceItem::join('sales_invoices', 'invoice_items.invoice_id', '=', 'sales_invoices.invoice_id')
+            ->join('products', 'invoice_items.product_id', '=', 'products.product_id')
+            ->where('sales_invoices.client_id', $clientId)
+            ->whereYear('sales_invoices.order_date', $selectedYear)
+            ->whereNotIn('sales_invoices.status', ['cancelled', 'draft'])
+            ->selectRaw('products.product_name, SUM(invoice_items.quantity) as total_qty')
+            ->groupBy('products.product_id', 'products.product_name')
+            ->orderByDesc('total_qty')
+            ->limit(5)
+            ->get();
+
+        // ========================================================
+        // 6. AKTIVITAS TERTUNDA & DAFTAR TAGIHAN
+        // ========================================================
+        $availableBalance = $client->balance;
+        $pendingBalance = $client->pending_balance;
+        $pendingClientOrdersCount = $client->orders()->where('order_source', 'client')->where('status', 'pending_review')->count();
+        $activeSalesOrdersCount = $client->orders()->where('order_source', 'sales')->whereIn('status', ['pending', 'approved'])->count();
+        $pendingChangeRequestsCount = OrderChangeRequest::where('client_id', $clientId)->where('status', 'pending')->count();
+        
+        $latestPendingClientOrders = $client->orders()->where('order_source', 'client')->where('status', 'pending_review')->latest('created_at')->take(3)->get();
+        $latestPendingChangeRequests = OrderChangeRequest::with('order')->where('client_id', $clientId)->where('status', 'pending')->latest('created_at')->take(3)->get();
+        $pendingActivities = $latestPendingClientOrders->concat($latestPendingChangeRequests)->sortByDesc('created_at')->take(5);
+        
+        // Tagihan diurutkan dari yang paling Mendesak (Jatuh tempo terdekat/terlewat)
+        $invoicesForCard = $unpaidInvoices->sortBy('due_date')->take(6);
+
+        // ========================================================
+        // 7. SUSUN DATA CHART
+        // ========================================================
+        $charts = [
+            'months' => ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'],
+            'trend_purchases' => array_values($monthlyPurchases),
+            'aging_labels' => ['Aman (Belum JT)', 'Telat 1-30 Hari', 'Telat 31-60 Hari', 'Telat > 60 Hari'],
+            'aging_data' => [$aging['not_due'], $aging['1_30'], $aging['31_60'], $aging['over_60']],
+            'top_products_labels' => $topProducts->pluck('product_name')->toArray(),
+            'top_products_data' => $topProducts->pluck('total_qty')->map(fn($v) => (float)$v)->toArray(),
+        ];
+
+        return view('client.dashboard', compact(
+            'client', 'selectedYear', 'availableYears',
+            'totalPiutang', 'overdueCount', 'overdueAmount', 'totalPaidYear',
+            'availableBalance', 'pendingBalance',
+            'pendingClientOrdersCount', 'activeSalesOrdersCount', 'pendingChangeRequestsCount',
+            'pendingActivities', 'invoicesForCard', 'charts'
+        ));
+    }
+}
+
+================================================================
+File: app\Http\Controllers\Client\InvoiceController.php
+================================================================
+<?php
+
+namespace App\Http\Controllers\Client;
+
+use App\Http\Controllers\Controller;
+use App\Models\SalesInvoice;
+use App\Models\Payment;
+use App\Models\ClientLedger;
+use App\Models\PaymentMethod;
+use App\Models\BulkSalesPayment;
+use App\Models\User;
+use App\Models\CompanyBankAccount;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use Illuminate\Http\RedirectResponse;
+
+class InvoiceController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $client = Auth::guard('client')->user();
+        $query = $client->salesInvoices()->where('status', '!=', 'draft')->with(['deductingReturns', 'adjustments']);
+        $invoices = $query->paginate(15)->appends($request->query());
+        
+        $uniqueOrderDates = $client->salesInvoices()->select(DB::raw('DISTINCT DATE(order_date) as order_date'))->pluck('order_date');
+        $uniqueDueDates = $client->salesInvoices()->select(DB::raw('DISTINCT DATE(due_date) as due_date'))->pluck('due_date');
+        return view('client.invoices.index', compact('invoices', 'uniqueOrderDates', 'uniqueDueDates'));
+    }
+
+    public function show(SalesInvoice $invoice): View
+    {
+        if ($invoice->client_id !== Auth::guard('client')->id() || $invoice->status === 'draft') {
+            abort(403, 'Akses Ditolak');
+        }
+        $invoice->load(['items.product', 'taxes', 'payments.receivedBy', 'payments.paymentMethod', 'deductingReturns', 'adjustments.user', 'returns.items.product']);
+        $salesUsers = User::role('sales')->get();
+        
+        // PERBAIKAN BUG: Tambahkan filter is_available_for_client = true
+        $paymentMethods = PaymentMethod::where('is_active', true)
+            ->where('is_available_for_client', true) 
+            ->whereIn('type', ['direct', 'pending'])
+            ->orderBy('name')
+            ->get();
+            
+        $gatewayMethod = PaymentMethod::where('is_active', true)
+            ->where('is_available_for_client', true)
+            ->where('type', 'gateway')
+            ->first();
+            
+        $companyBankAccounts = CompanyBankAccount::where('is_active', true)
+            ->orderBy('bank_name')
+            ->get();
+            
+        return view('client.invoices.show', compact('invoice', 'salesUsers', 'paymentMethods', 'companyBankAccounts', 'gatewayMethod'));
+    }
+
+    public function showBulkPay(): View
+    {
+        $client = Auth::guard('client')->user();
+        $invoices = $client->salesInvoices()
+            ->whereIn('status', ['unpaid', 'partially_paid']) 
+            ->with(['deductingReturns', 'adjustments'])
+            ->orderBy('due_date', 'asc')
+            ->get();
+        $availableBalance = $client->balance;
+        $pendingBalance = $client->pending_balance;
+        $paymentMethods = PaymentMethod::where('is_active', true)
+            ->whereIn('type', ['direct', 'pending'])
+            ->orderBy('name')
+            ->get();
+        
+        $gatewayMethod = PaymentMethod::where('is_active', true)
+            ->where('type', 'gateway')
+            ->first();
+        $companyBankAccounts = CompanyBankAccount::where('is_active', true)
+            ->orderBy('bank_name')
+            ->get();
+        return view('client.invoices.bulk_pay', compact('invoices', 'availableBalance', 'pendingBalance', 'paymentMethods', 'companyBankAccounts', 'gatewayMethod'));
+    }
+
+    public function uploadProof(Request $request, SalesInvoice $invoice): RedirectResponse
+    {
+if ($invoice->client_id !== Auth::guard('client')->id()) abort(403);
+        $client = Auth::guard('client')->user();
+        $sisaTagihan = $invoice->remaining_balance;
+        $saldoKlien = $client->balance;
+        $validated = $request->validate([
+            'payment_method_id' => [
+                Rule::requiredIf(fn() => $request->input('payment_amount', 0) > 0 || !$request->has('use_credit')),
+                'nullable',
+                'exists:payment_methods,payment_method_id',
+            ],
+            'company_bank_account_id' => [
+                 Rule::requiredIf(fn() => $request->input('payment_amount', 0) > 0),
+                 'nullable',
+                 'exists:company_bank_accounts,company_bank_account_id'
+            ],
+            'payment_amount'    => 'required|numeric|min:0',
+            'use_credit'        => 'nullable|boolean',
+            'user_id_sales'     => 'nullable|exists:users,user_id',
+            'notes'             => 'nullable|string',
+        ]);
+        $paymentMethod = null;
+        if (!empty($validated['payment_method_id'])) {
+            $paymentMethod = PaymentMethod::find($validated['payment_method_id']);
+            
+            $config = $paymentMethod->client_input_config;
+            if (in_array($config, ['proof_only', 'proof_and_reference'])) {
+                $request->validate(['proof_of_payment' => 'required|image|mimes:jpeg,png,jpg|max:2048']);
+            } else {
+                $request->validate(['proof_of_payment' => 'nullable|image|mimes:jpeg,png,jpg|max:2048']);
+            }
+            if (in_array($config, ['reference_only', 'proof_and_reference'])) {
+                $request->validate(['reference_number' => 'required|string|max:255']);
+            } else {
+                $request->validate(['reference_number' => 'nullable|string|max:255']);
+            }
+        }
+        $amountFromInput = (float) $validated['payment_amount'];
+        $useCredit = $validated['use_credit'] ?? false;
+        $creditToUse = 0;
+        $totalPaymentValue = $amountFromInput;
+        if ($useCredit && $saldoKlien > 0) {
+            $totalPaymentValue = $amountFromInput + $saldoKlien;
+            $creditToUse = min($saldoKlien, $sisaTagihan, $totalPaymentValue);
+        }
+        if ($totalPaymentValue <= 0.01 && $sisaTagihan > 0.01) {
+            return back()->with('error', 'Jumlah pembayaran harus lebih dari 0.');
+        }
+        DB::beginTransaction();
+        try {
+            $path = $request->hasFile('proof_of_payment')
+                ? $request->file('proof_of_payment')->store('payment_proofs', 'public')
+                : null;
+            
+            $status = $paymentMethod ? $paymentMethod->client_status_default : 'pending_verification';
+            if ($creditToUse > 0) {
+                Payment::create([
+                    'invoice_id'        => $invoice->invoice_id,
+                    'payment_method_id' => null, 
+                    'payment_date'      => now(),
+                    'amount'            => $creditToUse,
+                    'status'            => 'completed', 
+                    'notes'             => 'Saldo kredit digunakan oleh klien.',
+                ]);
+                ClientLedger::create([
+                    'client_id'        => $client->client_id,
+                    'sales_invoice_id' => $invoice->invoice_id,
+                    'reference_type'   => SalesInvoice::class,
+                    'reference_id'     => $invoice->invoice_id,
+                    'transaction_date' => now(),
+                    'type'             => 'debit',
+                    'amount'           => -$creditToUse,
+                    'status'           => 'available',
+                    'description'      => 'Digunakan untuk membayar Invoice #' . $invoice->invoice_number,
+                    'user_id'          => null,
+                ]);
+            }
+            if ($amountFromInput > 0) {
+                $invoice->payments()->create([
+                    'payment_date'        => now(),
+                    'amount'              => $amountFromInput,
+                    'payment_method_id'   => $validated['payment_method_id'] ?? null,
+                    'company_bank_account_id' => $validated['company_bank_account_id'] ?? null,
+                    'proof_of_payment_path' => $path,
+                    'status'              => $status, 
+                    'received_by_user_id' => null,
+                    'notes'               => $validated['notes'],
+                    'reference_number'    => $request->input('reference_number'),
+                ]);
+            }
+            $invoice->updatePaymentStatus();
+            DB::commit();
+            return back()->with('success', 'Informasi pembayaran berhasil dikirim.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Gagal menyimpan bukti pembayaran klien: ' . $e->getMessage());
+            return back()->with('error', 'Gagal menyimpan informasi: ' . $e->getMessage());
+        }
+    }
+
+public function storeBulkProof(Request $request): RedirectResponse
+    {
+        $client = Auth::guard('client')->user();
+        $rules = [
+            'invoice_ids'   => 'required|array|min:1',
+            'invoice_ids.*' => 'exists:sales_invoices,invoice_id',
+            'payment_amount'=> 'required|numeric|min:0',
+            'use_credit'    => 'nullable|boolean',
+            'notes'         => 'nullable|string',
+            'payment_method_id' => [
+                Rule::requiredIf(fn() => $request->input('payment_amount', 0) > 0 || !$request->has('use_credit')),
+                'nullable',
+                'exists:payment_methods,payment_method_id',
+            ],
+            'company_bank_account_id' => [
+                 Rule::requiredIf(fn() => $request->input('payment_amount', 0) > 0),
+                 'nullable',
+                 'exists:company_bank_accounts,company_bank_account_id'
+            ],
+        ];
+        $paymentMethod = null;
+        if ($request->filled('payment_method_id')) {
+            $paymentMethod = PaymentMethod::find($request->input('payment_method_id'));
+            
+            $config = $paymentMethod->client_input_config;
+            if (in_array($config, ['proof_only', 'proof_and_reference'])) {
+                $rules['proof_of_payment'] = 'required|image|mimes:jpeg,png,jpg|max:2048';
+            } else {
+                $rules['proof_of_payment'] = 'nullable|image|mimes:jpeg,png,jpg|max:2048';
+            }
+            if (in_array($config, ['reference_only', 'proof_and_reference'])) {
+                $rules['reference_number'] = 'required|string|max:255';
+            } else {
+                $rules['reference_number'] = 'nullable|string|max:255';
+            }
+        } else {
+            $rules['proof_of_payment'] = 'nullable|image|mimes:jpeg,png,jpg|max:2048';
+            $rules['reference_number'] = 'nullable|string|max:255';
+        }
+        $validated = $request->validate($rules);
+        
+        DB::beginTransaction();
+        try {
+            $path = $request->hasFile('proof_of_payment')
+                ? $request->file('proof_of_payment')->store('payment_proofs', 'public')
+                : null;
+
+            $invoices = SalesInvoice::whereIn('invoice_id', $validated['invoice_ids'])
+                ->where('client_id', $client->client_id)
+                ->get();
+
+            $totalSisaTagihan = $invoices->sum('remaining_balance');
+            $useCredit = $validated['use_credit'] ?? false;
+            $kreditAkanDigunakan = 0;
+            $amountFromInput = (float) $validated['payment_amount'];
+
+            if ($useCredit && $client->balance > 0) {
+                $totalPaymentValue = $amountFromInput + $client->balance;
+                $kreditAkanDigunakan = min($client->balance, max(0, $totalSisaTagihan), $totalPaymentValue);
+            }
+
+            $totalPaymentValue = $amountFromInput + $kreditAkanDigunakan;
+
+            if ($totalPaymentValue <= 0.01 && $totalSisaTagihan > 0.01) {
+                throw new \Exception("Jumlah pembayaran harus lebih dari 0.");
+            }
+            
+            $status = $paymentMethod ? $paymentMethod->client_status_default : 'pending_verification';
+
+            BulkSalesPayment::create([
+                'client_id'             => $client->client_id,
+                'payment_number' => BulkSalesPayment::generateNumber(),
+                'processed_by_user_id'  => null,
+                'payment_date'          => now(),
+                'total_amount'          => $validated['payment_amount'], 
+                'payment_method_id'     => $validated['payment_method_id'] ?? null,
+                'company_bank_account_id' => $validated['company_bank_account_id'] ?? null,
+                'status'                => $status, 
+                'notes'                 => $validated['notes'],
+                'proof_of_payment_path' => $path,
+                'reference_number'      => $validated['reference_number'] ?? null,
+                'details'               => [
+                    'invoice_ids'           => $validated['invoice_ids'],
+                    'total_tagihan_dipilih' => $totalSisaTagihan,
+                    'use_credit'            => $useCredit,
+                    'credit_amount_to_use'  => $kreditAkanDigunakan,
+                    'proof_path'            => $path,
+                    'payment_method_id'     => $validated['payment_method_id'] ?? null,
+                    'reference_number'      => $validated['reference_number'] ?? null,
+                ],
+            ]);
+
+            DB::commit();
+            return redirect()->route('client.invoices.index')
+                ->with('success', 'Informasi pembayaran batch berhasil dikirim.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Gagal menyimpan bukti batch klien: ' . $e->getMessage());
+            return back()->with('error', 'Gagal menyimpan: ' . $e->getMessage());
+        }
+    }
+}
+
+================================================================
+File: app\Http\Controllers\Client\OrderChangeRequestController.php
+================================================================
+<?php
+
+namespace App\Http\Controllers\Client;
+
+use App\Http\Controllers\Controller;
+use App\Models\Order;
+use App\Models\OrderChangeRequestItem;
+use App\Models\Product;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use Illuminate\Http\RedirectResponse;
+
+class OrderChangeRequestController extends Controller
+{
+    public function create(Order $order): View|RedirectResponse
+    {
+        if ($order->client_id !== Auth::guard('client')->id()) {
+            abort(403, 'Akses Ditolak');
+        }
+        if (!in_array($order->status, ['pending', 'approved'])) {
+            return redirect()
+                ->route('client.sales-orders.show', $order->order_id)
+                ->with('error', 'Pesanan dengan status ' . $order->status . ' tidak dapat diajukan perubahan.');
+        }
+        if ($order->changeRequests()->where('status', 'pending')->exists()) {
+            return redirect()
+                ->route('client.sales-orders.show', $order->order_id)
+                ->with('warning', 'Sudah ada permintaan perubahan yang sedang diproses.');
+        }
+
+        $order->load('items.product');
+        $products = Product::orderBy('product_name')->get();
+
+        return view('client.sales_orders.request_change', compact('order', 'products'));
+    }
+
+    public function store(Request $request, Order $order): RedirectResponse
+    {
+        if ($order->client_id !== Auth::guard('client')->id()) {
+            abort(403);
+        }
+        if (!in_array($order->status, ['pending', 'approved'])) {
+            return back()->with('error', 'Pesanan ini sudah tidak dapat diubah.');
+        }
+        if ($order->changeRequests()->where('status', 'pending')->exists()) {
+            return back()->with('error', 'Sudah ada permintaan perubahan yang sedang diproses.');
+        }
+
+        // PRE-PROCESSING: Ubah koma (,) menjadi titik (.) pada input kuantitas dari Klien
+        $inputData = $request->all();
+        if (isset($inputData['items']) && is_array($inputData['items'])) {
+            foreach ($inputData['items'] as $key => $item) {
+                if (isset($item['quantity'])) {
+                    // Ganti koma dengan titik agar validasi 'numeric' berhasil
+                    $inputData['items'][$key]['quantity'] = str_replace(',', '.', $item['quantity']);
+                }
+            }
+            $request->replace($inputData);
+        }
+
+        $validated = $request->validate([
+            'request_type' => ['required', Rule::in(['cancel', 'modify'])],
+            'client_notes' => 'nullable|string|max:1000',
+            'items' => 'required_if:request_type,modify|array|min:1',
+            'items.*.product_id' => 'required_if:request_type,modify|exists:products,product_id',
+            // FIX: Gunakan numeric, bukan integer
+            'items.*.quantity' => 'required_if:request_type,modify|numeric|min:0.01',
+            'items.*.action' => ['nullable', Rule::in(['add', 'remove', 'update_qty'])], 
+            'items.*.original_quantity' => 'nullable|numeric',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $changeRequest = $order->changeRequests()->create([
+                'client_id'     => $order->client_id,
+                'request_type'  => $validated['request_type'],
+                'client_notes'  => $validated['client_notes'],
+                'status'        => 'pending',
+            ]);
+
+            if ($validated['request_type'] === 'modify' && isset($validated['items'])) {
+                $itemsToSave = [];
+
+                foreach ($validated['items'] as $itemData) {
+                    if (empty($itemData['action'])) {
+                        continue; 
+                    }
+
+                    $product = Product::find($itemData['product_id']);
+                    $price = $product->selling_price ?? 0;
+                    // Paksa casting ke float
+                    $qty = (float) $itemData['quantity'];
+                    $subtotal = $qty * $price;
+
+                    $itemsToSave[] = [
+                        'order_change_request_id' => $changeRequest->request_id,
+                        'product_id'              => $itemData['product_id'],
+                        'original_quantity'       => $itemData['original_quantity'] ?? null,
+                        'requested_quantity'      => $qty,
+                        'action'                  => $itemData['action'],
+                        'price_per_unit'          => $price,
+                        'subtotal'                => $subtotal,
+                        'created_at'              => now(),
+                        'updated_at'              => now(),
+                    ];
+                }
+
+                if (empty($itemsToSave) && $validated['request_type'] === 'modify') {
+                    throw new \Exception("Tidak ada perubahan yang mendeteksi pada item pesanan.");
+                }
+
+                OrderChangeRequestItem::insert($itemsToSave);
+            }
+
+            DB::commit();
+
+            return redirect()
+                ->route('client.sales-orders.show', $order->order_id)
+                ->with('success', 'Permintaan perubahan berhasil diajukan. Menunggu konfirmasi admin.');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal mengajukan permintaan: ' . $e->getMessage())->withInput();
+        }
+    }
+}
+
+================================================================
+File: app\Http\Controllers\Client\ProfileController.php
+================================================================
+<?php
+
+namespace App\Http\Controllers\Client;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\View\View;
+use Illuminate\Http\RedirectResponse;
+
+class ProfileController extends Controller
+{
+    public function edit(Request $request): View
+    {
+        return view('client.profile.edit', [
+            'client' => $request->user('client')
+        ]);
+    }
+
+    public function update(Request $request): RedirectResponse
+    {
+        $client = $request->user('client');
+
+        $validated = $request->validate([
+            'client_name' => 'required|string|max:150',
+            'person_in_charge' => 'nullable|string|max:100',
+            'address' => 'nullable|string',
+            'phone_number' => 'nullable|string|max:20',
+            'current_password' => [
+                'nullable', 
+                'required_with:password',
+                'current_password:client'
+            ],
+            'password' => [
+                'nullable', 
+                'confirmed',
+                Password::defaults()
+            ],
+        ]);
+
+        $client->fill($request->except('password', 'password_confirmation', 'current_password'))->save();
+
+        if ($request->filled('password')) {
+            $client->forceFill([
+                'password' => Hash::make($request->password),
+            ])->save();
+        }
+
+        return redirect()->route('client.profile.edit')->with('success', 'Profil berhasil diperbarui.');
+    }
+}
+
+================================================================
+File: app\Http\Controllers\Client\SalesPlacedOrderController.php
+================================================================
+<?php
+
+namespace App\Http\Controllers\Client;
+
+use App\Http\Controllers\Controller;
+use App\Models\Order;
+use Illuminate\Http\Request; 
+use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB; 
+use Carbon\Carbon;
+
+class SalesPlacedOrderController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $client = Auth::guard('client')->user();
+        $query = $client->orders()->where('order_source', 'sales');
+
+        $uniqueDates = $client->orders()
+            ->where('order_source', 'sales')
+            ->select(DB::raw("DATE_FORMAT(order_date, '%Y-%m') as ym"))
+            ->distinct()
+            ->orderBy('ym', 'desc')
+            ->get()
+            ->mapWithKeys(fn($item) => [$item->ym => Carbon::createFromFormat('Y-m', $item->ym)->isoFormat('MMMM YYYY')]);
+
+        if ($request->filled('search')) {
+            $query->where('order_number', 'like', "%{$request->search}%");
+        }
+        if ($request->filled('date_filter')) {
+            try {
+                $date = Carbon::createFromFormat('Y-m', $request->date_filter);
+                $query->whereYear('order_date', $date->year)->whereMonth('order_date', $date->month);
+            } catch (\Exception $e) {}
+        }
+        if ($request->filled('status_filter')) {
+             $query->where('status', $request->status_filter);
+        }
+
+        $sort = $request->get('sort', 'terbaru');
+        $query->orderBy('order_date', $sort === 'terlama' ? 'asc' : 'desc');
+
+        $salesOrders = $query->paginate(15)->appends($request->query());
+
+        return view('client.sales_orders.index', compact('salesOrders', 'uniqueDates'));
+    }
+
+    public function show(Order $order): View|RedirectResponse
+    {
+        if ($order->client_id !== Auth::guard('client')->id() || $order->order_source !== 'sales') {
+            return redirect()->route('client.sales-orders.index')->with('error', 'Pesanan tidak ditemukan.');
+        }
+
+        $order->load(['items.product', 'sales', 'changeRequests']);
+        return view('client.sales_orders.show', compact('order'));
+    }
+}
+
+================================================================
+File: app\Http\Controllers\Client\Auth\AuthenticatedSessionController.php
+================================================================
+<?php
+
+namespace App\Http\Controllers\Client\Auth;
+
+use App\Http\Controllers\Controller;
+use App\Models\Client; // Pastikan model Client di-import
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\ValidationException;
+
+class AuthenticatedSessionController extends Controller
+{
+    /**
+     * Menampilkan halaman login.
+     */
+    public function create(): View
+    {
+        return view('client.auth.login');
+    }
+
+    /**
+     * Menangani proses login dengan validasi status akun spesifik.
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required'],
+        ]);
+
+        // 1. Cari Client berdasarkan Email (Termasuk yang di-soft delete jika perlu logic restore, tapi disini kita anggap aktif saja)
+        $client = Client::where('email', $request->email)->first();
+
+        // 2. Cek apakah Email ditemukan
+        if (! $client) {
+            throw ValidationException::withMessages([
+                'email' => 'Akun dengan email tersebut tidak ditemukan.',
+            ]);
+        }
+
+        // 3. Cek Status: Terkunci (Locked)
+        if ($client->is_locked) {
+            return back()
+                ->withInput($request->only('email'))
+                ->with('error', 'Akun Anda telah dikunci karena alasan keamanan. Silakan hubungi admin.');
+        }
+
+        // 4. Cek Status: Belum Disetujui (Pending Approval)
+        if (! $client->is_approved) {
+            return back()
+                ->withInput($request->only('email'))
+                ->with('warning', 'Akun Anda sedang menunggu persetujuan Admin. Silakan cek kembali nanti.');
+        }
+
+        // 5. Cek Password & Login
+        // Kita gunakan attempt() di sini karena status akun sudah aman
+        if (! Auth::guard('client')->attempt($request->only('email', 'password'), $request->boolean('remember'))) {
+            throw ValidationException::withMessages([
+                'email' => 'Password yang Anda masukkan salah.',
+            ]);
+        }
+
+        // 6. Regenerasi Sesi & Redirect
+        $request->session()->regenerate();
+
+        return redirect()->intended(route('client.dashboard'));
+    }
+
+    /**
+     * Logout.
+     */
+    public function destroy(Request $request): RedirectResponse
+    {
+        Auth::guard('client')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+        return redirect()->route('client.login');
+    }
+}
+
+================================================================
+File: app\Http\Controllers\Client\Auth\ClientGoogleController.php
+================================================================
+<?php
+
+namespace App\Http\Controllers\Client\Auth;
+
+use App\Http\Controllers\Controller;
+use App\Models\Client;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
+use Laravel\Socialite\Facades\Socialite;
+use Exception;
+
+/**
+ * Menangani proses autentikasi (Login/Register) untuk 'client'
+ * menggunakan Google Socialite (OAuth).
+ */
+class ClientGoogleController extends Controller
+{
+    /**
+     * Mengarahkan (redirect) user ke halaman login Google.
+     * Ini adalah langkah pertama dari alur OAuth untuk portal klien.
+     *
+     * @param \Illuminate\Http\Request $request
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function redirectToGoogle(Request $request): RedirectResponse
+    {
+        try {
+            // Bersihkan sesi lama untuk mencegah error CSRF / invalid state
+            session()->forget('state');
+            session()->forget('code_verifier');
+
+            // Ambil konfigurasi Google khusus untuk 'client' (dari config/services.php)
+            $config = config('services.google_client');
+
+            // Buat provider Socialite secara manual dengan config kustom
+            $google = Socialite::buildProvider(\Laravel\Socialite\Two\GoogleProvider::class, $config);
+
+            // Opsi: Jika ada parameter 'prompt=select_account', paksa Google untuk
+            // menampilkan pilihan akun (berguna untuk ganti akun).
+            if ($request->get('prompt') === 'select_account') {
+                $google->with(['prompt' => 'select_account']);
+            }
+
+            // Arahkan user ke halaman autentikasi Google
+            return $google->redirect();
+
+        } catch (Exception $e) {
+            // Catat error jika proses redirect gagal
+            Log::error('Google redirect error (client)', [
+                'message' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+
+            // Kembalikan ke halaman login dengan pesan error
+            return redirect()->route('client.login')->with('error', 'Gagal menghubungkan ke Google. Silakan coba lagi.');
+        }
+    }
+
+    /**
+     * Menangani data (callback) yang dikirimkan oleh Google setelah user
+     * berhasil login di sana.
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function handleGoogleCallback(): RedirectResponse
+    {
+        try {
+            // Gunakan konfigurasi client Google khusus (harus sama dengan di redirectToGoogle)
+            $config = config('services.google_client');
+            $google = Socialite::buildProvider(\Laravel\Socialite\Two\GoogleProvider::class, $config);
+
+            // Ambil data user dari Google
+            $googleUser = $google->user();
+
+            // --- 1. Cari atau Buat Client ---
+
+            // Cari client berdasarkan email, TERMASUK yang sudah di soft-delete
+            $client = Client::where('email', $googleUser->getEmail())
+                            ->withTrashed() // <-- Mencari di data yang 'deleted_at' != null
+                            ->first();
+
+            // Jika client tidak ditemukan (user baru), buat client baru
+            if (!$client) {
+                $client = Client::create([
+                    'client_name' => $googleUser->getName(),
+                    'email' => $googleUser->getEmail(),
+                    'google_id' => $googleUser->getId(),
+                    'password' => bcrypt(Str::random(12)), // Buat password acak
+                    'is_approved' => false, // Akun baru harus menunggu persetujuan
+                ]);
+            }
+
+            // --- 2. Validasi Status Client ---
+
+            // Cek 1: Apakah akun di-soft-delete (dinonaktifkan)?
+            // Pengecekan ini harus *sebelum* cek 'is_approved'.
+            if ($client->trashed()) {
+                // Jika akunnya dihapus, beri pesan error spesifik
+                return redirect()->route('client.login')
+                    ->with('error', 'Akun Anda telah dinonaktifkan atau dihapus. Silakan hubungi admin.');
+            }
+
+            // Cek 2: Apakah akun sudah disetujui (approved)?
+            if (!$client->is_approved) {
+                
+                // Beri pesan berbeda jika ini adalah user yang baru saja dibuat
+                if ($client->wasRecentlyCreated) {
+                     return redirect()->route('client.login')
+                         ->with('error', 'Akun Anda berhasil dibuat dan sedang menunggu persetujuan admin.');
+                }
+                
+                // Pesan untuk user lama yang login lagi tapi masih belum di-approve
+                return redirect()->route('client.login')
+                    ->with('error', 'Akun Anda sedang dalam proses verifikasi admin.');
+            }
+
+            // --- 3. Login Berhasil ---
+
+            // Jika lolos semua cek (aktif dan disetujui), login-kan client
+            Auth::guard('client')->login($client, true); // 'true' untuk "remember me"
+            
+            // Arahkan ke halaman yang dituju atau ke dashboard client
+            return redirect()->intended(route('client.dashboard'));
+
+        } catch (Exception $e) {
+            // Catat error jika proses callback gagal (misal: state tidak valid)
+            Log::error('Google login error (client)', [
+                'message' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+
+            // Kembalikan ke login dengan pesan error umum
+            return redirect()->route('client.login')
+                ->with('error', 'Terjadi kesalahan saat login menggunakan Google. Silakan coba lagi.');
+        }
+    }
+}
+
+================================================================
+File: app\Http\Controllers\Client\Auth\ForgotPasswordController.php
+================================================================
+<?php
+
+namespace App\Http\Controllers\Client\Auth;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
+
+class ForgotPasswordController extends Controller
+{
+    /**
+     * Menampilkan halaman form lupa password untuk klien
+     */
+    public function showLinkRequestForm(): View
+    {
+        return view('client.auth.forgot-password');
+    }
+
+    /**
+     * Proses pengiriman link reset password untuk klien
+     */
+    public function sendResetLinkEmail(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'email' => ['required', 'email'],
+        ]);
+
+        // Kirim link reset menggunakan broker 'clients'
+        $status = Password::broker('clients')->sendResetLink(
+            $request->only('email')
+        );
+
+        // Handle response berdasarkan status pengiriman
+        if ($status == Password::RESET_LINK_SENT) {
+            return back()->with('status', __($status));
+        }
+
+        return back()->withInput($request->only('email'))
+                     ->withErrors(['email' => __($status)]);
+    }
+}
+
+================================================================
+File: app\Http\Controllers\Client\Auth\RegisteredClientController.php
+================================================================
+<?php
+
+namespace App\Http\Controllers\Client\Auth;
+
+use App\Http\Controllers\Controller;
+use App\Models\Client;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules;
+use Illuminate\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Auth\Events\Registered;
+use Illuminate\Support\Facades\Http; // <-- WAJIB IMPORT INI
+
+class RegisteredClientController extends Controller
+{
+    public function create(): View
+    {
+        return view('client.auth.register');
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        // 1. Validasi Input + CAPTCHA MANUAL (SAMA PERSIS DENGAN ADMIN)
+        $request->validate([
+            'client_name' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'string', 'email', 'max:100', 'unique:'.Client::class],
+            'password' => ['required', 'confirmed', Rules\Password::defaults()],
+            
+            // =======================================================
+            // VALIDASI CAPTCHA NATIVE
+            // =======================================================
+            'g-recaptcha-response' => ['required', function ($attribute, $value, $fail) {
+                $response = Http::asForm()->post('https://www.google.com/recaptcha/api/siteverify', [
+                    // Menggunakan config persis seperti di Admin
+                    'secret' => config('services.recaptcha.secret_key'),
+                    'response' => $value,
+                    'remoteip' => request()->ip()
+                ]);
+                
+                if (!$response->json('success')) {
+                    $fail('Verifikasi CAPTCHA gagal. Silakan centang kembali.');
+                }
+            }],
+        ], [
+            // Pesan error jika kotak sama sekali tidak dicentang
+            'g-recaptcha-response.required' => 'Anda wajib mencentang kotak verifikasi keamanan (CAPTCHA).',
+        ]);
+
+        // 2. Buat Client Baru (Default Belum Approved & Saldo 0)
+        $client = Client::create([
+            'client_name' => $request->client_name,
+            'email' => $request->email,
+            'password' => Hash::make($request->password),
+            'is_approved' => false, // Client harus menunggu persetujuan admin
+            'is_locked' => false,
+            'balance' => 0, 
+        ]);
+
+        // 3. Trigger Event Registrasi
+        event(new Registered($client));
+
+        // 4. Redirect ke halaman Login dengan membawa pesan sukses & input email
+        return redirect()->route('client.login')
+                         ->with('registered_email', $client->email)
+                         ->with('success', 'Registrasi berhasil! Akun Anda sedang menunggu persetujuan Admin.');
+    }
+}
+
+================================================================
+File: app\Http\Controllers\Client\Auth\ResetPasswordController.php
+================================================================
+<?php
+
+namespace App\Http\Controllers\Client\Auth;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rules;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
+use App\Models\Client;
+
+class ResetPasswordController extends Controller
+{
+    /**
+     * Path redirect setelah reset password (tidak digunakan)
+     */
+    protected $redirectTo = '/client/dashboard';
+
+    /**
+     * Menampilkan form reset password untuk klien
+     */
+    public function showResetForm(Request $request, $token = null): View
+    {
+        return view('client.auth.reset-password')->with(
+            ['token' => $token, 'email' => $request->email]
+        );
+    }
+
+    /**
+     * Menangani proses reset password untuk klien
+     */
+    public function reset(Request $request): RedirectResponse
+    {
+        // Validasi input
+        $request->validate([
+            'token' => ['required'],
+            'email' => ['required', 'email'],
+            'password' => ['required', 'confirmed', Rules\Password::defaults()],
+        ]);
+
+        // Reset password menggunakan broker 'clients'
+        $status = Password::broker('clients')->reset(
+            $request->only('email', 'password', 'password_confirmation', 'token'),
+            function ($client) use ($request) {
+                // Update password dan reset remember token
+                $client->forceFill([
+                    'password' => Hash::make($request->password)
+                ])->setRememberToken(Str::random(60));
+
+                $client->save();
+
+                event(new PasswordReset($client));
+            }
+        );
+
+        // Handle response berdasarkan status
+        if ($status == Password::PASSWORD_RESET) {
+            return redirect()->route('client.login')
+                             ->with('success', 'Password Anda telah berhasil direset. Silakan login dengan password baru Anda.');
+        }
+
+        return back()->withInput($request->only('email'))
+                     ->withErrors(['email' => __($status)]);
+    }
+}
+
+================================================================
+File: routes\client.php
+================================================================
+<?php
+
+use App\Http\Controllers\Client\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Client\Auth\ClientGoogleController;
+use App\Http\Controllers\Client\DashboardController;
+use App\Http\Controllers\Client\InvoiceController;
+use App\Http\Controllers\Client\ProfileController;
+use App\Http\Controllers\Client\SalesPlacedOrderController; 
+use App\Http\Controllers\Client\ClientOnlineOrderController; 
+use App\Http\Controllers\Client\OrderChangeRequestController;
+use App\Http\Controllers\Client\Auth\ForgotPasswordController;
+use App\Http\Controllers\Client\Auth\ResetPasswordController;
+use App\Http\Controllers\Client\Auth\RegisteredClientController;
+use App\Http\Controllers\Client\AnnouncementController;
+// Import Controller Pembayaran Client
+use App\Http\Controllers\Client\ClientPaymentController; 
+
+use Illuminate\Support\Facades\Route;
+use App\Http\Middleware\CheckClientLockStatus;
+
+Route::prefix('client')->name('client.')->group(function () {
+
+    Route::get('/', function () {
+        return auth()->guard('client')->check() 
+            ? redirect()->route('client.dashboard') 
+            : redirect()->route('client.login');
+    });
+    
+    // === LOGIN GOOGLE ===
+    Route::get('auth/google', [ClientGoogleController::class, 'redirectToGoogle'])->name('auth.google');
+    Route::get('auth/google/callback', [ClientGoogleController::class, 'handleGoogleCallback']);
+
+    // === GUEST ROUTES ===
+    Route::middleware('guest:client')->group(function () {
+        Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
+        Route::post('login', [AuthenticatedSessionController::class, 'store']);
+        
+        Route::get('forgot-password', [ForgotPasswordController::class, 'showLinkRequestForm'])->name('password.request');
+        Route::post('forgot-password', [ForgotPasswordController::class, 'sendResetLinkEmail'])->name('password.email');
+        Route::get('reset-password/{token}', [ResetPasswordController::class, 'showResetForm'])->name('password.reset');
+        Route::post('reset-password', [ResetPasswordController::class, 'reset'])->name('password.update');
+        
+        Route::get('register', [RegisteredClientController::class, 'create'])->name('register');
+        Route::post('register', [RegisteredClientController::class, 'store']);
+    });
+
+    // === AUTHENTICATED ROUTES ===
+    Route::middleware(['auth:client', CheckClientLockStatus::class, 'client.approved'])
+     ->group(function () {
+        Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+        
+        Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
+        Route::patch('profile', [ProfileController::class, 'update'])->name('profile.update');
+        
+        // === MIDTRANS PAYMENT ROUTES (NEW) ===
+        // Single Invoice
+        Route::post('/invoices/{invoice}/pay-midtrans', [ClientPaymentController::class, 'payMidtrans'])
+            ->name('invoices.pay.midtrans');
+
+        Route::post('/invoices/{invoice}/reset-token', [ClientPaymentController::class, 'resetToken'])
+            ->name('invoices.reset-token');
+
+        Route::post('/payments/{payment}/cancel', [ClientPaymentController::class, 'cancelManualPayment'])
+            ->name('payments.cancel');
+        
+        // Bulk Payment
+        Route::post('/invoices/bulk-pay-midtrans', [ClientPaymentController::class, 'payBulkMidtrans'])
+            ->name('invoices.bulkPay.midtrans');
+
+        // === MAIN DASHBOARD & FEATURES ===
+        Route::middleware('ensure.client.profile.complete')->group(function() {
+            Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+            
+            // Invoices
+            Route::get('invoices', [InvoiceController::class, 'index'])->name('invoices.index');
+            
+            Route::get('invoices/bulk-pay', [InvoiceController::class, 'showBulkPay']) 
+                ->name('invoices.bulkPay.create'); 
+            
+            // Manual Transfer Proof Upload
+            Route::post('invoices/bulk-pay-manual', [InvoiceController::class, 'storeBulkProof'])
+                ->name('invoices.bulkPay.storeManual'); 
+            
+            Route::get('invoices/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
+            Route::post('invoices/{invoice}/upload-proof', [InvoiceController::class, 'uploadProof'])->name('invoices.uploadProof');
+
+            Route::get('bulk-payments', [ClientPaymentController::class, 'bulkIndex'])->name('bulk-payments.index');
+            Route::get('bulk-payments/{bulkPayment}', [ClientPaymentController::class, 'bulkShow'])->name('bulk-payments.show');
+            
+            // Client Orders
+            Route::prefix('client-orders')->name('client-orders.')->group(function() {
+                Route::get('/', [ClientOnlineOrderController::class, 'index'])->name('index'); 
+                Route::get('/create', [ClientOnlineOrderController::class, 'create'])->name('create'); 
+                Route::post('/', [ClientOnlineOrderController::class, 'store'])->name('store'); 
+                Route::get('/{order}', [ClientOnlineOrderController::class, 'show'])->name('show'); 
+            });
+
+            // Sales Placed Orders
+            Route::prefix('sales-orders')->name('sales-orders.')->group(function() {
+                Route::get('/', [SalesPlacedOrderController::class, 'index'])->name('index'); 
+                Route::get('/{order}', [SalesPlacedOrderController::class, 'show'])->name('show'); 
+                
+                Route::get('/{order}/request-change', [OrderChangeRequestController::class, 'create'])->name('requestChange.create'); 
+                Route::post('/{order}/request-change', [OrderChangeRequestController::class, 'store'])->name('requestChange.store'); 
+            });
+        });
+        
+        Route::get('/api/my-announcements', [AnnouncementController::class, 'index'])->name('api.announcements');
+    });
+
+    /*Route::fallback(function () {
+        // Jika user mengetik URL ngawur (misal: /client/asdfgh)
+        if (auth()->guard('client')->check()) {
+            // Jika sudah login, kembalikan ke dashboard dengan pesan error (opsional)
+            return redirect()->route('client.dashboard')->with('error', 'Halaman yang Anda cari tidak ditemukan.');
+        }
+        // Jika belum login, lempar ke login
+        return redirect()->route('client.login');
+    });*/
+    
+});
+
+

@@ -1,0 +1,569 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderItem;
+use App\Models\PurchaseOrderAdjustment;
+use App\Models\Product;
+use App\Models\Tax;
+use App\Models\User;
+use App\Models\Supplier;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Database\Eloquent\Model;
+
+use App\Services\AccountingService;
+use App\Services\AccountingSettingService;
+use App\Traits\ValidatesAccountingPeriod;
+
+class PurchaseOrderAdjustmentController extends Controller implements HasMiddleware
+{
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('can:view-purchase-adjustments', only: ['index']),
+            new Middleware('can:create-purchase-adjustments', only: ['createManual', 'storeManual', 'createAuto', 'storeAuto']),
+            new Middleware('can:delete-purchase-adjustments', only: ['destroy']),
+        ];
+    }
+
+    use ValidatesAccountingPeriod;
+
+    protected $accountingService;
+    protected $accountingSettings;
+
+    public function __construct(
+        AccountingService $accountingService, 
+        AccountingSettingService $accountingSettingService
+    ) {
+        $this->accountingService = $accountingService;
+        $this->accountingSettings = $accountingSettingService;
+    }
+
+    public function index(Request $request): View
+    {
+        $query = PurchaseOrderAdjustment::with(['purchaseOrder.supplier', 'user']);
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function($q) use ($search) {
+                $q->whereHas('purchaseOrder', function($subQ) use ($search) {
+                    $subQ->where('po_number', 'like', "%{$search}%")
+                         ->orWhereHas('supplier', fn($c) => $c->where('supplier_name', 'like', "%{$search}%"));
+                })->orWhere('reason', 'like', "%{$search}%");
+            });
+        }
+
+        $adjustments = $query->latest('adjustment_date')
+                             ->latest('adjustment_id')
+                             ->paginate(15)
+                             ->appends($request->query());
+
+        $purchaseOrders = PurchaseOrder::where('status', '!=', 'cancelled')
+            ->where('status', '!=', 'draft') 
+            ->orderBy('order_date', 'desc')
+            ->get();
+
+        return view('admin.purchase_order_adjustments.index', compact('adjustments', 'purchaseOrders'));
+    }
+
+    public function createManual(PurchaseOrder $purchaseOrder): View|RedirectResponse
+    {
+        if ($purchaseOrder->status == 'cancelled') {
+             return redirect()->route('admin.purchase-orders.show', $purchaseOrder->po_id)->with('error', 'PO yang sudah dibatalkan tidak dapat disesuaikan.');
+        }
+        return view('admin.purchase_order_adjustments.create_manual', compact('purchaseOrder'));
+    }
+
+    public function storeManual(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'purchase_order_id' => 'required|exists:purchase_orders,po_id',
+            'adjustment_date' => 'required|date',
+            'type' => 'required|in:credit_note,debit_note',
+            'amount' => 'required|numeric|min:0.01',
+            'reason' => 'required|string|max:1000',
+        ]);
+
+        if ($this->isDateClosed($validated['adjustment_date'])) {
+            return back()->with('error', 'Gagal: Tanggal penyesuaian masuk periode tutup buku.');
+        }
+        
+        $purchaseOrder = PurchaseOrder::lockForUpdate()->findOrFail($validated['purchase_order_id']);
+        
+        if ($purchaseOrder->status == 'cancelled') {
+            return back()->with('error', 'PO yang sudah dibatalkan tidak dapat disesuaikan.');
+        }
+
+        if ($purchaseOrder->total_refunded > 0) {
+            return back()->withInput()
+            ->with('error', 'GAGAL: PO ini sudah pernah dicairkan (Refund Tunai). Batalkan Refund terlebih dahulu.');
+        }
+
+        if ($validated['type'] === 'credit_note') {
+            $existingCredit = $purchaseOrder->adjustments()
+                ->where('type', 'credit_note')
+                ->where('is_calculation_adjustment', true)
+                ->sum('amount');
+
+            if (($validated['amount'] + $existingCredit) > $purchaseOrder->total_amount) {
+                return back()->withInput()->with('error', 'GAGAL: Akumulasi potongan melebihi Total Tagihan Keseluruhan PO.');
+            }
+        }
+
+        $apAccountId = $this->accountingSettings->getAccountsPayableId();
+        $purchaseReturnAccountId = $this->accountingSettings->getPurchaseReturnId();
+        $inventoryAccountId = $this->accountingSettings->getInventoryId();
+
+        if (!$apAccountId || !$purchaseReturnAccountId || !$inventoryAccountId) {
+            return back()->with('error', 'Gagal: Akun default belum lengkap.')->withInput();
+        }
+
+        DB::beginTransaction();
+        try {
+            $adjustment = PurchaseOrderAdjustment::create([
+                'purchase_order_id' => $purchaseOrder->po_id,
+                'user_id' => Auth::id(),
+                'adjustment_date' => $validated['adjustment_date'],
+                'type' => $validated['type'],
+                'amount' => (float) $validated['amount'],
+                'is_calculation_adjustment' => true,
+                'reason' => $validated['reason'],
+            ]);
+            
+            $journalGroupId = "PO-ADJ-" . $adjustment->adjustment_id;
+            $description = "Penyesuaian Manual PO #" . $purchaseOrder->po_number;
+            
+            $debitEntries = [];
+            $creditEntries = [];
+
+            if ($validated['type'] === 'credit_note') {
+                $debitEntries[] = [$apAccountId, $validated['amount'], "Potongan Hutang PO #" . $purchaseOrder->po_number];
+                $creditEntries[] = [$purchaseReturnAccountId, $validated['amount'], $validated['reason']]; 
+            } else {
+                $debitEntries[] = [$inventoryAccountId, $validated['amount'], $validated['reason']]; 
+                $creditEntries[] = [$apAccountId, $validated['amount'], "Tambahan Hutang PO #" . $purchaseOrder->po_number];
+            }
+
+            $this->accountingService->postJournal(
+                $journalGroupId,
+                $validated['adjustment_date'],
+                $description,
+                $debitEntries,
+                $creditEntries,
+                $adjustment,
+                Auth::id() 
+            );
+
+            $purchaseOrder->updatePaymentStatus();
+            
+            DB::commit();
+            return redirect()->route('admin.purchase-orders.show', $purchaseOrder->po_id)
+                             ->with('success', 'Penyesuaian manual berhasil disimpan.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Gagal simpan adj manual: ' . $e->getMessage());
+            return back()->with('error', 'Gagal menyimpan penyesuaian: ' . $e->getMessage())->withInput();
+        }
+    }
+
+    public function createAuto(PurchaseOrder $purchaseOrder): View|RedirectResponse
+    {
+        if ($purchaseOrder->status == 'cancelled') {
+             return redirect()->route('admin.purchase-orders.show', $purchaseOrder->po_id)->with('error', 'PO yang sudah dibatalkan tidak dapat disesuaikan.');
+        }
+        
+        $purchaseOrder->load('items.product', 'items.discounts', 'tax');
+        
+        $suppliers = Supplier::all(); 
+        $products = Product::with('unit')->where('is_active', true)->orderBy('product_name')->get();
+        $users = User::all();
+        $taxes = Tax::where('is_active', true)->get();
+        
+        return view('admin.purchase_order_adjustments.create_auto', compact('purchaseOrder', 'suppliers', 'products', 'users', 'taxes'));
+    }
+
+    public function storeAuto(Request $request, PurchaseOrder $purchaseOrder): RedirectResponse
+    {
+        $purchaseOrder = PurchaseOrder::lockForUpdate()->findOrFail($purchaseOrder->po_id);
+
+        if ($purchaseOrder->status == 'cancelled') {
+            return back()->with('error', 'PO yang sudah dibatalkan tidak dapat disesuaikan.');
+        }
+
+        if ($purchaseOrder->total_refunded > 0) {
+            return back()->withInput()->with('error', 'GAGAL: PO ini sudah memiliki riwayat Pencairan Refund Tunai dari Supplier. Batalkan Refund terlebih dahulu.');
+        }
+
+        $validated = $request->validate([
+            'order_date' => 'required|date',
+            'due_date' => 'nullable|date',
+            'requester_user_id' => 'nullable|exists:users,user_id',
+            'products' => 'required|array|min:1',
+            'products.*.product_id' => 'required|exists:products,product_id',
+            'products.*.quantity' => 'required|numeric|min:0',
+            'products.*.price_per_unit' => 'required|numeric|min:0',
+            'products.*.discounts' => 'nullable|array',
+            'products.*.discounts.*' => 'nullable|numeric|min:0|max:100',
+            'products.*.update_master_price' => 'nullable|boolean',
+            'apply_disc_fee' => 'sometimes|boolean',
+            'disc_fee_percent' => 'nullable|numeric|min:0|max:100',
+            'disc_fee_amount' => 'nullable|numeric|min:0',
+            'apply_rounding_discount' => 'sometimes|boolean',
+            'rounding_discount_amount' => 'nullable|numeric|min:0',
+            'use_custom_dpp_factor' => 'sometimes|boolean',
+            'custom_dpp_factor' => 'nullable|numeric|min:0',
+            'tax_id' => 'nullable|exists:taxes,id',
+            'notes' => 'required|string|min:5|max:1000',
+        ]);
+
+        if ($this->isDateClosed(now()) || $this->isDateClosed($validated['order_date'])) {
+            return back()->with('error', 'Gagal: Tanggal transaksi masuk periode tutup buku.');
+        }
+        
+        $apAccountId = $this->accountingSettings->getAccountsPayableId();
+        $purchaseReturnAccountId = $this->accountingSettings->getPurchaseReturnId(); 
+        $inventoryAccountId = $this->accountingSettings->getInventoryId();
+
+        if (!$apAccountId || !$purchaseReturnAccountId || !$inventoryAccountId) {
+            return back()->with('error', 'Gagal: Akun default akuntansi belum lengkap.')->withInput();
+        }
+        
+        DB::beginTransaction();
+        try {
+            $purchaseOrder->load('items.product', 'items.discounts', 'tax');
+            
+            $oldItemsMap = $purchaseOrder->items->keyBy('product_id');
+
+            // 1. REVERSAL STOK LAMA
+            if ($purchaseOrder->status === 'completed') {
+                foreach ($purchaseOrder->items as $oldItem) {
+                    $stockRecord = getStockRecord($oldItem->product_id, true, $purchaseOrder->branch_id);
+                    if ($stockRecord) {
+                        if ($stockRecord->stock_quantity < $oldItem->quantity) {
+                            $product = Product::find($oldItem->product_id);
+                            throw new \Exception("Gagal Koreksi: Stok produk lama '{$product->product_name}' tidak cukup untuk ditarik kembali.");
+                        }
+                        $stockRecord->decrement('stock_quantity', $oldItem->quantity);
+                    }
+                }
+            }
+
+            // 2. KALKULASI & SNAPSHOT
+            $itemSubtotal = 0;
+            $newItemsSnapshot = []; 
+            $productsToUpdatePrice = [];
+
+            foreach ($validated['products'] as $p) {
+                $finalPrice = floatval($p['price_per_unit']);
+                if (!empty($p['discounts']) && is_array($p['discounts'])) {
+                    foreach ($p['discounts'] as $d) {
+                        if (is_numeric($d)) $finalPrice *= (1 - (floatval($d) / 100));
+                    }
+                }
+                
+                $qty = floatval($p['quantity']);
+                $subtotalRow = $qty * $finalPrice;
+                $itemSubtotal += $subtotalRow;
+                
+                $productRef = Product::find($p['product_id']);
+                $oldItemData = $oldItemsMap->get($p['product_id']);
+                $oldQty = $oldItemData ? (float)$oldItemData->quantity : 0;
+                $oldPrice = $oldItemData ? (float)$oldItemData->price_per_unit : 0;
+
+                $newItemsSnapshot[] = [
+                    'product_id'    => $p['product_id'],
+                    'product_name'  => $productRef->product_name ?? 'Unknown',
+                    'product_code'  => $productRef->product_code ?? '-',
+                    'unit_name'     => $productRef->unit->name ?? 'Unit',
+                    'quantity'      => $qty,
+                    'price'         => $p['price_per_unit'],
+                    'discounts'     => $p['discounts'] ?? [],
+                    'net_price'     => $finalPrice,
+                    'subtotal'      => $subtotalRow,
+                    'old_quantity'  => $oldQty,
+                    'old_price'     => $oldPrice,
+                    'change_logs'   => $this->generateChangeLog($oldQty, $qty, $oldPrice, $p['price_per_unit']),
+                ];
+
+                if (!empty($p['update_master_price'])) {
+                    $productsToUpdatePrice[$p['product_id']] = $p['price_per_unit'];
+                }
+            }
+            
+            // 3. KALKULASI HEADER PO BARU
+            $options = $request->all();
+            $options['subtotal'] = $itemSubtotal;
+            $calc = \App\Services\PurchaseOrderCalculator::calculate($options);
+            
+            $newTotalAmount = $calc['grand_total'];
+            $oldTotalAmount = $purchaseOrder->grand_total; 
+            $diff = $oldTotalAmount - $newTotalAmount; 
+            
+            $adjustmentType = $diff > 0 ? 'credit_note' : 'debit_note';
+            $adjustmentAmount = abs($diff);
+
+            $adjustment = PurchaseOrderAdjustment::create([
+                'purchase_order_id' => $purchaseOrder->po_id,
+                'user_id' => Auth::id(),
+                'adjustment_date' => now(), 
+                'type' => $adjustmentType,
+                'amount' => $adjustmentAmount,
+                'is_calculation_adjustment' => false,
+                'reason' => $validated['notes'],
+                'details' => ['items' => $newItemsSnapshot, 'calculation' => $calc, 'diff' => $diff]
+            ]);
+            
+            $purchaseOrder->update([
+                'order_date' => $validated['order_date'],
+                'due_date' => $validated['due_date'],
+                'requester_user_id' => $validated['requester_user_id'],
+                'subtotal' => $calc['subtotal'],
+                'disc_fee_amount' => $calc['disc_fee_amount'],
+                'rounding_discount_amount' => $calc['rounding_discount_amount'],
+                'taxable_amount' => $calc['taxable_base'],
+                'ppn' => $calc['ppn'],
+                'grand_total' => $calc['grand_total'], 
+                'total_amount' => $calc['grand_total'], 
+                'apply_disc_fee' => $request->boolean('apply_disc_fee'),
+                'disc_fee_percent' => $request->input('disc_fee_percent'),
+                'apply_rounding_discount' => $request->boolean('apply_rounding_discount'),
+                'use_custom_dpp_factor' => $request->boolean('use_custom_dpp_factor'),
+                'custom_dpp_factor' => $request->input('custom_dpp_factor'),
+                'tax_id' => $request->input('tax_id'),
+            ]);
+
+            // 4. SYNC ITEMS
+            $purchaseOrder->items()->each(function($item) { $item->discounts()->delete(); $item->delete(); });
+            
+            foreach ($validated['products'] as $p) {
+                if (floatval($p['quantity']) <= 0) continue; 
+
+                $item = $purchaseOrder->items()->create([
+                    'product_id' => $p['product_id'],
+                    'quantity' => $p['quantity'],
+                    'price_per_unit' => $p['price_per_unit'],
+                    'subtotal' => 0 
+                ]);
+                
+                $finalPrice = floatval($p['price_per_unit']);
+                if (!empty($p['discounts']) && is_array($p['discounts'])) {
+                    foreach ($p['discounts'] as $d) {
+                        if (is_numeric($d)) {
+                            $item->discounts()->create(['percentage' => (float) $d]);
+                            $finalPrice *= (1 - (floatval($d) / 100));
+                        }
+                    }
+                }
+                $item->update(['subtotal' => $p['quantity'] * $finalPrice]);
+
+                if ($purchaseOrder->status === 'completed') {
+                    $stockRecord = getStockRecord($p['product_id'], true, $purchaseOrder->branch_id);
+                    if ($stockRecord) {
+                        $qtyReceived = (float) $p['quantity'];
+                        $pricePerUnit = $finalPrice; 
+
+                        $oldStock = (float) $stockRecord->stock_quantity;
+                        $oldAvgCost = (float) $stockRecord->average_cost;
+
+                        $totalNewStock = $oldStock + $qtyReceived;
+                        $newAvgCost = $oldAvgCost;
+
+                        if ($totalNewStock > 0) {
+                            if ($oldStock < 0) {
+                                $newAvgCost = $pricePerUnit;
+                            } else {
+                                $totalOldValue = $oldStock * $oldAvgCost;
+                                $totalNewValue = $qtyReceived * $pricePerUnit;
+                                $newAvgCost = ($totalOldValue + $totalNewValue) / $totalNewStock;
+                            }
+                        } else {
+                            $newAvgCost = $pricePerUnit;
+                        }
+
+                        $stockRecord->stock_quantity = $totalNewStock;
+                        $stockRecord->average_cost = round($newAvgCost, 4);
+                        $stockRecord->save();
+                    }
+                }
+            }
+
+            foreach ($productsToUpdatePrice as $prodId => $price) {
+                $stockRecord = getStockRecord($prodId, true, $purchaseOrder->branch_id);
+                if ($stockRecord) {
+                    $stockRecord->update(['purchase_price' => $price]);
+                }
+            }
+
+            // 5. Jurnal Adjustment Auto
+            if ($adjustmentAmount > 0.01) {
+                $journalGroupId = "PO-ADJ-" . $adjustment->adjustment_id;
+                $description = "Penyesuaian Otomatis PO #" . $purchaseOrder->po_number;
+                
+                $debitEntries = [];
+                $creditEntries = [];
+
+                if ($adjustmentType === 'credit_note') {
+                    $debitEntries[] = [$apAccountId, $adjustmentAmount, "Potongan Hutang PO #" . $purchaseOrder->po_number];
+                    $creditEntries[] = [$inventoryAccountId, $adjustmentAmount, "Koreksi Nilai Persediaan"]; 
+                } else {
+                    $debitEntries[] = [$inventoryAccountId, $adjustmentAmount, "Penambahan Nilai Persediaan"]; 
+                    $creditEntries[] = [$apAccountId, $adjustmentAmount, "Tambahan Hutang PO #" . $purchaseOrder->po_number];
+                }
+
+                $this->accountingService->postJournal(
+                    $journalGroupId, now(), $description, $debitEntries, $creditEntries, $adjustment, Auth::id()
+                );
+            }
+
+            $purchaseOrder->updatePaymentStatus();
+
+            DB::commit();
+            return redirect()->route('admin.purchase-orders.show', $purchaseOrder->po_id)->with('success', 'Koreksi Auto berhasil disimpan.');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Gagal simpan koreksi PO otomatis: ' . $e->getMessage());
+            return back()->with('error', 'Gagal menyimpan koreksi otomatis: ' . $e->getMessage())->withInput();
+        }
+    }
+
+    public function destroy(PurchaseOrderAdjustment $purchaseOrderAdjustment): \Illuminate\Http\RedirectResponse
+    {
+        $journalGroupId = "PO-ADJ-" . $purchaseOrderAdjustment->adjustment_id;
+        
+        if ($error = $this->checkTransactionLock($purchaseOrderAdjustment->adjustment_date, $journalGroupId)) {
+            return back()->with('error', "Gagal Hapus Penyesuaian: " . $error);
+        }
+
+        $po = $purchaseOrderAdjustment->purchaseOrder;
+        if ($po && $po->total_refunded > 0) {
+            return back()->with('error', 'GAGAL MENGHAPUS: PO ini sudah memiliki riwayat Pencairan Refund Tunai. Batalkan Refund di Detail PO terlebih dahulu!');
+        }
+        
+        DB::beginTransaction();
+        try {
+            $amount = $purchaseOrderAdjustment->amount;
+            $type = $purchaseOrderAdjustment->type;
+
+            $this->reverseAndClearJournal($journalGroupId, "Reversal Adj #" . $purchaseOrderAdjustment->adjustment_id, $purchaseOrderAdjustment);
+
+            if (!$purchaseOrderAdjustment->is_calculation_adjustment) {
+                
+                $itemsSnapshot = $purchaseOrderAdjustment->details['items'] ?? [];
+
+                foreach ($itemsSnapshot as $snapItem) {
+                    $prodId = $snapItem['product_id'];
+                    $targetQty = (float)($snapItem['old_quantity'] ?? 0); 
+                    $adjustedQty = (float)($snapItem['quantity'] ?? 0); 
+                    $diffQty = $targetQty - $adjustedQty;
+                    
+                    if ($diffQty != 0) {
+                        if ($po->status === 'completed') {
+                            $stockRecord = getStockRecord($prodId, true, $po->branch_id);
+                            if ($stockRecord) {
+                                if ($diffQty > 0) {
+                                    $stockRecord->increment('stock_quantity', $diffQty);
+                                } else {
+                                    $stockRecord->decrement('stock_quantity', abs($diffQty));
+                                }
+                            }
+                        }
+
+                        $poItem = \App\Models\PurchaseOrderItem::where('po_id', $po->po_id)->where('product_id', $prodId)->first();
+
+                        if ($targetQty > 0) {
+                            if ($poItem) {
+                                $poItem->update([
+                                    'quantity' => $targetQty,
+                                    'price_per_unit' => $snapItem['old_price'] ?? $poItem->price_per_unit, 
+                                    'subtotal' => $targetQty * ($snapItem['old_price'] ?? $poItem->price_per_unit)
+                                ]);
+                            } else {
+                                \App\Models\PurchaseOrderItem::create([
+                                    'po_id' => $po->po_id,
+                                    'product_id' => $prodId,
+                                    'quantity' => $targetQty,
+                                    'price_per_unit' => $snapItem['old_price'] ?? 0,
+                                    'subtotal' => $targetQty * ($snapItem['old_price'] ?? 0)
+                                ]);
+                            }
+                        } else {
+                            if ($poItem) $poItem->delete();
+                        }
+                    }
+                }
+
+                if ($type === 'debit_note') {
+                    $po->total_amount -= $amount;
+                    $po->grand_total -= $amount;
+                } elseif ($type === 'credit_note') {
+                    $po->total_amount += $amount;
+                    $po->grand_total += $amount;
+                }
+                $po->save();
+            }
+
+            $purchaseOrderAdjustment->delete();
+            
+            if ($po) {
+                $po->refresh();
+                $po->updatePaymentStatus();
+            }
+            
+            DB::commit();
+            return redirect()->route('admin.purchase-orders.show', $po->po_id)
+                ->with('success', 'Penyesuaian PO dibatalkan. Jurnal, tagihan, dan stok dikembalikan ke kondisi semula.');
+                                                  
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Gagal batalkan adj PO: ' . $e->getMessage());
+            return back()->with('error', 'Gagal membatalkan penyesuaian: ' . $e->getMessage());
+        }
+    }
+
+    private function generateChangeLog($oldQty, $newQty, $oldPrice, $newPrice) {
+        $changes = [];
+        if ($newQty == 0 && $oldQty > 0) {
+            $changes[] = "Dibatalkan/Dihapus (Qty: $oldQty -> 0)";
+        } elseif ($newQty != $oldQty) {
+            $changes[] = "Qty berubah: $oldQty -> $newQty";
+        } elseif ($oldQty == 0 && $newQty > 0) {
+            $changes[] = "Item Baru";
+        }
+
+        if ($newPrice != $oldPrice && $newQty > 0) {
+            $changes[] = "Harga berubah: " . number_format($oldPrice) . " -> " . number_format($newPrice);
+        }
+        return $changes;
+    }
+
+    private function reverseAndClearJournal(string $journalGroupId, string $reversalDescription, Model $referenceModel)
+    {
+        $originalJournalEntries = DB::table('general_ledgers')->where('journal_group_id', $journalGroupId)->get();
+        if ($originalJournalEntries->isEmpty()) return;
+
+        $debitEntries = [];
+        $creditEntries = [];
+
+        foreach ($originalJournalEntries as $entry) {
+            if ($entry->debit > 0) $creditEntries[] = [$entry->chart_of_account_id, $entry->debit, "Reversal: " . $entry->description];
+            if ($entry->credit > 0) $debitEntries[] = [$entry->chart_of_account_id, $entry->credit, "Reversal: " . $entry->description];
+        }
+
+        if (!empty($debitEntries) || !empty($creditEntries)) {
+            $this->accountingService->postJournal(
+                str_replace(['PO-ADJ-', 'PO-ADJ-AUTO-'], 'PO-ADJ-REV-', $journalGroupId), 
+                now(), $reversalDescription, $debitEntries, $creditEntries, $referenceModel
+            );
+        }
+    }
+}

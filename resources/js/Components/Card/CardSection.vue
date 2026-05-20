@@ -1,0 +1,21 @@
+<script setup>
+defineProps({
+    title: { type: String, default: null },
+    icon: { type: String, default: null } // Menggunakan Google Material Symbols
+});
+</script>
+
+<template>
+    <div class="p-6 border-b border-gray-100 dark:border-gray-800 last:border-0">
+        
+        <div v-if="title || icon" class="flex items-center gap-2 mb-5">
+            <span v-if="icon" class="material-symbols-rounded text-gray-400 dark:text-gray-500">{{ icon }}</span>
+            <h3 class="font-semibold text-gray-700 dark:text-gray-300">{{ title }}</h3>
+        </div>
+
+        <div>
+            <slot />
+        </div>
+        
+    </div>
+</template>

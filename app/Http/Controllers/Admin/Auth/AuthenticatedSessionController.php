@@ -1,0 +1,72 @@
+<?php
+
+namespace App\Http\Controllers\Admin\Auth;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\LoginRequest;
+use App\Providers\RouteServiceProvider;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+// Menggunakan Inertia
+use Inertia\Inertia;
+use Inertia\Response;
+
+class AuthenticatedSessionController extends Controller
+{
+    /**
+     * Menampilkan halaman/view formulir login menggunakan Vue (Inertia).
+     */
+    public function create(Request $request): Response
+    {
+        // LOGIKA COOKIE DIHAPUS. Kembali murni menggunakan sistem bawaan.
+        return Inertia::render('Auth/Login', [
+            'status' => session('status'),
+            'error' => session('error'),
+        ]);
+    }
+
+    /**
+     * Menangani permintaan login yang masuk.
+     */
+    public function store(LoginRequest $request): RedirectResponse
+    {
+        // 1. Auth::attempt sudah dipanggil di dalam authenticate().
+        // Jika form.remember true, Laravel otomatis membuat "Remember Token" yang aman.
+        $request->authenticate();
+
+        $user = Auth::user();
+        $isAdmin = $user->hasRole(['admin', 'superadmin']);
+
+        // Pengecekan status approval
+        // Pengecekan status approval
+        if (!$user->is_approved && !$isAdmin) {
+            $guard = Auth::guard('web');
+            $guard->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()->route('admin.login')
+                ->with('error', 'Akun Anda belum di-approve dan sedang ditinjau. Mohon menunggu 2x24 jam.');
+        }
+        
+        $request->session()->regenerate();
+
+        // LOGIKA CUSTOM COOKIE "remembered_username" SUDAH DIHAPUS SEPENUHNYA.
+
+        return redirect()->intended(route('admin.dashboard'));
+    }
+
+    /**
+     * Menghancurkan sesi (Logout).
+     */
+    public function destroy(Request $request)
+    {
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('admin.login'); 
+    }
+}
