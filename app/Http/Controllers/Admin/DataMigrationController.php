@@ -12,19 +12,22 @@ use App\Exports\TemplateClientExport;
 
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Inertia\Inertia; // <-- Tambahkan ini
+use Inertia\Response; // <-- Tambahkan ini
 
 class DataMigrationController extends Controller implements HasMiddleware
 {   
     public static function middleware(): array
     {
         return [
-            new Middleware('can:process-data-migration'), // atau manage-data-migration, akan kita gunakan process-data-migration berdasar review sebelumnya jika ada
+            new Middleware('can:process-data-migration'), 
         ];
     }
 
-    public function index()
+    public function index(): Response
     {
-        return view('admin.data_migration.index');
+        // Pastikan nama foldernya sama persis dengan yang Anda buat di resources/js/Admin/Pages/
+        return Inertia::render('DataMigration/Index'); 
     }
 
     public function importProducts(Request $request)

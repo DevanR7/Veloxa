@@ -1,48 +1,34 @@
 <script setup>
 import { Link } from '@inertiajs/vue3';
 import Button from 'primevue/button';
+import { ArrowLeft } from 'lucide-vue-next'; // Import ikon Lucide
 
 defineProps({
-    href: {
-        type: String,
-        default: null, // URL spesifik (opsional)
-    },
-    label: {
-        type: String,
-        default: 'Kembali',
-    }
+    href: { type: String, default: null },
+    label: { type: String, default: 'Kembali' }
 });
 
-// Fungsi untuk kembali ke halaman sebelumnya di riwayat browser
-const goBack = () => {
-    window.history.back();
-};
+const goBack = () => window.history.back();
 </script>
 
 <template>
     <Link v-if="href" :href="href" class="inline-block">
         <Button 
-            severity="secondary"
-            :label="label"
-            outlined
+            severity="secondary" :label="label" outlined
             class="font-semibold tracking-wide transition-transform hover:scale-[1.02] active:scale-[0.98]"
         >
             <template #icon>
-                <span class="material-symbols-rounded text-[18px] mr-2 leading-none">arrow_back</span>
+                <ArrowLeft :size="18" :stroke-width="2.5" class="mr-2 shrink-0" />
             </template>
         </Button>
     </Link>
 
     <Button 
-        v-else
-        severity="secondary"
-        :label="label"
-        outlined
-        @click="goBack"
+        v-else severity="secondary" :label="label" outlined @click="goBack"
         class="font-semibold tracking-wide transition-transform hover:scale-[1.02] active:scale-[0.98]"
     >
         <template #icon>
-            <span class="material-symbols-rounded text-[18px] mr-2 leading-none">arrow_back</span>
+            <ArrowLeft :size="18" :stroke-width="2.5" class="mr-2 shrink-0" />
         </template>
     </Button>
 </template>

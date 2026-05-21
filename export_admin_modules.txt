@@ -1,13 +1,12 @@
 ﻿================================================================
 File: resources\css\admin\app.css
 ================================================================
+@import "@fontsource-variable/figtree";
+@import "@fontsource-variable/figtree/wght-italic.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-/* ==========================================================
-   GLOBAL UTILITIES & OVERRIDES
-========================================================== */
 
 /* Custom Scrollbar */
 .custom-scrollbar::-webkit-scrollbar { 
@@ -31,6 +30,63 @@ File: resources\css\admin\app.css
 
 .p-tooltip {
     pointer-events: none !important;
+}
+
+/* ==========================================================
+   PRIMEVUE DATEPICKER COMPACT OVERRIDE
+========================================================== */
+/* PERBAIKAN: Gunakan .p-datepicker-panel agar yang mengecil HANYA popup kalendernya! */
+.p-datepicker-panel {
+    padding: 0.5rem !important;
+}
+
+/* Mengecilkan header (Bulan & Tahun) */
+.p-datepicker-header {
+    padding: 0.25rem 0.5rem !important;
+}
+
+/* Mengecilkan ukuran font nama hari (Sen, Sel, Rab...) */
+.p-datepicker-day-view th {
+    padding: 0.25rem !important;
+    font-size: 0.75rem !important;
+}
+
+/* Memaksa area klik (sel) tanggal menjadi bentuk dadu kecil yang rapi */
+.p-datepicker-day {
+    width: 2rem !important;
+    height: 2rem !important;
+    font-size: 0.85rem !important;
+}
+
+/* Mengecilkan padding tabel kalender */
+.p-datepicker-calendar td {
+    padding: 0.1rem !important;
+}
+
+/* ==========================================================
+   PRIMEVUE PAGINATOR MOBILE RESPONSIVE FIX
+========================================================== */
+@media (max-width: 768px) {
+    /* Sembunyikan tombol First (<<) dan Last (>>) di layar HP untuk menghemat ruang */
+    .p-paginator-first, 
+    .p-paginator-last {
+        display: none !important;
+    }
+
+    /* Kecilkan jarak antar tombol paginasi */
+    .p-paginator-pages {
+        gap: 0.15rem !important;
+    }
+
+    /* Kecilkan ukuran tombol angka dan panah (Prev/Next) */
+    .p-paginator-page, 
+    .p-paginator-next, 
+    .p-paginator-prev {
+        min-width: 2rem !important;
+        height: 2rem !important;
+        font-size: 0.8rem !important;
+        padding: 0 !important;
+    }
 }
 
 
@@ -381,7 +437,7 @@ Route::middleware(['auth'])->group(function () {
     // 4. Announcements
     Route::prefix('announcements')->name('announcements.')->controller(AnnouncementController::class)->group(function(){
         Route::patch('/{announcement}/restore', 'restore')->name('restore')->withTrashed();
-        Route::delete('/{announcement}/force-delete', 'forceDelete')->name('forceDelete')->withTrashed();
+        Route::delete('/{announcement}/force-delete', 'forceDelete')->name('force-delete')->withTrashed();
     });
     Route::resource('announcements', AnnouncementController::class);
 
@@ -633,7 +689,7 @@ Route::middleware(['auth'])->group(function () {
     // Taxes
     Route::prefix('taxes')->name('taxes.')->controller(TaxController::class)->group(function () {
         Route::patch('/{tax}/restore', 'restore')->name('restore')->withTrashed();
-        Route::delete('/{tax}/force-delete', 'forceDelete')->name('forceDelete')->withTrashed();
+        Route::delete('/{tax}/force-delete', 'forceDelete')->name('force-delete')->withTrashed();
     });
     Route::resource('taxes', TaxController::class)->except(['show']);
     
@@ -741,7 +797,8 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class AnnouncementController extends Controller implements HasMiddleware
 {
@@ -755,7 +812,7 @@ class AnnouncementController extends Controller implements HasMiddleware
         ];
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $query = Announcement::query();
 
@@ -763,16 +820,27 @@ class AnnouncementController extends Controller implements HasMiddleware
             $query->onlyTrashed();
         }
 
-        $announcements = $query->latest()->paginate(15)->appends($request->query());
+        if ($request->filled('search')) {
+            $query->where('title', 'like', '%' . $request->search . '%')
+                  ->orWhere('content', 'like', '%' . $request->search . '%');
+        }
 
-        return view('admin.announcements.index', compact('announcements'));
+        $announcements = $query->latest()->paginate(15)->withQueryString();
+
+        return Inertia::render('Announcements/Index', [
+            'announcementList' => $announcements,
+            'filters' => $request->only(['search', 'status'])
+        ]);
     }
 
-    public function create(): View
+    public function create(): Response
     {
-        $clients = Client::orderBy('client_name')->get(['client_id', 'client_name']);
+        // Format klien untuk PrimeVue Dropdown
+        $clients = Client::orderBy('client_name')->get(['client_id as value', 'client_name as label']);
 
-        return view('admin.announcements.create', compact('clients'));
+        return Inertia::render('Announcements/Create', [
+            'clients' => $clients
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -780,9 +848,8 @@ class AnnouncementController extends Controller implements HasMiddleware
         $validated = $request->validate([
             'title'       => 'nullable|string|max:255',
             'content'     => 'required|string',
-            // PERBAIKAN: Tambahkan 'internal' ke validasi IN
             'type'        => 'required|in:broadcast,targeted,internal',
-            'is_active'   => 'sometimes|boolean',
+            'is_active'   => 'nullable|boolean',
             'client_ids'  => 'required_if:type,targeted|array',
             'client_ids.*'=> 'exists:clients,client_id',
         ]);
@@ -794,17 +861,20 @@ class AnnouncementController extends Controller implements HasMiddleware
             $announcement->clients()->sync($validated['client_ids']);
         }
 
-        return redirect()
-            ->route('admin.announcements.index')
-            ->with('success', 'Pengumuman baru berhasil dibuat.');
+        return redirect()->route('admin.announcements.index')->with('success', 'Pengumuman baru berhasil dibuat.');
     }
 
-    public function edit(Announcement $announcement): View
+    public function edit(Announcement $announcement): Response
     {
-        $clients = Client::orderBy('client_name')->get(['client_id', 'client_name']);
+        // Format klien untuk PrimeVue Dropdown
+        $clients = Client::orderBy('client_name')->get(['client_id as value', 'client_name as label']);
         $selectedClientIds = $announcement->clients()->pluck('clients.client_id')->toArray();
 
-        return view('admin.announcements.edit', compact('announcement', 'clients', 'selectedClientIds'));
+        return Inertia::render('Announcements/Edit', [
+            'announcement' => $announcement,
+            'clients' => $clients,
+            'selectedClientIds' => $selectedClientIds
+        ]);
     }
 
     public function update(Request $request, Announcement $announcement): RedirectResponse
@@ -812,9 +882,8 @@ class AnnouncementController extends Controller implements HasMiddleware
         $validated = $request->validate([
             'title'       => 'nullable|string|max:255',
             'content'     => 'required|string',
-            // PERBAIKAN: Tambahkan 'internal' ke validasi IN
             'type'        => 'required|in:broadcast,targeted,internal',
-            'is_active'   => 'sometimes|boolean',
+            'is_active'   => 'nullable|boolean',
             'client_ids'  => 'required_if:type,targeted|array',
             'client_ids.*'=> 'exists:clients,client_id',
         ]);
@@ -825,44 +894,31 @@ class AnnouncementController extends Controller implements HasMiddleware
         if ($validated['type'] === 'targeted' && isset($validated['client_ids'])) {
             $announcement->clients()->sync($validated['client_ids']);
         } else {
-            // Bersihkan relasi klien jika tipenya diubah menjadi broadcast atau internal
             $announcement->clients()->detach();
         }
 
-        return redirect()
-            ->route('admin.announcements.index')
-            ->with('success', 'Pengumuman berhasil diperbarui.');
+        return redirect()->route('admin.announcements.index')->with('success', 'Pengumuman berhasil diperbarui.');
     }
 
     public function destroy(Announcement $announcement): RedirectResponse
     {
         $announcement->delete();
-
-        return redirect()
-            ->route('admin.announcements.index')
-            ->with('success', 'Pengumuman berhasil diarsipkan.');
+        return redirect()->route('admin.announcements.index')->with('success', 'Pengumuman berhasil diarsipkan.');
     }
 
-    public function restore(Announcement $announcement): RedirectResponse
+    public function restore($id): RedirectResponse
     {
-        if ($announcement->trashed()) {
-            $announcement->restore();
-            return back()->with('success', 'Pengumuman berhasil dipulihkan.');
-        }
-
-        return back()->with('error', 'Pengumuman tidak terhapus.');
+        $announcement = Announcement::onlyTrashed()->findOrFail($id);
+        $announcement->restore();
+        return redirect()->route('admin.announcements.index', ['status' => 'deleted'])->with('success', 'Pengumuman berhasil dipulihkan.');
     }
 
-    public function forceDelete(Announcement $announcement): RedirectResponse
+    public function forceDelete($id): RedirectResponse
     {
-        if ($announcement->trashed()) {
-            $announcement->forceDelete();
-            return redirect()
-                ->route('admin.announcements.index', ['status' => 'deleted'])
-                ->with('success', 'Pengumuman telah dihapus permanen.');
-        }
-        
-        return back()->with('error', 'Pengumuman harus diarsipkan terlebih dahulu.');
+        $announcement = Announcement::onlyTrashed()->findOrFail($id);
+        $announcement->clients()->detach(); // Hapus relasi pivot sebelum hapus permanen
+        $announcement->forceDelete();
+        return redirect()->route('admin.announcements.index', ['status' => 'deleted'])->with('success', 'Pengumuman telah dihapus permanen.');
     }
 }
 
@@ -919,7 +975,9 @@ class AuditLogController extends Controller implements HasMiddleware
         }
 
         // withQueryString() memastikan filter tetap ada saat pindah halaman paginasi
-        $logs = $query->latest()->paginate(20)->withQueryString();
+        // Ambil angka dari parameter 'per_page', jika tidak ada maka default-nya 20
+        $perPage = $request->input('per_page', 20);
+        $logs = $query->latest()->paginate($perPage)->withQueryString();
 
         // Data untuk Dropdown User (Format khusus untuk PrimeVue)
         // Kita menggunakan getKeyName() agar Laravel otomatis mendeteksi nama kolom Primary Key Anda (entah itu id, user_id, uuid, dll)
@@ -4568,19 +4626,22 @@ use App\Exports\TemplateClientExport;
 
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Inertia\Inertia; // <-- Tambahkan ini
+use Inertia\Response; // <-- Tambahkan ini
 
 class DataMigrationController extends Controller implements HasMiddleware
 {   
     public static function middleware(): array
     {
         return [
-            new Middleware('can:process-data-migration'), // atau manage-data-migration, akan kita gunakan process-data-migration berdasar review sebelumnya jika ada
+            new Middleware('can:process-data-migration'), 
         ];
     }
 
-    public function index()
+    public function index(): Response
     {
-        return view('admin.data_migration.index');
+        // Pastikan nama foldernya sama persis dengan yang Anda buat di resources/js/Admin/Pages/
+        return Inertia::render('DataMigration/Index'); 
     }
 
     public function importProducts(Request $request)
@@ -17177,11 +17238,12 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Tax;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\Rule;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class TaxController extends Controller implements HasMiddleware
 {
@@ -17195,7 +17257,7 @@ class TaxController extends Controller implements HasMiddleware
         ];
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $query = Tax::query();
 
@@ -17209,14 +17271,17 @@ class TaxController extends Controller implements HasMiddleware
             $query->where('name', 'like', '%' . $request->search . '%');
         }
 
-        $taxes = $query->latest()->paginate(10)->appends($request->query());
+        $taxes = $query->latest()->paginate(10)->withQueryString();
 
-        return view('admin.taxes.index', compact('taxes'));
+        return Inertia::render('Taxes/Index', [
+            'taxes' => $taxes,
+            'filters' => $request->only(['search', 'status'])
+        ]);
     }
 
-    public function create(): View
+    public function create(): Response
     {
-        return view('admin.taxes.create');
+        return Inertia::render('Taxes/Create');
     }
 
     public function store(Request $request): RedirectResponse
@@ -17234,9 +17299,11 @@ class TaxController extends Controller implements HasMiddleware
         return redirect()->route('admin.taxes.index')->with('success', 'Tarif pajak baru berhasil dibuat.');
     }
 
-    public function edit(Tax $tax): View
+    public function edit(Tax $tax): Response
     {
-        return view('admin.taxes.edit', compact('tax'));
+        return Inertia::render('Taxes/Edit', [
+            'tax' => $tax
+        ]);
     }
 
     public function update(Request $request, Tax $tax): RedirectResponse
@@ -17256,8 +17323,6 @@ class TaxController extends Controller implements HasMiddleware
 
     public function destroy(Tax $tax): RedirectResponse
     {
-        // Cek apakah pajak ini dipakai di Invoice aktif?
-        // Sebaiknya soft delete tetap diizinkan karena invoice menyimpan snapshot nilai pajak.
         $tax->delete();
         return redirect()->route('admin.taxes.index')->with('success', 'Tarif pajak dipindahkan ke sampah.');
     }
@@ -17275,7 +17340,6 @@ class TaxController extends Controller implements HasMiddleware
     {
         $tax = Tax::onlyTrashed()->findOrFail($id);
         
-        // Cek relasi ke invoice_tax
         if ($tax->salesInvoices()->count() > 0) {
             return back()->with('error', 'Gagal: Pajak ini masih terikat dengan data Invoice historis. Tidak bisa dihapus permanen.');
         }

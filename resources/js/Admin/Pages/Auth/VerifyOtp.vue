@@ -5,6 +5,7 @@ import GuestLayout from '../../Layouts/GuestLayout.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import Message from 'primevue/message';
 import InputOtp from 'primevue/inputotp'; // IMPORT PRIMEVUE OTP
+import { Hash, AlertCircle, RefreshCw } from 'lucide-vue-next';
 
 const props = defineProps({ email: String });
 const page = usePage();
@@ -56,7 +57,7 @@ const resendOtp = () => {
 
         <div class="text-center mb-8">
             <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-800 text-blue-600 dark:text-blue-400 mb-6 shadow-sm">
-                <span class="material-symbols-rounded text-[32px] animate-pulse">dialpad</span>
+                <Hash :size="32" class="animate-pulse" />
             </div>
             <h2 class="text-2xl lg:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">Verifikasi Email</h2>
             <p class="text-sm text-gray-500 dark:text-gray-400 mt-3 leading-relaxed">
@@ -84,7 +85,7 @@ const resendOtp = () => {
                 />
                 
                 <small v-if="form.errors.otp" class="text-red-500 flex items-center justify-center gap-1 mt-3 font-medium">
-                    <span class="material-symbols-rounded text-[14px]">error</span> {{ form.errors.otp }}
+                    <AlertCircle :size="14" class="shrink-0" /> {{ form.errors.otp }}
                 </small>
             </div>
 
@@ -107,8 +108,8 @@ const resendOtp = () => {
             >
                 <span v-if="resendForm.processing" class="animate-pulse">Mengirim...</span>
                 <span v-else-if="!canResend">Kirim ulang dalam 00:{{ countdown.toString().padStart(2, '0') }}</span>
-                <span v-else class="flex items-center justify-center gap-1">
-                    <span class="material-symbols-rounded text-[18px]">refresh</span> Kirim Ulang Kode
+                <span v-else class="flex items-center justify-center gap-1.5">
+                    <RefreshCw :size="16" /> Kirim Ulang Kode
                 </span>
             </button>
             <small v-if="resendForm.errors.otp" class="block text-red-500 mt-2">{{ resendForm.errors.otp }}</small>

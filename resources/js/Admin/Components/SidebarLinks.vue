@@ -1,18 +1,23 @@
 <script setup>
-import { ref, onMounted, watch } from 'vue';
+import { ref, watch } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 
-const props = defineProps({
-    isCollapsed: Boolean
-});
+// IMPORT SELURUH IKON YANG DIBUTUHKAN DARI LUCIDE
+import { 
+    LayoutDashboard, PackageSearch, List, Tags, Star, ArrowRightLeft, 
+    ClipboardCheck, FileText, History, ShoppingCart, ReceiptText, 
+    MessageSquareQuote, FileEdit, Users, UserSquare, Truck, Receipt, 
+    FileSpreadsheet, SlidersHorizontal, Undo2, ShoppingBag, Wrench, 
+    PackageMinus, Wallet, ArrowDownToLine, ArrowUpFromLine, CheckCircle, 
+    BadgeCheck, BookOpen, Network, Building2, NotebookPen, RefreshCcw, 
+    WalletCards, LineChart, ShieldCheck, CreditCard, FileBarChart, 
+    BookCopy, CalendarClock, LockKeyhole, Settings, Building, Store, 
+    Ruler, Landmark, UsersRound, Shield, Megaphone, HardDriveDownload, 
+    ChevronDown 
+} from 'lucide-vue-next';
 
+const props = defineProps({ isCollapsed: Boolean });
 const page = usePage();
-const openMenus = ref({});
-
-const toggleMenu = (key) => {
-    if (props.isCollapsed) return;
-    openMenus.value[key] = !openMenus.value[key];
-};
 
 const checkActiveGroup = (children) => {
     return children.some(child => !child.isHeader && route().current(child.route + '*'));
@@ -21,23 +26,23 @@ const checkActiveGroup = (children) => {
 const menuGroups = [
     {
         section: 'Utama',
-        items: [{ label: 'Dashboard', icon: 'dashboard', route: 'admin.dashboard', permission: 'view-dashboard' }]
+        items: [{ label: 'Dashboard', icon: LayoutDashboard, route: 'admin.dashboard', permission: 'view-dashboard' }]
     },
     {
         section: 'Inventori',
         permission: ['view-products', 'view-categories', 'view-brands', 'view-stock-transfers', 'view-stock-opnames', 'view-reports'],
         items: [
             {
-                label: 'Produk & Stok', icon: 'inventory_2', key: 'inventory',
+                label: 'Produk & Stok', icon: PackageSearch, key: 'inventory',
                 children: [
-                    { label: 'Daftar Produk', icon: 'list_alt', route: 'admin.products.index', permission: 'view-products' },
-                    { label: 'Kategori', icon: 'category', route: 'admin.categories.index', permission: 'view-categories' },
-                    { label: 'Daftar Merek', icon: 'stars', route: 'admin.brands.index', permission: 'view-brands' },
-                    { label: 'Mutasi Stok', icon: 'sync_alt', route: 'admin.stock-transfers.index', permission: 'view-stock-transfers' },
-                    { label: 'Stock Opname', icon: 'fact_check', route: 'admin.stock-opnames.index', permission: 'view-stock-opnames' },
+                    { label: 'Daftar Produk', icon: List, route: 'admin.products.index', permission: 'view-products' },
+                    { label: 'Kategori', icon: Tags, route: 'admin.categories.index', permission: 'view-categories' },
+                    { label: 'Daftar Merek', icon: Star, route: 'admin.brands.index', permission: 'view-brands' },
+                    { label: 'Mutasi Stok', icon: ArrowRightLeft, route: 'admin.stock-transfers.index', permission: 'view-stock-transfers' },
+                    { label: 'Stock Opname', icon: ClipboardCheck, route: 'admin.stock-opnames.index', permission: 'view-stock-opnames' },
                     { isHeader: true, label: 'Laporan Stok' },
-                    { label: 'Kartu Stok', icon: 'wysiwyg', route: 'admin.reports.stock-card', permission: 'view-reports' },
-                    { label: 'Riwayat Produk', icon: 'history', route: 'admin.reports.product-history', permission: 'view-reports' }
+                    { label: 'Kartu Stok', icon: FileText, route: 'admin.reports.stock-card', permission: 'view-reports' },
+                    { label: 'Riwayat Produk', icon: History, route: 'admin.reports.product-history', permission: 'view-reports' }
                 ]
             }
         ]
@@ -47,11 +52,11 @@ const menuGroups = [
         permission: ['view-sales-orders', 'view-client-orders', 'view-order-change-requests'],
         items: [
             {
-                label: 'Sales Order', icon: 'shopping_cart', key: 'sales', badge: 'badgeTotalSalesGroup',
+                label: 'Sales Order', icon: ShoppingCart, key: 'sales', badge: 'badgeTotalSalesGroup',
                 children: [
-                    { label: 'List Pesanan', icon: 'receipt', route: 'admin.sales-orders.index', permission: 'view-sales-orders', dot: 'badgePendingOrders' },
-                    { label: 'Review Order', icon: 'rate_review', route: 'admin.client-order-reviews.index', permission: 'view-client-orders', dot: 'badgeClientReviews' },
-                    { label: 'Request Perubahan', icon: 'edit_note', route: 'admin.order-change-requests.index', permission: 'view-order-change-requests', dot: 'badgeChangeRequests' }
+                    { label: 'List Pesanan', icon: ReceiptText, route: 'admin.sales-orders.index', permission: 'view-sales-orders', dot: 'badgePendingOrders' },
+                    { label: 'Review Order', icon: MessageSquareQuote, route: 'admin.client-order-reviews.index', permission: 'view-client-orders', dot: 'badgeClientReviews' },
+                    { label: 'Request Perubahan', icon: FileEdit, route: 'admin.order-change-requests.index', permission: 'view-order-change-requests', dot: 'badgeChangeRequests' }
                 ]
             }
         ]
@@ -61,10 +66,10 @@ const menuGroups = [
         permission: ['view-clients', 'view-suppliers'],
         items: [
             {
-                label: 'Data Relasi', icon: 'groups', key: 'relations',
+                label: 'Data Relasi', icon: Users, key: 'relations',
                 children: [
-                    { label: 'Data Klien', icon: 'person', route: 'admin.clients.index', permission: 'view-clients' },
-                    { label: 'Data Supplier', icon: 'local_shipping', route: 'admin.suppliers.index', permission: 'view-suppliers' }
+                    { label: 'Data Klien', icon: UserSquare, route: 'admin.clients.index', permission: 'view-clients' },
+                    { label: 'Data Supplier', icon: Truck, route: 'admin.suppliers.index', permission: 'view-suppliers' }
                 ]
             }
         ]
@@ -74,11 +79,11 @@ const menuGroups = [
         permission: ['view-invoices', 'view-sales-returns', 'view-invoice-adjustments'],
         items: [
             {
-                label: 'Faktur & Retur', icon: 'receipt_long', key: 'billing', badge: 'badgeTotalTrxSalesGroup',
+                label: 'Faktur & Retur', icon: Receipt, key: 'billing', badge: 'badgeTotalTrxSalesGroup',
                 children: [
-                    { label: 'Invoice', icon: 'description', route: 'admin.invoices.index', permission: 'view-invoices', dot: 'badgeOverdueInvoices' },
-                    { label: 'Penyesuaian', icon: 'tune', route: 'admin.invoice-adjustments.index', permission: 'view-invoice-adjustments' },
-                    { label: 'Retur Penjualan', icon: 'keyboard_return', route: 'admin.sales-returns.index', permission: 'view-sales-returns' }
+                    { label: 'Invoice', icon: FileSpreadsheet, route: 'admin.invoices.index', permission: 'view-invoices', dot: 'badgeOverdueInvoices' },
+                    { label: 'Penyesuaian', icon: SlidersHorizontal, route: 'admin.invoice-adjustments.index', permission: 'view-invoice-adjustments' },
+                    { label: 'Retur Penjualan', icon: Undo2, route: 'admin.sales-returns.index', permission: 'view-sales-returns' }
                 ]
             }
         ]
@@ -88,11 +93,11 @@ const menuGroups = [
         permission: ['view-purchase-orders', 'view-purchase-returns', 'view-purchase-adjustments'],
         items: [
             {
-                label: 'Transaksi Beli', icon: 'shopping_bag', key: 'purchasing', badge: 'badgeTotalPurchasingGroup',
+                label: 'Transaksi Beli', icon: ShoppingBag, key: 'purchasing', badge: 'badgeTotalPurchasingGroup',
                 children: [
-                    { label: 'Purchase Order', icon: 'add_shopping_cart', route: 'admin.purchase-orders.index', permission: 'view-purchase-orders', dot: 'badgeDraftPOs' },
-                    { label: 'Penyesuaian PO', icon: 'build_circle', route: 'admin.purchase-order-adjustments.index', permission: 'view-purchase-adjustments' },
-                    { label: 'Retur Pembelian', icon: 'assignment_return', route: 'admin.purchase-returns.index', permission: 'view-purchase-returns' }
+                    { label: 'Purchase Order', icon: ShoppingCart, route: 'admin.purchase-orders.index', permission: 'view-purchase-orders', dot: 'badgeDraftPOs' },
+                    { label: 'Penyesuaian PO', icon: Wrench, route: 'admin.purchase-order-adjustments.index', permission: 'view-purchase-adjustments' },
+                    { label: 'Retur Pembelian', icon: PackageMinus, route: 'admin.purchase-returns.index', permission: 'view-purchase-returns' }
                 ]
             }
         ]
@@ -102,12 +107,12 @@ const menuGroups = [
         permission: ['view-bulk-payments', 'view-payment-clearance'],
         items: [
             {
-                label: 'Kas & Verifikasi', icon: 'payments', key: 'finance', badge: 'badgeTotalPaymentGroup',
+                label: 'Kas & Verifikasi', icon: Wallet, key: 'finance', badge: 'badgeTotalPaymentGroup',
                 children: [
-                    { label: 'Terima Piutang', icon: 'input', route: 'admin.bulk-sales-payments.index', permission: 'view-bulk-payments' },
-                    { label: 'Bayar Hutang', icon: 'output', route: 'admin.bulk-purchase-payments.index', permission: 'view-bulk-payments' },
-                    { label: 'Kliring', icon: 'check_circle', route: 'admin.payment-clearance.index', permission: 'view-payment-clearance', dot: 'badgePendingClearance' },
-                    { label: 'Verifikasi Bayar', icon: 'verified', route: 'admin.bulk-sales-payments.pending', permission: 'view-payment-clearance' }
+                    { label: 'Terima Piutang', icon: ArrowDownToLine, route: 'admin.bulk-sales-payments.index', permission: 'view-bulk-payments' },
+                    { label: 'Bayar Hutang', icon: ArrowUpFromLine, route: 'admin.bulk-purchase-payments.index', permission: 'view-bulk-payments' },
+                    { label: 'Kliring', icon: CheckCircle, route: 'admin.payment-clearance.index', permission: 'view-payment-clearance', dot: 'badgePendingClearance' },
+                    { label: 'Verifikasi Bayar', icon: BadgeCheck, route: 'admin.bulk-sales-payments.pending', permission: 'view-payment-clearance' }
                 ]
             }
         ]
@@ -117,21 +122,21 @@ const menuGroups = [
         permission: ['view-chart-of-accounts', 'view-fixed-assets', 'view-manual-journals', 'view-internal-transfers', 'view-expenses', 'view-equity', 'view-bank-reconciliations', 'view-loans', 'view-reports', 'view-closing-book'],
         items: [
             {
-                label: 'Buku & Laporan', icon: 'account_balance_wallet', key: 'accounting',
+                label: 'Buku & Laporan', icon: BookOpen, key: 'accounting',
                 children: [
-                    { label: 'Chart of Accounts', icon: 'account_tree', route: 'admin.chart-of-accounts.index', permission: 'view-chart-of-accounts' },
-                    { label: 'Aset Tetap', icon: 'domain', route: 'admin.fixed-assets.index', permission: 'view-fixed-assets' },
-                    { label: 'Jurnal Umum', icon: 'edit_note', route: 'admin.manual-journals.index', permission: 'view-manual-journals' },
-                    { label: 'Transfer Internal', icon: 'currency_exchange', route: 'admin.internal-transfers.index', permission: 'view-internal-transfers' },
-                    { label: 'Biaya Ops', icon: 'account_balance_wallet', route: 'admin.expenses.index', permission: 'view-expenses' },
-                    { label: 'Transaksi Ekuitas', icon: 'stacked_line_chart', route: 'admin.equity-transactions.index', permission: 'view-equity' },
-                    { label: 'Rekon Bank', icon: 'verified_user', route: 'admin.bank-reconciliations.index', permission: 'view-bank-reconciliations' },
-                    { label: 'Pinjaman', icon: 'credit_score', route: 'admin.loans.index', permission: 'view-loans' },
+                    { label: 'Chart of Accounts', icon: Network, route: 'admin.chart-of-accounts.index', permission: 'view-chart-of-accounts' },
+                    { label: 'Aset Tetap', icon: Building2, route: 'admin.fixed-assets.index', permission: 'view-fixed-assets' },
+                    { label: 'Jurnal Umum', icon: NotebookPen, route: 'admin.manual-journals.index', permission: 'view-manual-journals' },
+                    { label: 'Transfer Internal', icon: RefreshCcw, route: 'admin.internal-transfers.index', permission: 'view-internal-transfers' },
+                    { label: 'Biaya Ops', icon: WalletCards, route: 'admin.expenses.index', permission: 'view-expenses' },
+                    { label: 'Transaksi Ekuitas', icon: LineChart, route: 'admin.equity-transactions.index', permission: 'view-equity' },
+                    { label: 'Rekon Bank', icon: ShieldCheck, route: 'admin.bank-reconciliations.index', permission: 'view-bank-reconciliations' },
+                    { label: 'Pinjaman', icon: CreditCard, route: 'admin.loans.index', permission: 'view-loans' },
                     { isHeader: true, label: 'Laporan Keuangan' },
-                    { label: 'Pusat Laporan', icon: 'summarize', route: 'admin.reports.index', permission: 'view-reports' },
-                    { label: 'Buku Besar', icon: 'menu_book', route: 'admin.reports.general-ledger', permission: 'view-reports' },
-                    { label: 'Umur Piutang', icon: 'date_range', route: 'admin.reports.aging-schedule', permission: 'view-reports' },
-                    { label: 'Tutup Buku', icon: 'lock_clock', route: 'admin.closing-book.index', permission: 'view-closing-book' }
+                    { label: 'Pusat Laporan', icon: FileBarChart, route: 'admin.reports.index', permission: 'view-reports' },
+                    { label: 'Buku Besar', icon: BookCopy, route: 'admin.reports.general-ledger', permission: 'view-reports' },
+                    { label: 'Umur Piutang', icon: CalendarClock, route: 'admin.reports.aging-schedule', permission: 'view-reports' },
+                    { label: 'Tutup Buku', icon: LockKeyhole, route: 'admin.closing-book.index', permission: 'view-closing-book' }
                 ]
             }
         ]
@@ -141,19 +146,19 @@ const menuGroups = [
         permission: ['view-settings', 'view-company-gallery', 'view-branches', 'view-units', 'view-taxes', 'view-bank-accounts', 'view-payment-methods', 'view-announcements', 'view-users', 'view-roles'],
         items: [
             {
-                label: 'Sistem Admin', icon: 'settings', key: 'settings',
+                label: 'Sistem Admin', icon: Settings, key: 'settings',
                 children: [
-                    { label: 'Profil Perusahaan', icon: 'business', route: 'admin.settings.index', permission: 'view-settings' },
-                    { label: 'Data Cabang', icon: 'store', route: 'admin.branches.index', permission: 'view-branches' },
-                    { label: 'Satuan Produk', icon: 'straighten', route: 'admin.units.index', permission: 'view-units' },
-                    { label: 'Pajak (Taxes)', icon: 'request_quote', route: 'admin.taxes.index', permission: 'view-taxes' },
+                    { label: 'Profil Perusahaan', icon: Building, route: 'admin.settings.index', permission: 'view-settings' },
+                    { label: 'Data Cabang', icon: Store, route: 'admin.branches.index', permission: 'view-branches' },
+                    { label: 'Satuan Produk', icon: Ruler, route: 'admin.units.index', permission: 'view-units' },
+                    { label: 'Pajak (Taxes)', icon: Receipt, route: 'admin.taxes.index', permission: 'view-taxes' },
                     { isHeader: true, label: 'Keuangan Internal' },
-                    { label: 'Rekening Bank', icon: 'account_balance', route: 'admin.company-bank-accounts.index', permission: 'view-bank-accounts' },
-                    { label: 'Metode Bayar', icon: 'credit_card', route: 'admin.payment-methods.index', permission: 'view-payment-methods' },
+                    { label: 'Rekening Bank', icon: Landmark, route: 'admin.company-bank-accounts.index', permission: 'view-bank-accounts' },
+                    { label: 'Metode Bayar', icon: CreditCard, route: 'admin.payment-methods.index', permission: 'view-payment-methods' },
                     { isHeader: true, label: 'Akses & Utilitas' },
-                    { label: 'Daftar Users', icon: 'people', route: 'admin.users.index', permission: 'view-users' },
-                    { label: 'Roles & Akses', icon: 'security', route: 'admin.roles.index', permission: 'view-roles' },
-                    { label: 'Pengumuman', icon: 'campaign', route: 'admin.announcements.index', permission: 'view-announcements' }
+                    { label: 'Daftar Users', icon: UsersRound, route: 'admin.users.index', permission: 'view-users' },
+                    { label: 'Roles & Akses', icon: Shield, route: 'admin.roles.index', permission: 'view-roles' },
+                    { label: 'Pengumuman', icon: Megaphone, route: 'admin.announcements.index', permission: 'view-announcements' }
                 ]
             }
         ]
@@ -162,21 +167,34 @@ const menuGroups = [
         section: 'Utilities',
         permission: ['process-data-migration', 'view-audit-logs'],
         items: [
-            { label: 'Migrasi Data', icon: 'move_to_inbox', route: 'admin.migration.index', permission: 'process-data-migration' },
-            { label: 'Audit Logs', icon: 'history', route: 'admin.audit-logs.index', permission: 'view-audit-logs' }
+            { label: 'Migrasi Data', icon: HardDriveDownload, route: 'admin.migration.index', permission: 'process-data-migration' },
+            { label: 'Audit Logs', icon: History, route: 'admin.audit-logs.index', permission: 'view-audit-logs' }
         ]
     }
 ];
 
 const getBadgeValue = (badgeName) => page.props.badges?.[badgeName] || 0;
 
-onMounted(() => {
-    menuGroups.forEach(group => {
-        group.items.forEach(item => {
-            if (item.children && checkActiveGroup(item.children)) openMenus.value[item.key] = true;
-        });
+// =========================================================
+// PERBAIKAN: INISIALISASI INSTAN (SYNCHRONOUS)
+// Kita hitung menu mana yang terbuka SEBELUM variabel ref() dibuat.
+// =========================================================
+const initialOpenMenus = {};
+menuGroups.forEach(group => {
+    group.items.forEach(item => {
+        if (item.children && checkActiveGroup(item.children)) {
+            initialOpenMenus[item.key] = true;
+        }
     });
 });
+
+// Masukkan hasil perhitungan langsung ke dalam ref
+const openMenus = ref(initialOpenMenus);
+
+const toggleMenu = (key) => {
+    if (props.isCollapsed) return;
+    openMenus.value[key] = !openMenus.value[key];
+};
 
 watch(() => props.isCollapsed, (collapsed) => {
     if (collapsed) {
@@ -197,67 +215,44 @@ watch(() => props.isCollapsed, (collapsed) => {
             <template v-for="(group, index) in menuGroups" :key="group.section">
                 
                 <li v-if="!group.permission || $can(group.permission)">
-                    
                     <hr v-if="index !== 0" class="my-2 border-white/5 transition-opacity duration-300" :class="isCollapsed ? 'mx-2' : 'mx-4'" />
-                    
                     <ul class="space-y-0.5">
                         <template v-for="item in group.items" :key="item.label">
                             
                             <li v-if="!item.children && (!item.permission || $can(item.permission))" class="relative">
-                                <Link 
-                                    :href="route(item.route)"
-                                    class="relative flex items-center h-11 rounded-lg transition-all duration-300 overflow-hidden group"
-                                    :class="[
-                                        isCollapsed ? 'w-11' : 'w-full',
-                                        route().current(item.route + '*') ? 'text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'
-                                    ]"
-                                >
+                                <Link :href="route(item.route)" class="relative flex items-center h-11 rounded-lg transition-all duration-300 overflow-hidden group" :class="[ isCollapsed ? 'w-11' : 'w-full', route().current(item.route + '*') ? 'text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white' ]">
                                     <template v-if="route().current(item.route + '*')">
                                         <div class="absolute inset-0 bg-slate-800 border border-slate-700/50 z-0"></div>
                                         <div class="absolute left-0 top-2.5 bottom-2.5 w-1 bg-white rounded-r-sm z-10 shadow-[0_0_8px_rgba(255,255,255,0.3)]"></div>
                                     </template>
-
                                     <div class="w-11 h-11 shrink-0 flex items-center justify-center relative z-10">
-                                        <span class="material-symbols-rounded text-[22px] transition-colors" :class="route().current(item.route + '*') ? 'text-white' : 'group-hover:text-white'">{{ item.icon }}</span>
+                                        <component :is="item.icon" :size="20" :stroke-width="2" class="transition-colors" :class="route().current(item.route + '*') ? 'text-white' : 'group-hover:text-white'" />
                                     </div>
                                     <div class="flex-1 ml-3 flex items-center whitespace-nowrap transition-opacity duration-300 relative z-10" :class="isCollapsed ? 'opacity-0' : 'opacity-100'">
-                                        <span class="text-sm font-semibold truncate">{{ item.label }}</span>
+                                        <span class="text-sm font-medium truncate">{{ item.label }}</span>
                                     </div>
                                 </Link>
                             </li>
 
                             <li v-else-if="item.children && $can(item.children.filter(c => !c.isHeader).map(c => c.permission))" class="relative">
-                                <button 
-                                    @click="toggleMenu(item.key)"
-                                    type="button"
-                                    class="relative flex items-center text-left h-11 rounded-lg transition-all duration-300 overflow-hidden group focus:outline-none"
-                                    :class="[
-                                        isCollapsed ? 'w-11' : 'w-full',
-                                        checkActiveGroup(item.children) ? 'text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'
-                                    ]"
-                                >
+                                <button @click="toggleMenu(item.key)" type="button" class="relative flex items-center text-left h-11 rounded-lg transition-all duration-300 overflow-hidden group focus:outline-none" :class="[ isCollapsed ? 'w-11' : 'w-full', checkActiveGroup(item.children) ? 'text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white' ]">
                                     <template v-if="checkActiveGroup(item.children)">
                                         <div class="absolute inset-0 bg-slate-800 border border-slate-700/50 z-0"></div>
                                         <div class="absolute left-0 top-2.5 bottom-2.5 w-1 bg-white rounded-r-sm z-10 shadow-[0_0_8px_rgba(255,255,255,0.3)]"></div>
                                     </template>
-
                                     <div class="w-11 h-11 shrink-0 flex items-center justify-center relative z-10">
-                                        <span class="material-symbols-rounded text-[22px] transition-colors" :class="checkActiveGroup(item.children) ? 'text-white' : 'group-hover:text-white'">{{ item.icon }}</span>
+                                        <component :is="item.icon" :size="20" :stroke-width="2" class="transition-colors" :class="checkActiveGroup(item.children) ? 'text-white' : 'group-hover:text-white'" />
                                     </div>
-                                    
                                     <div class="flex-1 ml-3 pr-3 flex items-center justify-between whitespace-nowrap transition-opacity duration-300 relative z-10" :class="isCollapsed ? 'opacity-0' : 'opacity-100'">
-                                        <span class="text-sm font-semibold">{{ item.label }}</span>
+                                        <span class="text-sm font-medium">{{ item.label }}</span>
                                         <div class="flex items-center">
                                             <span v-if="item.badge && getBadgeValue(item.badge) > 0" class="mr-2 bg-slate-700 border border-slate-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">{{ getBadgeValue(item.badge) }}</span>
-                                            <span class="material-symbols-rounded text-lg transition-transform duration-300" :class="openMenus[item.key] ? 'rotate-180 text-white' : 'text-slate-500'">expand_more</span>
+                                            <ChevronDown :size="16" class="transition-transform duration-300" :class="openMenus[item.key] ? 'rotate-180 text-white' : 'text-slate-500'" />
                                         </div>
                                     </div>
                                 </button>
 
-                                <div 
-                                    class="grid transition-[grid-template-rows,opacity] duration-300 ease-in-out"
-                                    :class="(openMenus[item.key] && !isCollapsed) ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
-                                >
+                                <div class="grid transition-[grid-template-rows,opacity] duration-300 ease-in-out" :class="(openMenus[item.key] && !isCollapsed) ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'">
                                     <div class="overflow-hidden">
                                         <div class="ml-[21px] pl-4 border-l-2 border-slate-800 mt-1 mb-2 space-y-0.5 relative">
                                             <template v-for="(child, index) in item.children" :key="index">
@@ -266,17 +261,10 @@ watch(() => props.isCollapsed, (collapsed) => {
                                                     {{ child.label }}
                                                 </div>
 
-                                                <Link 
-                                                    v-else-if="$can(child.permission)"
-                                                    :href="route(child.route)"
-                                                    class="relative flex items-center py-2 pr-3 text-[13px] font-medium transition-colors rounded-md group whitespace-nowrap"
-                                                    :class="route().current(child.route + '*') ? 'text-white font-bold' : 'text-slate-400 hover:text-white'"
-                                                >
+                                                <Link v-else-if="$can(child.permission)" :href="route(child.route)" class="relative flex items-center py-2 pr-3 text-[13px] transition-colors rounded-md group whitespace-nowrap" :class="route().current(child.route + '*') ? 'text-white font-medium' : 'text-slate-400 font-normal hover:text-white'">
                                                     <span v-if="route().current(child.route + '*')" class="absolute -left-[21px] w-2 h-2 rounded-full bg-white ring-4 ring-brand"></span>
-                                                    
-                                                    <span class="material-symbols-rounded text-[18px] mr-2 transition-colors" :class="route().current(child.route + '*') ? 'text-white' : 'text-slate-500 group-hover:text-slate-300'">{{ child.icon }}</span>
+                                                    <component :is="child.icon" :size="16" :stroke-width="2" class="mr-2 transition-colors" :class="route().current(child.route + '*') ? 'text-white' : 'text-slate-500 group-hover:text-slate-300'" />
                                                     <span class="truncate">{{ child.label }}</span>
-                                                    
                                                     <span v-if="child.dot && getBadgeValue(child.dot) > 0" class="ml-auto w-1.5 h-1.5 rounded-full bg-slate-500 animate-pulse"></span>
                                                 </Link>
 
@@ -284,7 +272,6 @@ watch(() => props.isCollapsed, (collapsed) => {
                                         </div>
                                     </div>
                                 </div>
-
                             </li>
                         </template>
                     </ul>

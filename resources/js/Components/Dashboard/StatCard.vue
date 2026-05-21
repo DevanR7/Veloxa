@@ -1,20 +1,20 @@
 <script setup>
+// Import ikon default Lucide untuk tren
+import { TrendingUp, TrendingDown } from 'lucide-vue-next';
+
 defineProps({
     title: { type: String, required: true },
     value: { type: [String, Number], required: true },
-    icon: { type: String, required: true },
-    color: { type: String, default: 'primary' }, // primary, blue, green, red, orange, purple
-    trendValue: { type: String, default: null }, // Contoh: "12.5%"
+    // Mendukung Lucide Component
+    icon: { type: [String, Object, Function], required: true },
+    color: { type: String, default: 'primary' },
+    trendValue: { type: String, default: null },
     trendUp: { type: Boolean, default: true },
-    isCurrency: { type: Boolean, default: false }, // Jika true, otomatis format Rp
+    isCurrency: { type: Boolean, default: false }, 
 });
 
 const formatCurrency = (val) => {
-    return new Intl.NumberFormat('id-ID', {
-        style: 'currency',
-        currency: 'IDR',
-        minimumFractionDigits: 0
-    }).format(val);
+    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val);
 };
 </script>
 
@@ -32,12 +32,14 @@ const formatCurrency = (val) => {
                     color === 'orange' ? 'bg-orange-50 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400' : '',
                     color === 'purple' ? 'bg-purple-50 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400' : '',
                 ]">
-                <span class="material-symbols-rounded text-2xl">{{ icon }}</span>
+                <component v-if="typeof icon === 'object' || typeof icon === 'function'" :is="icon" :size="24" :stroke-width="2" />
+                <span v-else class="material-symbols-rounded text-2xl">{{ icon }}</span>
             </div>
 
             <div v-if="trendValue" class="flex items-center px-2 py-1 rounded-lg text-[11px] font-bold"
                 :class="trendUp ? 'bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400'">
-                <span class="material-symbols-rounded text-[14px] mr-1">{{ trendUp ? 'trending_up' : 'trending_down' }}</span>
+                <TrendingUp v-if="trendUp" :size="14" class="mr-1" />
+                <TrendingDown v-else :size="14" class="mr-1" />
                 {{ trendValue }}
             </div>
         </div>

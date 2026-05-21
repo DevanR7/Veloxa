@@ -3,19 +3,21 @@ import { ref, watch } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 
-// Import Komponen PrimeVue
-import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import Select from 'primevue/select';
 import Button from 'primevue/button';
 import throttle from 'lodash/throttle';
 
-// Import Komponen Custom/UI
+// DAUR ULANG: Import komponen SVG resmi dari Lucide
+import { RefreshCw, Bot, User, Eye } from 'lucide-vue-next';
+
+import DataTable from '@/Components/UI/DataTable.vue'; 
 import DataTablePaginator from '@/Components/UI/DataTablePaginator.vue';
 import Modal from '@/Components/UI/Modal.vue';
 import TableActionButton from '@/Components/UI/TableActionButton.vue';
 import DateInput from '@/Components/Form/DateInput.vue'; 
-import ResponsiveTable from '@/Components/UI/ResponsiveTable.vue'; // <-- Komponen baru kita
+import ResponsiveTable from '@/Components/UI/ResponsiveTable.vue';
+import PageHeader from '@/Components/UI/PageHeader.vue';
 
 const props = defineProps({
     logs: Object,
@@ -28,8 +30,9 @@ const form = ref({
     user_id: props.filters.user_id || null,
     action: props.filters.action || null,
     subject_type: props.filters.subject_type || null,
-    start_date: props.filters.start_date ? new Date(props.filters.start_date) : null,
-    end_date: props.filters.end_date ? new Date(props.filters.end_date) : null,
+    date_range: (props.filters.start_date && props.filters.end_date) 
+        ? [new Date(props.filters.start_date), new Date(props.filters.end_date)] 
+        : null,
 });
 
 const isDetailModalOpen = ref(false);
@@ -55,16 +58,27 @@ const getSeverityClass = (action) => {
 
 const formatDate = (date) => date ? new Date(date.getTime() - (date.getTimezoneOffset() * 60000)).toISOString().split('T')[0] : null;
 
-// Watcher Filter Atas
-watch(form, throttle((newValues) => {
-    router.get(route('admin.audit-logs.index'), {
-        user_id: newValues.user_id,
-        action: newValues.action,
-        subject_type: newValues.subject_type,
-        start_date: formatDate(newValues.start_date),
-        end_date: formatDate(newValues.end_date),
-        per_page: props.logs.per_page
-    }, {
+const getFiltersPayload = (overrides = {}) => {
+    let start = null;
+    let end = null;
+
+    if (form.value.date_range && form.value.date_range.length > 0) {
+        start = formatDate(form.value.date_range[0]);
+        end = form.value.date_range[1] ? formatDate(form.value.date_range[1]) : start;
+    }
+
+    return {
+        user_id: form.value.user_id,
+        action: form.value.action,
+        subject_type: form.value.subject_type,
+        start_date: start,
+        end_date: end,
+        ...overrides
+    };
+};
+
+watch(form, throttle(() => {
+    router.get(route('admin.audit-logs.index'), getFiltersPayload({ per_page: props.logs.per_page }), {
         preserveState: true,
         preserveScroll: false,
         replace: true
@@ -72,7 +86,7 @@ watch(form, throttle((newValues) => {
 }, 300), { deep: true });
 
 const resetFilters = () => {
-    form.value = { user_id: null, action: null, subject_type: null, start_date: null, end_date: null };
+    form.value = { user_id: null, action: null, subject_type: null, date_range: null };
 };
 
 const showDetail = (log) => {
@@ -82,19 +96,14 @@ const showDetail = (log) => {
 
 const formatDateTime = (dateString) => {
     const date = new Date(dateString);
-    return date.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return date.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 };
 
 const onPageChange = (event) => {
-    router.get(route('admin.audit-logs.index'), {
-        user_id: form.value.user_id,
-        action: form.value.action,
-        subject_type: form.value.subject_type,
-        start_date: formatDate(form.value.start_date),
-        end_date: formatDate(form.value.end_date),
+    router.get(route('admin.audit-logs.index'), getFiltersPayload({
         page: event.page + 1,
         per_page: event.rows
-    }, {
+    }), {
         preserveState: true,
         preserveScroll: false,
     });
@@ -106,12 +115,10 @@ const onPageChange = (event) => {
 
     <AuthenticatedLayout>
         
-        <div class="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-                <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Audit Logs</h1>
-                <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Lacak semua aktivitas sistem dan perubahan data secara real-time.</p>
-            </div>
-        </div>
+        <PageHeader 
+            title="Audit Logs" 
+            subtitle="Lacak semua aktivitas sistem dan perubahan data secara real-time."
+        />
 
         <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
             
@@ -121,12 +128,18 @@ const onPageChange = (event) => {
                 <Select v-model="form.action" :options="actionOptions" optionLabel="label" optionValue="value" placeholder="Tipe Aksi" class="w-full" showClear />
                 
                 <div class="flex gap-2 col-span-1 md:col-span-2">
-                    <DateInput v-model="form.start_date" placeholder="Mulai Tanggal" />
-                    <DateInput v-model="form.end_date" placeholder="Sampai Tanggal" />
+                    
+                    <DateInput 
+                        v-model="form.date_range" 
+                        selectionMode="range" 
+                        placeholder="Rentang Waktu" 
+                        :manualInput="false"
+                        class="w-full"
+                    />
                     
                     <Button severity="secondary" outlined @click="resetFilters" v-tooltip.top="'Reset Filter'" class="w-10 h-10 p-0 flex items-center justify-center shrink-0">
                         <template #icon>
-                            <span class="material-symbols-rounded text-lg">refresh</span>
+                            <RefreshCw :size="16" class="shrink-0" />
                         </template>
                     </Button>
                 </div>
@@ -135,16 +148,11 @@ const onPageChange = (event) => {
             <ResponsiveTable :items="logs.data">
                 
                 <template #desktop>
-                    <DataTable :value="logs.data" dataKey="id" stripedRows hoverableRows class="p-datatable-sm" 
-                               :pt="{ table: { class: 'min-w-full' }, headerRow: { class: 'bg-gray-50 dark:bg-gray-800' } }">
-                               
-                        <template #empty>
-                            <div class="p-8 text-center text-gray-500">Tidak ada aktivitas yang tercatat.</div>
-                        </template>
-
+                    <DataTable :value="logs.data" dataKey="id" :paginator="false" hoverableRows>
+                        
                         <Column field="created_at" header="Waktu">
                             <template #body="{ data }">
-                                <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ formatDateTime(data.created_at) }}</span>
+                                <span class="text-sm font-normal text-gray-600 dark:text-gray-400">{{ formatDateTime(data.created_at) }}</span>
                             </template>
                         </Column>
 
@@ -153,10 +161,15 @@ const onPageChange = (event) => {
                                 <div class="flex items-center gap-2">
                                     <div class="w-6 h-6 rounded-md bg-gray-200 dark:bg-gray-700 flex items-center justify-center overflow-hidden shrink-0">
                                         <img v-if="data.user?.avatar_url" :src="data.user.avatar_url" class="w-full h-full object-cover">
-                                        <span v-else-if="!data.user" class="material-symbols-rounded text-[14px] text-gray-500 dark:text-gray-400">smart_toy</span>
-                                        <span v-else class="material-symbols-rounded text-[14px] text-gray-500 dark:text-gray-400">person</span>
+                                        <Bot v-else-if="!data.user" :size="14" class="text-gray-500 dark:text-gray-400" />
+                                        <User v-else :size="14" class="text-gray-500 dark:text-gray-400" />
                                     </div>
-                                    <span class="text-sm font-semibold text-gray-800 dark:text-gray-200 truncate max-w-[120px]">{{ data.user?.full_name || 'System' }}</span>
+                                    <span 
+                                        v-tooltip.top="data.user?.full_name || 'System Auto'" 
+                                        class="text-sm font-medium text-gray-800 dark:text-gray-200 truncate max-w-[120px] cursor-pointer"
+                                    >
+                                        {{ data.user?.full_name || 'System Auto' }}
+                                    </span>
                                 </div>
                             </template>
                         </Column>
@@ -173,8 +186,8 @@ const onPageChange = (event) => {
                             <template #body="{ data }">
                                 <span class="text-xs text-gray-600 dark:text-gray-400 font-mono bg-gray-50 dark:bg-gray-800 px-2 py-1 rounded-md border border-gray-200 dark:border-gray-700">
                                     {{ data.subject_type ? data.subject_type.split('\\').pop() : '-' }}
-                                    <span v-if="data.subject_id" class="text-blue-600 dark:text-blue-400 font-bold ml-1">#{{ data.subject_id }}</span>
-                                end_date</span>
+                                    <span v-if="data.subject_id" class="text-blue-600 dark:text-blue-400 font-semibold ml-1">#{{ data.subject_id }}</span>
+                                </span>
                             </template>
                         </Column>
 
@@ -190,7 +203,7 @@ const onPageChange = (event) => {
                         <Column header="" :exportable="false" style="width: 4rem" alignFrozen="right" frozen>
                             <template #body="{ data }">
                                 <div class="flex justify-end pr-2">
-                                    <TableActionButton icon="visibility" severity="secondary" title="Lihat Detail Log" @click="showDetail(data)" />
+                                    <TableActionButton :icon="Eye" severity="secondary" title="Lihat Detail Log" @click="showDetail(data)" />
                                 </div>
                             </template>
                         </Column>
@@ -200,7 +213,7 @@ const onPageChange = (event) => {
                 <template #mobile="{ item: data }">
                     <div class="p-4 flex flex-col gap-3">
                         <div class="flex justify-between items-center">
-                            <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ formatDateTime(data.created_at) }}</span>
+                            <span class="text-xs font-normal text-gray-500 dark:text-gray-400">{{ formatDateTime(data.created_at) }}</span>
                             <span class="px-2 py-0.5 rounded border text-[10px] tracking-widest font-bold uppercase shadow-sm" :class="getSeverityClass(data.action)">
                                 {{ data.action }}
                             </span>
@@ -210,23 +223,28 @@ const onPageChange = (event) => {
                             <div class="flex items-center gap-3">
                                 <div class="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
                                     <img v-if="data.user?.avatar_url" :src="data.user.avatar_url" class="w-full h-full object-cover">
-                                    <span v-else-if="!data.user" class="material-symbols-rounded text-[18px] text-gray-500 dark:text-gray-400">smart_toy</span>
-                                    <span v-else class="material-symbols-rounded text-[18px] text-gray-500 dark:text-gray-400">person</span>
+                                    <Bot v-else-if="!data.user" :size="18" class="text-gray-500 dark:text-gray-400" />
+                                    <User v-else :size="18" class="text-gray-500 dark:text-gray-400" />
                                 </div>
                                 <div class="flex flex-col">
-                                    <span class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{ data.user?.full_name || 'System Auto' }}</span>
+                                    <span 
+                                        v-tooltip.top="data.user?.full_name || 'System Auto'" 
+                                        class="text-sm font-medium text-gray-900 dark:text-gray-100 truncate max-w-[120px] cursor-pointer"
+                                    >
+                                        {{ data.user?.full_name || 'System Auto' }}
+                                    </span>
                                     <span class="text-xs font-mono text-gray-500">{{ data.ip_address || 'N/A' }}</span>
                                 </div>
                             </div>
-                            <TableActionButton icon="visibility" severity="secondary" @click="showDetail(data)" />
+                            <TableActionButton :icon="Eye" severity="secondary" @click="showDetail(data)" />
                         </div>
 
                         <div class="bg-gray-50 dark:bg-gray-800/50 p-2.5 rounded-lg border border-gray-100 dark:border-gray-800">
                             <div class="flex items-center gap-1.5 mb-1">
-                                <span class="text-xs font-semibold text-gray-700 dark:text-gray-300">Modul:</span>
+                                <span class="text-xs font-normal text-gray-500 dark:text-gray-400">Modul:</span>
                                 <span class="text-xs font-mono bg-white dark:bg-gray-900 px-1.5 py-0.5 rounded border border-gray-200 dark:border-gray-700 shadow-sm text-gray-600 dark:text-gray-400">
                                     {{ data.subject_type ? data.subject_type.split('\\').pop() : '-' }}
-                                    <span v-if="data.subject_id" class="text-blue-600 dark:text-blue-400 font-bold ml-0.5">#{{ data.subject_id }}</span>
+                                    <span v-if="data.subject_id" class="text-blue-600 dark:text-blue-400 font-semibold ml-0.5">#{{ data.subject_id }}</span>
                                 </span>
                             </div>
                             <p class="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 leading-relaxed">{{ data.description }}</p>
@@ -234,9 +252,6 @@ const onPageChange = (event) => {
                     </div>
                 </template>
 
-                <template #empty>
-                    <div class="p-8 text-center text-gray-500 dark:text-gray-400 text-sm">Tidak ada aktivitas yang tercatat.</div>
-                </template>
             </ResponsiveTable>
 
             <DataTablePaginator 
@@ -253,7 +268,7 @@ const onPageChange = (event) => {
                 <div class="grid grid-cols-2 gap-4 text-sm">
                     <div class="bg-gray-50 dark:bg-gray-800/50 p-3 rounded-xl border border-gray-100 dark:border-gray-800">
                         <span class="block text-[10px] uppercase tracking-widest text-gray-400 mb-1">Waktu Aksi</span>
-                        <span class="font-semibold text-gray-800 dark:text-gray-200">{{ formatDateTime(selectedLog.created_at) }}</span>
+                        <span class="font-medium text-gray-800 dark:text-gray-200">{{ formatDateTime(selectedLog.created_at) }}</span>
                     </div>
                     <div class="bg-gray-50 dark:bg-gray-800/50 p-3 rounded-xl border border-gray-100 dark:border-gray-800">
                         <span class="block text-[10px] uppercase tracking-widest text-gray-400 mb-1">IP Address</span>
@@ -262,27 +277,34 @@ const onPageChange = (event) => {
                     <div class="bg-gray-50 dark:bg-gray-800/50 p-3 rounded-xl border border-gray-100 dark:border-gray-800">
                         <span class="block text-[10px] uppercase tracking-widest text-gray-400 mb-1">Pengguna (Aktor)</span>
                         <div class="flex items-center gap-2">
-                            <span class="font-semibold text-gray-800 dark:text-gray-200">{{ selectedLog.user?.full_name || 'System Auto' }}</span>
+                            <span class="font-medium text-gray-800 dark:text-gray-200">{{ selectedLog.user?.full_name || 'System Auto' }}</span>
                         </div>
                     </div>
                     <div class="bg-gray-50 dark:bg-gray-800/50 p-3 rounded-xl border border-gray-100 dark:border-gray-800">
                         <span class="block text-[10px] uppercase tracking-widest text-gray-400 mb-1">Modul / ID Terpengaruh</span>
                         <span class="font-mono text-gray-800 dark:text-gray-200">
                             {{ selectedLog.subject_type ? selectedLog.subject_type.split('\\').pop() : 'N/A' }} 
-                            <span v-if="selectedLog.subject_id" class="text-blue-500 font-bold">#{{ selectedLog.subject_id }}</span>
+                            <span v-if="selectedLog.subject_id" class="text-blue-500 font-semibold">#{{ selectedLog.subject_id }}</span>
                         </span>
                     </div>
                 </div>
                 
                 <div>
-                    <span class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">Keterangan Aktivitas</span>
+                    <span class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Keterangan Aktivitas</span>
                     <p class="text-sm text-gray-600 dark:text-gray-400 border-l-4 border-blue-500 pl-3 py-1 bg-blue-50/50 dark:bg-blue-900/10 rounded-r-md">{{ selectedLog.description }}</p>
                 </div>
                 
-                <div v-if="selectedLog.properties && Object.keys(selectedLog.properties).length > 0">
-                    <span class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">Rekaman Data Mentah (JSON)</span>
-                    <div class="bg-gray-900 dark:bg-black rounded-xl p-4 overflow-x-auto border border-gray-800 shadow-inner">
+                <div>
+                    <span class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Rekaman Data Mentah (JSON)</span>
+                    
+                    <div v-if="selectedLog.properties && Object.keys(selectedLog.properties).length > 0" 
+                         class="bg-gray-900 dark:bg-black rounded-xl p-4 overflow-x-auto border border-gray-800 shadow-inner">
                         <pre class="text-[11px] font-mono text-green-400 leading-relaxed">{{ JSON.stringify(selectedLog.properties, null, 2) }}</pre>
+                    </div>
+                    
+                    <div v-else 
+                         class="text-xs text-gray-400 italic bg-gray-50 dark:bg-gray-800/20 p-4 rounded-xl border border-dashed border-gray-200 dark:border-gray-700 text-center select-none">
+                        Tidak ada rekaman perubahan data mentah untuk aktivitas ini.
                     </div>
                 </div>
             </div>

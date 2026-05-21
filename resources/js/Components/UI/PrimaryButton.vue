@@ -3,9 +3,10 @@ import Button from 'primevue/button';
 
 defineProps({
     label: { type: String, required: true },
-    icon: { type: String, default: null },
+    // PERBAIKAN: Mendukung String (teks biasa) atau Object/Function (Lucide Component)
+    icon: { type: [String, Object, Function], default: null },
     isLoading: { type: Boolean, default: false },
-    outlined: { type: Boolean, default: false }, // 1. Kembalikan ke false agar terisi penuh
+    outlined: { type: Boolean, default: false },
 });
 </script>
 
@@ -16,9 +17,16 @@ defineProps({
         :outlined="outlined" 
         v-bind="$attrs" 
         class="font-semibold tracking-wide"
-    > <!-- 2. Hapus severity="secondary" agar menggunakan default (primary) -->
+    >
         <template #icon v-if="icon && !isLoading">
-            <span class="material-symbols-rounded text-[18px] mr-2 leading-none">{{ icon }}</span>
+            <component 
+                v-if="typeof icon === 'object' || typeof icon === 'function'" 
+                :is="icon" 
+                :size="18" 
+                :stroke-width="2" 
+                class="mr-2 shrink-0" 
+            />
+            <span v-else class="material-symbols-rounded text-[18px] mr-2 leading-none">{{ icon }}</span>
         </template>
     </Button>
 </template>

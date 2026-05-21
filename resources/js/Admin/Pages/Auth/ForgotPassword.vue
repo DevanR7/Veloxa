@@ -6,6 +6,7 @@ import GuestLayout from '../../Layouts/GuestLayout.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import Message from 'primevue/message';
+import { KeyRound, ArrowLeft } from 'lucide-vue-next';
 
 const page = usePage();
 
@@ -36,7 +37,7 @@ const submit = () => {
 
         <div class="text-center lg:text-left mb-8">
             <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-800 text-blue-600 dark:text-blue-400 mb-5 shadow-sm">
-                <span class="material-symbols-rounded text-[26px]">lock_reset</span>
+                <KeyRound :size="26" />
             </div>
             <h2 class="text-2xl lg:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">Lupa Password?</h2>
             <p class="text-sm text-gray-500 dark:text-gray-400 mt-2 leading-relaxed">
@@ -79,7 +80,7 @@ const submit = () => {
 
             <div class="text-center mt-6">
                 <Link :href="route('admin.login')" class="inline-flex items-center text-sm font-bold text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-white transition-colors focus:outline-none">
-                    <span class="material-symbols-rounded text-[18px] mr-1.5">arrow_back</span>
+                    <ArrowLeft :size="18" class="mr-1.5" />
                     Kembali ke halaman Login
                 </Link>
             </div>

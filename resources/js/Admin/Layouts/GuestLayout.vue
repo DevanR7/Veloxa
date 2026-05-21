@@ -1,7 +1,11 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, watch } from 'vue';
+import { usePage } from '@inertiajs/vue3';
+import { useToast } from 'primevue/usetoast';
+import Toast from 'primevue/toast';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import LiveClock from '@/Components/UI/LiveClock.vue'; 
+import { Sun, Moon } from 'lucide-vue-next';
 
 const isDark = ref(false);
 
@@ -37,9 +41,47 @@ onMounted(() => {
                    (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches);
     isDark.value ? document.documentElement.classList.add('dark') : document.documentElement.classList.remove('dark');
 });
+
+// Integrasi Notifikasi Toast Otomatis via Flash Message
+const page = usePage();
+const toast = useToast();
+
+watch(
+    () => page.props.flash,
+    (flash) => {
+        if (flash?.success) {
+            toast.add({
+                severity: 'success',
+                summary: 'Berhasil',
+                detail: flash.success,
+                life: 4000,
+            });
+        }
+        if (flash?.error) {
+            toast.add({
+                severity: 'error',
+                summary: 'Gagal',
+                detail: flash.error,
+                life: 5000,
+            });
+        }
+        if (flash?.message) {
+            toast.add({
+                severity: 'info',
+                summary: 'Info',
+                detail: flash.message,
+                life: 4000,
+            });
+        }
+    },
+    { deep: true, immediate: true }
+);
 </script>
 
 <template>
+    <!-- PrimeVue Toast Component -->
+    <Toast position="top-right" />
+
     <div class="h-[100dvh] w-full relative font-sans antialiased overflow-hidden transition-colors duration-300">
         
         <div class="absolute inset-0 flex z-0 pointer-events-none">
@@ -90,8 +132,12 @@ onMounted(() => {
             <div class="flex-1 overflow-y-auto custom-scrollbar flex flex-col relative">
                 <div class="flex justify-end p-6">
                     <button @click="toggleTheme" type="button" class="group flex items-center justify-center w-10 h-10 rounded-xl bg-gray-50/80 hover:bg-gray-100 dark:bg-gray-900/80 dark:hover:bg-gray-800 border border-gray-100 dark:border-gray-800 backdrop-blur-sm text-gray-500 transition-all shadow-sm">
-                        <span v-if="!isDark" class="material-symbols-rounded text-xl transform transition-transform duration-300 group-hover:rotate-12">dark_mode</span>
-                        <span v-else class="material-symbols-rounded text-xl text-yellow-400 transform transition-transform duration-300 group-hover:rotate-90">light_mode</span>
+                        <component 
+                            :is="isDark ? Sun : Moon" 
+                            :size="20" 
+                            class="transform transition-transform duration-300" 
+                            :class="isDark ? 'text-yellow-400 group-hover:rotate-90' : 'group-hover:rotate-12'" 
+                        />
                     </button>
                 </div>
 

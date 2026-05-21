@@ -1,6 +1,7 @@
 <script setup>
 import { useId } from 'vue';
 import Textarea from 'primevue/textarea';
+import { AlertCircle } from 'lucide-vue-next';
 
 const model = defineModel();
 
@@ -34,7 +35,7 @@ const autoId = useId();
         />
 
         <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
-            <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ errorMessage }}
+            <AlertCircle :size="14" class="shrink-0" /> {{ errorMessage }}
         </small>
     </div>
 </template>

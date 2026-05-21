@@ -9,7 +9,8 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class AnnouncementController extends Controller implements HasMiddleware
 {
@@ -23,7 +24,7 @@ class AnnouncementController extends Controller implements HasMiddleware
         ];
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $query = Announcement::query();
 
@@ -31,16 +32,27 @@ class AnnouncementController extends Controller implements HasMiddleware
             $query->onlyTrashed();
         }
 
-        $announcements = $query->latest()->paginate(15)->appends($request->query());
+        if ($request->filled('search')) {
+            $query->where('title', 'like', '%' . $request->search . '%')
+                  ->orWhere('content', 'like', '%' . $request->search . '%');
+        }
 
-        return view('admin.announcements.index', compact('announcements'));
+        $announcements = $query->latest()->paginate(15)->withQueryString();
+
+        return Inertia::render('Announcements/Index', [
+            'announcementList' => $announcements,
+            'filters' => $request->only(['search', 'status'])
+        ]);
     }
 
-    public function create(): View
+    public function create(): Response
     {
-        $clients = Client::orderBy('client_name')->get(['client_id', 'client_name']);
+        // Format klien untuk PrimeVue Dropdown
+        $clients = Client::orderBy('client_name')->get(['client_id as value', 'client_name as label']);
 
-        return view('admin.announcements.create', compact('clients'));
+        return Inertia::render('Announcements/Create', [
+            'clients' => $clients
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -48,9 +60,8 @@ class AnnouncementController extends Controller implements HasMiddleware
         $validated = $request->validate([
             'title'       => 'nullable|string|max:255',
             'content'     => 'required|string',
-            // PERBAIKAN: Tambahkan 'internal' ke validasi IN
             'type'        => 'required|in:broadcast,targeted,internal',
-            'is_active'   => 'sometimes|boolean',
+            'is_active'   => 'nullable|boolean',
             'client_ids'  => 'required_if:type,targeted|array',
             'client_ids.*'=> 'exists:clients,client_id',
         ]);
@@ -62,17 +73,20 @@ class AnnouncementController extends Controller implements HasMiddleware
             $announcement->clients()->sync($validated['client_ids']);
         }
 
-        return redirect()
-            ->route('admin.announcements.index')
-            ->with('success', 'Pengumuman baru berhasil dibuat.');
+        return redirect()->route('admin.announcements.index')->with('success', 'Pengumuman baru berhasil dibuat.');
     }
 
-    public function edit(Announcement $announcement): View
+    public function edit(Announcement $announcement): Response
     {
-        $clients = Client::orderBy('client_name')->get(['client_id', 'client_name']);
+        // Format klien untuk PrimeVue Dropdown
+        $clients = Client::orderBy('client_name')->get(['client_id as value', 'client_name as label']);
         $selectedClientIds = $announcement->clients()->pluck('clients.client_id')->toArray();
 
-        return view('admin.announcements.edit', compact('announcement', 'clients', 'selectedClientIds'));
+        return Inertia::render('Announcements/Edit', [
+            'announcement' => $announcement,
+            'clients' => $clients,
+            'selectedClientIds' => $selectedClientIds
+        ]);
     }
 
     public function update(Request $request, Announcement $announcement): RedirectResponse
@@ -80,9 +94,8 @@ class AnnouncementController extends Controller implements HasMiddleware
         $validated = $request->validate([
             'title'       => 'nullable|string|max:255',
             'content'     => 'required|string',
-            // PERBAIKAN: Tambahkan 'internal' ke validasi IN
             'type'        => 'required|in:broadcast,targeted,internal',
-            'is_active'   => 'sometimes|boolean',
+            'is_active'   => 'nullable|boolean',
             'client_ids'  => 'required_if:type,targeted|array',
             'client_ids.*'=> 'exists:clients,client_id',
         ]);
@@ -93,43 +106,30 @@ class AnnouncementController extends Controller implements HasMiddleware
         if ($validated['type'] === 'targeted' && isset($validated['client_ids'])) {
             $announcement->clients()->sync($validated['client_ids']);
         } else {
-            // Bersihkan relasi klien jika tipenya diubah menjadi broadcast atau internal
             $announcement->clients()->detach();
         }
 
-        return redirect()
-            ->route('admin.announcements.index')
-            ->with('success', 'Pengumuman berhasil diperbarui.');
+        return redirect()->route('admin.announcements.index')->with('success', 'Pengumuman berhasil diperbarui.');
     }
 
     public function destroy(Announcement $announcement): RedirectResponse
     {
         $announcement->delete();
-
-        return redirect()
-            ->route('admin.announcements.index')
-            ->with('success', 'Pengumuman berhasil diarsipkan.');
+        return redirect()->route('admin.announcements.index')->with('success', 'Pengumuman berhasil diarsipkan.');
     }
 
-    public function restore(Announcement $announcement): RedirectResponse
+    public function restore($id): RedirectResponse
     {
-        if ($announcement->trashed()) {
-            $announcement->restore();
-            return back()->with('success', 'Pengumuman berhasil dipulihkan.');
-        }
-
-        return back()->with('error', 'Pengumuman tidak terhapus.');
+        $announcement = Announcement::onlyTrashed()->findOrFail($id);
+        $announcement->restore();
+        return redirect()->route('admin.announcements.index', ['status' => 'deleted'])->with('success', 'Pengumuman berhasil dipulihkan.');
     }
 
-    public function forceDelete(Announcement $announcement): RedirectResponse
+    public function forceDelete($id): RedirectResponse
     {
-        if ($announcement->trashed()) {
-            $announcement->forceDelete();
-            return redirect()
-                ->route('admin.announcements.index', ['status' => 'deleted'])
-                ->with('success', 'Pengumuman telah dihapus permanen.');
-        }
-        
-        return back()->with('error', 'Pengumuman harus diarsipkan terlebih dahulu.');
+        $announcement = Announcement::onlyTrashed()->findOrFail($id);
+        $announcement->clients()->detach(); // Hapus relasi pivot sebelum hapus permanen
+        $announcement->forceDelete();
+        return redirect()->route('admin.announcements.index', ['status' => 'deleted'])->with('success', 'Pengumuman telah dihapus permanen.');
     }
 }

@@ -4,6 +4,7 @@ import { Head, Link, useForm } from '@inertiajs/vue3';
 import GuestLayout from '../../Layouts/GuestLayout.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import Message from 'primevue/message';
+import { Mail, Send } from 'lucide-vue-next';
 
 const props = defineProps({
     status: {
@@ -26,7 +27,7 @@ const verificationLinkSent = computed(() => props.status === 'verification-link-
 
         <div class="text-center lg:text-left mb-8">
             <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-800 text-blue-600 dark:text-blue-400 mb-6 shadow-sm">
-                <span class="material-symbols-rounded text-[32px] animate-pulse">mark_email_unread</span>
+                <Mail :size="32" class="animate-pulse" />
             </div>
             <h2 class="text-2xl lg:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">Verifikasi Email Anda</h2>
             <p class="text-sm text-gray-500 dark:text-gray-400 mt-3 leading-relaxed text-justify">
@@ -47,7 +48,7 @@ const verificationLinkSent = computed(() => props.status === 'verification-link-
                     label="Kirim Ulang Email Verifikasi"
                 >
                     <template #icon>
-                        <span class="material-symbols-rounded text-lg mr-2">forward_to_inbox</span>
+                        <Send :size="18" class="mr-2" />
                     </template>
                 </PrimaryButton>
 

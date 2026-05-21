@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue';
+import { Sun, Moon } from 'lucide-vue-next';
 
 // --- 1. STATE & LOGIKA DARK MODE ---
 const isDark = ref(false);
@@ -83,8 +84,12 @@ onUnmounted(() => {
         <!-- TOMBOL DARK MODE -->
         <div class="fixed top-4 right-4 sm:top-6 sm:right-8 z-50">
             <button @click="toggleTheme" type="button" class="group flex items-center justify-center w-12 h-12 rounded-full bg-white/80 backdrop-blur-md border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-blue-600 dark:bg-gray-800/80 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white transition-all shadow-md">
-                <span v-if="!isDark" class="material-icons-round text-[22px] transform transition-transform duration-300 group-hover:rotate-12">dark_mode</span>
-                <span v-else class="material-icons-round text-[22px] text-yellow-400 transform transition-transform duration-300 group-hover:rotate-90">light_mode</span>
+                <component 
+                    :is="isDark ? Sun : Moon" 
+                    :size="22" 
+                    class="transform transition-transform duration-300" 
+                    :class="isDark ? 'text-yellow-400 group-hover:rotate-90' : 'group-hover:rotate-12'" 
+                />
             </button>
         </div>
 

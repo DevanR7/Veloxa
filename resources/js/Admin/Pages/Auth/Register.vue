@@ -6,6 +6,7 @@ import GuestLayout from '../../Layouts/GuestLayout.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import AdminTermsContent from '@/Admin/Components/Auth/AdminTermsContent.vue';
+import { Lock, AlertCircle, KeyRound, Info, ChevronsDown, ShieldCheck } from 'lucide-vue-next';
 
 import Password from 'primevue/password';
 import Message from 'primevue/message';
@@ -154,13 +155,13 @@ const submit = () => {
                 <div class="relative w-full">
                     <span class="absolute left-3 top-1/2 -translate-y-1/2 z-10 flex items-center pointer-events-none">
                         <div class="flex items-center border-r border-gray-200 dark:border-gray-700 pr-2.5 py-0.5">
-                            <i class="material-symbols-rounded text-[20px] leading-none text-gray-400 dark:text-gray-500">lock</i>
+                            <Lock :size="20" class="text-gray-400 dark:text-gray-500" />
                         </div>
                     </span>
                     <Password v-model="form.password" inputId="password" :feedback="true" toggleMask :invalid="!!form.errors.password" placeholder="••••••••" required fluid class="w-full" inputClass="!pl-12 !text-sm" />
                 </div>
                 <small v-if="form.errors.password" class="text-red-500 flex items-center gap-1 mt-1">
-                    <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ form.errors.password }}
+                    <AlertCircle :size="14" class="shrink-0" /> {{ form.errors.password }}
                 </small>
             </div>
 
@@ -171,20 +172,20 @@ const submit = () => {
                 <div class="relative w-full">
                     <span class="absolute left-3 top-1/2 -translate-y-1/2 z-10 flex items-center pointer-events-none">
                         <div class="flex items-center border-r border-gray-200 dark:border-gray-700 pr-2.5 py-0.5">
-                            <i class="material-symbols-rounded text-[20px] leading-none text-gray-400 dark:text-gray-500">lock_reset</i>
+                            <KeyRound :size="20" class="text-gray-400 dark:text-gray-500" />
                         </div>
                     </span>
                     <Password v-model="form.password_confirmation" inputId="password_confirmation" :feedback="false" toggleMask :invalid="!!form.errors.password_confirmation" placeholder="••••••••" required fluid class="w-full" inputClass="!pl-12 !text-sm" />
                 </div>
                 <small v-if="form.errors.password_confirmation" class="text-red-500 flex items-center gap-1 mt-1">
-                    <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ form.errors.password_confirmation }}
+                    <AlertCircle :size="14" class="shrink-0" /> {{ form.errors.password_confirmation }}
                 </small>
             </div>
 
             <div class="pt-2">
                 <div ref="recaptchaContainer" class="min-h-[78px]"></div>
                 <small v-if="form.errors['g-recaptcha-response']" class="text-red-500 flex items-center gap-1 mt-1 font-medium">
-                    <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ form.errors['g-recaptcha-response'] }}
+                    <AlertCircle :size="14" class="shrink-0" /> {{ form.errors['g-recaptcha-response'] }}
                 </small>
             </div>
 
@@ -206,7 +207,7 @@ const submit = () => {
                     </label>
                 </div>
                 <small v-if="form.errors.terms" class="text-red-500 flex items-center gap-1 mt-1.5 font-medium px-1">
-                    <span class="material-symbols-rounded text-[14px]">error</span> {{ form.errors.terms }}
+                    <AlertCircle :size="14" class="shrink-0" /> {{ form.errors.terms }}
                 </small>
             </div>
 
@@ -224,7 +225,7 @@ const submit = () => {
 
         <Dialog v-model:visible="isTermsVisible" modal header="Kebijakan Penggunaan Sistem ERP Internal" :style="{ width: '50rem' }" :breakpoints="{ '1199px': '75vw', '575px': '95vw' }">
             <div class="bg-blue-50 dark:bg-blue-900/20 text-blue-800 dark:text-blue-300 p-4 rounded-lg mb-4 text-xs sm:text-sm border border-blue-200 dark:border-blue-800 flex items-start gap-3">
-                <span class="material-symbols-rounded text-xl flex-shrink-0">info</span>
+                <Info :size="20" class="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                 <p>Akses tombol persetujuan akan terbuka secara otomatis setelah Anda membaca dokumen ini hingga bagian akhir.</p>
             </div>
 
@@ -244,8 +245,8 @@ const submit = () => {
                         :label="!hasScrolledToBottom ? 'Harap baca hingga selesai' : 'Saya Setuju & Mengerti'"
                     >
                         <template #icon>
-                            <span v-if="!hasScrolledToBottom" class="material-symbols-rounded text-lg mr-2 animate-bounce">keyboard_double_arrow_down</span>
-                            <span v-else class="material-symbols-rounded text-lg mr-2">verified_user</span>
+                            <ChevronsDown v-if="!hasScrolledToBottom" :size="18" class="mr-2 animate-bounce" />
+                            <ShieldCheck v-else :size="18" class="mr-2" />
                         </template>
                     </PrimaryButton>
                 </div>

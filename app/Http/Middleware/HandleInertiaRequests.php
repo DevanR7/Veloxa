@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Inertia\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
+use App\Models\Announcement;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -71,7 +72,16 @@ class HandleInertiaRequests extends Middleware
                 'error'   => fn () => $request->session()->get('error'),
             ],
             
-            // 4. Informasi User & Spatie Permissions yang dipetakan secara presisi
+            // 4. Pengumuman Internal/Broadcast untuk Dashboard (Vue)
+            'announcements' => fn () => $request->user() 
+                ? Announcement::where('is_active', true)
+                    ->whereIn('type', ['internal', 'broadcast'])
+                    ->latest()
+                    ->take(5)
+                    ->get(['id', 'title', 'content', 'created_at'])
+                : [],
+            
+            // 5. Informasi User & Spatie Permissions yang dipetakan secara presisi
             'auth' => [
                 'user' => fn () => $request->user() ? [
                     'id'          => $request->user()->user_id, 

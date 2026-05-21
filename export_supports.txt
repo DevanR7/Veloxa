@@ -18,6 +18,10 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
+use App\Models\AuditLog;
 
 // Import Models
 use App\Models\Setting;
@@ -270,6 +274,43 @@ class AppServiceProvider extends ServiceProvider
         Gate::before(function ($user, $ability) {
             if (method_exists($user, 'hasRole') && $user->hasRole(['superadmin', 'admin'])) {
                 return true; 
+            }
+        });
+
+        // =====================================================================
+        // 3. AUDIT LOG UNTUK LOGIN & LOGOUT
+        // =====================================================================
+        Event::listen(function (Login $event) {
+            // Tentukan guard apa yang sedang login
+            $guard = auth()->guard('client')->check() ? 'client' : 'admin';
+            
+            AuditLog::create([
+                'user_type'    => $guard,
+                'user_id'      => $event->user->getKey(),
+                'action'       => 'login',
+                'subject_type' => get_class($event->user),
+                'subject_id'   => $event->user->getKey(),
+                'ip_address'   => request()->ip(),
+                'description'  => 'Pengguna berhasil melakukan login ke dalam sistem.',
+                'properties'   => ['user_agent' => request()->userAgent()]
+            ]);
+        });
+
+        Event::listen(function (Logout $event) {
+            if ($event->user) {
+                // Tentukan guard berdasarkan class user yang logout
+                $guard = (get_class($event->user) === \App\Models\Client::class) ? 'client' : 'admin';
+
+                AuditLog::create([
+                    'user_type'    => $guard,
+                    'user_id'      => $event->user->getKey(),
+                    'action'       => 'logout',
+                    'subject_type' => get_class($event->user),
+                    'subject_id'   => $event->user->getKey(),
+                    'ip_address'   => request()->ip(),
+                    'description'  => 'Pengguna keluar (logout) dari sistem.',
+                    'properties'   => ['user_agent' => request()->userAgent()]
+                ]);
             }
         });
     }
@@ -1381,6 +1422,7 @@ use Illuminate\Http\Request;
 use Inertia\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
+use App\Models\Announcement;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -1446,7 +1488,16 @@ class HandleInertiaRequests extends Middleware
                 'error'   => fn () => $request->session()->get('error'),
             ],
             
-            // 4. Informasi User & Spatie Permissions yang dipetakan secara presisi
+            // 4. Pengumuman Internal/Broadcast untuk Dashboard (Vue)
+            'announcements' => fn () => $request->user() 
+                ? Announcement::where('is_active', true)
+                    ->whereIn('type', ['internal', 'broadcast'])
+                    ->latest()
+                    ->take(5)
+                    ->get(['id', 'title', 'content', 'created_at'])
+                : [],
+            
+            // 5. Informasi User & Spatie Permissions yang dipetakan secara presisi
             'auth' => [
                 'user' => fn () => $request->user() ? [
                     'id'          => $request->user()->user_id, 

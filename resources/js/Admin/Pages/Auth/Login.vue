@@ -10,6 +10,7 @@ import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import Password from 'primevue/password';
 import Message from 'primevue/message';
 import Button from 'primevue/button';
+import { Lock, AlertCircle } from 'lucide-vue-next';
 
 const page = usePage();
 const flashError = computed(() => page.props.flash?.error || page.props.error);
@@ -89,7 +90,7 @@ const submit = () => {
                 <div class="relative w-full">
                     <span class="absolute left-3 top-1/2 -translate-y-1/2 z-10 flex items-center pointer-events-none">
                         <div class="flex items-center border-r border-gray-200 dark:border-gray-700 pr-2.5 py-0.5">
-                            <i class="material-symbols-rounded text-[20px] leading-none text-gray-400 dark:text-gray-500">lock</i>
+                            <Lock :size="20" class="text-gray-400 dark:text-gray-500" />
                         </div>
                     </span>
                     
@@ -108,7 +109,7 @@ const submit = () => {
                 </div>
                 
                 <small v-if="form.errors.password" class="text-red-500 flex items-center gap-1 mt-1">
-                    <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ form.errors.password }}
+                    <AlertCircle :size="14" class="shrink-0" /> {{ form.errors.password }}
                 </small>
             </div>
 

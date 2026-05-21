@@ -5,11 +5,12 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Tax;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\Rule;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class TaxController extends Controller implements HasMiddleware
 {
@@ -23,7 +24,7 @@ class TaxController extends Controller implements HasMiddleware
         ];
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $query = Tax::query();
 
@@ -37,14 +38,17 @@ class TaxController extends Controller implements HasMiddleware
             $query->where('name', 'like', '%' . $request->search . '%');
         }
 
-        $taxes = $query->latest()->paginate(10)->appends($request->query());
+        $taxes = $query->latest()->paginate(10)->withQueryString();
 
-        return view('admin.taxes.index', compact('taxes'));
+        return Inertia::render('Taxes/Index', [
+            'taxes' => $taxes,
+            'filters' => $request->only(['search', 'status'])
+        ]);
     }
 
-    public function create(): View
+    public function create(): Response
     {
-        return view('admin.taxes.create');
+        return Inertia::render('Taxes/Create');
     }
 
     public function store(Request $request): RedirectResponse
@@ -62,9 +66,11 @@ class TaxController extends Controller implements HasMiddleware
         return redirect()->route('admin.taxes.index')->with('success', 'Tarif pajak baru berhasil dibuat.');
     }
 
-    public function edit(Tax $tax): View
+    public function edit(Tax $tax): Response
     {
-        return view('admin.taxes.edit', compact('tax'));
+        return Inertia::render('Taxes/Edit', [
+            'tax' => $tax
+        ]);
     }
 
     public function update(Request $request, Tax $tax): RedirectResponse
@@ -84,8 +90,6 @@ class TaxController extends Controller implements HasMiddleware
 
     public function destroy(Tax $tax): RedirectResponse
     {
-        // Cek apakah pajak ini dipakai di Invoice aktif?
-        // Sebaiknya soft delete tetap diizinkan karena invoice menyimpan snapshot nilai pajak.
         $tax->delete();
         return redirect()->route('admin.taxes.index')->with('success', 'Tarif pajak dipindahkan ke sampah.');
     }
@@ -103,7 +107,6 @@ class TaxController extends Controller implements HasMiddleware
     {
         $tax = Tax::onlyTrashed()->findOrFail($id);
         
-        // Cek relasi ke invoice_tax
         if ($tax->salesInvoices()->count() > 0) {
             return back()->with('error', 'Gagal: Pajak ini masih terikat dengan data Invoice historis. Tidak bisa dihapus permanen.');
         }

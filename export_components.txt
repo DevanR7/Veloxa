@@ -50,22 +50,17 @@ File: resources\js\Components\Card\CardSection.vue
 <script setup>
 defineProps({
     title: { type: String, default: null },
-    icon: { type: String, default: null } // Menggunakan Google Material Symbols
+    icon: { type: [String, Object, Function], default: null } // Mendukung Lucide
 });
 </script>
 
 <template>
     <div class="p-6 border-b border-gray-100 dark:border-gray-800 last:border-0">
-        
         <div v-if="title || icon" class="flex items-center gap-2 mb-5">
-            <span v-if="icon" class="material-symbols-rounded text-gray-400 dark:text-gray-500">{{ icon }}</span>
+            <component v-if="icon && (typeof icon === 'object' || typeof icon === 'function')" :is="icon" :size="20" class="text-gray-400 dark:text-gray-500" />
             <h3 class="font-semibold text-gray-700 dark:text-gray-300">{{ title }}</h3>
         </div>
-
-        <div>
-            <slot />
-        </div>
-        
+        <div><slot /></div>
     </div>
 </template>
 
@@ -123,22 +118,22 @@ const isDark = computed(() => document.documentElement.classList.contains('dark'
 File: resources\js\Components\Dashboard\StatCard.vue
 ================================================================
 <script setup>
+// Import ikon default Lucide untuk tren
+import { TrendingUp, TrendingDown } from 'lucide-vue-next';
+
 defineProps({
     title: { type: String, required: true },
     value: { type: [String, Number], required: true },
-    icon: { type: String, required: true },
-    color: { type: String, default: 'primary' }, // primary, blue, green, red, orange, purple
-    trendValue: { type: String, default: null }, // Contoh: "12.5%"
+    // Mendukung Lucide Component
+    icon: { type: [String, Object, Function], required: true },
+    color: { type: String, default: 'primary' },
+    trendValue: { type: String, default: null },
     trendUp: { type: Boolean, default: true },
-    isCurrency: { type: Boolean, default: false }, // Jika true, otomatis format Rp
+    isCurrency: { type: Boolean, default: false }, 
 });
 
 const formatCurrency = (val) => {
-    return new Intl.NumberFormat('id-ID', {
-        style: 'currency',
-        currency: 'IDR',
-        minimumFractionDigits: 0
-    }).format(val);
+    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val);
 };
 </script>
 
@@ -156,12 +151,14 @@ const formatCurrency = (val) => {
                     color === 'orange' ? 'bg-orange-50 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400' : '',
                     color === 'purple' ? 'bg-purple-50 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400' : '',
                 ]">
-                <span class="material-symbols-rounded text-2xl">{{ icon }}</span>
+                <component v-if="typeof icon === 'object' || typeof icon === 'function'" :is="icon" :size="24" :stroke-width="2" />
+                <span v-else class="material-symbols-rounded text-2xl">{{ icon }}</span>
             </div>
 
             <div v-if="trendValue" class="flex items-center px-2 py-1 rounded-lg text-[11px] font-bold"
                 :class="trendUp ? 'bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400'">
-                <span class="material-symbols-rounded text-[14px] mr-1">{{ trendUp ? 'trending_up' : 'trending_down' }}</span>
+                <TrendingUp v-if="trendUp" :size="14" class="mr-1" />
+                <TrendingDown v-else :size="14" class="mr-1" />
                 {{ trendValue }}
             </div>
         </div>
@@ -181,42 +178,28 @@ File: resources\js\Components\Form\CheckboxInput.vue
 <script setup>
 import { useId } from 'vue';
 import Checkbox from 'primevue/checkbox';
+import { AlertCircle } from 'lucide-vue-next';
 
 const model = defineModel();
-
 defineProps({
-    label: { type: String, required: true }, // Label ditaruh di sebelah kanan kotak
+    label: { type: String, required: true },
     errorMessage: { type: String, default: null },
-    binary: { type: Boolean, default: true }, // Default true agar langsung me-return nilai Boolean
+    binary: { type: Boolean, default: true },
 });
-
 const autoId = useId();
 </script>
-
 <template>
     <div class="flex flex-col gap-1 w-full text-left">
         <div class="flex items-center gap-2">
-            <Checkbox
-                v-model="model"
-                :inputId="$attrs.id || autoId"
-                :invalid="!!errorMessage"
-                :binary="binary"
-                v-bind="$attrs"
-            />
-            <label :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer select-none">
-                {{ label }}
-            </label>
+            <Checkbox v-model="model" :inputId="$attrs.id || autoId" :invalid="!!errorMessage" :binary="binary" v-bind="$attrs" />
+            <label :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer select-none">{{ label }}</label>
         </div>
-        
         <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
-            <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ errorMessage }}
+            <AlertCircle :size="14" class="shrink-0" /> {{ errorMessage }}
         </small>
     </div>
 </template>
-
-<script>
-export default { inheritAttrs: false };
-</script>
+<script> export default { inheritAttrs: false }; </script>
 
 ================================================================
 File: resources\js\Components\Form\CurrencyInput.vue
@@ -224,41 +207,26 @@ File: resources\js\Components\Form\CurrencyInput.vue
 <script setup>
 import { useId } from 'vue';
 import InputNumber from 'primevue/inputnumber';
+import { AlertCircle } from 'lucide-vue-next';
 
 const model = defineModel();
-
 defineProps({
     label: { type: String, default: null },
     placeholder: { type: String, default: '0' },
     errorMessage: { type: String, default: null },
     required: { type: Boolean, default: false },
-    prefix: { type: String, default: 'Rp ' }, // Bisa diubah jadi kosong jika untuk input Stok
+    prefix: { type: String, default: 'Rp ' },
 });
-
 const autoId = useId();
 </script>
-
 <template>
     <div class="flex flex-col gap-1.5 w-full text-left">
         <label v-if="label" :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300">
             {{ label }} <span v-if="required" class="text-red-500">*</span>
         </label>
-
-        <InputNumber
-            v-model="model"
-            :id="$attrs.id || autoId"
-            :placeholder="placeholder"
-            :invalid="!!errorMessage"
-            :prefix="prefix"
-            mode="decimal"
-            :minFractionDigits="0"
-            locale="id-ID" 
-            fluid
-            v-bind="$attrs"
-        />
-
+        <InputNumber v-model="model" :id="$attrs.id || autoId" :placeholder="placeholder" :invalid="!!errorMessage" :prefix="prefix" mode="decimal" :minFractionDigits="0" locale="id-ID" fluid v-bind="$attrs" />
         <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
-            <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ errorMessage }}
+            <AlertCircle :size="14" class="shrink-0" /> {{ errorMessage }}
         </small>
     </div>
 </template>
@@ -269,47 +237,31 @@ File: resources\js\Components\Form\DateInput.vue
 <script setup>
 import { useId } from 'vue';
 import DatePicker from 'primevue/datepicker';
+import { AlertCircle } from 'lucide-vue-next';
 
 const model = defineModel();
-
 defineProps({
     label: { type: String, default: null },
     placeholder: { type: String, default: 'Pilih tanggal...' },
     errorMessage: { type: String, default: null },
     required: { type: Boolean, default: false },
-    showIcon: { type: Boolean, default: true }, // Menampilkan icon kalender di sebelah input
-    dateFormat: { type: String, default: 'dd/mm/yy' } // Standar format Indonesia
+    showIcon: { type: Boolean, default: true }, 
+    dateFormat: { type: String, default: 'dd/mm/yy' } 
 });
-
 const autoId = useId();
 </script>
-
 <template>
     <div class="flex flex-col gap-1.5 w-full text-left">
         <label v-if="label" :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300">
             {{ label }} <span v-if="required" class="text-red-500">*</span>
         </label>
-
-        <DatePicker
-            v-model="model"
-            :id="$attrs.id || autoId"
-            :placeholder="placeholder"
-            :invalid="!!errorMessage"
-            :showIcon="showIcon"
-            :dateFormat="dateFormat"
-            fluid
-            v-bind="$attrs"
-        />
-
+        <DatePicker v-model="model" :id="$attrs.id || autoId" :placeholder="placeholder" :invalid="!!errorMessage" :showIcon="showIcon" iconDisplay="input" :dateFormat="dateFormat" fluid v-bind="$attrs" />
         <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
-            <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ errorMessage }}
+            <AlertCircle :size="14" class="shrink-0" /> {{ errorMessage }}
         </small>
     </div>
 </template>
-
-<script>
-export default { inheritAttrs: false };
-</script>
+<script> export default { inheritAttrs: false }; </script>
 
 ================================================================
 File: resources\js\Components\Form\FileInput.vue
@@ -317,11 +269,11 @@ File: resources\js\Components\Form\FileInput.vue
 <script setup>
 import { useId } from 'vue';
 import FileUpload from 'primevue/fileupload';
-import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
-import DangerButton from '@/Components/UI/DangerButton.vue';
+import { AlertCircle } from 'lucide-vue-next'; // Tetap pakai Lucide untuk ikon error
 
 const model = defineModel();
-const props = defineProps({
+
+defineProps({
     label: { type: String, default: null },
     errorMessage: { type: String, default: null },
     required: { type: Boolean, default: false },
@@ -329,7 +281,6 @@ const props = defineProps({
     multiple: { type: Boolean, default: false },
     accept: { type: String, default: 'image/*' }, 
     maxFileSize: { type: Number, default: 2000000 }, 
-    helpText: { type: String, default: 'Lepaskan file di sini atau klik tombol Pilih File.' }
 });
 
 const autoId = useId();
@@ -359,40 +310,24 @@ const onRemove = () => {
             @remove="onRemove"
             @clear="onRemove"
             :invalid="!!errorMessage"
-            :pt="{
-                pcButtonbar: { class: 'hidden' }, // MEMAKSA SEMBUNYIKAN TOMBOL BAWAAN
-                content: { class: '!border-0 !p-0 !bg-transparent' },
-                root: { class: '!border-0' }
-            }"
+            v-bind="$attrs"
         >
-            <template #header="{ chooseCallback, clearCallback, files }">
-                <div class="flex items-center gap-2 mb-3 border-b dark:border-gray-800 pb-3" v-if="mode === 'advanced'">
-                    <SecondaryButton icon="folder_open" label="Pilih File" @click="chooseCallback()" />
-                    <DangerButton v-if="files.length > 0" icon="delete" label="Bersihkan" outlined @click="clearCallback()" />
-                </div>
-            </template>
-
             <template #empty v-if="mode === 'advanced' && (!model || model.length === 0)">
-                <div class="flex flex-col items-center justify-center py-10 border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-2xl bg-gray-50/50 dark:bg-gray-800/20 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all cursor-pointer">
-                    <span class="material-symbols-rounded text-5xl text-gray-300 mb-3">cloud_upload</span>
-                    <p class="text-sm text-gray-500 dark:text-gray-400 px-4 text-center">{{ helpText }}</p>
-                    <p class="text-[10px] font-bold text-gray-400 mt-2 uppercase tracking-widest">Maks {{ maxFileSize / 1000000 }}MB</p>
-                </div>
-            </template>
-
-            <template #content v-if="mode === 'basic' && model">
-                <div class="mt-2 text-xs text-primary-600 font-medium flex items-center gap-1">
-                    <span class="material-symbols-rounded text-sm">check_circle</span>
-                    Terpilih: {{ multiple ? model.length + ' file' : model.name }}
+                <div class="flex items-center justify-center p-6 text-gray-500 dark:text-gray-400">
+                    Tarik dan lepas file ke sini untuk mengunggah.
                 </div>
             </template>
         </FileUpload>
 
         <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
-            <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ errorMessage }}
+            <AlertCircle :size="14" class="shrink-0" /> {{ errorMessage }}
         </small>
     </div>
 </template>
+
+<script>
+export default { inheritAttrs: false };
+</script>
 
 ================================================================
 File: resources\js\Components\Form\InputError.vue
@@ -439,6 +374,7 @@ File: resources\js\Components\Form\MultiSelectInput.vue
 <script setup>
 import { useId } from 'vue';
 import MultiSelect from 'primevue/multiselect';
+import { AlertCircle } from 'lucide-vue-next';
 
 const model = defineModel();
 
@@ -478,7 +414,7 @@ const autoId = useId();
         />
 
         <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
-            <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ errorMessage }}
+            <AlertCircle :size="14" class="shrink-0" /> {{ errorMessage }}
         </small>
     </div>
 </template>
@@ -493,6 +429,7 @@ File: resources\js\Components\Form\SelectInput.vue
 <script setup>
 import { useId } from 'vue';
 import Select from 'primevue/select';
+import { AlertCircle } from 'lucide-vue-next';
 
 const model = defineModel();
 
@@ -530,7 +467,7 @@ const autoId = useId();
         />
 
         <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
-            <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ errorMessage }}
+            <AlertCircle :size="14" class="shrink-0" /> {{ errorMessage }}
         </small>
     </div>
 </template>
@@ -541,6 +478,7 @@ File: resources\js\Components\Form\TextareaInput.vue
 <script setup>
 import { useId } from 'vue';
 import Textarea from 'primevue/textarea';
+import { AlertCircle } from 'lucide-vue-next';
 
 const model = defineModel();
 
@@ -574,7 +512,7 @@ const autoId = useId();
         />
 
         <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
-            <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ errorMessage }}
+            <AlertCircle :size="14" class="shrink-0" /> {{ errorMessage }}
         </small>
     </div>
 </template>
@@ -591,36 +529,60 @@ import { useId } from 'vue';
 import InputText from 'primevue/inputtext';
 import IconField from 'primevue/iconfield';
 import InputIcon from 'primevue/inputicon';
+import { AlertCircle } from 'lucide-vue-next'; // Ikon error Lucide
+import * as Lucide from 'lucide-vue-next';
 
 const model = defineModel();
 
 defineProps({
     label: { type: String, default: null },
     errorMessage: { type: String, default: null },
-    leftIcon: { type: String, default: null },
-    rightIcon: { type: String, default: null },
+    leftIcon: { type: [String, Object, Function], default: null },
+    rightIcon: { type: [String, Object, Function], default: null },
     required: { type: Boolean, default: false }
 });
 
 const autoId = useId(); 
+
+const getIconComponent = (icon) => {
+    if (typeof icon === 'object' || typeof icon === 'function') {
+        return icon;
+    }
+    if (typeof icon === 'string') {
+        const mapping = {
+            'mail': 'Mail',
+            'lock': 'Lock',
+            'lock_reset': 'KeyRound',
+            'person': 'User',
+            'user': 'User',
+            'visibility': 'Eye',
+            'visibility_off': 'EyeOff',
+            'search': 'Search',
+            'close': 'X',
+            'arrow_back': 'ArrowLeft',
+            'key': 'Key',
+            'badge': 'Contact',
+            'lock_person': 'UserCheck',
+        };
+        const lucideName = mapping[icon.toLowerCase()] || icon;
+        const pascalName = lucideName.charAt(0).toUpperCase() + lucideName.slice(1);
+        return Lucide[pascalName] || Lucide.HelpCircle;
+    }
+    return null;
+};
 </script>
 
 <template>
     <div class="flex flex-col gap-1.5 w-full">
-        <!-- 1. LABEL -->
         <label v-if="label" :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300">
             {{ label }} <span v-if="required" class="text-red-500">*</span>
         </label>
 
-        <!-- 2. RENDER DENGAN ICON -->
-        <IconField v-if="leftIcon || rightIcon">
+        <IconField v-if="leftIcon || rightIcon || errorMessage">
             
-            <!-- KIRI: Icon dengan Vertical Divider -->
             <InputIcon v-if="leftIcon" class="!mt-0 absolute top-1/2 -translate-y-1/2 flex items-center left-3 z-10 pointer-events-none">
-                <div class="flex items-center border-r border-gray-200 dark:border-gray-700 pr-2.5 py-0.5">
-                    <i class="material-symbols-rounded text-[20px] leading-none text-gray-400 dark:text-gray-500">
-                        {{ leftIcon }}
-                    </i>
+                <div class="flex items-center border-r border-gray-200 dark:border-gray-700 pr-2.5 py-0.5 text-gray-400 dark:text-gray-500">
+                    <component :is="getIconComponent(leftIcon)" :size="20" />
                 </div>
             </InputIcon>
             
@@ -630,27 +592,21 @@ const autoId = useId();
                 :invalid="!!errorMessage"
                 fluid
                 v-bind="$attrs" 
-                :class="[
-                    leftIcon ? '!pl-12' : '', 
-                    (rightIcon || errorMessage) ? '!pr-12' : ''
-                ]"
+                :class="[ leftIcon ? '!pl-12' : '', (rightIcon || errorMessage) ? '!pr-12' : '' ]"
             />
             
-            <!-- KANAN: Icon / Error dengan Vertical Divider -->
             <InputIcon v-if="rightIcon || errorMessage" class="!mt-0 absolute top-1/2 -translate-y-1/2 flex items-center right-3 z-10 pointer-events-none">
                 <div class="flex items-center border-l border-gray-200 dark:border-gray-700 pl-2.5 py-0.5">
-                    <i v-if="errorMessage" class="material-symbols-rounded text-[20px] leading-none text-red-500">
-                        error
-                    </i>
-                    <i v-else class="material-symbols-rounded text-[20px] leading-none text-gray-400 dark:text-gray-500">
-                        {{ rightIcon }}
-                    </i>
+                    <AlertCircle v-if="errorMessage" :size="20" class="text-red-500" />
+                    
+                    <template v-else>
+                        <component :is="getIconComponent(rightIcon)" :size="20" class="text-gray-400 dark:text-gray-500" />
+                    </template>
                 </div>
             </InputIcon>
             
         </IconField>
 
-        <!-- 3. RENDER POLOS -->
         <InputText
             v-else
             :id="$attrs.id || autoId"
@@ -660,13 +616,11 @@ const autoId = useId();
             v-bind="$attrs"
         />
 
-        <!-- 4. ERROR MESSAGE -->
         <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
-            <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ errorMessage }}
+            <AlertCircle :size="14" class="shrink-0" /> {{ errorMessage }}
         </small>
     </div>
 </template>
-
 <script>
 export default { inheritAttrs: false };
 </script>
@@ -739,57 +693,25 @@ File: resources\js\Components\UI\ActionMenu.vue
 <script setup>
 import { ref } from 'vue';
 import Menu from 'primevue/menu';
-import SecondaryButton from './SecondaryButton.vue'; // Kita pakai tombol buatan kita
+import SecondaryButton from './SecondaryButton.vue';
+import { ChevronDown } from 'lucide-vue-next'; // Ikon default
 
-// Menerima prop 'items' yang berisi daftar menu (label, icon, fungsi klik)
 defineProps({
-    items: {
-        type: Array,
-        required: true
-    },
-    label: {
-        type: String,
-        default: 'Opsi'
-    },
-    icon: {
-        type: String,
-        default: 'expand_more' // Icon panah ke bawah dari Google Material
-    }
+    items: { type: Array, required: true },
+    label: { type: String, default: 'Opsi' },
+    icon: { type: [String, Object, Function], default: () => ChevronDown } // Default Lucide
 });
-
 const menu = ref();
-
-// Fungsi untuk membuka/menutup dropdown tepat di bawah tombol yang diklik
-const toggleMenu = (event) => {
-    menu.value.toggle(event);
-};
+const toggleMenu = (event) => menu.value.toggle(event);
 </script>
 
 <template>
     <div>
-        <SecondaryButton 
-            :label="label" 
-            :icon="icon" 
-            @click="toggleMenu" 
-            aria-haspopup="true" 
-            aria-controls="overlay_menu" 
-        />
-
-        <Menu 
-            ref="menu" 
-            id="overlay_menu" 
-            :model="items" 
-            :popup="true" 
-            class="w-48"
-        >
+        <SecondaryButton :label="label" :icon="icon" @click="toggleMenu" aria-haspopup="true" aria-controls="overlay_menu" />
+        <Menu ref="menu" id="overlay_menu" :model="items" :popup="true" class="w-48">
             <template #item="{ item, props }">
-                <a 
-                    v-ripple 
-                    class="flex items-center px-4 py-2 cursor-pointer text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors" 
-                    v-bind="props.action"
-                    @click="item.command ? item.command() : null"
-                >
-                    <span v-if="item.icon" class="material-symbols-rounded text-[18px] mr-3 text-gray-500">{{ item.icon }}</span>
+                <a v-ripple class="flex items-center px-4 py-2 cursor-pointer text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors" v-bind="props.action" @click="item.command ? item.command() : null">
+                    <component v-if="item.icon && (typeof item.icon === 'object' || typeof item.icon === 'function')" :is="item.icon" :size="16" class="mr-3 text-gray-500 shrink-0" />
                     <span class="font-medium" :class="item.class">{{ item.label }}</span>
                 </a>
             </template>
@@ -802,50 +724,30 @@ File: resources\js\Components\UI\ActivityTimeline.vue
 ================================================================
 <script setup>
 import Timeline from 'primevue/timeline';
-
-defineProps({
-    events: { type: Array, required: true }
-});
+defineProps({ events: { type: Array, required: true } });
 </script>
 
 <template>
     <div class="px-1">
-        <Timeline :value="events" align="left" :pt="{
-            eventOpposite: { class: 'hidden' }, // MEMAKSA SEMBUNYIKAN SLOT KIRI YANG KOSONG
-            eventContent: { class: '!pl-4' }    // MEMBERI JARAK TIPIS KE KANAN DARI TITIK
-        }">
-            
+        <Timeline :value="events" align="left" :pt="{ eventOpposite: { class: 'hidden' }, eventContent: { class: '!pl-4' } }">
             <template #marker="slotProps">
-                <span 
-                    class="flex items-center justify-center w-8 h-8 rounded-full z-10 shadow-sm text-white ring-4 ring-white dark:ring-gray-950" 
-                    :class="slotProps.item.color || 'bg-primary-600'"
-                >
-                    <span class="material-symbols-rounded text-[16px] leading-none">{{ slotProps.item.icon }}</span>
+                <span class="flex items-center justify-center w-8 h-8 rounded-full z-10 shadow-sm text-white ring-4 ring-white dark:ring-gray-950" :class="slotProps.item.color || 'bg-primary-600'">
+                    <component v-if="slotProps.item.icon && (typeof slotProps.item.icon === 'object' || typeof slotProps.item.icon === 'function')" :is="slotProps.item.icon" :size="16" />
                 </span>
             </template>
-
             <template #content="slotProps">
                 <div class="mb-8 bg-white dark:bg-zinc-900/50 p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 hover:border-primary-200 dark:hover:border-primary-900 transition-colors">
                     <div class="flex items-center justify-between mb-2">
                         <h4 class="font-bold text-gray-800 dark:text-gray-100 text-sm sm:text-base">{{ slotProps.item.title }}</h4>
-                        <span class="text-[10px] font-bold text-gray-400 bg-gray-50 dark:bg-gray-800 px-2 py-1 rounded border border-gray-100 dark:border-gray-700">
-                            {{ slotProps.item.date }}
-                        </span>
+                        <span class="text-[10px] font-bold text-gray-400 bg-gray-50 dark:bg-gray-800 px-2 py-1 rounded border border-gray-100 dark:border-gray-700">{{ slotProps.item.date }}</span>
                     </div>
                     <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-relaxed">{{ slotProps.item.description }}</p>
                 </div>
             </template>
-            
         </Timeline>
     </div>
 </template>
-
-<style scoped>
-/* Menipiskan garis agar lebih elegan */
-:deep(.p-timeline-event-connector) {
-    @apply !bg-gray-200 dark:!bg-gray-800 !w-[2px];
-}
-</style>
+<style scoped> :deep(.p-timeline-event-connector) { @apply !bg-gray-200 dark:!bg-gray-800 !w-[2px]; } </style>
 
 ================================================================
 File: resources\js\Components\UI\BackButton.vue
@@ -853,48 +755,34 @@ File: resources\js\Components\UI\BackButton.vue
 <script setup>
 import { Link } from '@inertiajs/vue3';
 import Button from 'primevue/button';
+import { ArrowLeft } from 'lucide-vue-next'; // Import ikon Lucide
 
 defineProps({
-    href: {
-        type: String,
-        default: null, // URL spesifik (opsional)
-    },
-    label: {
-        type: String,
-        default: 'Kembali',
-    }
+    href: { type: String, default: null },
+    label: { type: String, default: 'Kembali' }
 });
 
-// Fungsi untuk kembali ke halaman sebelumnya di riwayat browser
-const goBack = () => {
-    window.history.back();
-};
+const goBack = () => window.history.back();
 </script>
 
 <template>
     <Link v-if="href" :href="href" class="inline-block">
         <Button 
-            severity="secondary"
-            :label="label"
-            outlined
+            severity="secondary" :label="label" outlined
             class="font-semibold tracking-wide transition-transform hover:scale-[1.02] active:scale-[0.98]"
         >
             <template #icon>
-                <span class="material-symbols-rounded text-[18px] mr-2 leading-none">arrow_back</span>
+                <ArrowLeft :size="18" :stroke-width="2.5" class="mr-2 shrink-0" />
             </template>
         </Button>
     </Link>
 
     <Button 
-        v-else
-        severity="secondary"
-        :label="label"
-        outlined
-        @click="goBack"
+        v-else severity="secondary" :label="label" outlined @click="goBack"
         class="font-semibold tracking-wide transition-transform hover:scale-[1.02] active:scale-[0.98]"
     >
         <template #icon>
-            <span class="material-symbols-rounded text-[18px] mr-2 leading-none">arrow_back</span>
+            <ArrowLeft :size="18" :stroke-width="2.5" class="mr-2 shrink-0" />
         </template>
     </Button>
 </template>
@@ -907,7 +795,8 @@ import Button from 'primevue/button';
 
 defineProps({
     label: { type: String, required: true },
-    icon: { type: String, default: null },
+    // Ditingkatkan agar menerima Object Lucide
+    icon: { type: [String, Object, Function], default: null },
     isLoading: { type: Boolean, default: false },
     outlined: { type: Boolean, default: false },
 });
@@ -923,7 +812,14 @@ defineProps({
         class="font-semibold tracking-wide transition-transform hover:scale-[1.02] active:scale-[0.98]"
     >
         <template #icon v-if="icon && !isLoading">
-            <span class="material-symbols-rounded text-[18px] mr-2 leading-none">{{ icon }}</span>
+            <component 
+                v-if="typeof icon === 'object' || typeof icon === 'function'" 
+                :is="icon" 
+                :size="18" 
+                :stroke-width="2" 
+                class="mr-2 shrink-0" 
+            />
+            <span v-else class="material-symbols-rounded text-[18px] mr-2 leading-none">{{ icon }}</span>
         </template>
     </Button>
 </template>
@@ -933,49 +829,83 @@ File: resources\js\Components\UI\DataTable.vue
 ================================================================
 <script setup>
 import DataTable from 'primevue/datatable';
-
-// Kita tidak perlu mendefinisikan banyak props.
-// Semua atribut yang dilempar dari modul (seperti :value, :loading, v-model:filters)
-// akan otomatis ditangkap oleh v-bind="$attrs".
+import { Inbox, Loader2 } from 'lucide-vue-next'; // Ikon kosong dan loading
 </script>
 
 <template>
     <div class="border border-gray-100 dark:border-gray-800 rounded-xl overflow-hidden">
-        <DataTable
-            paginator
-            :rows="10"
-            :rowsPerPageOptions="[5, 10, 25, 50]"
-            stripedRows
-            removableSort
-            v-bind="$attrs"
-            class="w-full text-sm"
-        >
-            <template #header v-if="$slots.header">
-                <slot name="header"></slot>
-            </template>
-
+        <DataTable paginator :rows="10" :rowsPerPageOptions="[5, 10, 25, 50]" stripedRows removableSort v-bind="$attrs" class="w-full text-sm">
+            <template #header v-if="$slots.header"><slot name="header"></slot></template>
             <slot />
 
             <template #empty>
                 <div class="flex flex-col items-center justify-center py-10 text-gray-400">
-                    <span class="material-symbols-rounded text-5xl mb-3 opacity-50">inventory_2</span>
+                    <Inbox :size="48" :stroke-width="1.5" class="mb-3 opacity-50 text-gray-400" />
                     <p class="font-medium text-gray-500 dark:text-gray-400">Tidak ada data yang ditemukan.</p>
                 </div>
             </template>
 
             <template #loading>
                 <div class="flex flex-col items-center justify-center py-10">
-                    <span class="material-symbols-rounded animate-spin text-4xl text-blue-500 mb-3">progress_activity</span>
+                    <Loader2 :size="40" class="animate-spin text-blue-500 mb-3" />
                     <p class="font-medium text-gray-500">Memuat data dari server...</p>
                 </div>
             </template>
         </DataTable>
     </div>
 </template>
+<script> export default { inheritAttrs: false }; </script>
 
-<script>
-export default { inheritAttrs: false };
+================================================================
+File: resources\js\Components\UI\DataTablePaginator.vue
+================================================================
+<script setup>
+import Paginator from 'primevue/paginator';
+
+defineProps({
+    totalRecords: { type: Number, required: true },
+    rows: { type: Number, required: true },
+    first: { type: Number, required: true },
+    rowsPerPageOptions: { type: Array, default: () => [10, 20, 30, 50, 100] }
+});
+
+defineEmits(['page']);
 </script>
+
+<template>
+    <div class="border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 rounded-b-2xl py-2 px-4">
+        <div class="flex flex-col md:flex-row items-center justify-between gap-4 w-full">
+            
+            <div class="text-xs text-gray-500 text-center md:text-left order-2 md:order-1 select-none flex-1 w-full">
+                Menampilkan <span class="font-bold">{{ first + 1 }}</span> sampai <span class="font-bold">{{ Math.min(first + rows, totalRecords) }}</span> dari total <span class="font-bold">{{ totalRecords }}</span> data.
+            </div>
+
+            <div class="flex justify-center order-1 md:order-2 overflow-x-auto w-full md:w-auto max-w-full shrink-0">
+                <Paginator 
+                    :rows="rows" 
+                    :totalRecords="totalRecords" 
+                    :first="first"
+                    @page="$emit('page', $event)"
+                    template="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink"
+                    :pt="{ root: { class: 'bg-transparent border-0 p-0 m-0 flex-nowrap' } }"
+                />
+            </div>
+
+            <div class="flex justify-center md:justify-end order-3 md:order-3 flex-1 w-full">
+                <Paginator 
+                    :rows="rows" 
+                    :totalRecords="totalRecords" 
+                    :first="first"
+                    :rowsPerPageOptions="rowsPerPageOptions"
+                    @page="$emit('page', $event)"
+                    template="RowsPerPageDropdown"
+                    :pt="{ root: { class: 'bg-transparent border-0 p-0 m-0' } }"
+                />
+            </div>
+            
+        </div>
+    </div>
+</template>
 
 ================================================================
 File: resources\js\Components\UI\Dropdown.vue
@@ -1161,6 +1091,11 @@ const props = defineProps({
         type: String,
         default: '50rem', // Ukuran default PrimeVue
     },
+    // PERBAIKAN: Tambahkan props draggable dengan default true
+    draggable: {
+        type: Boolean,
+        default: true,
+    }
 });
 
 const emit = defineEmits(['close']);
@@ -1179,15 +1114,87 @@ const handleClose = () => {
         :style="{ width: maxWidth }" 
         :breakpoints="{ '1199px': '75vw', '575px': '90vw' }"
         @update:visible="handleClose"
-        :draggable="false"
+        :draggable="draggable" 
     >
         <slot />
         
-        <!-- Slot opsional untuk area tombol di bawah -->
         <template #footer v-if="$slots.footer">
             <slot name="footer" />
         </template>
     </Dialog>
+</template>
+
+================================================================
+File: resources\js\Components\UI\PageHeader.vue
+================================================================
+<script setup>
+defineProps({
+    title: { type: String, required: true },
+    subtitle: { type: String, default: null }
+});
+</script>
+
+<template>
+    <div class="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900 dark:text-white">{{ title }}</h1>
+            <p v-if="subtitle" class="text-sm text-gray-500 dark:text-gray-400 mt-1">{{ subtitle }}</p>
+        </div>
+
+        <div v-if="$slots.default" class="flex items-center gap-2 shrink-0">
+            <slot />
+        </div>
+        
+    </div>
+</template>
+
+================================================================
+File: resources\js\Components\UI\Pagination.vue
+================================================================
+<script setup>
+import { Link } from '@inertiajs/vue3';
+
+defineProps({
+    meta: {
+        type: Object,
+        required: true,
+        description: 'Objek paginasi langsung dari Laravel (harus memiliki properti links, from, to, total)'
+    }
+});
+
+// Fungsi Anti-Crash untuk Label Paginasi
+const getPageLabel = (label) => {
+    const strLabel = String(label);
+    if (strLabel.includes('Previous')) return '&laquo;';
+    if (strLabel.includes('Next')) return '&raquo;';
+    return strLabel;
+};
+</script>
+
+<template>
+    <div v-if="meta.links && meta.links.length > 3" class="p-4 border-t border-gray-100 dark:border-gray-800 flex flex-col md:flex-row items-center justify-between gap-4">
+        <span class="text-xs text-gray-500">
+            Menampilkan <span class="font-bold">{{ meta.from }}</span> sampai <span class="font-bold">{{ meta.to }}</span> dari total <span class="font-bold">{{ meta.total }}</span> data.
+        </span>
+        
+        <div class="flex gap-1 overflow-x-auto pb-1 md:pb-0 w-full md:w-auto">
+            <template v-for="(link, p) in meta.links" :key="p">
+                <Link 
+                    v-if="link.url"
+                    :href="link.url"
+                    v-html="getPageLabel(link.label)"
+                    class="px-3 py-1.5 text-sm font-medium rounded-md transition-colors border shrink-0 flex items-center justify-center min-w-[32px] shadow-sm"
+                    :class="link.active ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'"
+                />
+                <span 
+                    v-else 
+                    v-html="getPageLabel(link.label)" 
+                    class="px-3 py-1.5 text-sm font-medium rounded-md border border-gray-100 dark:border-gray-800 text-gray-300 dark:text-gray-600 bg-gray-50 dark:bg-gray-900/50 cursor-not-allowed shrink-0 flex items-center justify-center min-w-[32px]"
+                ></span>
+            </template>
+        </div>
+    </div>
 </template>
 
 ================================================================
@@ -1198,9 +1205,10 @@ import Button from 'primevue/button';
 
 defineProps({
     label: { type: String, required: true },
-    icon: { type: String, default: null },
+    // PERBAIKAN: Mendukung String (teks biasa) atau Object/Function (Lucide Component)
+    icon: { type: [String, Object, Function], default: null },
     isLoading: { type: Boolean, default: false },
-    outlined: { type: Boolean, default: false }, // 1. Kembalikan ke false agar terisi penuh
+    outlined: { type: Boolean, default: false },
 });
 </script>
 
@@ -1211,11 +1219,64 @@ defineProps({
         :outlined="outlined" 
         v-bind="$attrs" 
         class="font-semibold tracking-wide"
-    > <!-- 2. Hapus severity="secondary" agar menggunakan default (primary) -->
+    >
         <template #icon v-if="icon && !isLoading">
-            <span class="material-symbols-rounded text-[18px] mr-2 leading-none">{{ icon }}</span>
+            <component 
+                v-if="typeof icon === 'object' || typeof icon === 'function'" 
+                :is="icon" 
+                :size="18" 
+                :stroke-width="2" 
+                class="mr-2 shrink-0" 
+            />
+            <span v-else class="material-symbols-rounded text-[18px] mr-2 leading-none">{{ icon }}</span>
         </template>
     </Button>
+</template>
+
+================================================================
+File: resources\js\Components\UI\ResponsiveTable.vue
+================================================================
+<script setup>
+defineProps({
+    items: {
+        type: Array,
+        required: true,
+        default: () => []
+    }
+});
+</script>
+
+<template>
+    <div class="w-full">
+        <!-- =========================================================
+             1. VIEW DESKTOP (Sembunyi di HP, tampil di Layar Besar)
+        ========================================================== -->
+        <div class="hidden md:block">
+            <slot name="desktop"></slot>
+        </div>
+
+        <!-- =========================================================
+             2. VIEW MOBILE (Tampil di layar kecil, sembunyi di Desktop)
+             Otomatis melakukan perulangan (looping) untuk Card View
+        ========================================================== -->
+        <div class="block md:hidden divide-y divide-gray-100 dark:divide-gray-800">
+            <!-- Jika Data Ada -->
+            <template v-if="items && items.length > 0">
+                <div v-for="(item, index) in items" :key="item.id || index">
+                    <slot name="mobile" :item="item" :index="index"></slot>
+                </div>
+            </template>
+
+            <!-- Jika Data Kosong (Fallback) -->
+            <template v-else>
+                <slot name="empty">
+                    <div class="p-8 text-center text-gray-500 dark:text-gray-400 text-sm">
+                        Tidak ada data yang tersedia.
+                    </div>
+                </slot>
+            </template>
+        </div>
+    </div>
 </template>
 
 ================================================================
@@ -1226,7 +1287,8 @@ import Button from 'primevue/button';
 
 defineProps({
     label: { type: String, required: true },
-    icon: { type: String, default: null },
+    // PERBAIKAN: Mendukung String atau Object/Function (Lucide Component)
+    icon: { type: [String, Object, Function], default: null },
     isLoading: { type: Boolean, default: false },
     outlined: { type: Boolean, default: true }, 
 });
@@ -1242,7 +1304,14 @@ defineProps({
         class="font-semibold tracking-wide transition-transform hover:scale-[1.02] active:scale-[0.98]"
     >
         <template #icon v-if="icon && !isLoading">
-            <span class="material-symbols-rounded text-[18px] mr-2 leading-none">{{ icon }}</span>
+            <component 
+                v-if="typeof icon === 'object' || typeof icon === 'function'" 
+                :is="icon" 
+                :size="18" 
+                :stroke-width="2" 
+                class="mr-2 shrink-0" 
+            />
+            <span v-else class="material-symbols-rounded text-[18px] mr-2 leading-none">{{ icon }}</span>
         </template>
     </Button>
 </template>
@@ -1252,46 +1321,81 @@ File: resources\js\Components\UI\TableActionButton.vue
 ================================================================
 <script setup>
 import { Link } from '@inertiajs/vue3';
-import Button from 'primevue/button';
 
 defineProps({
-    icon: { type: String, required: true }, // Ikon Google, misal: 'edit', 'delete', 'visibility'
-    href: { type: String, default: null },  // Jika ada href, otomatis jadi Link Inertia
-    severity: { type: String, default: 'secondary' }, // Warna: info, success, warn, danger
-    title: { type: String, default: null }, // Muncul saat di-hover (Tooltip bawaan HTML)
+    icon: { type: [String, Object, Function], required: true }, 
+    href: { type: String, default: null },
+    severity: { type: String, default: 'secondary' },
+    title: { type: String, default: null },
 });
 
 defineEmits(['click']);
 </script>
 
 <template>
-    <Link v-if="href" :href="href">
-        <Button 
-            :severity="severity" 
-            text 
-            rounded 
-            v-tooltip.top="title" 
-            class="!w-9 !h-9 transition-transform hover:scale-110 active:scale-95"
-        >
-            <template #icon>
-                <span class="material-symbols-rounded text-[20px] leading-none">{{ icon }}</span>
-            </template>
-        </Button>
-    </Link>
-
-    <Button 
-        v-else 
-        :severity="severity" 
-        text 
-        rounded 
-        v-tooltip.top="title" 
-        @click="$emit('click')"
-        class="!w-9 !h-9 transition-transform hover:scale-110 active:scale-95"
+    <component
+        :is="href ? Link : 'button'"
+        :href="href"
+        v-tooltip.left="title"
+        @click="$emit('click', $event)"
+        class="inline-flex items-center justify-center w-8 h-8 rounded-md border transition-all shadow-sm focus:outline-none shrink-0 hover:scale-110 active:scale-95"
+        :class="[
+            /* PERBAIKAN: Mengembalikan tanda seru (!) agar warnanya tidak bocor lagi */
+            severity === 'secondary' ? '!bg-white !text-slate-700 !border-slate-300 hover:!bg-slate-100 dark:!bg-slate-800 dark:!text-slate-300 dark:!border-slate-600 dark:hover:!bg-slate-700' : '',
+            severity === 'info' ? '!bg-blue-50 !text-blue-600 !border-blue-200 hover:!bg-blue-100 dark:!bg-blue-900/30 dark:!text-blue-400 dark:!border-blue-800' : '',
+            severity === 'danger' ? '!bg-red-50 !text-red-600 !border-red-200 hover:!bg-red-100 dark:!bg-red-900/30 dark:!text-red-400 dark:!border-red-800' : '',
+            severity === 'success' ? '!bg-green-50 !text-green-600 !border-green-200 hover:!bg-green-100 dark:!bg-green-900/30 dark:!text-green-400 dark:!border-green-800' : '',
+            severity === 'warn' ? '!bg-orange-50 !text-orange-600 !border-orange-200 hover:!bg-orange-100 dark:!bg-orange-900/30 dark:!text-orange-400 dark:!border-orange-800' : '',
+        ]"
     >
-        <template #icon>
-            <span class="material-symbols-rounded text-[20px] leading-none">{{ icon }}</span>
-        </template>
-    </Button>
+        <component :is="icon" :size="16" :stroke-width="2" class="pointer-events-none shrink-0" />
+    </component>
 </template>
+
+================================================================
+File: resources\js\Components\UI\TabSwitcher.vue
+================================================================
+<script setup>
+import { computed } from 'vue';
+
+const props = defineProps({
+    modelValue: {
+        type: [String, Number, Boolean],
+        required: true
+    },
+    options: {
+        type: Array,
+        required: true,
+        // Array of objects: [{ label: 'Active', value: 'active', icon: Component }]
+    }
+});
+
+const emit = defineEmits(['update:modelValue']);
+
+const selectOption = (value) => {
+    emit('update:modelValue', value);
+};
+</script>
+
+<template>
+    <div class="inline-flex items-center p-1 bg-gray-100 dark:bg-gray-900/50 rounded-lg shadow-inner w-fit border border-gray-200 dark:border-gray-800">
+        <button
+            v-for="option in options"
+            :key="String(option.value)"
+            @click="selectOption(option.value)"
+            type="button"
+            class="flex items-center gap-2 px-4 py-1.5 text-sm font-semibold rounded-md transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+            :class="[
+                modelValue === option.value
+                    ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm ring-1 ring-gray-200 dark:ring-gray-700'
+                    : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
+            ]"
+        >
+            <component v-if="option.icon" :is="option.icon" :size="16" />
+            {{ option.label }}
+        </button>
+    </div>
+</template>
+
 
 

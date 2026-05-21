@@ -1,11 +1,11 @@
 <script setup>
 import { useId } from 'vue';
 import FileUpload from 'primevue/fileupload';
-import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
-import DangerButton from '@/Components/UI/DangerButton.vue';
+import { AlertCircle } from 'lucide-vue-next'; // Tetap pakai Lucide untuk ikon error
 
 const model = defineModel();
-const props = defineProps({
+
+defineProps({
     label: { type: String, default: null },
     errorMessage: { type: String, default: null },
     required: { type: Boolean, default: false },
@@ -13,7 +13,6 @@ const props = defineProps({
     multiple: { type: Boolean, default: false },
     accept: { type: String, default: 'image/*' }, 
     maxFileSize: { type: Number, default: 2000000 }, 
-    helpText: { type: String, default: 'Lepaskan file di sini atau klik tombol Pilih File.' }
 });
 
 const autoId = useId();
@@ -43,37 +42,21 @@ const onRemove = () => {
             @remove="onRemove"
             @clear="onRemove"
             :invalid="!!errorMessage"
-            :pt="{
-                pcButtonbar: { class: 'hidden' }, // MEMAKSA SEMBUNYIKAN TOMBOL BAWAAN
-                content: { class: '!border-0 !p-0 !bg-transparent' },
-                root: { class: '!border-0' }
-            }"
+            v-bind="$attrs"
         >
-            <template #header="{ chooseCallback, clearCallback, files }">
-                <div class="flex items-center gap-2 mb-3 border-b dark:border-gray-800 pb-3" v-if="mode === 'advanced'">
-                    <SecondaryButton icon="folder_open" label="Pilih File" @click="chooseCallback()" />
-                    <DangerButton v-if="files.length > 0" icon="delete" label="Bersihkan" outlined @click="clearCallback()" />
-                </div>
-            </template>
-
             <template #empty v-if="mode === 'advanced' && (!model || model.length === 0)">
-                <div class="flex flex-col items-center justify-center py-10 border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-2xl bg-gray-50/50 dark:bg-gray-800/20 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all cursor-pointer">
-                    <span class="material-symbols-rounded text-5xl text-gray-300 mb-3">cloud_upload</span>
-                    <p class="text-sm text-gray-500 dark:text-gray-400 px-4 text-center">{{ helpText }}</p>
-                    <p class="text-[10px] font-bold text-gray-400 mt-2 uppercase tracking-widest">Maks {{ maxFileSize / 1000000 }}MB</p>
-                </div>
-            </template>
-
-            <template #content v-if="mode === 'basic' && model">
-                <div class="mt-2 text-xs text-primary-600 font-medium flex items-center gap-1">
-                    <span class="material-symbols-rounded text-sm">check_circle</span>
-                    Terpilih: {{ multiple ? model.length + ' file' : model.name }}
+                <div class="flex items-center justify-center p-6 text-gray-500 dark:text-gray-400">
+                    Tarik dan lepas file ke sini untuk mengunggah.
                 </div>
             </template>
         </FileUpload>
 
         <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
-            <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ errorMessage }}
+            <AlertCircle :size="14" class="shrink-0" /> {{ errorMessage }}
         </small>
     </div>
 </template>
+
+<script>
+export default { inheritAttrs: false };
+</script>

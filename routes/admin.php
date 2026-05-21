@@ -173,7 +173,7 @@ Route::middleware(['auth'])->group(function () {
     // 4. Announcements
     Route::prefix('announcements')->name('announcements.')->controller(AnnouncementController::class)->group(function(){
         Route::patch('/{announcement}/restore', 'restore')->name('restore')->withTrashed();
-        Route::delete('/{announcement}/force-delete', 'forceDelete')->name('forceDelete')->withTrashed();
+        Route::delete('/{announcement}/force-delete', 'forceDelete')->name('force-delete')->withTrashed();
     });
     Route::resource('announcements', AnnouncementController::class);
 
@@ -425,7 +425,7 @@ Route::middleware(['auth'])->group(function () {
     // Taxes
     Route::prefix('taxes')->name('taxes.')->controller(TaxController::class)->group(function () {
         Route::patch('/{tax}/restore', 'restore')->name('restore')->withTrashed();
-        Route::delete('/{tax}/force-delete', 'forceDelete')->name('forceDelete')->withTrashed();
+        Route::delete('/{tax}/force-delete', 'forceDelete')->name('force-delete')->withTrashed();
     });
     Route::resource('taxes', TaxController::class)->except(['show']);
     

@@ -1,10 +1,9 @@
+@import "@fontsource-variable/figtree";
+@import "@fontsource-variable/figtree/wght-italic.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-/* ==========================================================
-   GLOBAL UTILITIES & OVERRIDES
-========================================================== */
 
 /* Custom Scrollbar */
 .custom-scrollbar::-webkit-scrollbar { 
@@ -86,3 +85,4 @@
         padding: 0 !important;
     }
 }
+

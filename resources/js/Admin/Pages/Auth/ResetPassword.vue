@@ -5,6 +5,7 @@ import GuestLayout from '../../Layouts/GuestLayout.vue';
 
 import TextInput from '@/Components/Form/TextInput.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
+import { KeyRound, User, Eye, EyeOff, Lock, AlertCircle, X, ArrowLeft } from 'lucide-vue-next';
 
 import Password from 'primevue/password';
 import Message from 'primevue/message';
@@ -57,7 +58,7 @@ const submit = () => {
 
         <div class="text-center lg:text-left mb-8">
             <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-800 text-blue-600 dark:text-blue-400 mb-5 shadow-sm">
-                <span class="material-symbols-rounded text-[26px]">vpn_key</span>
+                <KeyRound :size="26" />
             </div>
             <h2 class="text-2xl lg:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">Buat Password Baru</h2>
             <p class="text-sm text-gray-500 dark:text-gray-400 mt-2 leading-relaxed">
@@ -94,7 +95,7 @@ const submit = () => {
                     </label>
                     <div class="relative flex items-center rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800/50 shadow-sm overflow-hidden opacity-90 transition-colors focus-within:border-blue-500 dark:focus-within:border-blue-500">
                         <div class="flex items-center justify-center pl-3 pr-2.5 text-gray-400 dark:text-gray-500">
-                            <span class="material-symbols-rounded text-[20px]">badge</span>
+                            <User :size="20" />
                         </div>
                         <div class="h-5 w-px bg-gray-200 dark:bg-gray-700"></div>
                         
@@ -110,7 +111,8 @@ const submit = () => {
                             @click="showUsername = !showUsername" 
                             class="flex items-center justify-center pr-3 pl-2 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors focus:outline-none"
                         >
-                            <span class="material-symbols-rounded text-[18px]">{{ showUsername ? 'visibility_off' : 'visibility' }}</span>
+                            <EyeOff v-if="showUsername" :size="18" />
+                            <Eye v-else :size="18" />
                         </button>
                     </div>
                 </div>
@@ -125,7 +127,7 @@ const submit = () => {
                 <div class="relative w-full">
                     <span class="absolute left-3 top-1/2 -translate-y-1/2 z-10 flex items-center pointer-events-none">
                         <div class="flex items-center border-r border-gray-200 dark:border-gray-700 pr-2.5 py-0.5">
-                            <i class="material-symbols-rounded text-[20px] leading-none text-gray-400 dark:text-gray-500">lock</i>
+                            <Lock :size="20" class="text-gray-400 dark:text-gray-500" />
                         </div>
                     </span>
                     <Password 
@@ -136,14 +138,13 @@ const submit = () => {
                         :invalid="!!form.errors.password" 
                         placeholder="Minimal 8 karakter" 
                         required 
-                        autofocus
                         fluid 
                         class="w-full"
                         inputClass="!pl-12 !text-sm" 
                     />
                 </div>
                 <small v-if="form.errors.password" class="text-red-500 flex items-center gap-1 mt-1 font-medium">
-                    <i class="material-symbols-rounded text-[14px] leading-none">error</i> {{ form.errors.password }}
+                    <AlertCircle :size="14" class="shrink-0" /> {{ form.errors.password }}
                 </small>
             </div>
 
@@ -155,7 +156,7 @@ const submit = () => {
                 <div class="relative w-full">
                     <span class="absolute left-3 top-1/2 -translate-y-1/2 z-10 flex items-center pointer-events-none">
                         <div class="flex items-center border-r border-gray-200 dark:border-gray-700 pr-2.5 py-0.5">
-                            <i class="material-symbols-rounded text-[20px] leading-none text-gray-400 dark:text-gray-500">lock_reset</i>
+                            <KeyRound :size="20" class="text-gray-400 dark:text-gray-500" />
                         </div>
                     </span>
                     <Password 
@@ -173,10 +174,10 @@ const submit = () => {
                 </div>
 
                 <small v-if="isPasswordMismatch" class="text-red-500 flex items-center gap-1 mt-1 font-medium transition-all">
-                    <span class="material-symbols-rounded text-[15px] leading-none">close</span> Password tidak cocok!
+                    <X :size="15" class="shrink-0" /> Password tidak cocok!
                 </small>
                 <small v-else-if="form.errors.password_confirmation" class="text-red-500 flex items-center gap-1 mt-1 font-medium">
-                    <span class="material-symbols-rounded text-[14px] leading-none">error</span> {{ form.errors.password_confirmation }}
+                    <AlertCircle :size="14" class="shrink-0" /> {{ form.errors.password_confirmation }}
                 </small>
             </div>
 
@@ -191,7 +192,7 @@ const submit = () => {
 
             <div class="text-center mt-6">
                 <Link :href="route('admin.login')" class="inline-flex items-center text-sm font-bold text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-white transition-colors focus:outline-none">
-                    <span class="material-symbols-rounded text-[18px] mr-1.5">arrow_back</span>
+                    <ArrowLeft :size="18" class="mr-1.5" />
                     Kembali ke halaman Login
                 </Link>
             </div>
