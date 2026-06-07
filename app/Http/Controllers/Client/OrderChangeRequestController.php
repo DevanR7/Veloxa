@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
-use App\Models\Order;
+use App\Models\ClientOrder;
 use App\Models\OrderChangeRequestItem;
 use App\Models\Product;
 use Illuminate\Http\Request;
@@ -15,7 +15,7 @@ use Illuminate\Http\RedirectResponse;
 
 class OrderChangeRequestController extends Controller
 {
-    public function create(Order $order): View|RedirectResponse
+    public function create(ClientOrder $order): View|RedirectResponse
     {
         if ($order->client_id !== Auth::guard('client')->id()) {
             abort(403, 'Akses Ditolak');
@@ -34,10 +34,10 @@ class OrderChangeRequestController extends Controller
         $order->load('items.product');
         $products = Product::orderBy('product_name')->get();
 
-        return view('client.sales_orders.request_change', compact('order', 'products'));
+        return view('client.client_orders.request_change', compact('order', 'products'));
     }
 
-    public function store(Request $request, Order $order): RedirectResponse
+    public function store(Request $request, ClientOrder $order): RedirectResponse
     {
         if ($order->client_id !== Auth::guard('client')->id()) {
             abort(403);

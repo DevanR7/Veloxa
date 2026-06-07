@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\InvoiceAdjustment;
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\Tax;
 use App\Models\ClientLedger;
@@ -51,7 +51,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
 
     public function index(Request $request): View
     {
-        $query = InvoiceAdjustment::with(['salesInvoice.client', 'user']);
+        $query = InvoiceAdjustment::with(['invoice.client', 'user']);
 
         $isCancelledTab = $request->get('status') === 'cancelled';
         if ($isCancelledTab) {
@@ -69,7 +69,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function($q) use ($search) {
-                $q->whereHas('salesInvoice', function($subQ) use ($search) {
+                $q->whereHas('invoice', function($subQ) use ($search) {
                     $subQ->where('invoice_number', 'like', "%{$search}%")
                          ->orWhereHas('client', fn($c) => $c->where('client_name', 'like', "%{$search}%"));
                 })->orWhere('reason', 'like', "%{$search}%");
@@ -81,7 +81,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
                              ->paginate(15)
                              ->appends($request->query());
 
-        $invoices = SalesInvoice::where('status', '!=', 'cancelled')
+        $invoices = Invoice::where('status', '!=', 'cancelled')
             ->where('status', '!=', 'draft') 
             ->orderBy('order_date', 'desc')
             ->get();
@@ -89,7 +89,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
         return view('admin.invoice_adjustments.index', compact('adjustments', 'invoices', 'isCancelledTab'));
     }
 
-    public function createManual(SalesInvoice $invoice)
+    public function createManual(Invoice $invoice)
     {
         return view('admin.invoice_adjustments.create_manual', compact('invoice'));
     }
@@ -97,7 +97,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
     public function storeManual(Request $request)
     {
         $validated = $request->validate([
-            'sales_invoice_id' => 'required|exists:sales_invoices,invoice_id',
+            'invoice_id' => 'required|exists:invoices,invoice_id',
             'adjustment_date' => 'required|date',
             'type' => 'required|in:credit_note,debit_note',
             'amount' => 'required|numeric|min:0.01',
@@ -109,7 +109,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
         }
 
         // 🔒 PROTEKSI LOCK UNTUK MENCEGAH RACE CONDITION
-        $invoice = SalesInvoice::lockForUpdate()->findOrFail($validated['sales_invoice_id']);
+        $invoice = Invoice::lockForUpdate()->findOrFail($validated['invoice_id']);
         
         // 🔒 PROTEKSI DOKUMEN: CEK REFUND
         if ($invoice->total_refunded > 0) {
@@ -153,7 +153,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
         }
     }
 
-    public function createAuto(SalesInvoice $invoice)
+    public function createAuto(Invoice $invoice)
     {
         $invoice->load('items.product', 'taxes');
         $products = Product::where('is_active', true)->orderBy('product_name')->get();
@@ -161,9 +161,9 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
         return view('admin.invoice_adjustments.create_auto', compact('invoice', 'products', 'taxes'));
     }
 
-    public function storeAuto(Request $request, SalesInvoice $invoice): \Illuminate\Http\RedirectResponse
+    public function storeAuto(Request $request, Invoice $invoice): \Illuminate\Http\RedirectResponse
     {
-        $invoice = SalesInvoice::lockForUpdate()->findOrFail($invoice->invoice_id);
+        $invoice = Invoice::lockForUpdate()->findOrFail($invoice->invoice_id);
 
         if ($invoice->status == 'cancelled') return back()->with('error', 'Invoice batal tidak bisa diedit.');
         if ($this->isDateClosed(now())) return back()->with('error', 'Periode akuntansi tutup.');
@@ -351,7 +351,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
         }
 
         // 🔒 PROTEKSI DOKUMEN SAAT DELETE
-        $invoice = $invoiceAdjustment->salesInvoice;
+        $invoice = $invoiceAdjustment->invoice;
         if ($invoice) {
             if ($invoice->total_refunded > 0) {
                 return back()->with('error', 'GAGAL MENGHAPUS: Invoice ini sudah memiliki riwayat Pencairan Refund. Batalkan riwayat Refund terlebih dahulu!');
@@ -451,7 +451,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
         );
     }
 
-    private function handleOverpayment(SalesInvoice $invoice, $originalReference) 
+    private function handleOverpayment(Invoice $invoice, $originalReference) 
     {
         $invoice->refresh();
         
@@ -488,8 +488,8 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
         if ($delta > 0) {
             $ledger = ClientLedger::create([
                 'client_id' => $client->client_id,
-                'sales_invoice_id' => $invoice->invoice_id,
-                'reference_type' => SalesInvoice::class, 
+                'invoice_id' => $invoice->invoice_id,
+                'reference_type' => Invoice::class, 
                 'reference_id' => $invoice->invoice_id,
                 'transaction_date' => $transDate,
                 'type' => 'credit', 
@@ -519,8 +519,8 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
 
             $ledger = ClientLedger::create([
                 'client_id' => $client->client_id,
-                'sales_invoice_id' => $invoice->invoice_id,
-                'reference_type' => SalesInvoice::class,
+                'invoice_id' => $invoice->invoice_id,
+                'reference_type' => Invoice::class,
                 'reference_id' => $invoice->invoice_id,
                 'transaction_date' => $transDate,
                 'type' => 'debit', 

@@ -25,11 +25,11 @@ use App\Models\AuditLog;
 
 // Import Models
 use App\Models\Setting;
-use App\Models\Order; 
+use App\Models\ClientOrder; 
 use App\Models\PurchaseOrder;
 use App\Models\Supplier;
 use App\Models\Product;
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use App\Models\SalesReturn;
 use App\Models\PurchaseReturn;
 use App\Models\Announcement;
@@ -42,7 +42,7 @@ use App\Policies\OrderPolicy;
 use App\Policies\PurchaseOrderPolicy;
 use App\Policies\SupplierPolicy;
 use App\Policies\ProductPolicy;
-use App\Policies\SalesInvoicePolicy;
+use App\Policies\InvoicePolicy;
 use App\Policies\SalesReturnPolicy;
 use App\Policies\PurchaseReturnPolicy;
 use App\Policies\AnnouncementPolicy;
@@ -114,14 +114,14 @@ class AppServiceProvider extends ServiceProvider
             $pendingOrdersCount = 0;
             try {
                 if (Schema::hasTable('orders')) { 
-                    $pendingOrdersCount = Order::whereIn('status', ['draft', 'pending'])->count();
+                    $pendingOrdersCount = ClientOrder::whereIn('status', ['draft', 'pending'])->count();
                 }
             } catch (\Exception $e) { }
 
             $pendingClientReviews = 0;
             try {
                 if (Schema::hasTable('orders')) { 
-                    $pendingClientReviews = Order::where('order_source', 'client')->where('status', 'pending_review')->count();
+                    $pendingClientReviews = ClientOrder::where('order_source', 'client')->where('status', 'pending_review')->count();
                 }
             } catch (\Exception $e) { }
 
@@ -134,8 +134,8 @@ class AppServiceProvider extends ServiceProvider
 
             $overdueInvoices = 0;
             try {
-                if (Schema::hasTable('sales_invoices')) { 
-                    $overdueInvoices = SalesInvoice::when($branchId, fn($q) => $q->where('branch_id', $branchId))
+                if (Schema::hasTable('invoices')) { 
+                    $overdueInvoices = Invoice::when($branchId, fn($q) => $q->where('branch_id', $branchId))
                         ->whereNotIn('status', ['draft', 'paid', 'cancelled'])
                         ->whereDate('due_date', '<', now())
                         ->count();
@@ -190,7 +190,7 @@ class AppServiceProvider extends ServiceProvider
             $pendingOrders = 0;
             try {
                 if (Schema::hasTable('orders')) { 
-                    $pendingOrders = Order::where('client_id', $client->client_id)
+                    $pendingOrders = ClientOrder::where('client_id', $client->client_id)
                         ->whereIn('status', ['pending', 'pending_review'])
                         ->count();
                 }
@@ -199,8 +199,8 @@ class AppServiceProvider extends ServiceProvider
             $unpaidInvoices = 0;
             $overdueInvoices = 0;
             try {
-                if (Schema::hasTable('sales_invoices')) { 
-                    $invoicesQuery = SalesInvoice::where('client_id', $client->client_id)
+                if (Schema::hasTable('invoices')) { 
+                    $invoicesQuery = Invoice::where('client_id', $client->client_id)
                         ->whereIn('status', ['unpaid', 'partially_paid']);
                     
                     $unpaidInvoices = (clone $invoicesQuery)->count();
@@ -261,11 +261,11 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Register Policies
-        Gate::policy(\App\Models\Order::class, \App\Policies\OrderPolicy::class);
+        Gate::policy(\App\Models\ClientOrder::class, \App\Policies\ClientOrderPolicy::class);
         Gate::policy(\App\Models\PurchaseOrder::class, \App\Policies\PurchaseOrderPolicy::class);
         Gate::policy(\App\Models\Supplier::class, \App\Policies\SupplierPolicy::class);
         Gate::policy(\App\Models\Product::class, \App\Policies\ProductPolicy::class);
-        Gate::policy(\App\Models\SalesInvoice::class, \App\Policies\SalesInvoicePolicy::class);
+        Gate::policy(\App\Models\Invoice::class, \App\Policies\InvoicePolicy::class);
         Gate::policy(\App\Models\SalesReturn::class, \App\Policies\SalesReturnPolicy::class);
         Gate::policy(\App\Models\PurchaseReturn::class, \App\Policies\PurchaseReturnPolicy::class);
         Gate::policy(\App\Models\Announcement::class, \App\Policies\AnnouncementPolicy::class);
@@ -493,14 +493,15 @@ class ProfileUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:255'],
+            'full_name' => ['required', 'string', 'max:255'],
+            'username' => ['required', 'string', 'max:255', Rule::unique(User::class)->ignore($this->user()->user_id, 'user_id')],
             'email' => [
                 'required',
                 'string',
                 'lowercase',
                 'email',
                 'max:255',
-                Rule::unique(User::class)->ignore($this->user()->id),
+                Rule::unique(User::class)->ignore($this->user()->user_id, 'user_id'),
             ],
         ];
     }
@@ -508,7 +509,7 @@ class ProfileUpdateRequest extends FormRequest
 
 
 ================================================================
-File: app\Http\Requests\StoreSalesInvoiceRequest.php
+File: app\Http\Requests\StoreInvoiceRequest.php
 ================================================================
 <?php
 
@@ -517,7 +518,7 @@ namespace App\Http\Requests;
 use Illuminate\Foundation\Http\FormRequest;
 use App\Traits\ValidatesAccountingPeriod; // Gunakan trait tutup buku
 
-class StoreSalesInvoiceRequest extends FormRequest
+class StoreInvoiceRequest extends FormRequest
 {
     use ValidatesAccountingPeriod;
 
@@ -532,7 +533,7 @@ class StoreSalesInvoiceRequest extends FormRequest
             'client_id' => 'required|exists:clients,client_id',
             'order_date' => 'required|date',
             'due_date' => 'required|date|after_or_equal:order_date',
-            'sales_order_id' => 'nullable|exists:orders,order_id',
+            'client_order_id' => 'nullable|exists:orders,order_id',
             'total_coly' => 'nullable|integer|min:0',
             
             // Produk Items
@@ -541,18 +542,33 @@ class StoreSalesInvoiceRequest extends FormRequest
             'products.*.quantity' => 'required|numeric|min:0.01',
             'products.*.custom_price' => 'required|numeric|min:0', 
             'products.*.update_master_price' => 'nullable|boolean', 
+            'products.*.discounts' => 'nullable|array',
+            'products.*.discounts.*' => 'numeric|min:0|max:100',
             
             // Biaya Tambahan
             'additional_costs' => 'nullable|array',
             'additional_costs.*.description' => 'required_with:additional_costs|string|max:255',
             'additional_costs.*.amount' => 'required_with:additional_costs|numeric|min:0',
             
-            // Pajak & Diskon
+            // Pajak & Diskon Global (Calculator)
             'discount_percentage' => 'nullable|numeric|min:0|max:100',
+            'discount_amount' => 'nullable|numeric|min:0',
+            
+            'apply_disc_fee' => 'nullable|boolean',
+            'disc_fee_percent' => 'nullable|numeric|min:0|max:100',
+            'disc_fee_amount' => 'nullable|numeric|min:0',
+            
+            'apply_rounding_discount' => 'nullable|boolean',
+            'rounding_discount_amount' => 'nullable|numeric|min:0',
+            
+            'use_custom_dpp_factor' => 'nullable|boolean',
+            'custom_dpp_factor' => 'nullable|numeric|min:0',
+            
             'taxes' => 'nullable|array',
             'taxes.*' => 'exists:taxes,id',
             
             // Lainnya
+            'delivery_status' => 'nullable|in:pending,processing,packing,shipping,delivered,returned',
             'notes' => 'nullable|string',
             'user_id_sales' => 'nullable|exists:users,user_id',
         ];
@@ -574,6 +590,68 @@ class StoreSalesInvoiceRequest extends FormRequest
         return [
             'products.required' => 'Minimal harus ada 1 produk.',
             'products.*.quantity.min' => 'Jumlah produk tidak boleh 0.',
+        ];
+    }
+}
+
+================================================================
+File: app\Http\Requests\Admin\UpdateSettingRequest.php
+================================================================
+<?php
+
+namespace App\Http\Requests\Admin;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class UpdateSettingRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user()->can('edit-settings');
+    }
+
+    public function rules(): array
+    {
+        return [
+            // Profil Perusahaan
+            'company_name' => 'required|string|max:255',
+            'company_owner' => 'required|string|max:255',
+            'company_address' => 'nullable|string',
+            'company_city_province' => 'nullable|string|max:255',
+            'company_phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9\+\-\s]+$/'], 
+            'company_npwp' => ['nullable', 'string', 'max:30', 'regex:/^[0-9\.\-\/]+$/'],
+            'company_email' => 'nullable|email|max:255',
+            
+            // Sistem & Dokumen
+            'system_version' => 'nullable|string|max:20',
+            'prefix_invoice' => 'nullable|string|max:15',
+            'prefix_so' => 'nullable|string|max:15',
+            'prefix_po' => 'nullable|string|max:15',
+            'hq_code_alias' => 'nullable|string|max:15',
+
+            // Akun Default (COA)
+            'acct_default_ar' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_ap' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_inventory' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_sales_revenue' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_cogs' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_sales_return' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_purchase_return' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_supplier_deposit' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_client_deposit' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_gateway' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_inventory_adjustment' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_retained_earnings' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_rounding_difference' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_vat_in' => 'nullable|exists:chart_of_accounts,account_id',
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'company_phone.regex' => 'Format nomor telepon tidak valid.',
+            'company_npwp.regex' => 'Format NPWP tidak valid (hanya angka, titik, strip).',
         ];
     }
 }
@@ -790,7 +868,7 @@ class AccountingService
      * @param string $description Deskripsi umum untuk grup jurnal
      * @param array $debitEntries Array [[account_id, amount, description_override (opsional)], ...]
      * @param array $creditEntries Array [[account_id, amount, description_override (opsional)], ...]
-     * @param Model $referenceModel Model Eloquent yang menjadi sumber (e.g., $salesInvoice)
+     * @param Model $referenceModel Model Eloquent yang menjadi sumber (e.g., $invoice)
      * @param int|null $userId ID user yang melakukan aksi (opsional)
      * @throws \Exception Jika jurnal tidak seimbang (unbalanced)
      */
@@ -803,7 +881,11 @@ class AccountingService
         Model $referenceModel,
         ?int $userId = null
     ) {
-        DB::transaction(function () use ($journalGroupId, $entryDate, $description, $debitEntries, $creditEntries, $referenceModel, $userId) {
+        // Pastikan tanggal diformat ke standar MySQL agar kompatibel dengan insert
+        $formattedDate = \Carbon\Carbon::parse($entryDate)->format('Y-m-d H:i:s');
+
+        DB::transaction(function () use ($journalGroupId, $formattedDate, $description, $debitEntries, $creditEntries, $referenceModel, $userId) {
+            $entryDate = $formattedDate;
 
             // 1. Simpan status rekonsiliasi lama (jika ini update transaksi)
             // Agar jika transaksi diedit, status 'reconciled' pada baris jurnal yang akunnya sama tidak hilang (opsional, best effort)
@@ -1044,7 +1126,141 @@ class AccountingSettingService
     {
         return (int) Setting::getValue('acct_default_rounding_difference');
     }
+
+    /**
+     * [BARU] Mengambil ID Akun (COA) untuk PPN Masukan (VAT In).
+     * Digunakan untuk standar perusahaan PKP.
+     */
+    public function getVatInId(): ?int
+    {
+        return Setting::getValue('acct_default_vat_in') ? (int) Setting::getValue('acct_default_vat_in') : null;
+    }
+
+    /**
+     * [BARU] Mengambil ID Akun (COA) untuk PPN Keluaran (VAT Out).
+     * Digunakan untuk standar perusahaan PKP pada Invoice Penjualan.
+     */
+    public function getVatOutId(): ?int
+    {
+        return Setting::getValue('acct_default_vat_out') ? (int) Setting::getValue('acct_default_vat_out') : null;
+    }
 }
+
+================================================================
+File: app\Services\InvoiceCalculator.php
+================================================================
+<?php
+
+namespace App\Services;
+
+use App\Models\Tax;
+
+class InvoiceCalculator
+{
+    /**
+     * $options:
+     * - subtotal (required)
+     * - apply_disc_fee (bool)
+     * - disc_fee_percent (float|null)
+     * - disc_fee_amount (float|null)
+     * - apply_rounding_discount (bool)
+     * - rounding_discount_amount (float|null)
+     * - use_custom_dpp_factor (bool)
+     * - custom_dpp_factor (float|null)
+     * - tax_ids (array|null)
+     * - additional_costs_total (float) // Dinamis menampung semua biaya tambahan
+     *
+     * returns array with keys: subtotal, disc_fee_amount, rounding_discount_amount, taxable_base, dpp, ppn, grand_total, total_tax_rate_percent, dpp_factor, additional_costs_total, tax_amounts
+     */
+    public static function calculate(array $options): array
+    {
+        // 1. Subtotal (Bulatkan ke Integer)
+        $subtotal = round(floatval($options['subtotal'] ?? 0));
+
+        $applyDiscFee = !empty($options['apply_disc_fee']);
+        $discFeePercent = isset($options['disc_fee_percent']) ? floatval($options['disc_fee_percent']) : null;
+        $discFeeAmountOverride = isset($options['disc_fee_amount']) ? floatval($options['disc_fee_amount']) : null;
+
+        $applyRounding = !empty($options['apply_rounding_discount']);
+        $roundingAmount = isset($options['rounding_discount_amount']) ? floatval($options['rounding_discount_amount']) : 0;
+
+        $useCustomDpp = !empty($options['use_custom_dpp_factor']);
+        $customDppFactor = isset($options['custom_dpp_factor']) ? floatval($options['custom_dpp_factor']) : null;
+
+        $additionalCostsTotal = floatval($options['additional_costs_total'] ?? 0);
+
+        // 2. Compute Disc Fee Amount
+        $discFeeAmount = 0.0;
+        if ($applyDiscFee) {
+            if (!is_null($discFeePercent) && $discFeePercent > 0) {
+                $discFeeAmount = ($discFeePercent / 100.0) * $subtotal;
+            } elseif (!is_null($discFeeAmountOverride)) {
+                $discFeeAmount = $discFeeAmountOverride;
+            }
+            $discFeeAmount = round($discFeeAmount);
+        }
+
+        $roundDiscount = ($applyRounding ? floatval($roundingAmount) : 0.0);
+
+        // 3. Taxable Base (Harga Setelah Diskon)
+        $taxableBase = $subtotal - $discFeeAmount - $roundDiscount;
+        $taxableBase = round($taxableBase);
+        
+        if ($taxableBase < 0) $taxableBase = 0;
+
+        // 4. DPP Calculation
+        $dppFactor = $useCustomDpp && $customDppFactor ? $customDppFactor : (11/12);
+        
+        if ($useCustomDpp) {
+            $dpp = $taxableBase * $dppFactor;
+        } else {
+            $dpp = $taxableBase; 
+        }
+        
+        $dpp = round($dpp);
+
+        // 5. PPN / Tax Calculation (Multiple Taxes)
+        $taxAmounts = [];
+        $totalPpn = 0;
+        $totalTaxRatePercent = 0;
+
+        if (!empty($options['tax_ids']) && is_array($options['tax_ids'])) {
+            $taxes = Tax::whereIn('id', $options['tax_ids'])->where('is_active', true)->get();
+            foreach ($taxes as $tax) {
+                $rate = floatval($tax->rate);
+                $taxAmount = round($dpp * ($rate / 100.0));
+                
+                $taxAmounts[] = [
+                    'tax_id' => $tax->id,
+                    'name' => $tax->name,
+                    'rate' => $rate,
+                    'amount' => $taxAmount
+                ];
+                
+                $totalPpn += $taxAmount;
+                $totalTaxRatePercent += $rate;
+            }
+        }
+
+        // 6. Grand Total
+        $grandTotal = $taxableBase + $totalPpn + $additionalCostsTotal;
+
+        return [
+            'subtotal' => $subtotal,
+            'disc_fee_amount' => $discFeeAmount,
+            'rounding_discount_amount' => $roundDiscount,
+            'taxable_base' => $taxableBase,
+            'dpp' => $dpp,
+            'ppn' => $totalPpn,
+            'grand_total' => $grandTotal,
+            'total_tax_rate_percent' => $totalTaxRatePercent,
+            'dpp_factor' => $dppFactor,
+            'additional_costs_total' => $additionalCostsTotal,
+            'tax_amounts' => $taxAmounts, // Detailed tax breakdown
+        ];
+    }
+}
+
 
 ================================================================
 File: app\Services\PaymentGatewayFactory.php
@@ -1189,7 +1405,7 @@ File: app\Services\Gateways\MidtransGateway.php
 namespace App\Services\Gateways;
 
 use App\Contracts\PaymentGatewayInterface;
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use Illuminate\Http\Request;
 use Midtrans\Config;
 use Midtrans\Snap;
@@ -1204,7 +1420,7 @@ class MidtransGateway implements PaymentGatewayInterface
         Config::$is3ds = true;
     }
 
-    public function createTransaction(SalesInvoice $invoice, float $amount, float $creditUsed): array
+    public function createTransaction(Invoice $invoice, float $amount, float $creditUsed): array
     {
         // Format ID pesanan ke Midtrans
         $orderId = "INV-{$invoice->invoice_id}-T" . time() . "-C" . $creditUsed;
@@ -1256,12 +1472,12 @@ File: app\Services\Gateways\XenditGateway.php
 namespace App\Services\Gateways;
 
 use App\Contracts\PaymentGatewayInterface;
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use Illuminate\Http\Request;
 
 class XenditGateway implements PaymentGatewayInterface
 {
-    public function createTransaction(SalesInvoice $invoice, float $amount, float $creditUsed): array
+    public function createTransaction(Invoice $invoice, float $amount, float $creditUsed): array
     {
         // Logika tembak API Xendit menggunakan cURL / Xendit SDK
         // Xendit biasanya mengembalikan Invoice URL untuk di-redirect

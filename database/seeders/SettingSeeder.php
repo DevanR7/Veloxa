@@ -40,6 +40,8 @@ class SettingSeeder extends Seeder
             'acct_default_inventory_adjustment' => '6201', // Selisih Stok
             'acct_default_gateway'           => '1101.99', // Midtrans
             'acct_default_retained_earnings' => '3103', // Laba Ditahan
+            'acct_default_rounding_difference' => '6202', // Selisih Pembulatan
+            'acct_default_vat_in'            => '1107', // PPN Masukan
         ];
 
         foreach ($accountMapping as $key => $accNumber) {

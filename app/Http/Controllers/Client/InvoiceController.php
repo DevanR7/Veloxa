@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\ClientLedger;
 use App\Models\PaymentMethod;
@@ -23,15 +23,15 @@ class InvoiceController extends Controller
     public function index(Request $request): View
     {
         $client = Auth::guard('client')->user();
-        $query = $client->salesInvoices()->where('status', '!=', 'draft')->with(['deductingReturns', 'adjustments']);
+        $query = $client->invoices()->where('status', '!=', 'draft')->with(['deductingReturns', 'adjustments']);
         $invoices = $query->paginate(15)->appends($request->query());
         
-        $uniqueOrderDates = $client->salesInvoices()->select(DB::raw('DISTINCT DATE(order_date) as order_date'))->pluck('order_date');
-        $uniqueDueDates = $client->salesInvoices()->select(DB::raw('DISTINCT DATE(due_date) as due_date'))->pluck('due_date');
+        $uniqueOrderDates = $client->invoices()->select(DB::raw('DISTINCT DATE(order_date) as order_date'))->pluck('order_date');
+        $uniqueDueDates = $client->invoices()->select(DB::raw('DISTINCT DATE(due_date) as due_date'))->pluck('due_date');
         return view('client.invoices.index', compact('invoices', 'uniqueOrderDates', 'uniqueDueDates'));
     }
 
-    public function show(SalesInvoice $invoice): View
+    public function show(Invoice $invoice): View
     {
         if ($invoice->client_id !== Auth::guard('client')->id() || $invoice->status === 'draft') {
             abort(403, 'Akses Ditolak');
@@ -61,7 +61,7 @@ class InvoiceController extends Controller
     public function showBulkPay(): View
     {
         $client = Auth::guard('client')->user();
-        $invoices = $client->salesInvoices()
+        $invoices = $client->invoices()
             ->whereIn('status', ['unpaid', 'partially_paid']) 
             ->with(['deductingReturns', 'adjustments'])
             ->orderBy('due_date', 'asc')
@@ -82,7 +82,7 @@ class InvoiceController extends Controller
         return view('client.invoices.bulk_pay', compact('invoices', 'availableBalance', 'pendingBalance', 'paymentMethods', 'companyBankAccounts', 'gatewayMethod'));
     }
 
-    public function uploadProof(Request $request, SalesInvoice $invoice): RedirectResponse
+    public function uploadProof(Request $request, Invoice $invoice): RedirectResponse
     {
 if ($invoice->client_id !== Auth::guard('client')->id()) abort(403);
         $client = Auth::guard('client')->user();
@@ -149,8 +149,8 @@ if ($invoice->client_id !== Auth::guard('client')->id()) abort(403);
                 ]);
                 ClientLedger::create([
                     'client_id'        => $client->client_id,
-                    'sales_invoice_id' => $invoice->invoice_id,
-                    'reference_type'   => SalesInvoice::class,
+                    'invoice_id' => $invoice->invoice_id,
+                    'reference_type'   => Invoice::class,
                     'reference_id'     => $invoice->invoice_id,
                     'transaction_date' => now(),
                     'type'             => 'debit',
@@ -188,7 +188,7 @@ public function storeBulkProof(Request $request): RedirectResponse
         $client = Auth::guard('client')->user();
         $rules = [
             'invoice_ids'   => 'required|array|min:1',
-            'invoice_ids.*' => 'exists:sales_invoices,invoice_id',
+            'invoice_ids.*' => 'exists:invoices,invoice_id',
             'payment_amount'=> 'required|numeric|min:0',
             'use_credit'    => 'nullable|boolean',
             'notes'         => 'nullable|string',
@@ -230,7 +230,7 @@ public function storeBulkProof(Request $request): RedirectResponse
                 ? $request->file('proof_of_payment')->store('payment_proofs', 'public')
                 : null;
 
-            $invoices = SalesInvoice::whereIn('invoice_id', $validated['invoice_ids'])
+            $invoices = Invoice::whereIn('invoice_id', $validated['invoice_ids'])
                 ->where('client_id', $client->client_id)
                 ->get();
 

@@ -12,7 +12,7 @@ return new class extends Migration
             $table->id('callback_id');
             $table->foreignId('invoice_id')
                 ->nullable()
-                ->constrained('sales_invoices', 'invoice_id')
+                ->constrained('invoices', 'invoice_id')
                 ->onDelete('set null');
             $table->string('vendor_transaction_id');
             $table->string('status', 50);

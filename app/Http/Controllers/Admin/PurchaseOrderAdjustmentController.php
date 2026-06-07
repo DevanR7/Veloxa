@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\PurchaseOrderAdjustment;
+use App\Models\ProductStock;
+use App\Models\Branch;
 use App\Models\Product;
 use App\Models\Tax;
 use App\Models\User;
@@ -16,13 +18,16 @@ use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Database\Eloquent\Model;
 
 use App\Services\AccountingService;
 use App\Services\AccountingSettingService;
 use App\Traits\ValidatesAccountingPeriod;
+
+// IMPORT INERTIA
+use Inertia\Inertia;
+use Inertia\Response;
 
 class PurchaseOrderAdjustmentController extends Controller implements HasMiddleware
 {
@@ -48,9 +53,11 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
         $this->accountingSettings = $accountingSettingService;
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
-        $query = PurchaseOrderAdjustment::with(['purchaseOrder.supplier', 'user']);
+        // FILTER: Sembunyikan jejak tracker otomatis dari Mesin Overpayment
+        $query = PurchaseOrderAdjustment::with(['purchaseOrder.supplier', 'user'])
+                    ->where('reason', 'NOT LIKE', 'System: Pindah overpayment%');
 
         if ($request->filled('search')) {
             $search = $request->search;
@@ -62,25 +69,55 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
             });
         }
 
-        $adjustments = $query->latest('adjustment_date')
-                             ->latest('adjustment_id')
-                             ->paginate(15)
+        $sortBy = $request->input('sort_by', 'adjustment_date');
+        $sortDir = $request->input('sort_dir', 'desc');
+        $allowedSorts = ['adjustment_date', 'type', 'amount', 'po_number', 'supplier_name'];
+
+        if (in_array($sortBy, $allowedSorts)) {
+            if ($sortBy === 'po_number') {
+                $query->join('purchase_orders', 'purchase_order_adjustments.purchase_order_id', '=', 'purchase_orders.po_id')
+                      ->select('purchase_order_adjustments.*')
+                      ->orderBy('purchase_orders.po_number', $sortDir);
+            } elseif ($sortBy === 'supplier_name') {
+                $query->join('purchase_orders', 'purchase_order_adjustments.purchase_order_id', '=', 'purchase_orders.po_id')
+                      ->join('suppliers', 'purchase_orders.supplier_id', '=', 'suppliers.supplier_id')
+                      ->select('purchase_order_adjustments.*')
+                      ->orderBy('suppliers.supplier_name', $sortDir);
+            } else {
+                $query->orderBy('purchase_order_adjustments.' . $sortBy, $sortDir);
+            }
+        } else {
+            $query->latest('adjustment_date')->latest('adjustment_id');
+        }
+
+        $adjustments = $query->paginate(15)
                              ->appends($request->query());
 
-        $purchaseOrders = PurchaseOrder::where('status', '!=', 'cancelled')
+        // Pastikan load relasi 'supplier' agar dropdown di Vue Modal berfungsi dengan baik
+        $purchaseOrders = PurchaseOrder::with('supplier')
+            ->where('status', '!=', 'cancelled')
             ->where('status', '!=', 'draft') 
             ->orderBy('order_date', 'desc')
             ->get();
 
-        return view('admin.purchase_order_adjustments.index', compact('adjustments', 'purchaseOrders'));
+        return Inertia::render('PurchaseOrderAdjustments/Index', [
+            'adjustments' => $adjustments,
+            'purchaseOrders' => $purchaseOrders,
+            'filters' => $request->only(['search', 'sort_by', 'sort_dir'])
+        ]);
     }
 
-    public function createManual(PurchaseOrder $purchaseOrder): View|RedirectResponse
+    public function createManual(PurchaseOrder $purchaseOrder): Response|RedirectResponse
     {
         if ($purchaseOrder->status == 'cancelled') {
              return redirect()->route('admin.purchase-orders.show', $purchaseOrder->po_id)->with('error', 'PO yang sudah dibatalkan tidak dapat disesuaikan.');
         }
-        return view('admin.purchase_order_adjustments.create_manual', compact('purchaseOrder'));
+        
+        $purchaseOrder->load('supplier');
+
+        return Inertia::render('PurchaseOrderAdjustments/CreateManual', [
+            'purchaseOrder' => $purchaseOrder
+        ]);
     }
 
     public function storeManual(Request $request): RedirectResponse
@@ -175,20 +212,26 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
         }
     }
 
-    public function createAuto(PurchaseOrder $purchaseOrder): View|RedirectResponse
+    public function createAuto(PurchaseOrder $purchaseOrder): Response|RedirectResponse
     {
         if ($purchaseOrder->status == 'cancelled') {
              return redirect()->route('admin.purchase-orders.show', $purchaseOrder->po_id)->with('error', 'PO yang sudah dibatalkan tidak dapat disesuaikan.');
         }
         
-        $purchaseOrder->load('items.product', 'items.discounts', 'tax');
+        $purchaseOrder->load('items.product', 'items.discounts', 'tax', 'supplier', 'additionalCosts');
         
         $suppliers = Supplier::all(); 
-        $products = Product::with('unit')->where('is_active', true)->orderBy('product_name')->get();
+        $products = Product::with(['unit', 'stocks'])->where('is_active', true)->orderBy('product_name')->get();
         $users = User::all();
         $taxes = Tax::where('is_active', true)->get();
         
-        return view('admin.purchase_order_adjustments.create_auto', compact('purchaseOrder', 'suppliers', 'products', 'users', 'taxes'));
+        return Inertia::render('PurchaseOrderAdjustments/CreateAuto', [
+            'purchaseOrder' => $purchaseOrder,
+            'suppliers' => $suppliers,
+            'products' => $products,
+            'users' => $users,
+            'taxes' => $taxes
+        ]);
     }
 
     public function storeAuto(Request $request, PurchaseOrder $purchaseOrder): RedirectResponse
@@ -205,6 +248,7 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
         }
 
         $validated = $request->validate([
+            'supplier_invoice_number' => 'nullable|string|max:255',
             'order_date' => 'required|date',
             'due_date' => 'nullable|date',
             'requester_user_id' => 'nullable|exists:users,user_id',
@@ -215,6 +259,9 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
             'products.*.discounts' => 'nullable|array',
             'products.*.discounts.*' => 'nullable|numeric|min:0|max:100',
             'products.*.update_master_price' => 'nullable|boolean',
+            'additional_costs' => 'nullable|array',
+            'additional_costs.*.description' => 'required_with:additional_costs|string|max:255',
+            'additional_costs.*.amount' => 'required_with:additional_costs|numeric|min:0',
             'apply_disc_fee' => 'sometimes|boolean',
             'disc_fee_percent' => 'nullable|numeric|min:0|max:100',
             'disc_fee_amount' => 'nullable|numeric|min:0',
@@ -239,16 +286,20 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
             $purchaseOrder->load('items.product', 'items.discounts', 'tax');
             $oldItemsMap = $purchaseOrder->items->keyBy('product_id');
 
-            // 1. REVERSAL STOK LAMA (Hanya Kurangi Qty, Jangan Ubah Average Cost)
+            $targetBranchId = $purchaseOrder->branch_id;
+            if (!$targetBranchId) {
+                $hq = Branch::where('is_hq', true)->first() ?? Branch::first();
+                $targetBranchId = $hq ? $hq->getKey() : null;
+            }
+
+            // 1. REVERSAL STOK LAMA
             if ($purchaseOrder->status === 'completed') {
                 foreach ($purchaseOrder->items as $oldItem) {
-                    $stockRecord = getStockRecord($oldItem->product_id, true, $purchaseOrder->branch_id);
-                    if ($stockRecord) {
-                        if ($stockRecord->stock_quantity < $oldItem->quantity) {
-                            $product = Product::find($oldItem->product_id);
-                            throw new \Exception("Gagal Koreksi: Stok produk lama '{$product->product_name}' tidak cukup untuk ditarik kembali.");
+                    if ($targetBranchId) {
+                        $stockRecord = ProductStock::where('product_id', $oldItem->product_id)->where('branch_id', $targetBranchId)->first();
+                        if ($stockRecord) {
+                            $stockRecord->decrement('stock_quantity', $oldItem->quantity);
                         }
-                        $stockRecord->decrement('stock_quantity', $oldItem->quantity);
                     }
                 }
             }
@@ -305,17 +356,37 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
                 ];
             }
 
-            // 3. KALKULASI HEADER BARU & RUMUS LANDED COST
+            // 2.5. SIMPAN BIAYA TAMBAHAN BARU
+            $purchaseOrder->additionalCosts()->delete(); 
+            $totalAdditionalCosts = 0;
+            $additionalCostsToSave = [];
+
+            if (!empty($validated['additional_costs'])) {
+                foreach ($validated['additional_costs'] as $cost) {
+                    $amount = round((float) $cost['amount'], 2);
+                    $totalAdditionalCosts += $amount;
+                    $additionalCostsToSave[] = [
+                        'description' => $cost['description'],
+                        'amount' => $amount
+                    ];
+                }
+                $purchaseOrder->additionalCosts()->createMany($additionalCostsToSave);
+            }
+
+            // 3. KALKULASI HEADER BARU
             $options = $request->all();
             $options['subtotal'] = $itemSubtotal;
+            $options['additional_costs_total'] = $totalAdditionalCosts;
             $calc = \App\Services\PurchaseOrderCalculator::calculate($options);
             
             $newTotalAmount = $calc['grand_total'];
             $oldTotalAmount = $purchaseOrder->grand_total; 
             $diff = $oldTotalAmount - $newTotalAmount; 
             
-            // Engine Landed Cost
-            $landedRatio = $itemSubtotal > 0 ? ($newTotalAmount / $itemSubtotal) : 1;
+            // --- [PKP UPDATE]: Landed Cost Ratio MENGABAIKAN PPN jika PKP ---
+            $vatInAccountId = $this->accountingSettings->getVatInId();
+            $newInventoryTotalValue = ($vatInAccountId && $calc['ppn'] > 0) ? ($newTotalAmount - $calc['ppn']) : $newTotalAmount;
+            $landedRatio = $itemSubtotal > 0 ? ($newInventoryTotalValue / $itemSubtotal) : 1;
 
             // 4. SIMPAN SNAPSHOT ADJUSTMENT
             $adjustmentType = $diff > 0 ? 'credit_note' : 'debit_note';
@@ -332,8 +403,18 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
                 'details' => ['items' => $newItemsSnapshot, 'calculation' => $calc, 'diff' => $diff]
             ]);
             
+            $oldDate = \Carbon\Carbon::parse($purchaseOrder->order_date);
+            $newDate = \Carbon\Carbon::parse($validated['order_date']);
+            
+            $newPoNumber = $purchaseOrder->po_number;
+            if ($oldDate->format('Y-m') != $newDate->format('Y-m')) {
+                $newPoNumber = PurchaseOrder::generatePoNumber($purchaseOrder->supplier_id, $validated['order_date']);
+            }
+
             // 5. UPDATE HEADER PO
             $purchaseOrder->update([
+                'po_number' => $newPoNumber,
+                'supplier_invoice_number' => $validated['supplier_invoice_number'] ?? null,
                 'order_date' => $validated['order_date'],
                 'due_date' => $validated['due_date'],
                 'requester_user_id' => $validated['requester_user_id'],
@@ -352,7 +433,7 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
                 'tax_id' => $request->input('tax_id'),
             ]);
 
-            // 6. PASS 2: SINKRONISASI ITEMS & STOK MENGGUNAKAN LANDED COST
+            // 6. PASS 2: SINKRONISASI ITEMS & STOK
             $purchaseOrder->items()->each(function($item) { $item->discounts()->delete(); $item->delete(); });
             
             foreach ($processedItems as $pi) {
@@ -369,41 +450,44 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
                     if (is_numeric($d)) $item->discounts()->create(['percentage' => (float) $d]);
                 }
 
-                // INJEKSI STOK DENGAN LANDED COST BARU
-                if ($purchaseOrder->status === 'completed') {
-                    $stockRecord = getStockRecord($pi['product_id'], true, $purchaseOrder->branch_id);
-                    if ($stockRecord) {
-                        $qtyReceived = $pi['quantity'];
-                        $pricePerUnit = $pi['final_net_price'] * $landedRatio; 
+                if ($purchaseOrder->status === 'completed' && $targetBranchId) {
+                    $stockRecord = ProductStock::firstOrCreate(
+                        ['product_id' => $pi['product_id'], 'branch_id' => $targetBranchId],
+                        ['stock_quantity' => 0, 'purchase_price' => 0, 'selling_price' => 0, 'average_cost' => 0]
+                    );
 
-                        $oldStock = (float) $stockRecord->stock_quantity;
-                        $oldAvgCost = (float) $stockRecord->average_cost;
+                    $qtyReceived = $pi['quantity'];
+                    $pricePerUnit = $pi['final_net_price'] * $landedRatio; 
 
-                        $totalNewStock = $oldStock + $qtyReceived;
-                        $newAvgCost = $oldAvgCost;
+                    $oldStock = (float) $stockRecord->stock_quantity;
+                    $oldAvgCost = (float) $stockRecord->average_cost;
 
-                        if ($totalNewStock > 0) {
-                            if ($oldStock < 0) {
-                                $newAvgCost = $pricePerUnit;
-                            } else {
-                                $totalOldValue = $oldStock * $oldAvgCost;
-                                $totalNewValue = $qtyReceived * $pricePerUnit;
-                                $newAvgCost = ($totalOldValue + $totalNewValue) / $totalNewStock;
-                            }
-                        } else {
+                    $totalNewStock = $oldStock + $qtyReceived;
+                    $newAvgCost = $oldAvgCost;
+
+                    if ($totalNewStock > 0) {
+                        if ($oldStock < 0) {
                             $newAvgCost = $pricePerUnit;
+                        } else {
+                            $totalOldValue = $oldStock * $oldAvgCost;
+                            $totalNewValue = $qtyReceived * $pricePerUnit;
+                            $newAvgCost = ($totalOldValue + $totalNewValue) / $totalNewStock;
                         }
-
-                        $stockRecord->stock_quantity = $totalNewStock;
-                        $stockRecord->average_cost = round($newAvgCost, 4);
-                        $stockRecord->save();
+                    } else {
+                        $newAvgCost = $pricePerUnit;
                     }
+
+                    $stockRecord->stock_quantity = $totalNewStock;
+                    $stockRecord->average_cost = round($newAvgCost, 4);
+                    $stockRecord->save();
                 }
             }
 
             foreach ($productsToUpdatePrice as $prodId => $price) {
-                $stockRecord = getStockRecord($prodId, true, $purchaseOrder->branch_id);
-                if ($stockRecord) $stockRecord->update(['purchase_price' => $price]);
+                if ($targetBranchId) {
+                    $stockRecord = ProductStock::where('product_id', $prodId)->where('branch_id', $targetBranchId)->first();
+                    if ($stockRecord) $stockRecord->update(['purchase_price' => $price]);
+                }
             }
 
             // 7. JURNAL ADJUSTMENT AUTO
@@ -414,12 +498,59 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
                 $debitEntries = [];
                 $creditEntries = [];
 
-                if ($adjustmentType === 'credit_note') {
-                    $debitEntries[] = [$apAccountId, $adjustmentAmount, "Potongan Hutang PO #" . $purchaseOrder->po_number];
-                    $creditEntries[] = [$inventoryAccountId, $adjustmentAmount, "Koreksi Nilai Persediaan"]; 
+                $vatInAccountId = $this->accountingSettings->getVatInId();
+                if ($vatInAccountId && ($purchaseOrder->ppn > 0 || $calc['ppn'] > 0)) {
+                    // --- [PKP UPDATE]: Pemecahan Jurnal untuk PKP ---
+                    $oldInventoryValue = $purchaseOrder->grand_total - $purchaseOrder->ppn;
+                    $newInventoryValue = $calc['grand_total'] - $calc['ppn'];
+
+                    $inventoryDiff = $newInventoryValue - $oldInventoryValue;
+                    $ppnDiff = $calc['ppn'] - $purchaseOrder->ppn;
+
+                    if ($adjustmentType === 'credit_note') {
+                        // AP berkurang (Debit)
+                        $debitEntries[] = [$apAccountId, $adjustmentAmount, "Potongan Hutang PO #" . $purchaseOrder->po_number];
+                        
+                        // Persediaan berkurang (Kredit) atau bertambah (Debit)
+                        if ($inventoryDiff < 0) {
+                            $creditEntries[] = [$inventoryAccountId, abs($inventoryDiff), "Koreksi Nilai Persediaan (Pengurangan) PO #" . $purchaseOrder->po_number];
+                        } elseif ($inventoryDiff > 0) {
+                            $debitEntries[] = [$inventoryAccountId, abs($inventoryDiff), "Koreksi Nilai Persediaan (Penambahan) PO #" . $purchaseOrder->po_number];
+                        }
+
+                        // PPN berkurang (Kredit) atau bertambah (Debit)
+                        if ($ppnDiff < 0) {
+                            $creditEntries[] = [$vatInAccountId, abs($ppnDiff), "Koreksi PPN Masukan (Pengurangan) PO #" . $purchaseOrder->po_number];
+                        } elseif ($ppnDiff > 0) {
+                            $debitEntries[] = [$vatInAccountId, abs($ppnDiff), "Koreksi PPN Masukan (Penambahan) PO #" . $purchaseOrder->po_number];
+                        }
+                    } else {
+                        // AP bertambah (Kredit)
+                        $creditEntries[] = [$apAccountId, $adjustmentAmount, "Tambahan Hutang PO #" . $purchaseOrder->po_number];
+                        
+                        // Persediaan bertambah (Debit) atau berkurang (Kredit)
+                        if ($inventoryDiff > 0) {
+                            $debitEntries[] = [$inventoryAccountId, abs($inventoryDiff), "Penambahan Nilai Persediaan PO #" . $purchaseOrder->po_number];
+                        } elseif ($inventoryDiff < 0) {
+                            $creditEntries[] = [$inventoryAccountId, abs($inventoryDiff), "Pengurangan Nilai Persediaan PO #" . $purchaseOrder->po_number];
+                        }
+
+                        // PPN bertambah (Debit) atau berkurang (Kredit)
+                        if ($ppnDiff > 0) {
+                            $debitEntries[] = [$vatInAccountId, abs($ppnDiff), "Penambahan PPN Masukan PO #" . $purchaseOrder->po_number];
+                        } elseif ($ppnDiff < 0) {
+                            $creditEntries[] = [$vatInAccountId, abs($ppnDiff), "Pengurangan PPN Masukan PO #" . $purchaseOrder->po_number];
+                        }
+                    }
                 } else {
-                    $debitEntries[] = [$inventoryAccountId, $adjustmentAmount, "Penambahan Nilai Persediaan"]; 
-                    $creditEntries[] = [$apAccountId, $adjustmentAmount, "Tambahan Hutang PO #" . $purchaseOrder->po_number];
+                    // --- Standar Non-PKP ---
+                    if ($adjustmentType === 'credit_note') {
+                        $debitEntries[] = [$apAccountId, $adjustmentAmount, "Potongan Hutang PO #" . $purchaseOrder->po_number];
+                        $creditEntries[] = [$inventoryAccountId, $adjustmentAmount, "Koreksi Nilai Persediaan"]; 
+                    } else {
+                        $debitEntries[] = [$inventoryAccountId, $adjustmentAmount, "Penambahan Nilai Persediaan"]; 
+                        $creditEntries[] = [$apAccountId, $adjustmentAmount, "Tambahan Hutang PO #" . $purchaseOrder->po_number];
+                    }
                 }
 
                 $this->accountingService->postJournal(
@@ -447,6 +578,10 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
             return back()->with('error', "Gagal Hapus Penyesuaian: " . $error);
         }
 
+        if ($purchaseOrderAdjustment->is_calculation_adjustment) {
+            return back()->with('error', 'GAGAL MENGHAPUS: Penyesuaian otomatis yang dibuat oleh sistem tidak dapat dihapus secara manual.');
+        }
+
         $po = $purchaseOrderAdjustment->purchaseOrder;
         if ($po && $po->total_refunded > 0) {
             return back()->with('error', 'GAGAL MENGHAPUS: PO ini sudah memiliki riwayat Pencairan Refund Tunai. Batalkan Refund di Detail PO terlebih dahulu!');
@@ -462,6 +597,11 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
             if (!$purchaseOrderAdjustment->is_calculation_adjustment) {
                 
                 $itemsSnapshot = $purchaseOrderAdjustment->details['items'] ?? [];
+                $targetBranchId = $po->branch_id ?? null;
+                if (!$targetBranchId) {
+                    $hq = Branch::where('is_hq', true)->first() ?? Branch::first();
+                    $targetBranchId = $hq ? $hq->getKey() : null;
+                }
 
                 foreach ($itemsSnapshot as $snapItem) {
                     $prodId = $snapItem['product_id'];
@@ -470,14 +610,16 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
                     $diffQty = $targetQty - $adjustedQty;
                     
                     if ($diffQty != 0) {
-                        if ($po->status === 'completed') {
-                            $stockRecord = getStockRecord($prodId, true, $po->branch_id);
-                            if ($stockRecord) {
-                                if ($diffQty > 0) {
-                                    $stockRecord->increment('stock_quantity', $diffQty);
-                                } else {
-                                    $stockRecord->decrement('stock_quantity', abs($diffQty));
-                                }
+                        if ($po->status === 'completed' && $targetBranchId) {
+                            $stockRecord = ProductStock::firstOrCreate(
+                                ['product_id' => $prodId, 'branch_id' => $targetBranchId],
+                                ['stock_quantity' => 0, 'purchase_price' => 0, 'selling_price' => 0, 'average_cost' => 0]
+                            );
+
+                            if ($diffQty > 0) {
+                                $stockRecord->increment('stock_quantity', $diffQty);
+                            } else {
+                                $stockRecord->decrement('stock_quantity', abs($diffQty));
                             }
                         }
 
@@ -524,7 +666,7 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
             
             DB::commit();
             return back()->with('success', 'Koreksi dibatalkan. Jurnal, tagihan, dan stok dikembalikan ke kondisi semula.');
-                                                      
+                                                              
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error("Gagal batalkan adj PO: " . $e->getMessage());
@@ -533,6 +675,7 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
     }
 
     private function generateChangeLog($oldQty, $newQty, $oldPrice, $newPrice) {
+        // ... method implementation
         $changes = [];
         if ($newQty == 0 && $oldQty > 0) {
             $changes[] = "Dibatalkan/Dihapus (Qty: $oldQty -> 0)";

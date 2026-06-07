@@ -5,11 +5,13 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use App\Models\Unit;
 use App\Models\Supplier;
 use App\Models\Category;
-use App\Models\Brand; 
+use App\Models\Brand;
 use App\Traits\LogsActivity;
 
 class Product extends Model
@@ -46,6 +48,29 @@ class Product extends Model
     public function supplier(): BelongsTo
     {
         return $this->belongsTo(Supplier::class, 'supplier_id', 'supplier_id');
+    }
+
+    /**
+     * Semua supplier yang terdaftar untuk produk ini (many-to-many via product_suppliers).
+     */
+    public function suppliers(): BelongsToMany
+    {
+        return $this->belongsToMany(Supplier::class, 'product_suppliers', 'product_id', 'supplier_id')
+                    ->withPivot([
+                        'id', 'is_primary', 'is_taxable', 'is_active',
+                        'supplier_product_code', 'supplier_product_name',
+                        'purchase_price', 'minimum_order_qty', 'lead_time_days', 'notes',
+                    ])
+                    ->withTimestamps()
+                    ->orderByPivot('is_primary', 'desc');
+    }
+
+    /**
+     * Akses langsung ke record ProductSupplier (untuk CRUD detail).
+     */
+    public function supplierLinks(): HasMany
+    {
+        return $this->hasMany(ProductSupplier::class, 'product_id', 'product_id');
     }
 
     public function unit(): BelongsTo

@@ -9,7 +9,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Models\Order;
+use App\Models\ClientOrder;
 use App\Notifications\ClientResetPasswordNotification;
 use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Auth\Passwords\CanResetPassword as CanResetPasswordTrait;
@@ -26,7 +26,7 @@ class Client extends Authenticatable implements CanResetPassword
         'password',
         'person_in_charge',
         'address',
-        'phone_number',
+        'phone_numbers',
         'is_approved',
         'is_locked',
         'google_id', 
@@ -46,6 +46,13 @@ class Client extends Authenticatable implements CanResetPassword
         'is_approved' => 'boolean',
         'has_credit_limit' => 'boolean',
         'credit_limit' => 'float',
+        'phone_numbers' => 'array',
+    ];
+
+    protected $appends = [
+        'balance',
+        'pending_balance',
+        'avatar_url',
     ];
 
     public function sendPasswordResetNotification($token)
@@ -53,19 +60,19 @@ class Client extends Authenticatable implements CanResetPassword
         $this->notify(new ClientResetPasswordNotification($token));
     }
 
-    public function salesInvoices(): HasMany
+    public function invoices(): HasMany
     {
-        return $this->hasMany(SalesInvoice::class, 'client_id', 'client_id');
+        return $this->hasMany(Invoice::class, 'client_id', 'client_id');
     }
 
     public function orders(): HasMany 
     {
-        return $this->hasMany(Order::class, 'client_id', 'client_id');
+        return $this->hasMany(ClientOrder::class, 'client_id', 'client_id');
     }
 
     public function clientOrders(): HasMany
     {
-        return $this->hasMany(Order::class, 'client_id', 'client_id')->where('order_source', 'client');
+        return $this->hasMany(ClientOrder::class, 'client_id', 'client_id')->where('order_source', 'client');
     }
 
     public function announcements(): BelongsToMany
@@ -106,7 +113,7 @@ class Client extends Authenticatable implements CanResetPassword
     public function getCurrentPiutang(): float
     {
         // Gunakan agregasi di level database untuk melibas N+1 Query
-        $invoices = $this->salesInvoices()
+        $invoices = $this->invoices()
             ->whereIn('status', ['unpaid', 'partially_paid'])
             ->withSum(['payments as total_paid' => fn($q) => $q->where('status', 'completed')], 'amount')
             ->withSum('deductingReturns as total_returned', 'total_amount')

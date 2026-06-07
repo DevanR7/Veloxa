@@ -22,11 +22,11 @@ use App\Models\AuditLog;
 
 // Import Models
 use App\Models\Setting;
-use App\Models\Order; 
+use App\Models\ClientOrder; 
 use App\Models\PurchaseOrder;
 use App\Models\Supplier;
 use App\Models\Product;
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use App\Models\SalesReturn;
 use App\Models\PurchaseReturn;
 use App\Models\Announcement;
@@ -39,7 +39,7 @@ use App\Policies\OrderPolicy;
 use App\Policies\PurchaseOrderPolicy;
 use App\Policies\SupplierPolicy;
 use App\Policies\ProductPolicy;
-use App\Policies\SalesInvoicePolicy;
+use App\Policies\InvoicePolicy;
 use App\Policies\SalesReturnPolicy;
 use App\Policies\PurchaseReturnPolicy;
 use App\Policies\AnnouncementPolicy;
@@ -111,14 +111,14 @@ class AppServiceProvider extends ServiceProvider
             $pendingOrdersCount = 0;
             try {
                 if (Schema::hasTable('orders')) { 
-                    $pendingOrdersCount = Order::whereIn('status', ['draft', 'pending'])->count();
+                    $pendingOrdersCount = ClientOrder::whereIn('status', ['draft', 'pending'])->count();
                 }
             } catch (\Exception $e) { }
 
             $pendingClientReviews = 0;
             try {
                 if (Schema::hasTable('orders')) { 
-                    $pendingClientReviews = Order::where('order_source', 'client')->where('status', 'pending_review')->count();
+                    $pendingClientReviews = ClientOrder::where('order_source', 'client')->where('status', 'pending_review')->count();
                 }
             } catch (\Exception $e) { }
 
@@ -131,8 +131,8 @@ class AppServiceProvider extends ServiceProvider
 
             $overdueInvoices = 0;
             try {
-                if (Schema::hasTable('sales_invoices')) { 
-                    $overdueInvoices = SalesInvoice::when($branchId, fn($q) => $q->where('branch_id', $branchId))
+                if (Schema::hasTable('invoices')) { 
+                    $overdueInvoices = Invoice::when($branchId, fn($q) => $q->where('branch_id', $branchId))
                         ->whereNotIn('status', ['draft', 'paid', 'cancelled'])
                         ->whereDate('due_date', '<', now())
                         ->count();
@@ -187,7 +187,7 @@ class AppServiceProvider extends ServiceProvider
             $pendingOrders = 0;
             try {
                 if (Schema::hasTable('orders')) { 
-                    $pendingOrders = Order::where('client_id', $client->client_id)
+                    $pendingOrders = ClientOrder::where('client_id', $client->client_id)
                         ->whereIn('status', ['pending', 'pending_review'])
                         ->count();
                 }
@@ -196,8 +196,8 @@ class AppServiceProvider extends ServiceProvider
             $unpaidInvoices = 0;
             $overdueInvoices = 0;
             try {
-                if (Schema::hasTable('sales_invoices')) { 
-                    $invoicesQuery = SalesInvoice::where('client_id', $client->client_id)
+                if (Schema::hasTable('invoices')) { 
+                    $invoicesQuery = Invoice::where('client_id', $client->client_id)
                         ->whereIn('status', ['unpaid', 'partially_paid']);
                     
                     $unpaidInvoices = (clone $invoicesQuery)->count();
@@ -258,11 +258,11 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Register Policies
-        Gate::policy(\App\Models\Order::class, \App\Policies\OrderPolicy::class);
+        Gate::policy(\App\Models\ClientOrder::class, \App\Policies\ClientOrderPolicy::class);
         Gate::policy(\App\Models\PurchaseOrder::class, \App\Policies\PurchaseOrderPolicy::class);
         Gate::policy(\App\Models\Supplier::class, \App\Policies\SupplierPolicy::class);
         Gate::policy(\App\Models\Product::class, \App\Policies\ProductPolicy::class);
-        Gate::policy(\App\Models\SalesInvoice::class, \App\Policies\SalesInvoicePolicy::class);
+        Gate::policy(\App\Models\Invoice::class, \App\Policies\InvoicePolicy::class);
         Gate::policy(\App\Models\SalesReturn::class, \App\Policies\SalesReturnPolicy::class);
         Gate::policy(\App\Models\PurchaseReturn::class, \App\Policies\PurchaseReturnPolicy::class);
         Gate::policy(\App\Models\Announcement::class, \App\Policies\AnnouncementPolicy::class);

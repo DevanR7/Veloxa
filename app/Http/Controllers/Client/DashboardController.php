@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use App\Models\OrderChangeRequest;
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use App\Models\InvoiceItem;
 use Carbon\Carbon;
 
@@ -25,7 +25,7 @@ class DashboardController extends Controller
         $selectedYear = $request->input('year', date('Y'));
         
         // Ambil daftar tahun dari invoice klien
-        $availableYears = SalesInvoice::where('client_id', $clientId)
+        $availableYears = Invoice::where('client_id', $clientId)
             ->selectRaw('YEAR(order_date) as year')
             ->distinct()
             ->orderBy('year', 'desc')
@@ -40,7 +40,7 @@ class DashboardController extends Controller
         // 2. TAGIHAN BERJALAN & OVERDUE (Selalu Global/Bukan YTD)
         // ========================================================
         // FIX PERFORMA: Gunakan withSum() agar tidak terjadi N+1 Query
-        $unpaidInvoices = $client->salesInvoices()
+        $unpaidInvoices = $client->invoices()
             ->whereIn('status', ['unpaid', 'partially_paid'])
             ->withSum(['payments as total_paid' => fn($q) => $q->where('status', 'completed')], 'amount')
             ->withSum('deductingReturns as total_returned', 'total_amount')
@@ -92,8 +92,8 @@ class DashboardController extends Controller
         // 3. STATISTIK PEMBAYARAN TAHUN TERPILIH (YTD)
         // ========================================================
         $totalPaidYear = DB::table('payments')
-            ->join('sales_invoices', 'payments.invoice_id', '=', 'sales_invoices.invoice_id')
-            ->where('sales_invoices.client_id', $clientId)
+            ->join('invoices', 'payments.invoice_id', '=', 'invoices.invoice_id')
+            ->where('invoices.client_id', $clientId)
             ->whereYear('payments.payment_date', $selectedYear)
             ->where('payments.status', 'completed')
             ->sum('payments.amount');
@@ -102,7 +102,7 @@ class DashboardController extends Controller
         // 4. TREND PEMBELIAN BULANAN (TAHUN TERPILIH)
         // ========================================================
         $monthlyPurchases = array_fill(1, 12, 0);
-        $invoicesYear = $client->salesInvoices()
+        $invoicesYear = $client->invoices()
             ->whereYear('order_date', $selectedYear)
             ->whereNotIn('status', ['cancelled', 'draft'])
             ->selectRaw('MONTH(order_date) as month, SUM(total_amount) as total')
@@ -116,11 +116,11 @@ class DashboardController extends Controller
         // ========================================================
         // 5. TOP 5 PRODUK YANG SERING DIBELI (TAHUN TERPILIH)
         // ========================================================
-        $topProducts = InvoiceItem::join('sales_invoices', 'invoice_items.invoice_id', '=', 'sales_invoices.invoice_id')
+        $topProducts = InvoiceItem::join('invoices', 'invoice_items.invoice_id', '=', 'invoices.invoice_id')
             ->join('products', 'invoice_items.product_id', '=', 'products.product_id')
-            ->where('sales_invoices.client_id', $clientId)
-            ->whereYear('sales_invoices.order_date', $selectedYear)
-            ->whereNotIn('sales_invoices.status', ['cancelled', 'draft'])
+            ->where('invoices.client_id', $clientId)
+            ->whereYear('invoices.order_date', $selectedYear)
+            ->whereNotIn('invoices.status', ['cancelled', 'draft'])
             ->selectRaw('products.product_name, SUM(invoice_items.quantity) as total_qty')
             ->groupBy('products.product_id', 'products.product_name')
             ->orderByDesc('total_qty')
@@ -133,7 +133,7 @@ class DashboardController extends Controller
         $availableBalance = $client->balance;
         $pendingBalance = $client->pending_balance;
         $pendingClientOrdersCount = $client->orders()->where('order_source', 'client')->where('status', 'pending_review')->count();
-        $activeSalesOrdersCount = $client->orders()->where('order_source', 'sales')->whereIn('status', ['pending', 'approved'])->count();
+        $activeClientOrdersCount = $client->orders()->where('order_source', 'sales')->whereIn('status', ['pending', 'approved'])->count();
         $pendingChangeRequestsCount = OrderChangeRequest::where('client_id', $clientId)->where('status', 'pending')->count();
         
         $latestPendingClientOrders = $client->orders()->where('order_source', 'client')->where('status', 'pending_review')->latest('created_at')->take(3)->get();
@@ -159,7 +159,7 @@ class DashboardController extends Controller
             'client', 'selectedYear', 'availableYears',
             'totalPiutang', 'overdueCount', 'overdueAmount', 'totalPaidYear',
             'availableBalance', 'pendingBalance',
-            'pendingClientOrdersCount', 'activeSalesOrdersCount', 'pendingChangeRequestsCount',
+            'pendingClientOrdersCount', 'activeClientOrdersCount', 'pendingChangeRequestsCount',
             'pendingActivities', 'invoicesForCard', 'charts'
         ));
     }

@@ -13,7 +13,7 @@ return new class extends Migration
             $table->string('supplier_name', 150);
             $table->string('supplier_code', 15)->nullable()->unique();
             $table->string('person_in_charge', 100)->nullable();
-            $table->string('phone_number', 20)->nullable();
+            $table->json('phone_numbers')->nullable();
             $table->text('address')->nullable();
             $table->string('npwp', 30)->nullable();
             $table->string('bank_name', 50)->nullable();

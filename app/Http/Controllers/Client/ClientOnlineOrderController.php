@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
-use App\Models\Order;
+use App\Models\ClientOrder;
 use App\Models\Product;
 use App\Models\ProductStock;
 use App\Models\Branch;
@@ -52,7 +52,7 @@ class ClientOnlineOrderController extends Controller
         return view('client.client_online_orders.index', compact('myOrders', 'uniqueDates'));
     }
 
-    public function show(Order $order): View|RedirectResponse
+    public function show(ClientClientOrder $order): View|RedirectResponse
     {
         if ($order->client_id !== Auth::guard('client')->id() || $order->order_source !== 'client') {
             return redirect()->route('client.client-orders.index')->with('error', 'Pesanan tidak ditemukan.');
@@ -152,7 +152,7 @@ class ClientOnlineOrderController extends Controller
             // SIMPAN KE DATABASE DENGAN CABANG HQ
             $order = $client->orders()->create([
                 'branch_id' => $hqBranchId, // DIJAMIN TIDAK NULL AGAR TERBACA ADMIN
-                'order_number' => Order::generateOrderNumber(null), 
+                'order_number' => ClientOrder::generateOrderNumber(null), 
                 'user_id_sales' => null,
                 'order_date' => $validated['order_date'],
                 'notes' => $validated['notes'],

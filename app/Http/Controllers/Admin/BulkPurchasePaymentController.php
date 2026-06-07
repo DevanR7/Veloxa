@@ -49,107 +49,23 @@ class BulkPurchasePaymentController extends Controller implements HasMiddleware
         $this->accountingSettings = $accountingSettingService;
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): RedirectResponse
     {
-        $user = Auth::user(); // <--- [PERBAIKAN TEMUAN 1]
-        $query = BulkPurchasePayment::with(['supplier', 'paymentMethod', 'processor']);
-
-        // [PERBAIKAN TEMUAN 1]: Isolasi Data berdasarkan Cabang
-        if (!$user->isGlobal()) {
-            $query->where('branch_id', $user->branch_id);
-        }
-
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('reference_number', 'like', "%{$search}%")
-                  ->orWhere('payment_number', 'like', "%{$search}%")
-                  ->orWhereHas('supplier', function($c) use ($search) {
-                      $c->where('supplier_name', 'like', "%{$search}%");
-                  });
-            });
-        }
-        
-        if ($request->filled('start_date')) {
-            $query->whereDate('payment_date', '>=', $request->start_date);
-        }
-        if ($request->filled('end_date')) {
-            $query->whereDate('payment_date', '<=', $request->end_date);
-        }
-
-        $bulkPurchasePayments = $query->orderByDesc('created_at')
-            ->paginate(15)
-            ->appends($request->query());
-
-        return view('admin.bulk_purchase_payments.index', compact('bulkPurchasePayments'));
+        return redirect('/admin/purchase-orders?tab=payments');
     }
 
-    public function show(BulkPurchasePayment $bulkPayment): View
+    public function show(BulkPurchasePayment $bulkPayment): RedirectResponse
     {
-        $bulkPayment->load([
-            'supplier', 
-            'paymentMethod', 
-            'processor', 
-            'payments.purchaseOrder', 
-            'companyBankAccount'
-        ]);
-    
-        return view('admin.bulk_purchase_payments.show', compact('bulkPayment'));
+        return redirect('/admin/purchase-orders?tab=payments');
     }
 
-    public function create(): View
+    public function create(): RedirectResponse
     {
-        $suppliers = Supplier::orderBy('supplier_name')->get();
-        $paymentMethods = PaymentMethod::where('is_active', true)
-            ->whereIn('type', ['direct', 'pending'])
-            ->orderBy('name')
-            ->get();
-        $companyBankAccounts = CompanyBankAccount::getAvailableBanks();
-            
-        return view('admin.bulk_purchase_payments.create', compact('suppliers', 'paymentMethods', 'companyBankAccounts'));
-    }
-
-    public function getUnpaidPurchaseOrdersApi(Supplier $supplier): JsonResponse
-    {
-        $user = Auth::user(); 
-        
-        $query = $supplier->purchaseOrders()
-            ->whereIn('payment_status', ['unpaid', 'partially_paid'])
-            ->where('status', '!=', 'cancelled');
-
-        if (!$user->isGlobal()) {
-            $query->where('branch_id', $user->branch_id);
-        }
-
-        // PERBAIKAN PERFORMA: Gunakan agregasi database & hindari N+1 query
-        $purchaseOrders = $query
-            ->withSum(['payments as total_paid' => fn($q) => $q->where('status', 'completed')], 'amount')
-            ->withSum(['adjustments as total_adj_debit' => fn($q) => $q->where('is_calculation_adjustment', true)->where('type', 'debit_note')->where('reason', 'NOT LIKE', 'System: Pindah overpayment%')], 'amount')
-            ->withSum(['adjustments as total_adj_credit' => fn($q) => $q->where('is_calculation_adjustment', true)->where('type', 'credit_note')->where('reason', 'NOT LIKE', 'System: Pindah overpayment%')], 'amount')
-            ->orderBy('due_date', 'asc')
-            ->get();
-
-        $posWithBalance = $purchaseOrders->map(function ($po) {
-            $paid = $po->total_paid ?? 0;
-            $totalAdj = ($po->total_adj_debit ?? 0) - ($po->total_adj_credit ?? 0);
-            
-            // Fix Bug: Total Adjustment sekarang sudah ditambahkan ke dalam rumus sisa hutang
-            $sisaHutang = max(0, round(($po->grand_total + $totalAdj) - $paid - $po->total_returned, 2));
-
-            return [
-                'po_id' => $po->po_id,
-                'po_number' => $po->po_number,
-                'due_date_formatted' => optional($po->due_date)->format('d M Y') ?? 'N/A',
-                'sisa_tagihan' => $sisaHutang,
-            ];
-        })->filter(fn($po) => $po['sisa_tagihan'] > 0.01);
-
-        return response()->json($posWithBalance->values());
+        return redirect('/admin/purchase-orders?tab=payments');
     }
 
     public function store(Request $request): RedirectResponse
     {
-        // 1. Validasi Input
         $rules = [
             'supplier_id' => 'required|exists:suppliers,supplier_id',
             'payment_date' => 'required|date',
@@ -201,20 +117,21 @@ class BulkPurchasePaymentController extends Controller implements HasMiddleware
             $pakaiDeposit = $request->boolean('use_debit_balance');
             $saldoDepositTersedia = $supplier->balance; 
 
-            // 2. Ambil PO yang dipilih
+            if ($pakaiDeposit && $saldoDepositTersedia <= 0.01) {
+                $pakaiDeposit = false; 
+            }
+
             $posDipilih = PurchaseOrder::whereIn('po_id', $validated['po_ids'])
                 ->lockForUpdate() 
-                ->orderBy('po_id', 'asc') // FIX: Cegah Deadlock MySQL
+                ->orderBy('po_id', 'asc') 
                 ->get();
 
-            // 3. Hitung Sisa Hutang Real-time
             $posValidData = [];
             $totalTagihanValid = 0;
             
             foreach ($posDipilih as $po) {
                 $kewajiban = $po->grand_total - $po->total_returned;
                 $sudahBayar = $po->payments()->where('status', 'completed')->sum('amount');
-                
                 $sisa = max(0, round($kewajiban - $sudahBayar, 2));
                 
                 if ($sisa > 0.01) {
@@ -230,22 +147,6 @@ class BulkPurchasePaymentController extends Controller implements HasMiddleware
                 throw new \Exception("Semua PO yang dipilih sudah lunas (mungkin baru saja dibayar user lain).");
             }
 
-            // 4. Kalkulasi Alokasi
-            $nominalDepositDipakai = 0;
-            if ($pakaiDeposit && $saldoDepositTersedia > 0) {
-                $nominalDepositDipakai = min($saldoDepositTersedia, $totalTagihanValid);
-            }
-            
-            $sisaTagihan = max(0, $totalTagihanValid - $nominalDepositDipakai);
-            $nominalCashTerpakai = min($danaCashInput, $sisaTagihan);
-            $sisaCashOverpayment = max(0, $danaCashInput - $nominalCashTerpakai);
-            $totalAlokasiKeHutang = $nominalDepositDipakai + $nominalCashTerpakai;
-
-            if ($totalAlokasiKeHutang <= 0.01 && $sisaCashOverpayment <= 0.01) {
-                throw new \Exception("Tidak ada dana yang diproses (Deposit 0 & Cash 0).");
-            }
-
-            // 5. Validasi Akun
             $apAccountId = $this->accountingSettings->getAccountsPayableId();
             $supplierDepositAccountId = $this->accountingSettings->getSupplierDepositId();
             
@@ -259,147 +160,301 @@ class BulkPurchasePaymentController extends Controller implements HasMiddleware
                 $cashBankAccountId = $cashBankAccount->chart_of_account_id;
             }
 
-            // 6. Simpan File Proof
             $proofPath = $request->hasFile('proof_of_payment')
                 ? $request->file('proof_of_payment')->store('payment_proofs', 'public')
                 : null;
 
-            // 7. Buat Header Bulk Payment
-            $newStatus = ($paymentMethod && $paymentMethod->type === 'pending') ? 'pending_clearance' : 'completed';
-
-            $bulkPayment = BulkPurchasePayment::create([
-                'branch_id' => Auth::user()->branch_id, // <--- [PERBAIKAN TEMUAN 2]
-                'payment_number' => BulkPurchasePayment::generateNumber(),
-                'supplier_id' => $supplier->supplier_id,
-                'processed_by_user_id' => Auth::id(),
-                'payment_date' => $validated['payment_date'],
-                'total_amount' => $danaCashInput,
-                'payment_method_id' => $validated['payment_method_id'] ?? null,
-                'company_bank_account_id' => $validated['company_bank_account_id'] ?? null,
-                'status' => $newStatus,
-                'notes' => $validated['notes'] ?? null,
-                'reference_number' => $validated['reference_number'] ?? null,
-                'proof_of_payment_path' => $proofPath,
-            ]);
-
-            // JIKA COMPLETED, JALANKAN LOGIC
-            if ($newStatus == 'completed') {
-
-                // A. Debit Ledger Supplier (Pakai Deposit)
-                if ($nominalDepositDipakai > 0) {
-                    SupplierLedger::create([
-                        'supplier_id' => $supplier->supplier_id,
-                        'reference_type' => BulkPurchasePayment::class,
-                        'reference_id' => $bulkPayment->bulk_purchase_payment_id,
-                        'transaction_date' => $validated['payment_date'],
-                        'type' => 'debit', 
-                        'amount' => -$nominalDepositDipakai,
-                        'status' => 'available',
-                        'description' => 'Digunakan untuk Bulk Payment #' . $bulkPayment->payment_number,
-                        'user_id' => Auth::id(),
-                    ]);
-                }
-
-                // B. Kredit Ledger Supplier (Overpayment)
-                if ($sisaCashOverpayment > 0) {
-                    SupplierLedger::create([
-                        'supplier_id' => $supplier->supplier_id,
-                        'reference_type' => BulkPurchasePayment::class,
-                        'reference_id' => $bulkPayment->bulk_purchase_payment_id,
-                        'transaction_date' => $validated['payment_date'],
-                        'type' => 'credit',
-                        'amount' => $sisaCashOverpayment,
-                        'status' => 'available',
-                        'description' => 'Kelebihan bayar Bulk Payment #' . $bulkPayment->payment_number,
-                        'user_id' => Auth::id(),
-                    ]);
-                }
-
-                // C. Loop Alokasi ke PO
-                $poolDeposit = $nominalDepositDipakai;
-                $poolCash = $nominalCashTerpakai;
-                $alokasiLog = [];
-
-                foreach ($posValidData as $item) {
-                    $po = $item['model'];
-                    $tagihanPO = $item['sisa_tagihan'];
-
-                    if (($poolDeposit + $poolCash) <= 0.01) break;
-
-                    // Ambil dari Deposit dulu
-                    $bayarDariDeposit = min($tagihanPO, $poolDeposit);
-                    $poolDeposit -= $bayarDariDeposit;
-                    $tagihanPO -= $bayarDariDeposit;
-
-                    // Ambil dari Cash
-                    $bayarDariCash = min($tagihanPO, $poolCash);
-                    $poolCash -= $bayarDariCash;
-
-                    $totalBayarPO = round($bayarDariDeposit + $bayarDariCash, 2);
-
-                    if ($totalBayarPO > 0) {
-                        $po->payments()->create([
-                            'branch_id' => $po->branch_id, // <--- [PERBAIKAN TEMUAN 2]
-                            'bulk_purchase_payment_id' => $bulkPayment->bulk_purchase_payment_id,
-                            'payment_date' => $validated['payment_date'],
-                            'amount' => $totalBayarPO,
-                            'payment_method_id' => $validated['payment_method_id'] ?? null,
-                            'company_bank_account_id' => $validated['company_bank_account_id'] ?? null,
-                            'status' => 'completed',
-                            'received_by_user_id' => Auth::id(),
-                            'reference_number' => $validated['reference_number'] ?? null,
-                            'notes' => 'Bulk #' . $bulkPayment->payment_number . " (Dep: " . number_format($bayarDariDeposit) . ", Cash: " . number_format($bayarDariCash) . ")",
-                        ]);
-
-                        $po->updatePaymentStatus();
-                        $alokasiLog[] = $po->po_number;
-                    }
-                }
-
-                // D. JURNAL AKUNTANSI
-                $journalGroupId = "BLK-PO-" . $bulkPayment->bulk_purchase_payment_id;
-                $description = "Pembayaran Massal ke " . $supplier->supplier_name;
-                
-                $debitEntries = [];
-                $creditEntries = [];
-
-                if ($totalAlokasiKeHutang > 0) {
-                    $debitEntries[] = [$apAccountId, $totalAlokasiKeHutang, "Pelunasan Hutang Bulk"];
-                }
-                if ($sisaCashOverpayment > 0) {
-                    $debitEntries[] = [$supplierDepositAccountId, $sisaCashOverpayment, "Kelebihan Bayar (Masuk Deposit)"];
-                }
-                if ($danaCashInput > 0 && $cashBankAccountId) {
-                    $creditEntries[] = [$cashBankAccountId, $danaCashInput, "Keluar dari " . $cashBankAccount->account_name];
-                }
-                if ($nominalDepositDipakai > 0) {
-                    $creditEntries[] = [$supplierDepositAccountId, $nominalDepositDipakai, "Potong Deposit Lama"];
-                }
-
-                $this->accountingService->postJournal(
-                    $journalGroupId,
-                    $validated['payment_date'],
-                    $description,
-                    $debitEntries,
-                    $creditEntries,
-                    $bulkPayment,
-                    Auth::id()
-                );
+            $newStatus = 'completed';
+            if ($paymentMethod) {
+                $newStatus = $paymentMethod->internal_status_default === 'pending_verification' 
+                    ? 'pending_clearance' 
+                    : $paymentMethod->internal_status_default;
             }
 
-            DB::commit();
-            
-            $msg = ($newStatus == 'completed') 
-                ? 'Pembayaran Bulk Berhasil! ' . count($alokasiLog) . ' PO terbayar.' 
-                : 'Pembayaran Bulk disimpan (Menunggu Verifikasi).';
+            // =========================================================================
+            // PERCABANGAN PINTAR: SINGLE PAYMENT vs BULK PAYMENT
+            // =========================================================================
+            if (count($posValidData) === 1) {
+                // ---------------------------------------------------------------------
+                // JALUR SINGLE PAYMENT (Pembayaran 1 PO murni tanpa wrapper Bulk)
+                // ---------------------------------------------------------------------
+                $poLocked = $posValidData[0]['model'];
+                $sisaHutang = $posValidData[0]['sisa_tagihan'];
 
-            return redirect()->route('admin.purchase-orders.index')->with('success', $msg);
+                $depositAkanDigunakan = $pakaiDeposit ? min($saldoDepositTersedia, $sisaHutang) : 0;
+                $sisaHutangSetelahDeposit = max(0, $sisaHutang - $depositAkanDigunakan);
+
+                $danaInputAkanDigunakan = min($danaCashInput, $sisaHutangSetelahDeposit);
+                $sisaDanaInput = max(0, $danaCashInput - $sisaHutangSetelahDeposit); // OVERPAYMENT
+
+                // FIX SUPER PENTING: Amount payment adalah FULL DANA CASH + DEPOSIT
+                // Ini akan memaksa saldo PO menjadi Minus dan memunculkan tombol REFUND!
+                $totalPaymentRecordAmount = $depositAkanDigunakan + $danaCashInput; 
+
+                if ($totalPaymentRecordAmount <= 0.01) {
+                    throw new \Exception("Jumlah pembayaran 0 atau tidak ada alokasi dana.");
+                }
+
+                $catatanLog = $validated['notes'] ?? '';
+                if ($depositAkanDigunakan > 0) $catatanLog .= " | Potong Deposit: " . number_format($depositAkanDigunakan);
+                if ($sisaDanaInput > 0) $catatanLog .= " | Kelebihan Bayar: " . number_format($sisaDanaInput);
+
+                $payment = $poLocked->payments()->create([
+                    'branch_id' => $poLocked->branch_id,
+                    'payment_date' => $validated['payment_date'],
+                    'amount' => $totalPaymentRecordAmount, 
+                    'payment_method_id' => $validated['payment_method_id'] ?? null,
+                    'company_bank_account_id' => $validated['company_bank_account_id'] ?? null,
+                    'status' => $newStatus,
+                    'notes' => $catatanLog,
+                    'received_by_user_id' => Auth::id(), 
+                    'reference_number' => $validated['reference_number'] ?? null,
+                    'proof_of_payment_path' => $proofPath,
+                ]);
+
+                if ($newStatus == 'completed') {
+                    // Jurnal & Ledger Khusus Single Payment
+                    if ($depositAkanDigunakan > 0) {
+                        SupplierLedger::create([
+                            'supplier_id' => $supplier->supplier_id,
+                            'reference_type' => PurchaseOrderPayment::class,
+                            'reference_id' => $payment->id,
+                            'transaction_date' => $validated['payment_date'],
+                            'type' => 'debit', 
+                            'amount' => -$depositAkanDigunakan, 
+                            'status' => 'available',
+                            'description' => 'Potong deposit bayar PO #' . $poLocked->po_number,
+                            'user_id' => Auth::id(),
+                        ]);
+                    }
+
+                    // --- [PERBAIKAN BUG OVERPAYMENT] ---
+                    if ($sisaDanaInput > 0.01) {
+                        SupplierLedger::create([
+                            'supplier_id' => $supplier->supplier_id,
+                            'purchase_order_id' => $poLocked->po_id, // Kunci ke PO
+                            'reference_type' => PurchaseOrderPayment::class,
+                            'reference_id' => $payment->id,
+                            'transaction_date' => $validated['payment_date'],
+                            'type' => 'credit', 
+                            'amount' => $sisaDanaInput,
+                            'status' => 'available',
+                            'description' => 'Kelebihan bayar PO #' . $poLocked->po_number,
+                            'user_id' => Auth::id(),
+                        ]);
+
+                        // Tinggalkan Marker/Jejak untuk Delta Engine di Modul Retur
+                        \App\Models\PurchaseOrderAdjustment::create([
+                            'purchase_order_id' => $poLocked->po_id,
+                            'user_id' => Auth::id(),
+                            'adjustment_date' => $validated['payment_date'],
+                            'type' => 'debit_note', 
+                            'amount' => $sisaDanaInput,
+                            'is_calculation_adjustment' => true,
+                            'reason' => 'System: Pindah overpayment via Pembayaran Pay-ID:' . $payment->id,
+                        ]);
+                    }
+
+                    $debitEntries = [];
+                    $creditEntries = [];
+
+                    $totalHutangLunas = $depositAkanDigunakan + $danaInputAkanDigunakan;
+                    if ($totalHutangLunas > 0) {
+                        $debitEntries[] = [$apAccountId, $totalHutangLunas, "Pelunasan hutang PO #" . $poLocked->po_number];
+                    }
+                    if ($sisaDanaInput > 0) {
+                        $debitEntries[] = [$supplierDepositAccountId, $sisaDanaInput, "Kelebihan bayar (Deposit) PO #" . $poLocked->po_number];
+                    }
+                    if ($danaCashInput > 0 && $cashBankAccountId) {
+                        $creditEntries[] = [$cashBankAccountId, $danaCashInput, "Keluar dari " . $cashBankAccount->account_name];
+                    }
+                    if ($depositAkanDigunakan > 0) {
+                        $creditEntries[] = [$supplierDepositAccountId, $depositAkanDigunakan, "Potong deposit lama"];
+                    }
+
+                    $this->accountingService->postJournal(
+                        "PO-PAY-" . $payment->id,
+                        $validated['payment_date'],
+                        "Pembayaran PO #" . $poLocked->po_number,
+                        $debitEntries,
+                        $creditEntries,
+                        $payment,
+                        Auth::id()
+                    );
+                }
+
+                $poLocked->updatePaymentStatus();
+
+                DB::commit();
+                
+                $msg = $newStatus === 'completed' ? 'Pembayaran PO berhasil dicatat.' : 'Pembayaran PO disubmit (Menunggu Kliring).';
+                return redirect()->route('admin.purchase-orders.show', $poLocked->po_id)->with('success', $msg);
+
+            } else {
+                // ---------------------------------------------------------------------
+                // JALUR BULK PAYMENT (Untuk 2 PO atau lebih)
+                // ---------------------------------------------------------------------
+                $nominalDepositDipakai = 0;
+                if ($pakaiDeposit && $saldoDepositTersedia > 0) {
+                    $nominalDepositDipakai = min($saldoDepositTersedia, $totalTagihanValid);
+                }
+                
+                $sisaTagihan = max(0, $totalTagihanValid - $nominalDepositDipakai);
+                $nominalCashTerpakai = min($danaCashInput, $sisaTagihan);
+                $sisaCashOverpayment = max(0, $danaCashInput - $nominalCashTerpakai);
+                $totalAlokasiKeHutang = $nominalDepositDipakai + $nominalCashTerpakai;
+
+                if ($totalAlokasiKeHutang <= 0.01 && $sisaCashOverpayment <= 0.01) {
+                    throw new \Exception("Tidak ada dana yang diproses (Deposit 0 & Cash 0).");
+                }
+
+                $bulkPayment = BulkPurchasePayment::create([
+                    'branch_id' => Auth::user()->branch_id,
+                    'payment_number' => BulkPurchasePayment::generateNumber($validated['payment_date']),
+                    'supplier_id' => $supplier->supplier_id,
+                    'processed_by_user_id' => Auth::id(),
+                    'payment_date' => $validated['payment_date'],
+                    'total_amount' => $danaCashInput,
+                    'payment_method_id' => $validated['payment_method_id'] ?? null,
+                    'company_bank_account_id' => $validated['company_bank_account_id'] ?? null,
+                    'status' => $newStatus,
+                    'notes' => $validated['notes'] ?? null,
+                    'reference_number' => $validated['reference_number'] ?? null,
+                    'proof_of_payment_path' => $proofPath,
+                ]);
+
+                if ($newStatus == 'completed') {
+                    if ($nominalDepositDipakai > 0) {
+                        SupplierLedger::create([
+                            'supplier_id' => $supplier->supplier_id,
+                            'reference_type' => BulkPurchasePayment::class,
+                            'reference_id' => $bulkPayment->bulk_purchase_payment_id,
+                            'transaction_date' => $validated['payment_date'],
+                            'type' => 'debit', 
+                            'amount' => -$nominalDepositDipakai,
+                            'status' => 'available',
+                            'description' => 'Digunakan untuk Bulk Payment #' . $bulkPayment->payment_number,
+                            'user_id' => Auth::id(),
+                        ]);
+                    }
+
+                    if ($sisaCashOverpayment > 0) {
+                        SupplierLedger::create([
+                            'supplier_id' => $supplier->supplier_id,
+                            'reference_type' => BulkPurchasePayment::class,
+                            'reference_id' => $bulkPayment->bulk_purchase_payment_id,
+                            'transaction_date' => $validated['payment_date'],
+                            'type' => 'credit',
+                            'amount' => $sisaCashOverpayment,
+                            'status' => 'available',
+                            'description' => 'Kelebihan bayar Bulk Payment #' . $bulkPayment->payment_number,
+                            'user_id' => Auth::id(),
+                        ]);
+                    }
+
+                    $poolDeposit = $nominalDepositDipakai;
+                    $poolCash = $nominalCashTerpakai;
+                    $alokasiLog = [];
+
+                    foreach ($posValidData as $item) {
+                        $po = $item['model'];
+                        $tagihanPO = $item['sisa_tagihan'];
+
+                        if (($poolDeposit + $poolCash) <= 0.01) break;
+
+                        $bayarDariDeposit = min($tagihanPO, $poolDeposit);
+                        $poolDeposit -= $bayarDariDeposit;
+                        $tagihanPO -= $bayarDariDeposit;
+
+                        $bayarDariCash = min($tagihanPO, $poolCash);
+                        $poolCash -= $bayarDariCash;
+
+                        $totalBayarPO = round($bayarDariDeposit + $bayarDariCash, 2);
+
+                        if ($totalBayarPO > 0) {
+                            $po->payments()->create([
+                                'branch_id' => $po->branch_id,
+                                'bulk_purchase_payment_id' => $bulkPayment->bulk_purchase_payment_id,
+                                'payment_date' => $validated['payment_date'],
+                                'amount' => $totalBayarPO, // Dipotong paksa (Capped) karena Overpayment masuk ke Bulk Header
+                                'payment_method_id' => $validated['payment_method_id'] ?? null,
+                                'company_bank_account_id' => $validated['company_bank_account_id'] ?? null,
+                                'status' => 'completed',
+                                'received_by_user_id' => Auth::id(),
+                                'reference_number' => $validated['reference_number'] ?? null,
+                                'notes' => 'Bulk #' . $bulkPayment->payment_number . " (Dep: " . number_format($bayarDariDeposit) . ", Cash: " . number_format($bayarDariCash) . ")",
+                            ]);
+
+                            $po->updatePaymentStatus();
+                            $alokasiLog[] = $po->po_number;
+                        }
+                    }
+
+                    $debitEntries = [];
+                    $creditEntries = [];
+
+                    if ($totalAlokasiKeHutang > 0) {
+                        $debitEntries[] = [$apAccountId, $totalAlokasiKeHutang, "Pelunasan Hutang Bulk"];
+                    }
+                    if ($sisaCashOverpayment > 0) {
+                        $debitEntries[] = [$supplierDepositAccountId, $sisaCashOverpayment, "Kelebihan Bayar (Masuk Deposit)"];
+                    }
+                    if ($danaCashInput > 0 && $cashBankAccountId) {
+                        $creditEntries[] = [$cashBankAccountId, $danaCashInput, "Keluar dari " . $cashBankAccount->account_name];
+                    }
+                    if ($nominalDepositDipakai > 0) {
+                        $creditEntries[] = [$supplierDepositAccountId, $nominalDepositDipakai, "Potong Deposit Lama"];
+                    }
+
+                    $this->accountingService->postJournal(
+                        "BLK-PO-" . $bulkPayment->bulk_purchase_payment_id,
+                        $validated['payment_date'],
+                        "Pembayaran Massal ke " . $supplier->supplier_name,
+                        $debitEntries,
+                        $creditEntries,
+                        $bulkPayment,
+                        Auth::id()
+                    );
+                }
+
+                DB::commit();
+                
+                $msg = ($newStatus == 'completed') 
+                    ? 'Pembayaran Massal Berhasil! ' . count($alokasiLog) . ' PO terbayar.' 
+                    : 'Pembayaran Massal disimpan (Menunggu Verifikasi).';
+
+                return redirect()->route('admin.purchase-orders.index')->with('success', $msg);
+            }
 
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Gagal Bulk Purchase: ' . $e->getMessage());
             return back()->with('error', 'Gagal: ' . $e->getMessage())->withInput();
         }
+    }
+
+    /**
+     * Get bulk payment details dynamically as JSON.
+     */
+    public function getDetailsApi(BulkPurchasePayment $bulkPayment): JsonResponse
+    {
+        if (!Auth::user()->can('view-bulk-payments')) {
+            return response()->json(['error' => 'Unauthorized'], 403);
+        }
+
+        $bulkPayment->load([
+            'supplier', 
+            'paymentMethod', 
+            'processor', 
+            'payments.purchaseOrder', 
+            'companyBankAccount'
+        ]);
+
+        $bulkPayment->proof_of_payment_url = $bulkPayment->proof_of_payment_path 
+            ? asset('storage/' . $bulkPayment->proof_of_payment_path) 
+            : null;
+
+        return response()->json($bulkPayment);
     }
 
     public function destroy(BulkPurchasePayment $bulkPayment): RedirectResponse
@@ -410,7 +465,6 @@ class BulkPurchasePaymentController extends Controller implements HasMiddleware
             return back()->with('error', "Gagal Hapus: " . $error);
         }
 
-        // SABUK PENGAMAN: CEK DEPOSIT OVERPAYMENT YANG SUDAH TERPAKAI
         $paymentDeposit = SupplierLedger::where('reference_type', BulkPurchasePayment::class)
             ->where('reference_id', $bulkPayment->bulk_purchase_payment_id)
             ->where('type', 'credit')
@@ -432,7 +486,6 @@ class BulkPurchasePaymentController extends Controller implements HasMiddleware
                 if ($po) $po->updatePaymentStatus();
             }
 
-            // REVERSAL JURNAL UMUM
             $originalEntries = DB::table('general_ledgers')->where('journal_group_id', $journalGroupId)->get();
             if ($originalEntries->isNotEmpty()) {
                 $debitEntries = []; $creditEntries = [];
@@ -446,7 +499,13 @@ class BulkPurchasePaymentController extends Controller implements HasMiddleware
             $bulkPayment->delete();
 
             DB::commit();
-            return redirect()->route('admin.purchase-orders.index')
+
+            $referer = request()->header('referer');
+            if ($referer && preg_match('/purchase-orders\/\d+/', $referer)) {
+                return back()->with('success', 'Pembayaran berhasil dihapus dan jurnal dibersihkan.');
+            }
+
+            return redirect('/admin/purchase-orders?tab=payments')
                 ->with('success', 'Bulk pembayaran berhasil dihapus dan jurnal dibersihkan.');
 
         } catch (\Exception $e) {

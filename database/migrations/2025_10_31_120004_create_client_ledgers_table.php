@@ -15,7 +15,7 @@ return new class extends Migration
                 ->onDelete('restrict');
             $table->foreignId('sales_invoice_id')
                 ->nullable()
-                ->constrained('sales_invoices', 'invoice_id')
+                ->constrained('invoices', 'invoice_id')
                 ->onDelete('set null');
             $table->morphs('reference');
             $table->date('transaction_date');

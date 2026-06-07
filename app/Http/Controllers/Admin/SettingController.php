@@ -4,12 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
-use Illuminate\Http\Request;
+use App\Models\ChartOfAccount;
+use App\Http\Requests\Admin\UpdateSettingRequest;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Http\RedirectResponse;
-use App\Models\ChartOfAccount;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class SettingController extends Controller implements HasMiddleware
 {
@@ -21,82 +22,48 @@ class SettingController extends Controller implements HasMiddleware
         ];
     }
 
-    public function index(): View 
+    public function index(): Response 
     {
         $settings = Setting::getAllSettings();
-        
-        // Ambil semua COA yang aktif dan urutkan berdasarkan Nomor Akun
-        $allAccounts = ChartOfAccount::where('is_active', true)
-                                     ->orderBy('account_number', 'asc')
-                                     ->get();
 
-        return view('admin.settings.index', compact('settings', 'allAccounts'));
-    }
-
-    public function edit(): View 
-    {
-        $settings = Setting::getAllSettings();
-        
-        // Ambil semua COA yang aktif dan urutkan berdasarkan Nomor Akun
-        $allAccounts = ChartOfAccount::where('is_active', true)
-                                     ->orderBy('account_number', 'asc')
-                                     ->get();
-
-        return view('admin.settings.edit', compact('settings', 'allAccounts'));
-    }
-
-    public function update(Request $request): RedirectResponse
-    {
-        $request->validate([
-            // Validasi Akun Default
-            'acct_default_ar' => 'nullable|exists:chart_of_accounts,account_id',
-            'acct_default_ap' => 'nullable|exists:chart_of_accounts,account_id',
-            'acct_default_inventory' => 'nullable|exists:chart_of_accounts,account_id',
-            'acct_default_sales_revenue' => 'nullable|exists:chart_of_accounts,account_id',
-            'acct_default_cogs' => 'nullable|exists:chart_of_accounts,account_id',
-            'acct_default_sales_return' => 'nullable|exists:chart_of_accounts,account_id',
-            'acct_default_purchase_return' => 'nullable|exists:chart_of_accounts,account_id',
-            'acct_default_supplier_deposit' => 'nullable|exists:chart_of_accounts,account_id',
-            'acct_default_client_deposit' => 'nullable|exists:chart_of_accounts,account_id',
-            'acct_default_gateway' => 'nullable|exists:chart_of_accounts,account_id',
-            'acct_default_inventory_adjustment' => 'nullable|exists:chart_of_accounts,account_id',
-            'acct_default_retained_earnings' => 'nullable|exists:chart_of_accounts,account_id',
-
-            // Validasi Profil Perusahaan
-            'company_name' => 'required|string|max:255',
-            'company_owner' => 'required|string|max:255',
-            'company_address' => 'nullable|string',
-            'company_city_province' => 'nullable|string|max:255',
-            
-            // Regex Phone (Hanya angka, +, -, spasi)
-            'company_phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9\+\-\s]+$/'], 
-            
-            // Regex NPWP (Hanya angka, titik, strip)
-            'company_npwp' => ['nullable', 'string', 'max:30', 'regex:/^[0-9\.\-\/]+$/'],
-            
-            // Validasi Email Perusahaan (BARU)
-            'company_email' => 'nullable|email|max:255',
-            
-            'system_version' => 'nullable|string|max:20',
-
-            // Validasi Prefix Dokumen
-            'prefix_invoice' => 'nullable|string|max:15',
-            'prefix_so' => 'nullable|string|max:15',
-            'prefix_po' => 'nullable|string|max:15',
-            'hq_code_alias' => 'nullable|string|max:15',
-
-        ], [
-            'company_phone.regex' => 'Format nomor telepon tidak valid.',
-            'company_npwp.regex' => 'Format NPWP tidak valid (hanya angka, titik, strip).',
+        // Ambil data untuk sekadar ditampilkan jika dibutuhkan
+        return Inertia::render('Settings/Index', [
+            'settings' => $settings
         ]);
+    }
 
-        foreach ($request->except('_token', '_method') as $key => $value) {
+    public function edit(): Response 
+    {
+        $settings = Setting::getAllSettings();
+        
+        // Format COA untuk SelectInput PrimeVue
+        $allAccounts = ChartOfAccount::where('is_active', true)
+            ->orderBy('account_number', 'asc')
+            ->get()
+            ->map(function($account) {
+                return [
+                    'value' => (string) $account->account_id, 
+                    'label' => $account->account_number . ' - ' . $account->account_name
+                ];
+            });
+
+        return Inertia::render('Settings/Edit', [
+            'settings' => $settings,
+            'allAccounts' => $allAccounts
+        ]);
+    }
+
+    public function update(UpdateSettingRequest $request): RedirectResponse
+    {
+        $validatedData = $request->validated();
+
+        foreach ($validatedData as $key => $value) {
             Setting::updateOrCreate(
                 ['key' => $key],
                 ['value' => $value ?? '']
             );
         }
 
-        return redirect()->route('admin.settings.index')->with('success', 'Pengaturan berhasil diperbarui.');
+        return redirect()->route('admin.settings.index')->with('success', 'Konfigurasi sistem berhasil diperbarui.');
     }
 }

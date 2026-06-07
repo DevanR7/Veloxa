@@ -21,7 +21,7 @@ return new class extends Migration
             $table->rememberToken();
             $table->string('person_in_charge', 100)->nullable();
             $table->text('address')->nullable();
-            $table->string('phone_number', 100)->nullable();
+            $table->json('phone_numbers')->nullable();
             $table->boolean('has_credit_limit')->default(false);
             $table->decimal('credit_limit', 20, 2)->default(0);
             $table->softDeletes();

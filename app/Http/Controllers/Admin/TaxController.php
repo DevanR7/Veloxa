@@ -107,7 +107,7 @@ class TaxController extends Controller implements HasMiddleware
     {
         $tax = Tax::onlyTrashed()->findOrFail($id);
         
-        if ($tax->salesInvoices()->count() > 0) {
+        if ($tax->invoices()->count() > 0) {
             return back()->with('error', 'Gagal: Pajak ini masih terikat dengan data Invoice historis. Tidak bisa dihapus permanen.');
         }
 

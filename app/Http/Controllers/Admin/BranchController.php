@@ -7,10 +7,11 @@ use App\Models\Branch;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
-use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class BranchController extends Controller implements HasMiddleware
 {
@@ -24,12 +25,13 @@ class BranchController extends Controller implements HasMiddleware
         ];
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $query = Branch::with('inventorySource');
 
-        // Logic Tab Sampah
-        if ($request->get('status') === 'trash') {
+        $isTrashMode = $request->get('status') === 'trash';
+
+        if ($isTrashMode) {
             $query->onlyTrashed();
         }
 
@@ -42,15 +44,24 @@ class BranchController extends Controller implements HasMiddleware
         }
 
         // Urutkan HQ di atas, lalu abjad
-        $branches = $query->orderByDesc('is_hq')->orderBy('name')->paginate(15)->appends($request->query());
+        $branches = $query->orderByDesc('is_hq')->orderBy('name')->paginate(15)->withQueryString();
 
-        return view('admin.branches.index', compact('branches'));
+        return Inertia::render('Branches/Index', [
+            'branches' => $branches,
+            'filters' => $request->only(['search', 'status'])
+        ]);
     }
 
-    public function create(): View
+    public function create(): Response
     {
-        $parentBranches = Branch::where('is_hq', true)->orWhereNull('inventory_source_branch_id')->get();
-        return view('admin.branches.create', compact('parentBranches'));
+        // Format untuk dropdown PrimeVue
+        $parentBranches = Branch::where('is_hq', true)
+            ->orWhereNull('inventory_source_branch_id')
+            ->get(['id as value', 'name as label']);
+
+        return Inertia::render('Branches/Create', [
+            'parentBranches' => $parentBranches
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -83,10 +94,15 @@ class BranchController extends Controller implements HasMiddleware
         }
     }
 
-    public function edit(Branch $branch): View
+    public function edit(Branch $branch): Response
     {
-        $parentBranches = Branch::where('id', '!=', $branch->id)->get();
-        return view('admin.branches.edit', compact('branch', 'parentBranches'));
+        $parentBranches = Branch::where('id', '!=', $branch->id)
+            ->get(['id as value', 'name as label']);
+
+        return Inertia::render('Branches/Edit', [
+            'branch' => $branch,
+            'parentBranches' => $parentBranches
+        ]);
     }
 
     public function update(Request $request, Branch $branch): RedirectResponse
@@ -157,4 +173,4 @@ class BranchController extends Controller implements HasMiddleware
 
         return redirect()->route('admin.branches.index', ['status' => 'trash'])->with('success', 'Cabang dihapus permanen.');
     }
-}   
+}

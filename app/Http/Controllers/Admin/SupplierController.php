@@ -4,13 +4,15 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Supplier;
+use App\Models\CompanyBankAccount;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\View\View;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
-
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
+use Inertia\Response;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 
@@ -26,7 +28,7 @@ class SupplierController extends Controller implements HasMiddleware
         ];
     }
     
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         Gate::authorize('viewAny', Supplier::class);
 
@@ -40,20 +42,24 @@ class SupplierController extends Controller implements HasMiddleware
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('supplier_name', 'like', "%{$search}%")
-                  ->orWhere('supplier_code', 'like', "%{$search}%") // Tambahan: Bisa cari via kode juga
+                  ->orWhere('supplier_code', 'like', "%{$search}%")
                   ->orWhere('person_in_charge', 'like', "%{$search}%")
                   ->orWhere('phone_number', 'like', "%{$search}%");
             });
         }
 
-        $suppliers = $query->latest('supplier_id')->paginate(10)->appends($request->query());
-        return view('admin.suppliers.index', compact('suppliers'));
+        $suppliers = $query->latest('supplier_id')->paginate(10)->withQueryString();
+        
+        return Inertia::render('Suppliers/Index', [
+            'suppliers' => $suppliers,
+            'filters' => $request->only(['search', 'status'])
+        ]);
     }
 
-    public function create(): View
+    public function create(): Response
     {
         Gate::authorize('create', Supplier::class);
-        return view('admin.suppliers.create');
+        return Inertia::render('Suppliers/Create');
     }
 
     public function store(Request $request): RedirectResponse
@@ -70,7 +76,8 @@ class SupplierController extends Controller implements HasMiddleware
             'supplier_name' => 'required|string|max:150|unique:suppliers,supplier_name',
             'supplier_code' => 'required|string|max:15|unique:suppliers,supplier_code', 
             'person_in_charge' => 'nullable|string|max:100',
-            'phone_number' => 'nullable|string|max:20',
+            'phone_numbers' => 'nullable|array',
+            'phone_numbers.*' => 'nullable|string|max:100',
             'address' => 'nullable|string',
             'npwp' => ['nullable', 'string', 'max:30', Rule::unique('suppliers')],
             'bank_name' => 'nullable|string|max:50',
@@ -82,13 +89,21 @@ class SupplierController extends Controller implements HasMiddleware
         return redirect()->route('admin.suppliers.index')->with('success', 'Supplier baru berhasil ditambahkan.');
     }
 
-    public function show(Supplier $supplier): View
+    public function show(Supplier $supplier): Response
     {
         Gate::authorize('view', $supplier);
-        return view('admin.suppliers.show', compact('supplier'));
+        
+        // Memuat Company Banks untuk keperluan form Refund Deposit
+        $companyBankAccounts = CompanyBankAccount::getAvailableBanks();
+
+        return Inertia::render('Suppliers/Show', [
+            'supplier' => $supplier,
+            'companyBankAccounts' => $companyBankAccounts
+        ]);
     }
 
-    public function getTabContent(Request $request, Supplier $supplier)
+    // FIX: Mengubah render Blade menjadi JSON API untuk Load Tab Super Cepat
+    public function getTabContent(Request $request, Supplier $supplier): \Illuminate\Http\JsonResponse
     {
         Gate::authorize('view', $supplier);
 
@@ -96,41 +111,44 @@ class SupplierController extends Controller implements HasMiddleware
 
         switch ($tab) {
             case 'purchase_orders':
-                $purchaseOrders = $supplier->purchaseOrders()->latest('order_date')->paginate(10, ['*'], 'po_page');
-                return view('admin.suppliers.tabs.purchase_orders', compact('purchaseOrders'))->render();
+                $data = $supplier->purchaseOrders()->latest('order_date')->paginate(10);
+                return response()->json($data);
             
             case 'products':
-                $products = $supplier->products()->with(['category', 'unit'])->latest()->paginate(10, ['*'], 'products_page');
-                return view('admin.suppliers.tabs.products', compact('products'))->render();
+                $data = $supplier->products()->with(['category', 'unit'])->latest()->paginate(10);
+                return response()->json($data);
 
             case 'ledger':
-                $ledgers = $supplier->ledgers()->latest('transaction_date')->latest('ledger_id')->paginate(10, ['*'], 'ledger_page');
-                return view('admin.suppliers.tabs.ledger', compact('ledgers'))->render();
+                $data = $supplier->ledgers()->with('user')->latest('transaction_date')->latest('ledger_id')->paginate(10);
+                return response()->json($data);
 
             case 'returns':
                 $returns = \App\Models\PurchaseReturn::where('supplier_id', $supplier->supplier_id)
                             ->with('purchaseOrder')
                             ->latest('return_date')
-                            ->paginate(10, ['*'], 'returns_page');
-                
-                $adjustments = \App\Models\PurchaseOrderAdjustment::whereHas('purchaseOrder', function($q) use ($supplier) {
+                            ->paginate(10);
+                return response()->json($returns);
+
+            case 'adjustments':
+                $data = \App\Models\PurchaseOrderAdjustment::whereHas('purchaseOrder', function($q) use ($supplier) {
                                 $q->where('supplier_id', $supplier->supplier_id);
                             })
                             ->with('purchaseOrder')
                             ->latest('adjustment_date')
-                            ->paginate(10, ['*'], 'adj_page');
-
-                return view('admin.suppliers.tabs.returns', compact('returns', 'adjustments'))->render();
+                            ->paginate(10);
+                return response()->json($data);
 
             default:
                 return response()->json(['error' => 'Tab not found'], 404);
         }
     }
 
-    public function edit(Supplier $supplier): View
+    public function edit(Supplier $supplier): Response
     {
         Gate::authorize('update', $supplier);
-        return view('admin.suppliers.edit', compact('supplier'));
+        return Inertia::render('Suppliers/Edit', [
+            'supplier' => $supplier
+        ]);
     }
 
     public function update(Request $request, Supplier $supplier): RedirectResponse
@@ -147,7 +165,8 @@ class SupplierController extends Controller implements HasMiddleware
             'supplier_name' => ['required', 'string', 'max:150', Rule::unique('suppliers')->ignore($supplier->supplier_id, 'supplier_id')],
             'supplier_code' => ['required', 'string', 'max:15', Rule::unique('suppliers')->ignore($supplier->supplier_id, 'supplier_id')],
             'person_in_charge' => 'nullable|string|max:100',
-            'phone_number' => 'nullable|string|max:20',
+            'phone_numbers' => 'nullable|array',
+            'phone_numbers.*' => 'nullable|string|max:100',
             'address' => 'nullable|string',
             'npwp' => ['nullable', 'string', 'max:30', Rule::unique('suppliers')->ignore($supplier->supplier_id, 'supplier_id')],
             'bank_name' => 'nullable|string|max:50',
@@ -159,57 +178,97 @@ class SupplierController extends Controller implements HasMiddleware
         return redirect()->route('admin.suppliers.index')->with('success', 'Supplier berhasil diupdate.');
     }
 
+    // =========================================================================
+    // FITUR PENTING: PENCAIRAN DEPOSIT (OVERPAYMENT) GLOBAL
+    // =========================================================================
+    public function refundDeposit(Request $request, Supplier $supplier): RedirectResponse
+    {
+        $request->validate([
+            'refund_amount' => 'required|numeric|min:0.01|max:' . $supplier->balance,
+            'refund_date' => 'required|date',
+            'company_bank_account_id' => 'required|exists:company_bank_accounts,company_bank_account_id',
+            'notes' => 'nullable|string'
+        ]);
+
+        $accountingSettings = app(\App\Services\AccountingSettingService::class);
+        $accountingService = app(\App\Services\AccountingService::class);
+
+        $supplierDepositAccountId = $accountingSettings->getSupplierDepositId();
+        $bankAccount = CompanyBankAccount::find($request->company_bank_account_id);
+
+        if (!$supplierDepositAccountId || !$bankAccount->chart_of_account_id) {
+            return back()->with('error', 'Konfigurasi Akun COA (Deposit Supplier/Bank) belum lengkap.');
+        }
+
+        DB::beginTransaction();
+        try {
+            \App\Models\SupplierLedger::create([
+                'supplier_id' => $supplier->supplier_id,
+                'reference_type' => Supplier::class,
+                'reference_id' => $supplier->supplier_id,
+                'transaction_date' => $request->refund_date,
+                'type' => 'debit', 
+                'amount' => -$request->refund_amount,
+                'status' => 'available',
+                'description' => 'Pencairan Tunai Saldo Deposit - ' . ($request->notes ?: 'Refund'),
+                'user_id' => Auth::id(),
+            ]);
+
+            $journalGroupId = "REFUND-GLOBAL-SUP-" . $supplier->supplier_id . "-" . time();
+            $debitEntries = [[$bankAccount->chart_of_account_id, $request->refund_amount, "Penerimaan Refund Tunai dari " . $supplier->supplier_name]];
+            $creditEntries = [[$supplierDepositAccountId, $request->refund_amount, "Pencairan Saldo Deposit Supplier"]];
+
+            $accountingService->postJournal(
+                $journalGroupId, \Carbon\Carbon::parse($request->refund_date)->format('Y-m-d'), 
+                "Pencairan Deposit Supplier: " . $supplier->supplier_name,
+                $debitEntries, $creditEntries, $supplier, Auth::id()
+            );
+
+            DB::commit();
+            return back()->with('success', 'Saldo deposit berhasil dicairkan ke rekening kas/bank Anda.');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal memproses refund: ' . $e->getMessage());
+        }
+    }
+
     public function destroy(Supplier $supplier): RedirectResponse
     {
         Gate::authorize('delete', $supplier);
-
-        if ($supplier->purchaseOrders()->exists()) {
-            return back()->with('error', 'Supplier ini tidak bisa dihapus karena sudah memiliki data Pesanan Pembelian.');
-        }
-
+        if ($supplier->purchaseOrders()->exists()) return back()->with('error', 'Supplier memiliki data Transaksi PO.');
         $supplier->delete();
-
-        return redirect()->route('admin.suppliers.index')->with('success', 'Supplier berhasil diarsipkan.');
+        return redirect()->route('admin.suppliers.index')->with('success', 'Supplier diarsipkan.');
     }
 
     public function restore(Supplier $supplier): RedirectResponse
     {
         Gate::authorize('restore', $supplier);
-
         if ($supplier->trashed()) {
             $supplier->restore();
-            return back()->with('success', 'Supplier ' . $supplier->supplier_name . ' telah dipulihkan.');
+            return back()->with('success', 'Supplier dipulihkan.');
         }
-
-        return back()->with('error', 'Supplier tidak terhapus.');
+        return back()->with('error', 'Gagal memulihkan.');
     }
 
     private function generateSupplierCode($name)
     {
         if (empty($name)) return 'SUP-' . rand(1000, 9999);
-
         $cleanName = preg_replace('/[^A-Za-z0-9\s]/', '', strtoupper($name));
         $words = explode(' ', preg_replace('!\s+!', ' ', $cleanName));
-        
         $initials = '';
         foreach ($words as $word) {
-            if (!empty($word)) {
-                $initials .= substr($word, 0, 1);
-            }
+            if (!empty($word)) $initials .= substr($word, 0, 1);
             if (strlen($initials) >= 3) break;
         }
-
         if (empty($initials)) $initials = 'SUP';
-
         $baseCode = $initials . rand(100, 999);
         $finalCode = $baseCode;
         $counter = 1;
-
         while (Supplier::where('supplier_code', $finalCode)->withTrashed()->exists()) {
             $finalCode = substr($baseCode, 0, 10) . '-' . $counter;
             $counter++;
         }
-
         return $finalCode;
     }
 }

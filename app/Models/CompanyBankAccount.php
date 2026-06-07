@@ -30,6 +30,14 @@ class CompanyBankAccount extends Model
         'show_in_client_portal',
     ];
 
+    protected $casts = [
+        'is_active' => 'boolean',
+        'show_in_invoice' => 'boolean',
+        'show_in_purchase_order' => 'boolean',
+        'show_in_pdf' => 'boolean',
+        'show_in_client_portal' => 'boolean',
+    ];
+
     // Relasi ke Branch
     public function branch(): BelongsTo
     {

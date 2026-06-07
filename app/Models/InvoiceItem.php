@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use App\Models\Product;
 
 class InvoiceItem extends Model
@@ -20,6 +20,7 @@ class InvoiceItem extends Model
         'quantity_returned',
         'price_per_unit',
         'hpp',              
+        'discounts',
         'subtotal',
     ];
 
@@ -28,12 +29,13 @@ class InvoiceItem extends Model
         'quantity_returned' => 'float', 
         'price_per_unit' => 'float',
         'hpp' => 'float',              
+        'discounts' => 'array',
         'subtotal' => 'float',
     ];
 
-    public function salesInvoice(): BelongsTo
+    public function invoice(): BelongsTo
     {
-        return $this->belongsTo(SalesInvoice::class, 'invoice_id', 'invoice_id');
+        return $this->belongsTo(Invoice::class, 'invoice_id', 'invoice_id');
     }
 
     public function product(): BelongsTo

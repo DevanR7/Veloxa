@@ -39,7 +39,7 @@ class PurchaseOrderItem extends Model
 
     public function purchaseOrder()
     {
-        return $this->belongsTo(PurchaseOrder::class, 'po_id', 'po_id');
+        return $this->belongsTo(PurchaseClientOrder::class, 'po_id', 'po_id');
     }
 
 }

@@ -8,20 +8,25 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Redirect;
-use Illuminate\Support\Facades\Storage; // Wajib ada untuk hapus/simpan file
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password as PasswordRules;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class ProfileController extends Controller 
 {
     /**
      * Menampilkan formulir profil pengguna.
      */
-    public function edit(Request $request): View
+    public function edit(Request $request): Response
     {
-        return view('admin.profile.edit', [
-            'user' => $request->user(),
+        $user = $request->user();
+        $user->load('branch', 'roles'); // Tarik data cabang & role untuk ditampilkan di UI
+
+        return Inertia::render('Profile/Edit', [
+            'user' => $user,
+            'status' => session('status'),
         ]);
     }
 
@@ -40,21 +45,19 @@ class ProfileController extends Controller
             'address' => ['nullable', 'string'],
             'phone_number' => ['nullable', 'string', 'max:20'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
-            'remove_avatar' => ['nullable', 'boolean'], // <-- TAMBAHAN: Tangkap sinyal hapus
+            'remove_avatar' => ['nullable', 'boolean'],
         ]);
 
-        // Handle Upload / Hapus Avatar
         if ($request->hasFile('avatar')) {
             if ($user->avatar_path && Storage::disk('public')->exists($user->avatar_path)) {
                 Storage::disk('public')->delete($user->avatar_path);
             }
             $validatedData['avatar_path'] = $request->file('avatar')->store('avatars', 'public');
         } elseif ($request->boolean('remove_avatar')) {
-            // Jika user menekan tombol Hapus Foto
             if ($user->avatar_path && Storage::disk('public')->exists($user->avatar_path)) {
                 Storage::disk('public')->delete($user->avatar_path);
             }
-            $validatedData['avatar_path'] = null; // Set null di database
+            $validatedData['avatar_path'] = null;
         }
 
         $user->fill($validatedData);
@@ -98,7 +101,6 @@ class ProfileController extends Controller
 
         Auth::logout();
 
-        // Hapus avatar fisik saat akun dihapus
         if ($user->avatar_path && Storage::disk('public')->exists($user->avatar_path)) {
             Storage::disk('public')->delete($user->avatar_path);
         }

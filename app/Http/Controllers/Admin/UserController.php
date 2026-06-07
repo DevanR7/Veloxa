@@ -12,8 +12,12 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\Models\Permission;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
+use Inertia\Response;
+use Illuminate\Support\Facades\Storage;
 
 class UserController extends Controller implements HasMiddleware
 {
@@ -23,11 +27,11 @@ class UserController extends Controller implements HasMiddleware
             new Middleware('can:view-users', only: ['index', 'show']),
             new Middleware('can:create-users', only: ['create', 'store']),
             new Middleware('can:edit-users', only: ['edit', 'update', 'approve']),
-            new Middleware('can:delete-users', only: ['restore']),
+            new Middleware('can:delete-users', only: ['archive', 'restore']),
         ];
     }
 
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
         $query = User::with(['roles', 'branch']);
 
@@ -37,7 +41,6 @@ class UserController extends Controller implements HasMiddleware
             $query->onlyTrashed();
         }
 
-        // 1. Filter Pencarian Teks
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
@@ -47,14 +50,12 @@ class UserController extends Controller implements HasMiddleware
             });
         }
 
-        // 2. Filter Berdasarkan Role
         if ($request->filled('role')) {
             $query->whereHas('roles', function($q) use ($request) {
                 $q->where('name', $request->role);
             });
         }
 
-        // 3. Filter Status (Aktif / Pending) - Abaikan jika mode trash
         if (!$isTrashMode && $request->filled('status')) {
             if ($request->status === 'active') {
                 $query->where('is_approved', true);
@@ -63,25 +64,14 @@ class UserController extends Controller implements HasMiddleware
             }
         }
 
-        // 4. Pengurutan (Sort By)
         if ($request->filled('sort')) {
             switch ($request->sort) {
-                case 'name_asc':
-                    $query->orderBy('full_name', 'asc');
-                    break;
-                case 'name_desc':
-                    $query->orderBy('full_name', 'desc');
-                    break;
-                case 'oldest':
-                    $query->oldest('created_at');
-                    break;
-                case 'newest':
-                default:
-                    $query->latest('created_at');
-                    break;
+                case 'name_asc': $query->orderBy('full_name', 'asc'); break;
+                case 'name_desc': $query->orderBy('full_name', 'desc'); break;
+                case 'oldest': $query->oldest('created_at'); break;
+                case 'newest': default: $query->latest('created_at'); break;
             }
         } else {
-            // Default: Terhapus urut by deleted_at, Aktif urut by id
             if ($isTrashMode) {
                 $query->latest('deleted_at');
             } else {
@@ -90,17 +80,32 @@ class UserController extends Controller implements HasMiddleware
         }
 
         $users = $query->paginate(10)->withQueryString(); 
-        $roles = Role::all();
-
-        return view('admin.users.index', compact('users', 'roles', 'isTrashMode'));
+        // Format Roles & Branches untuk dropdown PrimeVue
+        $roles = Role::orderBy('name')->get(['name as value', 'name as label']);
+        
+        return Inertia::render('Users/Index', [
+            'users' => $users,
+            'roles' => $roles,
+            'filters' => $request->only(['search', 'role', 'status', 'sort'])
+        ]);
     }
 
-    public function create()
+    public function create(): Response
     {
-        $roles = Role::all();
-        $branches = Branch::orderBy('name')->get(); 
+        $roles = Role::orderBy('name')->get(['name as value', 'name as label']);
+        $branches = Branch::orderBy('name')->get(['id as value', 'name as label']); 
         
-        return view('admin.users.create', compact('roles', 'branches'));
+        // Ambil semua permission yang ada dan dikelompokkan berdasarkan modul
+        $permissions = Permission::all()->groupBy(function ($permission) {
+            $parts = explode('-', $permission->name);
+            return count($parts) > 1 ? $parts[1] : 'other';
+        });
+
+        return Inertia::render('Users/Create', [
+            'roles' => $roles,
+            'branches' => $branches,
+            'permissions' => $permissions
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -111,12 +116,20 @@ class UserController extends Controller implements HasMiddleware
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
             'role' => ['required', 'string', 'exists:roles,name'],
-            'branch_id' => ['nullable', 'exists:branches,id'], // VALIDASI CABANG
+            'branch_id' => ['nullable', 'exists:branches,id'],
             'sales_code' => ['nullable', 'string', 'max:10', 'unique:users,sales_code'],
             'nik' => ['nullable', 'string', 'max:20', Rule::unique('users')],
             'address' => ['nullable', 'string'],
             'phone_number' => ['nullable', 'string', 'max:20'],
+            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
+            'permissions' => ['nullable', 'array'],
+            'permissions.*' => ['string', 'exists:permissions,name'],
         ]);
+
+        $avatarPath = null;
+        if ($request->hasFile('avatar')) {
+            $avatarPath = $request->file('avatar')->store('avatars', 'public');
+        }
 
         $user = User::create([
             'full_name' => $request->full_name,
@@ -126,29 +139,44 @@ class UserController extends Controller implements HasMiddleware
             'branch_id' => $request->branch_id, 
             'sales_code' => $request->sales_code,
             'is_approved' => true,
-            'email_verified_at' => now(), // <--- SUNTIKAN WAKTU VERIFIKASI OTOMATIS
+            'email_verified_at' => now(), 
             'nik' => $request->nik,
             'address' => $request->address,
             'phone_number' => $request->phone_number,
+            'avatar_path' => $avatarPath,
         ]);
 
         $user->assignRole($request->role);
+        $user->syncPermissions($request->permissions ?? []);
 
         return redirect()->route('admin.users.index')->with('success', 'Staf baru berhasil didaftarkan.');
     }
 
-    public function show(User $user)
+    public function edit(User $user): Response
     {
-        $user->load(['roles', 'branch']);
-        return view('admin.users.show', compact('user'));
-    }
-
-    public function edit(User $user)
-    {
-        $roles = Role::all();
-        $branches = Branch::orderBy('name')->get(); 
+        $roles = Role::orderBy('name')->get(['name as value', 'name as label']);
+        $branches = Branch::orderBy('name')->get(['id as value', 'name as label']); 
         
-        return view('admin.users.edit', compact('user', 'roles', 'branches'));
+        // Ambil role pertama (karena 1 user biasanya 1 role utama di sistem ini)
+        $userRole = $user->roles->first()->name ?? null;
+
+        // Ambil semua permission yang ada dan dikelompokkan berdasarkan modul
+        $permissions = Permission::all()->groupBy(function ($permission) {
+            $parts = explode('-', $permission->name);
+            return count($parts) > 1 ? $parts[1] : 'other';
+        });
+
+        // Ambil direct permissions (hak akses langsung) milik user tersebut
+        $userHasPermissions = $user->getDirectPermissions()->pluck('name')->all();
+
+        return Inertia::render('Users/Edit', [
+            'user' => $user,
+            'roles' => $roles,
+            'branches' => $branches,
+            'userRole' => $userRole,
+            'permissions' => $permissions,
+            'userHasPermissions' => $userHasPermissions
+        ]);
     }
 
     public function update(Request $request, User $user): RedirectResponse
@@ -159,21 +187,52 @@ class UserController extends Controller implements HasMiddleware
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($user->user_id, 'user_id')],
             'password' => ['nullable', 'confirmed', Rules\Password::defaults()],
             'role' => ['required', 'string', 'exists:roles,name'],
-            'branch_id' => ['nullable', 'exists:branches,id'], // VALIDASI CABANG
+            'branch_id' => ['nullable', 'exists:branches,id'],
             'sales_code' => ['nullable', 'string', 'max:10', Rule::unique('users')->ignore($user->user_id, 'user_id')],
             'nik' => ['nullable', 'string', 'max:20', Rule::unique('users')->ignore($user->user_id, 'user_id')],
             'address' => ['nullable', 'string'],
             'phone_number' => ['nullable', 'string', 'max:20'],
+            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
+            'remove_avatar' => ['nullable', 'boolean'],
+            'is_locked' => ['nullable', 'boolean'],
+            'permissions' => ['nullable', 'array'],
+            'permissions.*' => ['string', 'exists:permissions,name'],
         ]);
 
-        $userData = $request->except('password', 'role');
+        // Validasi keamanan penguncian jika ada perubahan status is_locked
+        if ($request->has('is_locked') && $request->boolean('is_locked') !== $user->is_locked) {
+            if ($user->user_id === Auth::id()) {
+                return back()->withErrors(['is_locked' => 'Anda tidak bisa mengubah status kunci akun Anda sendiri.']);
+            }
+            if ($user->hasRole('superadmin')) {
+                return back()->withErrors(['is_locked' => 'Akun dengan role Superadmin tidak dapat dikunci demi keamanan sistem.']);
+            }
+            if ($user->hasRole('admin') && !Auth::user()->hasRole('superadmin')) {
+                return back()->withErrors(['is_locked' => 'Hanya Superadmin yang memiliki wewenang untuk menangguhkan atau membuka kunci akun Admin.']);
+            }
+        }
+
+        $userData = $request->except('password', 'role', 'avatar', 'remove_avatar');
 
         if ($request->filled('password')) {
             $userData['password'] = Hash::make($request->password);
         }
 
+        if ($request->hasFile('avatar')) {
+            if ($user->avatar_path && Storage::disk('public')->exists($user->avatar_path)) {
+                Storage::disk('public')->delete($user->avatar_path);
+            }
+            $userData['avatar_path'] = $request->file('avatar')->store('avatars', 'public');
+        } elseif ($request->boolean('remove_avatar')) {
+            if ($user->avatar_path && Storage::disk('public')->exists($user->avatar_path)) {
+                Storage::disk('public')->delete($user->avatar_path);
+            }
+            $userData['avatar_path'] = null;
+        }
+
         $user->update($userData);
         $user->syncRoles($request->role);
+        $user->syncPermissions($request->permissions ?? []);
 
         return redirect()->route('admin.users.index')->with('success', 'Data staf berhasil diperbarui.');
     }
@@ -186,7 +245,7 @@ class UserController extends Controller implements HasMiddleware
 
         $user->update([
             'is_approved' => true,
-            'email_verified_at' => now(), // <--- SUNTIKAN WAKTU VERIFIKASI OTOMATIS
+            'email_verified_at' => now(), 
         ]);
 
         return back()->with('success', 'Akun staf ' . $user->full_name . ' telah disetujui dan diverifikasi.');
@@ -217,5 +276,32 @@ class UserController extends Controller implements HasMiddleware
         $user->restore();
         
         return back()->with('success', 'Akun staf ' . $user->full_name . ' telah dipulihkan dan diaktifkan kembali.');
+    }
+
+    /**
+     * Mengunci atau membuka kunci akun staf secara instan.
+     */
+    public function toggleLock(User $user): RedirectResponse
+    {
+        if ($user->user_id === Auth::id()) {
+            return back()->with('error', 'Anda tidak bisa mengunci akun Anda sendiri!');
+        }
+
+        // 1. Superadmin tidak bisa dikunci/ditangguhkan oleh siapa pun
+        if ($user->hasRole('superadmin')) {
+            return back()->with('error', 'Sistem menolak! Akun dengan role Superadmin tidak dapat dikunci.');
+        }
+
+        // 2. Admin tidak bisa dikunci/ditangguhkan oleh sesama Admin (Hanya Superadmin yang bisa)
+        if ($user->hasRole('admin') && !Auth::user()->hasRole('superadmin')) {
+            return back()->with('error', 'Hanya Superadmin yang memiliki wewenang untuk menangguhkan akun Admin.');
+        }
+
+        $user->update([
+            'is_locked' => !$user->is_locked,
+        ]);
+
+        $status = $user->is_locked ? 'dikunci/ditangguhkan' : 'dibuka kuncinya';
+        return back()->with('success', "Akun staf {$user->full_name} berhasil {$status}.");
     }
 }

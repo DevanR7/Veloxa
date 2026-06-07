@@ -61,7 +61,7 @@ class StockCardController extends Controller implements HasMiddleware
                         case 'purchase_order': // Beli = Masuk
                             $in = $trx->qty;
                             break;
-                        case 'sales_invoice': // Jual = Keluar
+                        case 'invoice': // Jual = Keluar
                             $out = $trx->qty;
                             break;
                         case 'sales_return': // Retur Jual = Masuk Kembali
@@ -125,12 +125,12 @@ class StockCardController extends Controller implements HasMiddleware
             ->selectRaw("'purchase_order' as source, po.order_date as date, po.po_number as reference, 'Pembelian Barang' as description, poi.quantity as qty, po.created_at");
 
         $sales = DB::table('invoice_items as ii')
-            ->join('sales_invoices as si', 'ii.invoice_id', '=', 'si.invoice_id')
+            ->join('invoices as si', 'ii.invoice_id', '=', 'si.invoice_id')
             ->where('ii.product_id', $productId)
             ->whereNotIn('si.status', ['draft', 'cancelled'])
             ->whereBetween('si.order_date', [$start, $end])
             ->when($branchId, fn($q) => $q->where('si.branch_id', $branchId))
-            ->selectRaw("'sales_invoice' as source, si.order_date as date, si.invoice_number as reference, 'Penjualan Barang' as description, ii.quantity as qty, si.created_at");
+            ->selectRaw("'invoice' as source, si.order_date as date, si.invoice_number as reference, 'Penjualan Barang' as description, ii.quantity as qty, si.created_at");
 
         $salesReturns = DB::table('sales_return_items as sri')
             ->join('sales_returns as sr', 'sri.return_id', '=', 'sr.return_id')
@@ -171,7 +171,7 @@ class StockCardController extends Controller implements HasMiddleware
 
         foreach ($transactions as $trx) {
             if ($trx->source == 'purchase_order') $balance += $trx->qty;
-            elseif ($trx->source == 'sales_invoice') $balance -= $trx->qty;
+            elseif ($trx->source == 'invoice') $balance -= $trx->qty;
             elseif ($trx->source == 'sales_return') $balance += $trx->qty;
             elseif ($trx->source == 'purchase_return') $balance -= $trx->qty;
             elseif ($trx->source == 'stock_opname') $balance += $trx->qty; 

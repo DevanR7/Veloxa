@@ -61,9 +61,10 @@
 }
 
 /* ==========================================================
-   PRIMEVUE PAGINATOR MOBILE RESPONSIVE FIX
+   PRIMEVUE MOBILE RESPONSIVE FIXES
 ========================================================== */
 @media (max-width: 768px) {
+    /* --- PAGINATOR FIX --- */
     /* Sembunyikan tombol First (<<) dan Last (>>) di layar HP untuk menghemat ruang */
     .p-paginator-first, 
     .p-paginator-last {
@@ -86,3 +87,36 @@
     }
 }
 
+@media (max-width: 640px) {
+    /* --- TOAST NOTIFICATION FIX --- */
+    /* Memaksa Toast berada persis di tengah layar dan membatasi lebarnya agar tidak terpotong (overflow) */
+    .p-toast {
+        width: 92% !important;
+        min-width: 92% !important;
+        max-width: 92% !important;
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+        right: auto !important;
+        margin-top: 0.5rem;
+    }
+    
+    .p-toast .p-toast-message {
+        width: 100% !important;
+        margin-bottom: 0.5rem !important;
+    }
+}
+
+/* ==========================================================
+   PRIMEVUE CONFIRM DIALOG CONSISTENCY
+   ========================================================== */
+.p-confirmdialog, .p-confirm-dialog, .p-dialog-confirm {
+    width: 30rem !important;
+    max-width: 90vw !important;
+}
+
+@media (max-width: 640px) {
+    .p-confirmdialog, .p-confirm-dialog, .p-dialog-confirm {
+        width: 92% !important;
+        max-width: 92% !important;
+    }
+}

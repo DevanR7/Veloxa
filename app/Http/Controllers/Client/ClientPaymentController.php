@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use App\Models\BulkSalesPayment;
 use App\Models\ClientLedger;
 use App\Models\PaymentMethod;
@@ -32,7 +32,7 @@ class ClientPaymentController extends Controller
     /**
      * Client melakukan pembayaran Single Invoice via Midtrans
      */
-    public function payMidtrans(Request $request, SalesInvoice $invoice)
+    public function payMidtrans(Request $request, Invoice $invoice)
     {
         $client = Auth::guard('client')->user();
 
@@ -132,13 +132,13 @@ class ClientPaymentController extends Controller
         
         $request->validate([
             'invoice_ids' => 'required|array|min:1',
-            'invoice_ids.*' => 'exists:sales_invoices,invoice_id',
+            'invoice_ids.*' => 'exists:invoices,invoice_id',
             'payment_method_id' => 'required|exists:payment_methods,payment_method_id',
             'custom_amount' => 'nullable|numeric|min:1000',
             'use_credit' => 'boolean'
         ]);
 
-        $invoices = SalesInvoice::whereIn('invoice_id', $request->invoice_ids)
+        $invoices = Invoice::whereIn('invoice_id', $request->invoice_ids)
             ->where('client_id', $client->client_id)
             ->get();
 
@@ -255,7 +255,7 @@ class ClientPaymentController extends Controller
     {
         $client = Auth::guard('client')->user();
 
-        if ($payment->salesInvoice->client_id !== $client->client_id) {
+        if ($payment->invoice->client_id !== $client->client_id) {
             return back()->with('error', 'Akses ditolak.');
         }
 
@@ -275,7 +275,7 @@ class ClientPaymentController extends Controller
                 ->where('reference_id', $payment->payment_id)
                 ->delete();
 
-            $payment->salesInvoice->updatePaymentStatus();
+            $payment->invoice->updatePaymentStatus();
 
             DB::commit();
             return back()->with('success', 'Pengajuan pembayaran berhasil dibatalkan.');
@@ -290,7 +290,7 @@ class ClientPaymentController extends Controller
     /**
      * Klien membatalkan token gateway yang menggantung
      */
-    public function resetToken(SalesInvoice $invoice): RedirectResponse
+    public function resetToken(Invoice $invoice): RedirectResponse
     {
         $client = Auth::guard('client')->user();
 
@@ -340,7 +340,7 @@ class ClientPaymentController extends Controller
 
         // Ambil daftar invoice yang terkait dengan pembayaran massal ini
         $invoiceIds = $bulkPayment->details['invoice_ids'] ?? [];
-        $invoices = SalesInvoice::whereIn('invoice_id', $invoiceIds)->get();
+        $invoices = Invoice::whereIn('invoice_id', $invoiceIds)->get();
 
         return view('client.bulk_payments.show', compact('bulkPayment', 'invoices'));
     }

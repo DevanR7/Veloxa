@@ -365,7 +365,7 @@ class ProductSeeder extends Seeder
                     'branch_id' => $hqBranch->id,
                 ],
                 [
-                    'stock_quantity' => 50,
+                    'stock_quantity' => 0,
                     'purchase_price' => $p['buy'],
                     'selling_price'  => $p['sell'],
                     'average_cost'   => $p['buy'],

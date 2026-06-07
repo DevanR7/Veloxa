@@ -31,7 +31,7 @@ class RoleAndPermissionSeeder extends Seeder
             'view-suppliers', 'create-suppliers', 'edit-suppliers', 'delete-suppliers',
 
             // --- Sales Module (Penjualan) ---
-            'view-sales-orders', 'create-sales-orders', 'edit-sales-orders', 'delete-sales-orders',
+            'view-client-orders', 'create-client-orders', 'edit-client-orders', 'delete-client-orders',
             'view-client-orders', 'approve-client-orders', 'reject-client-orders',
             'view-order-change-requests', 'process-order-change-requests',
             'view-invoices', 'create-invoices', 'edit-invoices', 'delete-invoices', 'cancel-invoices',
@@ -111,7 +111,7 @@ class RoleAndPermissionSeeder extends Seeder
             'view-brands', 'view-products', 'view-categories', 'view-units',
             'view-clients', 'create-clients', 'edit-clients',
             'view-suppliers', 'create-suppliers', 'edit-suppliers',
-            'view-sales-orders', 'create-sales-orders', 'edit-sales-orders',
+            'view-client-orders', 'create-client-orders', 'edit-client-orders',
             'view-invoices', 'create-invoices', 'edit-invoices',
             'view-client-orders', 'approve-client-orders', 'reject-client-orders',
             'view-order-change-requests', 'process-order-change-requests',
@@ -131,7 +131,7 @@ class RoleAndPermissionSeeder extends Seeder
             'view-dashboard',
             'view-brands', 'view-products', 'view-categories', 'view-units',
             'view-clients', 'create-clients', 'edit-clients',
-            'view-sales-orders', 'create-sales-orders', 'edit-sales-orders',
+            'view-client-orders', 'create-client-orders', 'edit-client-orders',
             'view-invoices', 'create-invoices', 'edit-invoices',
             'view-client-orders', 'approve-client-orders', 'reject-client-orders',
             'view-sales-returns', 'create-sales-returns',

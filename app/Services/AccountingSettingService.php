@@ -102,4 +102,22 @@ class AccountingSettingService
     {
         return (int) Setting::getValue('acct_default_rounding_difference');
     }
+
+    /**
+     * [BARU] Mengambil ID Akun (COA) untuk PPN Masukan (VAT In).
+     * Digunakan untuk standar perusahaan PKP.
+     */
+    public function getVatInId(): ?int
+    {
+        return Setting::getValue('acct_default_vat_in') ? (int) Setting::getValue('acct_default_vat_in') : null;
+    }
+
+    /**
+     * [BARU] Mengambil ID Akun (COA) untuk PPN Keluaran (VAT Out).
+     * Digunakan untuk standar perusahaan PKP pada Invoice Penjualan.
+     */
+    public function getVatOutId(): ?int
+    {
+        return Setting::getValue('acct_default_vat_out') ? (int) Setting::getValue('acct_default_vat_out') : null;
+    }
 }

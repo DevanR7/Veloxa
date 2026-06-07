@@ -13,7 +13,7 @@ class SupplierSeeder extends Seeder
             [
                 'supplier_name' => 'CV. BUDI LUHUR',
                 'person_in_charge' => 'LILY SETIAWATI',
-                'phone_number' => '085866313945',
+                'phone_numbers' => json_encode(['085866313945']),
                 'address' => 'Jl. Magelang - Purworejo, Punduh Sari, Tempurejo, Kec. Tempuran, Kabupaten Magelang, Jawa Tengah 56161',
                 'npwp' => '082.174.014.6-524.000',
                 'bank_name' => 'BCA',

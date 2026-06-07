@@ -24,5 +24,10 @@ class StockOpnameItem extends Model
     {
         return $this->belongsTo(Product::class, 'product_id', 'product_id');
     }
+
+    public function opname()
+    {
+        return $this->belongsTo(StockOpname::class, 'opname_id', 'opname_id');
+    }
     
 }

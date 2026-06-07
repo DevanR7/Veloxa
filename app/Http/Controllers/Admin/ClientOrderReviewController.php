@@ -3,21 +3,21 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Order;
+use App\Models\ClientOrder;
 use App\Models\Product;
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Carbon\Carbon;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class ClientOrderReviewController extends Controller implements HasMiddleware
 {   
-
     protected $accountingService;
     protected $accountingSettings;
 
@@ -38,16 +38,14 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
         ];
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         Gate::authorize('view-client-orders');
-        $view = $request->input('view', 'pending');
+        $viewTab = $request->input('view', 'pending');
         
-        // FIX: Cabut Global Scope Tenantable agar Pesanan Klien dari HQ terlihat 
-        // oleh semua admin yang memiliki hak akses 'view-client-orders'
-        $query = Order::withoutGlobalScopes()->whereNull('deleted_at')->with(['client'])->where('order_source', 'client');
+        $query = ClientOrder::withoutGlobalScopes()->whereNull('deleted_at')->with(['client'])->where('order_source', 'client');
 
-        if ($view === 'pending') {
+        if ($viewTab === 'pending') {
             $query->where('status', 'pending_review');
         } else {
             $query->where('status', '!=', 'pending_review');
@@ -63,18 +61,15 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
             });
         }
 
-        // FIX: Ubah filter dari 'created_at' menjadi 'order_date'
         if ($request->filled('date_filter')) {
-            $yearMonth = $request->date_filter;
             try {
-                $date = Carbon::createFromFormat('Y-m', $yearMonth);
+                $date = Carbon::createFromFormat('Y-m', $request->date_filter);
                 $query->whereYear('order_date', $date->year)
                       ->whereMonth('order_date', $date->month);
-            } catch (\Exception $e) {
-            }
+            } catch (\Exception $e) {}
         }
 
-        if ($view === 'history' && $request->filled('status_filter') && in_array($request->status_filter, ['approved', 'rejected', 'invoiced'])) {
+        if ($viewTab === 'history' && $request->filled('status_filter') && in_array($request->status_filter, ['approved', 'rejected', 'invoiced'])) {
             $query->where('status', $request->status_filter);
         }
 
@@ -87,9 +82,8 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
 
         $clientOrders = $query->paginate(15)->appends($request->query());
 
-        // FIX UNTUK FILTER BULAN
-        $uniqueDatesQuery = Order::withoutGlobalScopes()->whereNull('deleted_at')->where('order_source', 'client');
-        if ($view === 'pending') {
+        $uniqueDatesQuery = ClientOrder::withoutGlobalScopes()->whereNull('deleted_at')->where('order_source', 'client');
+        if ($viewTab === 'pending') {
             $uniqueDatesQuery->where('status', 'pending_review');
         } else {
             $uniqueDatesQuery->where('status', '!=', 'pending_review');
@@ -104,31 +98,37 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
                 $item->ym => Carbon::createFromFormat('Y-m', $item->ym)->isoFormat('MMMM YYYY')
             ]);
 
-        return view('admin.client_order_reviews.index', compact('clientOrders', 'view', 'uniqueDates'));
+        return Inertia::render('ClientOrderReviews/Index', [
+            'clientOrders' => $clientOrders,
+            'viewTab' => $viewTab,
+            'uniqueDates' => $uniqueDates,
+            'filters' => $request->only(['search', 'date_filter', 'status_filter', 'sort'])
+        ]);
     }
 
-    public function show($id): View|RedirectResponse
+    public function show($id): Response|RedirectResponse
     {
         Gate::authorize('view-client-orders');
         
-        // FIX ROUTE MODEL BINDING: Cari manual berdasarkan primary key yang benar
-        $order = Order::withoutGlobalScopes()->where('order_id', $id)->firstOrFail();
+        $order = ClientOrder::withoutGlobalScopes()->where('order_id', $id)->firstOrFail();
 
         if ($order->order_source !== 'client') {
             return redirect()->route('admin.client-order-reviews.index')
                 ->with('error', 'Pesanan ini tidak valid atau bukan berasal dari Portal Klien.');
         }
 
-        $order->load(['client', 'items.product']);
+        $order->load(['client', 'items.product.unit']);
 
-        return view('admin.client_order_reviews.show', compact('order'));
+        return Inertia::render('ClientOrderReviews/Show', [
+            'order' => $order
+        ]);
     }
 
     public function approve($id): RedirectResponse
     {
         Gate::authorize('approve-client-orders');
         
-        $order = Order::withoutGlobalScopes()->where('order_id', $id)->firstOrFail();
+        $order = ClientOrder::withoutGlobalScopes()->where('order_id', $id)->firstOrFail();
 
         if ($order->order_source !== 'client' || $order->status !== 'pending_review') {
             return back()->with('error', 'Pesanan ini tidak dapat disetujui.');
@@ -148,14 +148,12 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
 
             $order->load('items');
             
-            // 1. Validasi Stok & Pengurangan Stok
             $subtotalInvoice = 0;
             $totalHpp = 0;
             $invoiceItemsToSave = [];
 
             foreach ($order->items as $item) {
                 $product = Product::find($item->product_id);
-                // Karena ini dari client, kita anggap branch adalah branch_id di tabel order (biasanya HQ)
                 $stockRecord = getStockRecord($item->product_id, true, $order->branch_id);
 
                 if (!$product) throw new \Exception("Produk '{$item->product_id}' tidak ditemukan.");
@@ -168,7 +166,6 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
 
                 $stockRecord->decrement('stock_quantity', $item->quantity);
 
-                // Rekap data untuk invoice
                 $price = $item->price_per_unit;
                 $quantity = $item->quantity;
                 $itemSubtotal = $quantity * $price;
@@ -192,13 +189,12 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
             $totalTaxAmount = 0;
             $totalAmountInvoice = $subtotalAfterDiscount + $totalTaxAmount;
 
-            // 2. Pembuatan Invoice
-            $invoice = SalesInvoice::create([
+            $invoice = Invoice::create([
                 'client_id' => $order->client_id,
                 'branch_id' => $order->branch_id,
-                'invoice_number' => SalesInvoice::generateInvoiceNumber(null, $order->order_source),
+                'invoice_number' => Invoice::generateInvoiceNumber(null, $order->order_source),
                 'order_date' => $order->order_date,
-                'due_date' => $order->order_date->addDays(30), // Default 30 hari
+                'due_date' => $order->order_date->addDays(30), 
                 'subtotal' => $subtotalInvoice,
                 'discount_percentage' => $discountPercentage,
                 'discount_amount' => $discountAmount,
@@ -213,7 +209,6 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
 
             $invoice->items()->createMany($invoiceItemsToSave);
 
-            // 3. JURNAL AKUNTANSI PENJUALAN
             $journalGroupId = "INV-" . $invoice->invoice_number;
             $description = "Penjualan via Portal Klien #" . $invoice->invoice_number . " (" . $order->client->client_name . ")";
 
@@ -237,7 +232,6 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
                 \Illuminate\Support\Facades\Auth::id()
             );
 
-            // 4. Update Order Status
             $order->update([
                 'status' => 'invoiced',
                 'invoice_id' => $invoice->invoice_id,
@@ -258,7 +252,7 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
     {
         Gate::authorize('reject-client-orders');
         
-        $order = Order::withoutGlobalScopes()->where('order_id', $id)->firstOrFail();
+        $order = ClientOrder::withoutGlobalScopes()->where('order_id', $id)->firstOrFail();
 
         if ($order->order_source !== 'client' || $order->status !== 'pending_review') {
             return back()->with('error', 'Pesanan ini tidak dapat ditolak.');
@@ -271,7 +265,6 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
 
             $order->status = 'rejected';
             
-            // FIX: Bungkus dengan kurung siku [...] agar terdeteksi oleh sistem Parser Log di View
             if ($request->filled('rejection_notes')) {
                 $order->notes = ($order->notes ? $order->notes . "\n\n" : '') .
                     "[Sistem: Pesanan DITOLAK Admin. Alasan: " . $validated['rejection_notes'] . "]";

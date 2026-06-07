@@ -6,7 +6,7 @@ use App\Mail\PaymentReceivedNotification;
 use Illuminate\Support\Facades\Mail;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use App\Models\PaymentGatewayCallback;
 use App\Models\ClientLedger;
 use App\Models\BulkSalesPayment;
@@ -94,7 +94,7 @@ class MidtransController extends Controller
 
         DB::transaction(function () use ($invoiceId, $transactionId, $transactionStatus, $grossAmount, $creditUsed, $totalPaymentAmount, $accountingService, $accountingSettings, $notification, $paymentType, &$paymentId) {
             
-            $invoice = SalesInvoice::lockForUpdate()->find($invoiceId);
+            $invoice = Invoice::lockForUpdate()->find($invoiceId);
             
             if (!$invoice) {
                 Log::warning("Invoice ID $invoiceId not found via Midtrans Callback.");
@@ -144,8 +144,8 @@ class MidtransController extends Controller
                     ClientLedger::create([
                         // FIX: 'branch_id' DIHAPUS DARI SINI
                         'client_id' => $invoice->client_id,
-                        'sales_invoice_id' => $invoice->invoice_id,
-                        'reference_type' => SalesInvoice::class,
+                        'invoice_id' => $invoice->invoice_id,
+                        'reference_type' => Invoice::class,
                         'reference_id' => $invoice->invoice_id,
                         'transaction_date' => now(),
                         'type' => 'debit',
@@ -179,7 +179,7 @@ class MidtransController extends Controller
         });
         $payment = Payment::find($paymentId);
         if ($payment && $payment->status === 'completed') {
-            $invoice = $payment->salesInvoice;
+            $invoice = $payment->invoice;
             if ($invoice && $invoice->client && $invoice->client->email) {
                 try {
                     Mail::to($invoice->client->email)->queue(new \App\Mail\PaymentReceivedNotification($payment, 'single'));
@@ -246,7 +246,7 @@ class MidtransController extends Controller
                 ]);
 
                 $invoiceIds = $bulkPayment->details['invoice_ids'] ?? [];
-                $invoices = SalesInvoice::whereIn('invoice_id', $invoiceIds)
+                $invoices = Invoice::whereIn('invoice_id', $invoiceIds)
                     ->lockForUpdate()
                     ->orderBy('due_date', 'asc')
                     ->get();

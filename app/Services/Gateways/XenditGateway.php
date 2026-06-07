@@ -3,12 +3,12 @@
 namespace App\Services\Gateways;
 
 use App\Contracts\PaymentGatewayInterface;
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use Illuminate\Http\Request;
 
 class XenditGateway implements PaymentGatewayInterface
 {
-    public function createTransaction(SalesInvoice $invoice, float $amount, float $creditUsed): array
+    public function createTransaction(Invoice $invoice, float $amount, float $creditUsed): array
     {
         // Logika tembak API Xendit menggunakan cURL / Xendit SDK
         // Xendit biasanya mengembalikan Invoice URL untuk di-redirect

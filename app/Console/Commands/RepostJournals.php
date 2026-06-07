@@ -6,7 +6,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use App\Services\AccountingService;
 use App\Services\AccountingSettingService;
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use App\Models\PurchaseOrder;
 use App\Models\Expense;
 use App\Models\Payment;
@@ -94,8 +94,8 @@ class RepostJournals extends Command
                 $this->postManualJournal($journal);
             }, '2. Memproses Jurnal Manual');
 
-            $processChunked(SalesInvoice::whereNotIn('status', ['draft', 'cancelled']), function($inv) {
-                $this->postSalesInvoice($inv);
+            $processChunked(Invoice::whereNotIn('status', ['draft', 'cancelled']), function($inv) {
+                $this->postInvoice($inv);
             }, '3. Memproses Sales Invoices');
 
             $processChunked(Payment::whereIn('status', ['completed']), function($pay) {
@@ -130,7 +130,7 @@ class RepostJournals extends Command
                 $this->postLoanPayment($lp);
             }, '11. Memproses Pembayaran Pinjaman');
 
-            $processChunked(InvoiceAdjustment::with('salesInvoice.client'), function($adj) {
+            $processChunked(InvoiceAdjustment::with('invoice.client'), function($adj) {
                 $this->postInvoiceAdjustment($adj);
             }, '12. Memproses Penyesuaian Invoice');
 
@@ -178,7 +178,7 @@ class RepostJournals extends Command
         );
     }
 
-    private function postSalesInvoice($invoice)
+    private function postInvoice($invoice)
     {
         $arId = $this->settings->getAccountsReceivableId();
         $revId = $this->settings->getSalesRevenueId();
@@ -241,7 +241,7 @@ class RepostJournals extends Command
         $this->accService->postJournal(
             "PAY-" . $payment->payment_id,
             $payment->payment_date,
-            "Penerimaan Pembayaran Inv #" . ($payment->salesInvoice->invoice_number ?? 'N/A'),
+            "Penerimaan Pembayaran Inv #" . ($payment->invoice->invoice_number ?? 'N/A'),
             [
                 [$cashBankId, $payment->amount, "Penerimaan Pembayaran"]
             ],
@@ -405,7 +405,7 @@ class RepostJournals extends Command
         $this->accService->postJournal(
             "INV-ADJ-" . $adj->adjustment_id,
             $adj->adjustment_date,
-            "Penjualan Adj #" . ($adj->salesInvoice->invoice_number ?? 'N/A'),
+            "Penjualan Adj #" . ($adj->invoice->invoice_number ?? 'N/A'),
             $debit,
             $credit,
             $adj,

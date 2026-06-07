@@ -44,8 +44,8 @@ class DatabaseSeeder extends Seeder
                 
                 // D. Data Transaksi Awal (Opsional - untuk demo)
                 // PurchaseOrderSeeder::class,      
-                // SalesOrderSeeder::class,
-                // SalesInvoiceSeeder::class, // Ini sekaligus buat item dan payment dummy
+                // ClientOrderSeeder::class,
+                // InvoiceSeeder::class, // Ini sekaligus buat item dan payment dummy
                 // ClientOrderReviewSeeder::class,
                 // OrderChangeRequestSeeder::class,
             ]);
@@ -85,7 +85,7 @@ class DatabaseSeeder extends Seeder
             'order_change_requests', 
             
             // Level 2 (Transaksi Utama)
-            'orders', 'purchase_orders', 'sales_invoices', 
+            'orders', 'purchase_orders', 'invoices',
 
             // Level 1 (Master Data)
             'products', 
@@ -95,10 +95,8 @@ class DatabaseSeeder extends Seeder
             // Level 0 (System Core)
             'model_has_roles', 'model_has_permissions', 'role_has_permissions',
             'users', 'roles', 'permissions', 'settings', 'chart_of_accounts',
-            
-            // Counters
-            'po_counters', 'invoice_counters', 'sales_order_counters', 
-            'sales_return_counters', 'purchase_return_counters', 'bulk_payment_counters'
+            'po_counters', 'invoice_counters', 'client_order_counters', 
+            'product_stocks', 'product_histories', 'purchase_return_counters', 'bulk_payment_counters'
         ];
 
         foreach ($tables as $table) {

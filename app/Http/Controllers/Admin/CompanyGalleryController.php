@@ -49,7 +49,7 @@ class CompanyGalleryController extends Controller implements HasMiddleware
                 $filename = 'gallery/' . uniqid() . '.' . $image->getClientOriginalExtension();
                 
                 // Opsional: Perkecil resolusi agar server tidak penuh (Maksimal dimensi 1200px)
-                $img = Image::read($image);
+                $img = Image::decode($image);
                 $img->scaleDown(1200, 1200); 
                 
                 Storage::disk('public')->put($filename, (string) $img->encode());

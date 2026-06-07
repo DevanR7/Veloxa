@@ -3,21 +3,21 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Order;
-use App\Models\OrderItem;
+use App\Models\ClientOrder;
+use App\Models\ClientOrderItem;
 use App\Models\OrderChangeRequest;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 use Carbon\Carbon;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class OrderChangeRequestController extends Controller implements HasMiddleware
 {
-    
     public static function middleware(): array
     {
         return [
@@ -26,13 +26,12 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
         ];
     }
     
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
-        $view = $request->input('view', 'pending');
+        $viewTab = $request->input('view', 'pending');
 
-        // Query untuk dropdown bulan
         $uniqueDatesQuery = OrderChangeRequest::query();
-        if ($view === 'pending') {
+        if ($viewTab === 'pending') {
             $uniqueDatesQuery->where('status', 'pending');
         } else {
             $uniqueDatesQuery->where('status', '!=', 'pending');
@@ -47,17 +46,14 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
                 return [$item->ym => \Carbon\Carbon::createFromFormat('Y-m', $item->ym)->isoFormat('MMMM YYYY')];
             });
 
-        // Base Query Data
         $query = OrderChangeRequest::with(['order', 'client']);
 
-        // Filter berdasarkan Tab
-        if ($view === 'pending') {
+        if ($viewTab === 'pending') {
             $query->where('status', 'pending');
         } else {
             $query->where('status', '!=', 'pending');
         }
 
-        // Pencarian
         if ($request->filled('search')) {
             $search = $request->search;
             $requestId = ltrim(str_ireplace('REQ-', '', $search), '0');
@@ -75,7 +71,6 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
             });
         }
 
-        // Filter Waktu & Tipe
         if ($request->filled('date_filter')) {
             try {
                 $date = \Carbon\Carbon::createFromFormat('Y-m', $request->date_filter);
@@ -87,7 +82,7 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
             $query->where('request_type', $request->type_filter);
         }
 
-        if ($view === 'history' && $request->filled('status_filter')) {
+        if ($viewTab === 'history' && $request->filled('status_filter')) {
             $query->where('status', $request->status_filter);
         }
 
@@ -96,13 +91,20 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
         
         $changeRequests = $query->paginate(20)->appends($request->query());
 
-        return view('admin.order_change_requests.index', compact('changeRequests', 'uniqueDates', 'view'));
+        return Inertia::render('OrderChangeRequests/Index', [
+            'changeRequests' => $changeRequests,
+            'uniqueDates' => $uniqueDates,
+            'viewTab' => $viewTab,
+            'filters' => $request->only(['search', 'date_filter', 'type_filter', 'status_filter', 'sort'])
+        ]);
     }
 
-    public function show(OrderChangeRequest $changeRequest): View
+    public function show(OrderChangeRequest $changeRequest): Response
     {
-        $changeRequest->load(['order.items.product', 'client', 'items.product']);
-        return view('admin.order_change_requests.show', compact('changeRequest'));
+        $changeRequest->load(['order.items.product.unit', 'client', 'items.product.unit', 'processor']);
+        return Inertia::render('OrderChangeRequests/Show', [
+            'changeRequest' => $changeRequest
+        ]);
     }
 
     public function process(Request $request, OrderChangeRequest $changeRequest): RedirectResponse
@@ -130,18 +132,10 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
                 'processed_at' => now(),
             ]);
 
-            // HANYA JIKA ADMIN MENYETUJUI PERUBAHAN
             if ($newStatus === 'approved') {
-                
-                // KASUS 1: PEMBATALAN PESANAN
                 if ($changeRequest->request_type === 'cancel') {
                     $order->update(['status' => 'rejected']);
-                    
-                    // [REVISI BUG]: Order berstatus 'pending' BELUM memotong stok, 
-                    // jadi KITA TIDAK BOLEH melakukan increment (pengembalian) stok di sini!
                 }
-                
-                // KASUS 2: MODIFIKASI ITEM
                 elseif ($changeRequest->request_type === 'modify') {
                     $order->load('items');
                     $currentItems = $order->items->keyBy('product_id');
@@ -154,12 +148,9 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
                         $subtotal = $requestedQty * $price;
                         
                         $product = \App\Models\Product::find($productId);
-                        
-                        // [REVISI BUG]: Cek ketersediaan stok untuk validasi saja, JANGAN dikunci/dipotong
-                        $stockRecord = getStockRecord($productId, false, $order->branch_id);
+                        $stockRecord = \App\Models\ProductStock::where('product_id', $productId)->where('branch_id', $order->branch_id)->first();
 
                         if ($reqItem->action === 'add') {
-                            // Cek stok dulu
                             if (!$stockRecord || $stockRecord->stock_quantity < $requestedQty) {
                                 $pname = $product ? $product->product_name : 'Unknown';
                                 throw new \Exception("Gagal: Stok produk '{$pname}' tidak cukup untuk penambahan ini.");
@@ -171,7 +162,6 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
                                 'price_per_unit' => $price,
                                 'subtotal' => $subtotal,
                             ]);
-                            
                             $newTotalAmount += $subtotal;
                         }
                         elseif ($reqItem->action === 'remove') {
@@ -184,7 +174,6 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
                                 $oldQty = $currentItems[$productId]->quantity;
                                 $diff = $requestedQty - $oldQty; 
                                 
-                                // Validasi stok jika nambah
                                 if ($diff > 0 && (!$stockRecord || $stockRecord->stock_quantity < $diff)) {
                                     $pname = $product ? $product->product_name : 'Unknown';
                                     throw new \Exception("Gagal: Stok produk '{$pname}' tidak cukup untuk penambahan qty.");
@@ -210,29 +199,23 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
                         }
                     }
                     
-                    // Recalculate total amount order
                     $finalTotal = $order->items()->sum('subtotal');
                     $order->update(['total_amount' => $finalTotal]);
                 }
             }
-            // ==========================================
-            // FIX: JIKA ADMIN MENOLAK PERUBAHAN
-            // ==========================================
             elseif ($newStatus === 'rejected') {
                 $alasan = $validated['admin_notes'] ?: 'Ditolak oleh Admin tanpa catatan spesifik.';
                 $reqFormat = "REQ-" . str_pad($changeRequest->request_id, 4, '0', STR_PAD_LEFT);
                 
-                // Suntikkan catatan penolakan ke dalam Sales Order agar staf Sales tahu
                 $order->update([
                     'notes' => $order->notes . "\n\n[Sistem: Pengajuan Perubahan dari Klien ($reqFormat) telah DITOLAK. Alasan: $alasan]"
                 ]);
             }
 
             DB::commit();
-
             return redirect()
                 ->route('admin.order-change-requests.index')
-                ->with('success', 'Permintaan perubahan pesanan berhasil di-' . $newStatus . '.');
+                ->with('success', 'Permintaan perubahan pesanan berhasil diproses (Status: ' . strtoupper($newStatus) . ').');
 
         } catch (\Exception $e) {
             DB::rollBack();

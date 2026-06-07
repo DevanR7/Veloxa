@@ -18,36 +18,26 @@ use App\Traits\ValidatesAccountingPeriod;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Gate;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Validation\ValidationException;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Inertia\Inertia;
+use Inertia\Response;
 
-/**
- * ====================================================================================
- * KONTROLER UTAMA: PURCHASE ORDER (PEMBELIAN)
- * Menangani siklus hidup dokumen pembelian mulai dari Draft, Pemesanan, hingga
- * Penerimaan Barang (Landed Cost Engine) dan sinkronisasi ke Buku Besar Akuntansi.
- * ====================================================================================
- */
 class PurchaseOrderController extends Controller implements HasMiddleware
 {
-    use ValidatesAccountingPeriod; // Trait untuk mencegah edit/hapus pada bulan yang sudah Tutup Buku
+    use ValidatesAccountingPeriod; 
 
     protected $accountingService;
     protected $accountingSettings;
 
-    /**
-     * Mendaftarkan Rule Hak Akses (RBAC) pada setiap fungsi di Controller ini.
-     */
     public static function middleware(): array
     {
         return [
-            new Middleware('can:view-purchase-orders', only: ['index', 'show', 'downloadPDF']),
+            new Middleware('can:view-purchase-orders', only: ['index', 'show', 'downloadPDF', 'printPO']),
             new Middleware('can:create-purchase-orders', only: ['create', 'store']),
             new Middleware('can:edit-purchase-orders', only: ['edit', 'update', 'addSupplierInvoice', 'markAsOrdered']),
             new Middleware('can:receive-purchase-orders', only: ['receive']),
@@ -58,9 +48,6 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         ];
     }
 
-    /**
-     * Injeksi Dependency: Service untuk mengelola Akun dan Jurnal.
-     */
     public function __construct(
         AccountingService $accountingService,
         AccountingSettingService $accountingSettingService
@@ -69,81 +56,154 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         $this->accountingSettings = $accountingSettingService;
     }
 
-    /**
-     * [INDEX]
-     * Menampilkan daftar Purchase Order (PO). 
-     * Mendukung filter pencarian text, supplier, rentang tanggal, dan status dokumen/pembayaran.
-     */
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
-        $query = PurchaseOrder::with(['supplier', 'requester', 'items', 'tax'])
-            ->latest('order_date');
+        $tab = $request->input('tab', 'all');
+        $purchaseOrders = null;
+        $bulkPayments = null;
 
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('po_number', 'like', "%{$search}%")
-                  ->orWhere('supplier_invoice_number', 'like', "%{$search}%")
-                  ->orWhereHas('supplier', function ($qSupplier) use ($search) {
-                      $qSupplier->where('supplier_name', 'like', "%{$search}%");
-                  });
-            });
+        if ($tab === 'payments') {
+            if (!Auth::user()->can('view-bulk-payments')) {
+                abort(403, 'Anda tidak memiliki wewenang untuk melihat riwayat pembayaran.');
+            }
+
+            $bpQuery = \App\Models\BulkPurchasePayment::with(['supplier', 'paymentMethod', 'processor'])
+                ->latest();
+
+            if (!Auth::user()->isGlobal()) {
+                $bpQuery->where('branch_id', Auth::user()->branch_id);
+            }
+
+            if ($request->filled('search')) {
+                $search = $request->search;
+                $bpQuery->where(function ($q) use ($search) {
+                    $q->where('payment_number', 'like', "%{$search}%")
+                      ->orWhere('reference_number', 'like', "%{$search}%")
+                      ->orWhereHas('supplier', function ($s) use ($search) {
+                          $s->where('supplier_name', 'like', "%{$search}%");
+                      });
+                });
+            }
+
+            if ($request->filled('supplier_id')) {
+                $bpQuery->where('supplier_id', $request->supplier_id);
+            }
+
+            if ($request->filled('start_date')) $bpQuery->whereDate('payment_date', '>=', $request->start_date);
+            if ($request->filled('end_date')) $bpQuery->whereDate('payment_date', '<=', $request->end_date);
+
+            $bulkPayments = $bpQuery->paginate(15)->withQueryString();
+        } else {
+            $query = PurchaseOrder::with(['supplier', 'requester', 'items', 'tax']);
+
+            if ($request->filled('search')) {
+                $search = $request->search;
+                $query->where(function ($q) use ($search) {
+                    $q->where('po_number', 'like', "%{$search}%")
+                      ->orWhere('supplier_invoice_number', 'like', "%{$search}%")
+                      ->orWhereHas('supplier', function ($qSupplier) use ($search) {
+                          $qSupplier->where('supplier_name', 'like', "%{$search}%");
+                      });
+                });
+            }
+
+            match ($tab) {
+                'active'    => $query->whereIn('status', ['ordered', 'completed']),
+                'draft'     => $query->where('status', 'draft'),
+                'cancelled' => $query->where('status', 'cancelled'),
+                default     => null, // 'all' — tidak filter status
+            };
+
+            if ($request->filled('supplier_id')) $query->where('supplier_id', $request->supplier_id);
+            if ($request->filled('payment_status')) $query->where('payment_status', $request->payment_status);
+            if ($request->filled('start_date')) $query->whereDate('order_date', '>=', $request->start_date);
+            if ($request->filled('end_date')) $query->whereDate('order_date', '<=', $request->end_date);
+
+            $sort = $request->get('sort', 'terbaru');
+            switch ($sort) {
+                case 'terlama':
+                    $query->orderBy('order_date', 'asc');
+                    break;
+                case 'supplier_az':
+                    $query->join('suppliers', 'purchase_orders.supplier_id', '=', 'suppliers.supplier_id')
+                          ->orderBy('suppliers.supplier_name', 'asc')
+                          ->select('purchase_orders.*');
+                    break;
+                case 'supplier_za':
+                    $query->join('suppliers', 'purchase_orders.supplier_id', '=', 'suppliers.supplier_id')
+                          ->orderBy('suppliers.supplier_name', 'desc')
+                          ->select('purchase_orders.*');
+                    break;
+                default:
+                    $query->orderBy('order_date', 'desc')->orderBy('po_id', 'desc');
+                    break;
+            }
+
+            $purchaseOrders = $query->paginate(15)->withQueryString();
         }
 
-        if ($request->filled('supplier_id')) {
-            $query->where('supplier_id', $request->supplier_id);
-        }
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-        if ($request->filled('payment_status')) {
-            $query->where('payment_status', $request->payment_status);
-        }
-        if ($request->filled('start_date')) {
-            $query->whereDate('order_date', '>=', $request->start_date);
-        }
-        if ($request->filled('end_date')) {
-            $query->whereDate('order_date', '<=', $request->end_date);
-        }
+        // Kirim data dropdown filter ke Vue
+        $suppliers = Supplier::orderBy('supplier_name')->get(['supplier_id', 'supplier_name', 'supplier_code']);
 
-        $purchaseOrders = $query->paginate(15)->appends($request->query());
-        $suppliers = Supplier::orderBy('supplier_name')->get();
+        $paymentMethods = PaymentMethod::where('is_active', true)
+            ->where('is_available_for_admin', true) 
+            ->whereIn('type', ['direct', 'pending'])
+            ->orderBy('name')->get();
 
-        return view('admin.purchase_orders.index', compact('purchaseOrders', 'suppliers'));
+        $companyBankAccounts = CompanyBankAccount::getAvailableBanks();
+
+        $unpaidPOs = PurchaseOrder::whereIn('payment_status', ['unpaid', 'partially_paid'])
+            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->with(['adjustments', 'deductingReturns', 'payments'])
+            ->get();
+
+        $stats = [
+            'purchase_paid' => PurchaseOrder::where('status', 'completed')->where('payment_status', 'paid')->sum('amount_paid'),
+            'unpaid_amount' => $unpaidPOs->sum(fn($po) => $po->real_remaining_balance),
+            'unpaid_count' => $unpaidPOs->count(),
+            'draft_count' => PurchaseOrder::where('status', 'draft')->count(),
+            'overdue_count' => PurchaseOrder::whereNotIn('payment_status', ['paid'])
+                ->whereNotIn('status', ['draft', 'cancelled'])
+                ->whereDate('due_date', '<', now())
+                ->count()
+        ];
+
+        return Inertia::render('PurchaseOrders/Index', [
+            'purchaseOrders'      => $purchaseOrders,
+            'bulkPayments'        => $bulkPayments,
+            'suppliers'           => $suppliers,
+            'filters'             => $request->only(['search', 'supplier_id', 'tab', 'payment_status', 'start_date', 'end_date', 'sort']),
+            'paymentMethods'      => $paymentMethods,
+            'companyBankAccounts' => $companyBankAccounts,
+            'stats'               => $stats
+        ]);
     }
 
-    /**
-     * [CREATE]
-     * Menampilkan halaman formulir pembuatan PO Baru.
-     */
-    public function create(): View
+
+    public function create(): Response
     {
         $suppliers = Supplier::orderBy('supplier_name')->get();
-        $products  = Product::where('is_active', true)->orderBy('product_name')->get();
+        $products  = Product::with(['stocks', 'supplierLinks'])
+            ->where('is_active', true)
+            ->orderBy('product_name')
+            ->get();
         $users     = User::orderBy('full_name')->get();
         $taxes     = \App\Models\Tax::where('is_active', true)->get();
         
-        return view('admin.purchase_orders.create', compact('suppliers', 'products', 'users', 'taxes'));
+        return Inertia::render('PurchaseOrders/Create', compact('suppliers', 'products', 'users', 'taxes'));
     }
 
-    /**
-     * [STORE]
-     * Menyimpan data PO baru ke database dengan status awal "Draft".
-     * Menerapkan validasi ketat, mengkalkulasi PPN/Diskon, dan menggunakan Lock Database
-     * agar nomor seri PO (Misal: PO/0001) tidak duplikat saat multi-user mengklik bersamaan.
-     */
     public function store(Request $request): RedirectResponse
     {
-        // 1. Sabuk Pengaman: Cegah input mundur ke bulan yang sudah tutup buku
         if ($this->isDateClosed($request->order_date)) {
             return back()->with('error', 'Gagal: Tanggal pesanan berada dalam periode tahun buku yang sudah ditutup.')->withInput();
         }
 
-        // 2. Validasi input form
         $validated = $request->validate([
             'supplier_id' => 'required|exists:suppliers,supplier_id',
             'order_date' => 'required|date',
             'due_date' => 'nullable|date|after_or_equal:order_date',
+            'supplier_invoice_number' => 'nullable|string|max:100',
             'requester_user_id' => 'nullable|exists:users,user_id',
             'notes' => 'nullable|string',
             'products' => 'required|array|min:1',
@@ -167,7 +227,6 @@ class PurchaseOrderController extends Controller implements HasMiddleware
 
         DB::beginTransaction();
         try {
-            // 3. Kalkulasi Subtotal Barang Bersih (Setelah Diskon per Item)
             $itemSubtotal = 0.0;
             foreach ($validated['products'] as $p) {
                 $finalPrice = round((float) $p['price_per_unit'], 2);
@@ -181,7 +240,6 @@ class PurchaseOrderController extends Controller implements HasMiddleware
                 $itemSubtotal = round($itemSubtotal + $rowTotal, 2);
             }
 
-            // 4. Hitung Total Biaya Tambahan (Ongkir, Asuransi, dll)
             $totalAdditionalCosts = 0;
             $additionalCostsToSave = [];
             if (!empty($validated['additional_costs'])) {
@@ -195,23 +253,22 @@ class PurchaseOrderController extends Controller implements HasMiddleware
                 }
             }
 
-            // 5. Eksekusi Engine Kalkulator Utama (Hitung DPP, PPN, dan Grand Total)
             $options = $request->all();
             $options['subtotal'] = $itemSubtotal;
             $options['additional_costs_total'] = $totalAdditionalCosts; 
             $calc = PurchaseOrderCalculator::calculate($options);
 
-            // 6. Buat Header PO di Database
             $po = PurchaseOrder::create([
                 'branch_id' => Auth::user()->branch_id,
-                'po_number' => PurchaseOrder::generatePoNumber($validated['supplier_id']), // Generator ID Unik
+                'po_number' => PurchaseOrder::generatePoNumber($validated['supplier_id'], $validated['order_date']),
                 'supplier_id' => $validated['supplier_id'],
+                'supplier_invoice_number' => $request->input('supplier_invoice_number'),
                 'order_date' => $validated['order_date'],
                 'due_date' => $request->input('due_date'),
                 'requester_user_id' => $request->input('requester_user_id'),
                 'user_id_admin' => Auth::id(),
                 'notes' => $request->input('notes'),
-                'status' => 'draft', // Selalu draft saat awal dibuat
+                'status' => 'draft',
                 'payment_status' => 'unpaid',
                 'subtotal' => $calc['subtotal'],
                 'tax_id' => $request->input('tax_id'),
@@ -229,19 +286,15 @@ class PurchaseOrderController extends Controller implements HasMiddleware
                 'grand_total' => $calc['grand_total'],
             ]);
 
-            // 7. Simpan Baris Biaya Tambahan
             if (!empty($additionalCostsToSave)) {
                 $po->additionalCosts()->createMany($additionalCostsToSave);
             }
 
-            // 8. Simpan Baris Produk (Items)
             foreach ($validated['products'] as $p) {
                 $finalPrice = round((float) $p['price_per_unit'], 2);
                 if (!empty($p['discounts']) && is_array($p['discounts'])) {
                     foreach ($p['discounts'] as $d) {
-                        if (is_numeric($d)) {
-                            $finalPrice *= (1 - ((float) $d / 100));
-                        }
+                        if (is_numeric($d)) $finalPrice *= (1 - ((float) $d / 100));
                     }
                 }
                 $finalPrice = round($finalPrice, 2);
@@ -254,19 +307,24 @@ class PurchaseOrderController extends Controller implements HasMiddleware
                     'subtotal' => $subtotalItem, 
                 ]);
 
-                // Simpan histori list diskon item
                 if (!empty($p['discounts']) && is_array($p['discounts'])) {
                     foreach ($p['discounts'] as $d) {
-                        if (is_numeric($d)) {
-                            $item->discounts()->create(['percentage' => (float) $d]);
-                        }
+                        if (is_numeric($d)) $item->discounts()->create(['percentage' => (float) $d]);
                     }
                 }
 
-                // Opsional: Langsung ubah harga dasar di Katalog Produk
                 if (!empty($p['update_master_price'])) {
-                    $stockRecord = getStockRecord($p['product_id'], true);
-                    if ($stockRecord) {
+                    $targetBranchId = Auth::user()->branch_id;
+                    if (!$targetBranchId) {
+                        $hq = \App\Models\Branch::where('is_hq', true)->first() ?? \App\Models\Branch::first();
+                        $targetBranchId = $hq ? $hq->getKey() : null;
+                    }
+
+                    if ($targetBranchId) {
+                        $stockRecord = \App\Models\ProductStock::firstOrCreate(
+                            ['product_id' => $p['product_id'], 'branch_id' => $targetBranchId],
+                            ['stock_quantity' => 0, 'purchase_price' => 0, 'selling_price' => 0, 'average_cost' => 0]
+                        );
                         $stockRecord->update(['purchase_price' => $p['price_per_unit']]);
                     }
                 }
@@ -283,20 +341,14 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         }
     }
 
-    /**
-     * [SHOW]
-     * Menampilkan Rincian Detail dari satu Dokumen PO (termasuk tombol-tombol aksi).
-     */
-    public function show(PurchaseOrder $purchaseOrder): View
+    public function show(PurchaseOrder $purchaseOrder): Response
     {
-        // Eager load semua relasi penting untuk menghindari N+1 Query di view
         $purchaseOrder->load([
             'supplier', 'requester', 'items.product.unit', 'items.discounts',
-            'adjustments.user', 'returns', 'payments.receivedBy', 'payments.paymentMethod', 'tax',
+            'adjustments.user', 'returns.items.product.unit', 'payments.receivedBy', 'payments.paymentMethod', 'tax',
             'additionalCosts'
         ]);
         
-        // Pilihan Rekening Bank dan Metode Pembayaran untuk Modal "Tambah Pembayaran"
         $paymentMethods = PaymentMethod::where('is_active', true)
             ->where('is_available_for_admin', true) 
             ->whereIn('type', ['direct', 'pending'])
@@ -304,15 +356,28 @@ class PurchaseOrderController extends Controller implements HasMiddleware
 
         $companyBankAccounts = CompanyBankAccount::getAvailableBanks();
 
-        return view('admin.purchase_orders.show', compact('purchaseOrder', 'paymentMethods', 'companyBankAccounts'));
+        // Ambil riwayat refund dari Jurnal Umum secara presisi
+        $refunds = \App\Models\GeneralLedger::where('reference_type', PurchaseClientClientOrder::class)
+            ->where('reference_id', $purchaseOrder->po_id)
+            ->where('journal_group_id', 'LIKE', 'REFUND-PO-%')
+            ->where('debit', '>', 0)
+            ->get()
+            ->map(function ($item) {
+                return [
+                    'journal_group_id' => $item->journal_group_id,
+                    'encoded_journal_id' => base64_encode($item->journal_group_id),
+                    'transaction_date' => $item->transaction_date ? \Carbon\Carbon::parse($item->transaction_date)->format('Y-m-d') : null,
+                    'amount' => (float)$item->debit,
+                    'description' => $item->description,
+                ];
+            })->values();
+
+        $vatInConfigured = !is_null($this->accountingSettings->getVatInId());
+
+        return Inertia::render('PurchaseOrders/Show', compact('purchaseOrder', 'paymentMethods', 'companyBankAccounts', 'refunds', 'vatInConfigured'));
     }
 
-    /**
-     * [PROCESS REFUND]
-     * Menangani skenario jika Supplier mengembalikan uang tunai ke Kas Perusahaan (Cair Tunai)
-     * akibat Retur Pembelian atau Overpayment dari penyesuaian/koreksi invoice.
-     */
-    public function processRefund(Request $request, PurchaseOrder $purchaseOrder): \Illuminate\Http\RedirectResponse
+    public function processRefund(Request $request, PurchaseOrder $purchaseOrder): RedirectResponse
     {
         $request->validate([
             'refund_amount' => 'required|numeric|min:0.01',
@@ -325,17 +390,11 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             return back()->with('error', 'Gagal: Tanggal refund masuk periode tutup buku.');
         }
 
-        // Cek berapa banyak sisa uang kita yang masih nyangkut di Supplier (Deposit)
         $availableToRefund = $purchaseOrder->available_overpayment; 
         
-        if ($availableToRefund <= 0.01) {
-            return back()->with('error', 'Tidak ada kelebihan bayar yang tersedia untuk direfund.');
-        }
-        if ($request->refund_amount > $availableToRefund) {
-            return back()->with('error', 'Nominal refund melebihi batas sisa uang yang bisa dikembalikan.');
-        }
+        if ($availableToRefund <= 0.01) return back()->with('error', 'Tidak ada kelebihan bayar yang tersedia untuk direfund.');
+        if ($request->refund_amount > $availableToRefund) return back()->with('error', 'Nominal refund melebihi batas sisa uang yang bisa dikembalikan.');
 
-        // Validasi ketersediaan Akun Buku Besar (COA)
         $supplierDepositAccountId = $this->accountingSettings->getSupplierDepositId();
         $bankAccount = \App\Models\CompanyBankAccount::find($request->company_bank_account_id);
 
@@ -347,21 +406,19 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         try {
             $purchaseOrder->increment('total_refunded', $request->refund_amount);
             
-            // JURNAL: Memindahkan uang dari "Deposit Supplier" kembali menjadi "Uang Tunai Bank"
             $journalGroupId = "REFUND-PO-" . $purchaseOrder->po_number . "-" . time();
             $debitEntries = [[$bankAccount->chart_of_account_id, $request->refund_amount, "Penerimaan Uang Refund dari Supplier"]];
             $creditEntries = [[$supplierDepositAccountId, $request->refund_amount, "Pencairan Deposit dari PO #" . $purchaseOrder->po_number]];
 
             $this->accountingService->postJournal(
-                $journalGroupId, $request->refund_date, "Pencairan Refund Tunai PO #" . $purchaseOrder->po_number,
+                $journalGroupId, \Carbon\Carbon::parse($request->refund_date)->format('Y-m-d'), "Pencairan Refund Tunai PO #" . $purchaseOrder->po_number,
                 $debitEntries, $creditEntries, $purchaseOrder, Auth::id()
             );
 
-            // Catat pengeluaran di Buku Tabungan (Ledger) Supplier
             \App\Models\SupplierLedger::create([
                 'supplier_id' => $purchaseOrder->supplier_id,
                 'purchase_order_id' => $purchaseOrder->po_id,
-                'reference_type' => PurchaseOrder::class,
+                'reference_type' => PurchaseClientClientOrder::class,
                 'reference_id' => $purchaseOrder->po_id,
                 'transaction_date' => $request->refund_date,
                 'type' => 'debit', 
@@ -381,12 +438,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         }
     }
 
-    /**
-     * [CANCEL REFUND]
-     * Membatalkan proses Refund Tunai di atas. Uang kas perusahaan dikurangi kembali, 
-     * dan saldo dikembalikan ke bentuk Deposit (Titipan) di Supplier.
-     */
-    public function cancelRefund(Request $request, PurchaseOrder $purchaseOrder, $encodedJournalId): \Illuminate\Http\RedirectResponse
+    public function cancelRefund(Request $request, PurchaseOrder $purchaseOrder, $encodedJournalId): RedirectResponse
     {
         Gate::authorize('update', $purchaseOrder);
         
@@ -400,7 +452,6 @@ class PurchaseOrderController extends Controller implements HasMiddleware
 
             $refundAmount = $refundEntry->debit;
             
-            // Jurnal Reversal (Pembalikan)
             $originalEntries = DB::table('general_ledgers')->where('journal_group_id', $journalGroupId)->get();
             $debitEntries = []; $creditEntries = [];
             foreach ($originalEntries as $entry) {
@@ -412,8 +463,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             }
             $this->reverseAndClearJournal($journalGroupId);
 
-            // Bersihkan Ledger Supplier
-            \App\Models\SupplierLedger::where('reference_type', PurchaseOrder::class)
+            \App\Models\SupplierLedger::where('reference_type', PurchaseClientClientOrder::class)
                 ->where('reference_id', $purchaseOrder->po_id)
                 ->where('type', 'debit')
                 ->where('description', 'like', '%Pencairan Tunai Refund%')
@@ -430,11 +480,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         }
     }
 
-    /**
-     * [EDIT]
-     * Membuka form edit untuk PO yang masih berstatus Draft atau Ordered.
-     */
-    public function edit(PurchaseOrder $purchaseOrder): View|RedirectResponse
+    public function edit(PurchaseOrder $purchaseOrder): Response|RedirectResponse
     {
         if (!in_array($purchaseOrder->status, ['draft', 'ordered'])) {
             return redirect()
@@ -442,23 +488,20 @@ class PurchaseOrderController extends Controller implements HasMiddleware
                 ->with('error', 'PO dengan status ' . ucfirst($purchaseOrder->status) . ' tidak dapat diedit langsung. Gunakan Modul Penyesuaian/Koreksi.');
         }
 
-        $purchaseOrder->load('items.product', 'items.discounts', 'additionalCosts'); 
+        $purchaseOrder->load('items.product.unit', 'items.discounts', 'additionalCosts'); 
         $suppliers = Supplier::orderBy('supplier_name')->get();
-        $products  = Product::where('is_active', true)->orderBy('product_name')->get();
+        $products  = Product::with(['stocks', 'supplierLinks'])
+            ->where('is_active', true)
+            ->orderBy('product_name')
+            ->get();
         $users     = User::orderBy('full_name')->get();
         $taxes     = \App\Models\Tax::where('is_active', true)->get();
 
-        return view('admin.purchase_orders.edit', compact('purchaseOrder', 'suppliers', 'products', 'users', 'taxes'));
+        return Inertia::render('PurchaseOrders/Edit', compact('purchaseOrder', 'suppliers', 'products', 'users', 'taxes'));
     }
 
-    /**
-     * [UPDATE]
-     * Memperbarui detail PO. Hampir identik dengan store(), namun melakukan overwrite
-     * pada data yang ada. Jika Supplier diganti, ia akan meng-generate nomor PO yang baru.
-     */
     public function update(Request $request, PurchaseOrder $purchaseOrder): RedirectResponse
     {
-        // 1. Validasi Lock Akuntansi
         $journalGroupId = ($purchaseOrder->status === 'completed') ? "PO-" . $purchaseOrder->po_number : null;
 
         if ($error = $this->checkTransactionLock($purchaseOrder->order_date, $journalGroupId)) {
@@ -473,6 +516,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             'supplier_id' => 'required|exists:suppliers,supplier_id',
             'order_date' => 'required|date',
             'due_date' => 'nullable|date|after_or_equal:order_date',
+            'supplier_invoice_number' => 'nullable|string|max:100',
             'requester_user_id' => 'nullable|exists:users,user_id',
             'notes' => 'nullable|string',
             'products' => 'required|array|min:1',
@@ -497,17 +541,15 @@ class PurchaseOrderController extends Controller implements HasMiddleware
 
         DB::beginTransaction();
         try {
-            // 2. Cek Pergantian Supplier (Ganti Nomor)
-            $newSupplierId = $validated['supplier_id'];
-            $oldSupplierId = $purchaseOrder->supplier_id;
+            $oldDate = \Carbon\Carbon::parse($purchaseOrder->order_date);
+            $newDate = \Carbon\Carbon::parse($validated['order_date']);
 
-            if ($newSupplierId != $oldSupplierId) {
-                $newPoNumber = PurchaseOrder::generatePoNumber($newSupplierId);
+            if ($newSupplierId != $oldSupplierId || $oldDate->format('Y-m') != $newDate->format('Y-m')) {
+                $newPoNumber = PurchaseOrder::generatePoNumber($newSupplierId, $validated['order_date']);
             } else {
                 $newPoNumber = $purchaseOrder->po_number;
             }
 
-            // 3. Bersihkan Item Lama yang dihapus di Form
             $itemSubtotal = 0.0;
             $submittedItemIds = collect($validated['products'])->pluck('item_id')->filter()->toArray();
 
@@ -517,7 +559,6 @@ class PurchaseOrderController extends Controller implements HasMiddleware
                 $delItem->delete();
             }
 
-            // 4. Update / Create Item Baru
             foreach ($validated['products'] as $p) {
                 $finalPrice = round((float) $p['price_per_unit'], 2);
                 if (!empty($p['discounts']) && is_array($p['discounts'])) {
@@ -552,21 +593,27 @@ class PurchaseOrderController extends Controller implements HasMiddleware
                 $currentItem->discounts()->delete();
                 if (!empty($p['discounts']) && is_array($p['discounts'])) {
                     foreach ($p['discounts'] as $d) {
-                        if (is_numeric($d)) {
-                            $currentItem->discounts()->create(['percentage' => (float) $d]);
-                        }
+                        if (is_numeric($d)) $currentItem->discounts()->create(['percentage' => (float) $d]);
                     }
                 }
 
                 if (!empty($p['update_master_price'])) {
-                    $stockRecord = getStockRecord($p['product_id'], true);
-                    if ($stockRecord) {
+                    $targetBranchId = Auth::user()->branch_id;
+                    if (!$targetBranchId) {
+                        $hq = \App\Models\Branch::where('is_hq', true)->first() ?? \App\Models\Branch::first();
+                        $targetBranchId = $hq ? $hq->getKey() : null;
+                    }
+
+                    if ($targetBranchId) {
+                        $stockRecord = \App\Models\ProductStock::firstOrCreate(
+                            ['product_id' => $p['product_id'], 'branch_id' => $targetBranchId],
+                            ['stock_quantity' => 0, 'purchase_price' => 0, 'selling_price' => 0, 'average_cost' => 0]
+                        );
                         $stockRecord->update(['purchase_price' => $p['price_per_unit']]);
                     }
                 }
             }
 
-            // 5. Update Biaya Tambahan
             $purchaseOrder->additionalCosts()->delete(); 
             $totalAdditionalCosts = 0;
             $additionalCostsToSave = [];
@@ -583,7 +630,6 @@ class PurchaseOrderController extends Controller implements HasMiddleware
                 $purchaseOrder->additionalCosts()->createMany($additionalCostsToSave);
             }
 
-            // 6. Hitung Ulang Header
             $options = $request->all();
             $options['subtotal'] = $itemSubtotal;
             $options['additional_costs_total'] = $totalAdditionalCosts; 
@@ -592,6 +638,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             $purchaseOrder->update([
                 'po_number' => $newPoNumber, 
                 'supplier_id' => $validated['supplier_id'],
+                'supplier_invoice_number' => $request->input('supplier_invoice_number'),
                 'order_date' => $validated['order_date'],
                 'due_date' => $request->input('due_date'),
                 'requester_user_id' => $request->input('requester_user_id'),
@@ -623,12 +670,6 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         }
     }
 
-    /**
-     * [RECEIVE / TERIMA BARANG] - ENGINE INTI HPP (LANDED COST)
-     * Mengubah status PO menjadi Completed.
-     * Mengeksekusi injeksi nilai stok baru ke gudang menggunakan metode Moving Average,
-     * yang dihitung dari Harga Bersih (Landed Cost) mencakup Pajak dan Biaya Kirim.
-     */
     public function receive(PurchaseOrder $purchaseOrder): RedirectResponse
     {
         Gate::authorize('receive', $purchaseOrder);
@@ -643,36 +684,51 @@ class PurchaseOrderController extends Controller implements HasMiddleware
 
         $inventoryAccountId = $this->accountingSettings->getInventoryId();
         $apAccountId = $this->accountingSettings->getAccountsPayableId();
+        // --- [PKP UPDATE]: Tarik ID Akun PPN Masukan ---
+        $vatInAccountId = $this->accountingSettings->getVatInId();
 
         if (!$inventoryAccountId || !$apAccountId) {
             return back()->with('error', 'Gagal: Akun default Persediaan (Inventory) atau Hutang Dagang (AP) belum diatur di menu Pengaturan.');
+        }
+
+        // Validasi ekstra jika PO memiliki PPN, akun PPN Masukan wajib ada
+        if ($purchaseOrder->ppn > 0 && !$vatInAccountId) {
+            return back()->with('error', 'Gagal: PO ini dikenakan PPN, namun Akun PPN Masukan belum diatur di menu Pengaturan Akuntansi.');
         }
 
         DB::beginTransaction();
         try {
             $purchaseOrder->load('items.product');
 
-            // =========================================================================
-            // ENGINE HPP: LANDED COST (Distribusi PPN & Additional Costs ke tiap unit)
-            // =========================================================================
-            $landedCostRatio = $purchaseOrder->subtotal > 0 ? ($purchaseOrder->grand_total / $purchaseOrder->subtotal) : 1;
+            // --- [PKP UPDATE]: Landed Cost Ratio MENGABAIKAN PPN jika PKP ---
+            $inventoryTotalValue = ($vatInAccountId && $purchaseOrder->ppn > 0) ? ($purchaseOrder->grand_total - $purchaseOrder->ppn) : $purchaseOrder->grand_total;
+            
+            $landedCostRatio = $purchaseOrder->subtotal > 0 ? ($inventoryTotalValue / $purchaseOrder->subtotal) : 1;
 
             foreach ($purchaseOrder->items as $item) {
                 $product = Product::find($item->product_id);
-                
-                if (! $product) {
-                    Log::warning("Produk ID {$item->product_id} tidak ditemukan saat receive PO #{$purchaseOrder->po_number}");
-                    continue;
-                }
+                if (! $product) continue;
 
                 $qtyReceived = (float) $item->quantity;
                 if ($qtyReceived <= 0) continue;
 
-                $stockRecord = getStockRecord($item->product_id, true, $purchaseOrder->branch_id);
+                // FIX: Logika Cerdas Pencarian Gudang (Fallback ke HQ jika null)
+                $targetBranchId = $purchaseOrder->branch_id;
+                if (!$targetBranchId) {
+                    // Cari cabang utama (HQ) atau ambil cabang pertama yang ada di DB
+                    $hq = \App\Models\Branch::where('is_hq', true)->first() ?? \App\Models\Branch::first();
+                    if (!$hq) throw new \Exception("Sistem membutuhkan minimal 1 Cabang/Gudang untuk menyimpan stok fisik.");
+                    
+                    // Gunakan primary key dari branch (bisa ->id atau ->branch_id tergantung setup Anda)
+                    $targetBranchId = $hq->getKey(); 
+                }
 
-                // =========================================================
-                // INJEKSI LANDED COST KE DALAM HARGA BARU SEBELUM DICAMPUR
-                // =========================================================
+                // FIX: Penggunaan firstOrCreate yang 100% aman
+                $stockRecord = \App\Models\ProductStock::firstOrCreate(
+                    ['product_id' => $item->product_id, 'branch_id' => $targetBranchId],
+                    ['stock_quantity' => 0, 'purchase_price' => 0, 'selling_price' => 0, 'average_cost' => 0]
+                );
+
                 $netItemPrice = $item->subtotal / $qtyReceived;
                 $pricePerUnit = $netItemPrice * $landedCostRatio; 
                 
@@ -682,9 +738,6 @@ class PurchaseOrderController extends Controller implements HasMiddleware
                 $totalNewStock = $oldStock + $qtyReceived;
                 $newAvgCost = $oldAvgCost;
 
-                // =========================================================
-                // MOVING AVERAGE CALCULATOR (Pencampuran Stok Lama + Baru)
-                // =========================================================
                 if ($totalNewStock > 0) {
                     if ($oldStock < 0) {
                         $newAvgCost = $pricePerUnit;
@@ -702,22 +755,33 @@ class PurchaseOrderController extends Controller implements HasMiddleware
                 $stockRecord->save();
             }
 
-            // Lock status PO menjadi Selesai Diterima
             $purchaseOrder->status = 'completed';
             $purchaseOrder->save();
 
-            // POSTING JURNAL PENGAKUAN PERSEDIAAN & HUTANG
+            // --- [PKP UPDATE]: Pemecahan Jurnal Akuntansi ---
             $journalGroupId = "PO-" . $purchaseOrder->po_number;
             $description = "Penerimaan barang PO #" . $purchaseOrder->po_number . " (" . $purchaseOrder->supplier->supplier_name . ")";
             
-            $amount = $purchaseOrder->grand_total;
+            $debitEntries = [];
+            
+            // 1. Debit: Persediaan Barang (Hanya senilai barang netto + biaya tambahan jika PKP)
+            if ($inventoryTotalValue > 0) {
+                $debitEntries[] = [$inventoryAccountId, $inventoryTotalValue, "Persediaan Masuk PO #" . $purchaseOrder->po_number];
+            }
+            
+            // 2. Debit: PPN Masukan (Jika PKP & ada pajak)
+            if ($vatInAccountId && $purchaseOrder->ppn > 0) {
+                $debitEntries[] = [$vatInAccountId, $purchaseOrder->ppn, "PPN Masukan PO #" . $purchaseOrder->po_number];
+            }
 
-            $debitEntries = [[$inventoryAccountId, $amount, "Persediaan Masuk PO #" . $purchaseOrder->po_number]];
-            $creditEntries = [[$apAccountId, $amount, "Hutang Dagang PO #" . $purchaseOrder->po_number]];
+            // 3. Kredit: Hutang Dagang (Seluruh total yang harus dibayar ke Supplier)
+            $creditEntries = [
+                [$apAccountId, $purchaseOrder->grand_total, "Hutang Dagang PO #" . $purchaseOrder->po_number]
+            ];
 
             $this->accountingService->postJournal(
                 $journalGroupId,
-                $purchaseOrder->order_date,
+                \Carbon\Carbon::parse($purchaseOrder->order_date)->format('Y-m-d'),
                 $description,
                 $debitEntries,
                 $creditEntries,
@@ -726,7 +790,6 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             );
 
             DB::commit();
-
             return redirect()->route('admin.purchase-orders.show', $purchaseOrder->po_id)
                 ->with('success', 'Barang berhasil diterima. Stok dan HPP telah diperbarui otomatis dengan perhitungan Landed Cost.');
 
@@ -737,11 +800,6 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         }
     }
 
-    /**
-     * [CANCEL / BATAL]
-     * Membatalkan PO utuh. Menarik kembali (mengurangi) fisik stok yang sudah masuk,
-     * serta meracik dan memposting Jurnal Pembalik (Reversal) untuk meng-nol-kan hutang & persediaan.
-     */
     public function cancel(PurchaseOrder $purchaseOrder): RedirectResponse
     {
         Gate::authorize('cancel', $purchaseOrder);
@@ -750,14 +808,19 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         if ($error = $this->checkTransactionLock($purchaseOrder->order_date, $journalGroupId)) return back()->with('error', $error);
 
         if ($purchaseOrder->payments()->exists() || $purchaseOrder->returns()->exists() || $purchaseOrder->adjustments()->exists()) {
-            return back()->with('error', 'GAGAL: Purchase Order ini sudah memiliki riwayat Pembayaran, Retur, atau Penyesuaian (Adjustment). Anda WAJIB membatalkan dokumen-dokumen turunan tersebut terlebih dahulu sebelum dapat membatalkan PO secara keseluruhan!');
+            return back()->with('error', 'GAGAL: Purchase Order ini sudah memiliki riwayat Pembayaran, Retur, atau Penyesuaian (Adjustment).');
         }
 
         $wasCompleted = ($purchaseOrder->status === 'completed');
 
         DB::beginTransaction();
         try {
-            $purchaseOrder->update(['status' => 'cancelled']);
+            // Bebaskan nomor PO agar bisa dipakai ulang oleh sistem
+            $oldPoNumber = $purchaseOrder->po_number;
+            $purchaseOrder->update([
+                'status' => 'cancelled',
+                'po_number' => $oldPoNumber . '-CANCELLED-' . time()
+            ]);
 
             if ($wasCompleted) {
                 $inventoryAccountId = $this->accountingSettings->getInventoryId();
@@ -765,19 +828,15 @@ class PurchaseOrderController extends Controller implements HasMiddleware
 
                 if (!$inventoryAccountId || !$apAccountId) throw new \Exception("Akun default belum diatur.");
 
-                // Tarik kembali stok keluar dari gudang
                 foreach ($purchaseOrder->items as $item) {
-                    $stockRecord = getStockRecord($item->product_id, true, $purchaseOrder->branch_id);
-                    if ($stockRecord) {
-                        $stockRecord->decrement('stock_quantity', $item->quantity);
-                    }
+                    $stockRecord = \App\Models\ProductStock::where('product_id', $item->product_id)->where('branch_id', $purchaseOrder->branch_id)->first();
+                    if ($stockRecord) $stockRecord->decrement('stock_quantity', $item->quantity);
                 }
 
-                // Buat Jurnal Reversal (Dibalik posisinya)
                 $journalGroupId = "PO-REVERSAL-" . $purchaseOrder->po_number;
                 $this->accountingService->postJournal(
                     $journalGroupId,
-                    now(),
+                    now()->format('Y-m-d'),
                     "Reversal PO #".$purchaseOrder->po_number,
                     [[$apAccountId, $purchaseOrder->grand_total]],
                     [[$inventoryAccountId, $purchaseOrder->grand_total]],
@@ -797,10 +856,6 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         }
     }
 
-    /**
-     * [MARK AS PAID]
-     * Fungsi Bypass (Hanya jika dibutuhkan). Menandai dokumen Lunas tanpa melalui kliring.
-     */
     public function markAsPaid(PurchaseOrder $purchaseOrder): RedirectResponse
     {
         Gate::authorize('pay', $purchaseOrder);
@@ -810,15 +865,10 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         return redirect()->route('admin.purchase-orders.show', $purchaseOrder->po_id)->with('success', 'Pesanan ditandai LUNAS.');
     }
 
-    /**
-     * [DOWNLOAD PDF]
-     * Mengkompilasi data PO (Tabel, Header, Diskon) dan me-rendernya ke dalam File PDF A4.
-     */
     public function downloadPDF(PurchaseOrder $purchaseOrder)
     {
         Gate::authorize('view', $purchaseOrder);
         $purchaseOrder->load(['supplier', 'items.product.unit', 'items.discounts', 'tax', 'requester', 'additionalCosts']);
-
         $settings = \App\Models\Setting::getAllSettings();
 
         $pdf = Pdf::loadView('admin.purchase_orders.pdf_template', compact('purchaseOrder', 'settings'))
@@ -828,10 +878,19 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         return $pdf->stream('PO-' . $cleanPoNumber . '.pdf');
     }
 
-    /**
-     * [ADD SUPPLIER INVOICE]
-     * Menyimpan referensi nomor kwitansi fisik yang diberikan oleh Supplier.
-     */
+    public function printPO(PurchaseOrder $purchaseOrder)
+    {
+        Gate::authorize('view', $purchaseOrder);
+        
+        // Muat relasi yang dibutuhkan
+        $purchaseOrder->load(['supplier', 'items.product.unit', 'items.discounts', 'tax', 'requester', 'additionalCosts']);
+        
+        $settings = \App\Models\Setting::getAllSettings();
+
+        // Kembalikan ke view blade khusus print
+        return view('admin.purchase_orders.print', compact('purchaseOrder', 'settings'));
+    }
+
     public function addSupplierInvoice(Request $request, PurchaseOrder $purchaseOrder): RedirectResponse
     {
         $request->validate(['supplier_invoice_number' => 'required|string|max:255']);
@@ -839,15 +898,10 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         return back()->with('success', 'Nomor Faktur Supplier berhasil disimpan.');
     }
 
-    /**
-     * [DESTROY / HARD DELETE]
-     * Memusnahkan PO dari sistem secara keseluruhan (Hanya berlaku untuk Draft).
-     */
     public function destroy(PurchaseOrder $purchaseOrder): RedirectResponse
     {
         if ($purchaseOrder->status !== 'draft') return back()->with('error', 'Hanya PO DRAFT yang bisa dihapus.');
         if ($error = $this->checkTransactionLock($purchaseOrder->order_date)) return back()->with('error', $error);
-
         if ($purchaseOrder->payments()->exists() || $purchaseOrder->returns()->exists()) return back()->with('error', 'PO memiliki data pembayaran/retur.');
 
         try {
@@ -868,35 +922,19 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         }
     }
 
-    /**
-     * [MARK AS ORDERED]
-     * Mengunci PO agar tidak lagi menjadi draft dan bersiap menunggu kedatangan barang.
-     */
     public function markAsOrdered(PurchaseOrder $purchaseOrder)
     {
-        if ($purchaseOrder->status !== 'draft') {
-            return back()->with('error', 'Pesanan tidak dapat diproses karena status bukan Draft.');
-        }
+        if ($purchaseOrder->status !== 'draft') return back()->with('error', 'Pesanan tidak dapat diproses karena status bukan Draft.');
+        if ($purchaseOrder->items()->count() === 0) return back()->with('error', 'Harap tambahkan item barang terlebih dahulu sebelum memproses pesanan.');
 
-        if ($purchaseOrder->items()->count() === 0) {
-            return back()->with('error', 'Harap tambahkan item barang terlebih dahulu sebelum memproses pesanan.');
-        }
-
-        $purchaseOrder->update([
-            'status' => 'ordered',
-        ]);
-
+        $purchaseOrder->update(['status' => 'ordered']);
         return back()->with('success', 'Pesanan berhasil dikunci (Status: Ordered). Menunggu barang datang.');
     }
 
-    /**
-     * PRIVATE HELPER: Membersihkan jejak Jurnal Umum berdasarkan Group ID
-     */
     private function reverseAndClearJournal($journalGroupId)
     {
-        $entries = GeneralLedger::where('journal_group_id', $journalGroupId)->get();
+        $entries = \App\Models\GeneralLedger::where('journal_group_id', $journalGroupId)->get();
         if ($entries->isEmpty()) return;
-
-        GeneralLedger::where('journal_group_id', $journalGroupId)->delete();
+        \App\Models\GeneralLedger::where('journal_group_id', $journalGroupId)->delete();
     }
 }

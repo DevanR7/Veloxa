@@ -25,6 +25,6 @@ class PurchaseOrderAdditionalCost extends Model
 
     public function purchaseOrder(): BelongsTo
     {
-        return $this->belongsTo(PurchaseOrder::class, 'po_id', 'po_id');
+        return $this->belongsTo(PurchaseClientOrder::class, 'po_id', 'po_id');
     }
 }

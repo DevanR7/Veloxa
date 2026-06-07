@@ -1,13 +1,11 @@
 <script setup>
-import InputError from '@/Components/Form/InputError.vue';
-import InputLabel from '@/Components/Form/InputLabel.vue';
-import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
-import TextInput from '@/Components/Form/TextInput.vue';
+import { computed } from 'vue';
 import { useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
-
-const passwordInput = ref(null);
-const currentPasswordInput = ref(null);
+import CardWrapper from '@/Components/Card/CardWrapper.vue';
+import CardSection from '@/Components/Card/CardSection.vue';
+import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
+import Password from 'primevue/password';
+import { Lock, Save, KeyRound, AlertCircle, X } from 'lucide-vue-next';
 
 const form = useForm({
     current_password: '',
@@ -15,18 +13,30 @@ const form = useForm({
     password_confirmation: '',
 });
 
+// Deteksi kecocokan password secara real-time
+const isPasswordMismatch = computed(() => {
+    return form.password_confirmation.length > 0 && form.password !== form.password_confirmation;
+});
+
 const updatePassword = () => {
-    form.put(route('password.update'), {
+    form.clearErrors();
+    
+    let hasError = false;
+    if (isPasswordMismatch.value) {
+        form.setError('password_confirmation', 'Konfirmasi password tidak cocok.');
+        hasError = true;
+    }
+    if (hasError) return;
+
+    form.put(route('admin.profile.password.update'), {
         preserveScroll: true,
         onSuccess: () => form.reset(),
         onError: () => {
             if (form.errors.password) {
                 form.reset('password', 'password_confirmation');
-                passwordInput.value.focus();
             }
             if (form.errors.current_password) {
                 form.reset('current_password');
-                currentPasswordInput.value.focus();
             }
         },
     });
@@ -34,89 +44,108 @@ const updatePassword = () => {
 </script>
 
 <template>
-    <section>
-        <header>
-            <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
-                Update Password
-            </h2>
+    <CardWrapper>
+        <CardSection title="Keamanan Kata Sandi" :icon="Lock">
+            <form @submit.prevent="updatePassword" class="space-y-6">
+                <div class="max-w-xl space-y-5">
+                    
+                    <!-- Password Lama -->
+                    <div class="flex flex-col gap-1.5 w-full">
+                        <label for="current_password" class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                            Kata Sandi Saat Ini <span class="text-red-500">*</span>
+                        </label>
+                        <div class="relative w-full">
+                            <span class="absolute left-3 top-1/2 -translate-y-1/2 z-10 flex items-center pointer-events-none">
+                                <div class="flex items-center border-r border-gray-200 dark:border-gray-700 pr-2.5 py-0.5">
+                                    <Lock :size="20" class="text-gray-400 dark:text-gray-500" />
+                                </div>
+                            </span>
+                            <Password 
+                                v-model="form.current_password" 
+                                inputId="current_password" 
+                                :feedback="false" 
+                                toggleMask 
+                                :invalid="!!form.errors.current_password" 
+                                placeholder="Masukkan kata sandi lama Anda" 
+                                required 
+                                fluid 
+                                class="w-full"
+                                inputClass="!pl-12 !text-sm" 
+                            />
+                        </div>
+                        <small v-if="form.errors.current_password" class="text-red-500 flex items-center gap-1 mt-1 font-medium">
+                            <AlertCircle :size="14" class="shrink-0" /> {{ form.errors.current_password }}
+                        </small>
+                    </div>
 
-            <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                Ensure your account is using a long, random password to stay
-                secure.
-            </p>
-        </header>
+                    <!-- Password Baru -->
+                    <div class="flex flex-col gap-1.5 w-full">
+                        <label for="password" class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                            Kata Sandi Baru <span class="text-red-500">*</span>
+                        </label>
+                        <div class="relative w-full">
+                            <span class="absolute left-3 top-1/2 -translate-y-1/2 z-10 flex items-center pointer-events-none">
+                                <div class="flex items-center border-r border-gray-200 dark:border-gray-700 pr-2.5 py-0.5">
+                                    <KeyRound :size="20" class="text-gray-400 dark:text-gray-500" />
+                                </div>
+                            </span>
+                            <Password 
+                                v-model="form.password" 
+                                inputId="password" 
+                                :feedback="true" 
+                                toggleMask 
+                                :invalid="!!form.errors.password" 
+                                placeholder="Minimal 8 karakter" 
+                                required 
+                                fluid 
+                                class="w-full"
+                                inputClass="!pl-12 !text-sm" 
+                            />
+                        </div>
+                        <small v-if="form.errors.password" class="text-red-500 flex items-center gap-1 mt-1 font-medium">
+                            <AlertCircle :size="14" class="shrink-0" /> {{ form.errors.password }}
+                        </small>
+                    </div>
 
-        <form @submit.prevent="updatePassword" class="mt-6 space-y-6">
-            <div>
-                <InputLabel for="current_password" value="Current Password" />
+                    <!-- Konfirmasi Password Baru -->
+                    <div class="flex flex-col gap-1.5 w-full">
+                        <label for="password_confirmation" class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                            Konfirmasi Kata Sandi Baru <span class="text-red-500">*</span>
+                        </label>
+                        <div class="relative w-full">
+                            <span class="absolute left-3 top-1/2 -translate-y-1/2 z-10 flex items-center pointer-events-none">
+                                <div class="flex items-center border-r border-gray-200 dark:border-gray-700 pr-2.5 py-0.5">
+                                    <KeyRound :size="20" class="text-gray-400 dark:text-gray-500" />
+                                </div>
+                            </span>
+                            <Password 
+                                v-model="form.password_confirmation" 
+                                inputId="password_confirmation" 
+                                :feedback="false" 
+                                toggleMask 
+                                :invalid="!!form.errors.password_confirmation || isPasswordMismatch" 
+                                placeholder="Ulangi kata sandi baru" 
+                                required 
+                                fluid 
+                                class="w-full"
+                                inputClass="!pl-12 !text-sm" 
+                            />
+                        </div>
+                        <small v-if="isPasswordMismatch" class="text-red-500 flex items-center gap-1 mt-1 font-medium transition-all">
+                            <X :size="15" class="shrink-0" /> Password tidak cocok!
+                        </small>
+                        <small v-else-if="form.errors.password_confirmation" class="text-red-500 flex items-center gap-1 mt-1 font-medium">
+                            <AlertCircle :size="14" class="shrink-0" /> {{ form.errors.password_confirmation }}
+                        </small>
+                    </div>
 
-                <TextInput
-                    id="current_password"
-                    ref="currentPasswordInput"
-                    v-model="form.current_password"
-                    type="password"
-                    class="mt-1 block w-full"
-                    autocomplete="current-password"
-                />
+                </div>
 
-                <InputError
-                    :message="form.errors.current_password"
-                    class="mt-2"
-                />
-            </div>
-
-            <div>
-                <InputLabel for="password" value="New Password" />
-
-                <TextInput
-                    id="password"
-                    ref="passwordInput"
-                    v-model="form.password"
-                    type="password"
-                    class="mt-1 block w-full"
-                    autocomplete="new-password"
-                />
-
-                <InputError :message="form.errors.password" class="mt-2" />
-            </div>
-
-            <div>
-                <InputLabel
-                    for="password_confirmation"
-                    value="Confirm Password"
-                />
-
-                <TextInput
-                    id="password_confirmation"
-                    v-model="form.password_confirmation"
-                    type="password"
-                    class="mt-1 block w-full"
-                    autocomplete="new-password"
-                />
-
-                <InputError
-                    :message="form.errors.password_confirmation"
-                    class="mt-2"
-                />
-            </div>
-
-            <div class="flex items-center gap-4">
-                <PrimaryButton :disabled="form.processing">Save</PrimaryButton>
-
-                <Transition
-                    enter-active-class="transition ease-in-out"
-                    enter-from-class="opacity-0"
-                    leave-active-class="transition ease-in-out"
-                    leave-to-class="opacity-0"
-                >
-                    <p
-                        v-if="form.recentlySuccessful"
-                        class="text-sm text-gray-600 dark:text-gray-400"
-                    >
-                        Saved.
-                    </p>
-                </Transition>
-            </div>
-        </form>
-    </section>
+                <div class="flex items-center gap-4 border-t border-gray-100 dark:border-gray-800 pt-4 max-w-xl">
+                    <PrimaryButton type="submit" :icon="Save" label="Perbarui Sandi" :isLoading="form.processing" />
+                    <p v-if="form.recentlySuccessful" class="text-sm text-green-600 dark:text-green-400 font-bold transition ease-in-out">Sandi Berhasil Diubah.</p>
+                </div>
+            </form>
+        </CardSection>
+    </CardWrapper>
 </template>

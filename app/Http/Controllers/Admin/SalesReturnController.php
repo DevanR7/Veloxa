@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SalesReturn;
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\ClientLedger;
 use App\Models\InvoiceItem;
@@ -49,7 +49,7 @@ class SalesReturnController extends Controller implements HasMiddleware
     {
         Gate::authorize('viewAny', SalesReturn::class);
 
-        $query = SalesReturn::with(['client', 'salesInvoice']);
+        $query = SalesReturn::with(['client', 'invoice']);
 
         // [PERBAIKAN]: Isolasi cabang
         $user = Auth::user();
@@ -62,7 +62,7 @@ class SalesReturnController extends Controller implements HasMiddleware
             $query->where(function ($q) use ($search) {
                 $q->where('return_number', 'like', "%{$search}%")
                   ->orWhereHas('client', fn($q) => $q->where('client_name', 'like', "%{$search}%"))
-                  ->orWhereHas('salesInvoice', fn($q) => $q->where('invoice_number', 'like', "%{$search}%"));
+                  ->orWhereHas('invoice', fn($q) => $q->where('invoice_number', 'like', "%{$search}%"));
             });
         }
 
@@ -82,7 +82,7 @@ class SalesReturnController extends Controller implements HasMiddleware
     {
         Gate::authorize('create', SalesReturn::class);
         
-        $query = SalesInvoice::where('status', '!=', 'draft')
+        $query = Invoice::where('status', '!=', 'draft')
             ->where('status', '!=', 'cancelled')
             ->orderBy('order_date', 'desc');
 
@@ -102,7 +102,7 @@ class SalesReturnController extends Controller implements HasMiddleware
         Gate::authorize('create', SalesReturn::class);
 
         $validated = $request->validate([
-            'sales_invoice_id' => 'required|exists:sales_invoices,invoice_id',
+            'invoice_id' => 'required|exists:invoices,invoice_id',
             'return_date' => 'required|date',
             'return_handling_type' => 'required|in:deduct_invoice,store_as_credit',
             'notes' => 'nullable|string',
@@ -132,14 +132,14 @@ class SalesReturnController extends Controller implements HasMiddleware
             return back()->with('error', $msg)->withInput();
         }
 
-        $invoiceCheck = SalesInvoice::findOrFail($validated['sales_invoice_id']);
+        $invoiceCheck = Invoice::findOrFail($validated['invoice_id']);
         if ($invoiceCheck->total_refunded > 0) {
             return back()->withInput()->with('error', 'GAGAL: Invoice ini sudah pernah dicairkan (Refund Tunai). Batalkan Refund terlebih dahulu di Detail Invoice sebelum memproses Retur.');
         }
 
         DB::beginTransaction();
         try {
-            $invoice = SalesInvoice::lockForUpdate()->with('items.product')->find($validated['sales_invoice_id']);
+            $invoice = Invoice::lockForUpdate()->with('items.product')->find($validated['invoice_id']);
 
             $totalReturnValue = 0;
             $totalHppValue = 0;
@@ -263,7 +263,7 @@ class SalesReturnController extends Controller implements HasMiddleware
 
                 $clientLedger = ClientLedger::create([
                     'client_id' => $invoice->client_id,
-                    'sales_invoice_id' => $invoice->invoice_id,
+                    'invoice_id' => $invoice->invoice_id,
                     'reference_type' => SalesReturn::class,
                     'reference_id' => $salesReturn->return_id,
                     'transaction_date' => $validated['return_date'],
@@ -309,7 +309,7 @@ class SalesReturnController extends Controller implements HasMiddleware
     public function show(SalesReturn $salesReturn): View
     {
         Gate::authorize('view', $salesReturn);
-        $salesReturn->load(['client', 'salesInvoice', 'user', 'items.product.unit', 'activities.user']);
+        $salesReturn->load(['client', 'invoice', 'user', 'items.product.unit', 'activities.user']);
         return view('admin.sales_returns.show', compact('salesReturn'));
     }
 
@@ -317,7 +317,7 @@ class SalesReturnController extends Controller implements HasMiddleware
     {
         Gate::authorize('delete', $salesReturn);
 
-        if ($salesReturn->salesInvoice && $salesReturn->salesInvoice->total_refunded > 0) {
+        if ($salesReturn->invoice && $salesReturn->invoice->total_refunded > 0) {
             return back()->with('error', 'GAGAL MENGHAPUS: Invoice ini sudah memiliki riwayat Pencairan Refund Tunai. Batalkan Refund di Detail Invoice terlebih dahulu!');
         }
 
@@ -334,11 +334,11 @@ class SalesReturnController extends Controller implements HasMiddleware
             }
         }
 
-        if ($salesReturn->return_handling_type === 'deduct_invoice' && $salesReturn->salesInvoice) {
-            $invoice = $salesReturn->salesInvoice;
-            $systemDepositNet = ClientLedger::where('reference_type', SalesInvoice::class)
+        if ($salesReturn->return_handling_type === 'deduct_invoice' && $salesReturn->invoice) {
+            $invoice = $salesReturn->invoice;
+            $systemDepositNet = ClientLedger::where('reference_type', Invoice::class)
                 ->where('reference_id', $invoice->invoice_id)
-                ->sum(DB::raw("CASE WHEN type = 'credit' THEN amount ELSE -amount END"));
+                ->sum('amount');
 
             if ($systemDepositNet > 0.01 && $invoice->client->balance < $systemDepositNet) {
                 return back()->with('error', 'GAGAL MENGHAPUS: Retur ini telah memicu Deposit (Kelebihan Bayar) otomatis yang sudah dipakai oleh Klien. Saldo Klien saat ini tidak cukup untuk ditarik kembali.');
@@ -368,7 +368,7 @@ class SalesReturnController extends Controller implements HasMiddleware
 
             foreach ($salesReturn->items as $item) {
                 // <--- PERBAIKAN TEMUAN 4: Gunakan Invoice Branch ID sebagai Acuan Pasti
-                $branchIdToUse = $salesReturn->salesInvoice ? $salesReturn->salesInvoice->branch_id : $salesReturn->branch_id;
+                $branchIdToUse = $salesReturn->invoice ? $salesReturn->invoice->branch_id : $salesReturn->branch_id;
                 
                 $stockRecord = getStockRecord($item->product_id, true, $branchIdToUse);
                 if ($stockRecord) {
@@ -384,7 +384,7 @@ class SalesReturnController extends Controller implements HasMiddleware
                 }
             }
 
-            $invoice = $salesReturn->salesInvoice;
+            $invoice = $salesReturn->invoice;
             $isDeductInvoice = $salesReturn->return_handling_type === 'deduct_invoice';
             
             $salesReturn->delete();
@@ -447,7 +447,7 @@ class SalesReturnController extends Controller implements HasMiddleware
         }
     }
 
-    private function handleOverpayment(SalesInvoice $invoice, $originalReference) 
+    private function handleOverpayment(Invoice $invoice, $originalReference) 
     {
         $invoice->refresh();
         
@@ -484,8 +484,8 @@ class SalesReturnController extends Controller implements HasMiddleware
         if ($delta > 0) {
             $ledger = ClientLedger::create([
                 'client_id' => $client->client_id,
-                'sales_invoice_id' => $invoice->invoice_id,
-                'reference_type' => SalesInvoice::class, 
+                'invoice_id' => $invoice->invoice_id,
+                'reference_type' => Invoice::class, 
                 'reference_id' => $invoice->invoice_id,
                 'transaction_date' => $transDate,
                 'type' => 'credit', 
@@ -515,8 +515,8 @@ class SalesReturnController extends Controller implements HasMiddleware
 
             $ledger = ClientLedger::create([
                 'client_id' => $client->client_id,
-                'sales_invoice_id' => $invoice->invoice_id,
-                'reference_type' => SalesInvoice::class,
+                'invoice_id' => $invoice->invoice_id,
+                'reference_type' => Invoice::class,
                 'reference_id' => $invoice->invoice_id,
                 'transaction_date' => $transDate,
                 'type' => 'debit', 

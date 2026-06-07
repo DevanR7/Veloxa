@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use App\Models\Client;
 use App\Models\User;
 use App\Models\SalesReturnItem;
@@ -76,9 +76,9 @@ class SalesReturn extends Model
         });
     }
 
-    public function salesInvoice(): BelongsTo
+    public function invoice(): BelongsTo
     {
-        return $this->belongsTo(SalesInvoice::class, 'sales_invoice_id', 'invoice_id');
+        return $this->belongsTo(Invoice::class, 'sales_invoice_id', 'invoice_id');
     }
 
     public function client(): BelongsTo

@@ -15,6 +15,7 @@ return new class extends Migration {
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password', 255)->nullable();
             $table->boolean('is_approved')->default(false);
+            $table->boolean('is_locked')->default(false);
             $table->string('avatar_path')->nullable();
             $table->string('sales_code', 10)->nullable()->unique();
             $table->string('nik', 20)->nullable()->unique();

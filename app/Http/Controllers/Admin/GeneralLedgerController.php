@@ -8,7 +8,8 @@ use App\Models\ChartOfAccount;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class GeneralLedgerController extends Controller implements HasMiddleware
@@ -20,7 +21,7 @@ class GeneralLedgerController extends Controller implements HasMiddleware
         ];
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $query = GeneralLedger::with(['account', 'reference', 'user', 'branch'])
                     ->orderBy('entry_date', 'desc')
@@ -45,18 +46,37 @@ class GeneralLedgerController extends Controller implements HasMiddleware
         }
 
         $journalEntries = $query->paginate(50)->appends($request->query());
-        $accounts = ChartOfAccount::where('is_active', true)->orderBy('account_number')->get();
+        
+        $accounts = ChartOfAccount::where('is_active', true)
+            ->orderBy('account_number')
+            ->get()
+            ->map(fn($acc) => [
+                'value' => $acc->account_id,
+                'label' => $acc->account_number . ' - ' . $acc->account_name
+            ]);
 
         $branches = [];
         if ($user->isGlobal()) {
-            $branches = \App\Models\Branch::orderBy('is_hq', 'desc')->orderBy('name')->get();
+            $branches = \App\Models\Branch::orderBy('is_hq', 'desc')->orderBy('name')
+                ->get()
+                ->map(fn($b) => [
+                    'value' => $b->branch_id,
+                    'label' => $b->name
+                ]);
         }
 
-        return view('admin.reports.general-ledger.index', compact(
-            'journalEntries', 
-            'accounts',
-            'branches'
-        ));
+        return Inertia::render('Reports/GeneralLedger', [
+            'journalEntries' => $journalEntries,
+            'accounts' => $accounts,
+            'branches' => $branches,
+            'filters' => [
+                'start_date' => $request->input('start_date', ''),
+                'end_date' => $request->input('end_date', ''),
+                'account_id' => $request->input('account_id', ''),
+                'journal_group_id' => $request->input('journal_group_id', ''),
+                'branch_id' => $request->input('branch_id', ''),
+            ]
+        ]);
     }
 
     public function exportPdf(Request $request)

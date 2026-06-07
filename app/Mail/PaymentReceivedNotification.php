@@ -27,7 +27,7 @@ class PaymentReceivedNotification extends Mailable
     public function envelope(): Envelope
     {
         if ($this->type === 'single') {
-            $invoiceNumber = $this->payment->salesInvoice->invoice_number ?? '-';
+            $invoiceNumber = $this->payment->invoice->invoice_number ?? '-';
             $subject = "[$this->companyName] Kuitansi Pembayaran Faktur #$invoiceNumber";
         } else {
             $paymentNumber = $this->payment->payment_number ?? '-';

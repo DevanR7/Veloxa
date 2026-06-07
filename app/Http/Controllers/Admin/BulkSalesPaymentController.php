@@ -6,7 +6,7 @@ use App\Mail\PaymentReceivedNotification;
 use Illuminate\Support\Facades\Mail;
 use App\Http\Controllers\Controller;
 use App\Models\Client;
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use App\Models\BulkSalesPayment;
 use App\Models\ClientLedger;
 use App\Models\PaymentMethod;
@@ -70,7 +70,7 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
     public function getUnpaidInvoicesApi(Client $client): JsonResponse
     {
         $user = Auth::user();
-        $invoicesQuery = $client->salesInvoices()->whereIn('status', ['unpaid', 'partially_paid']);
+        $invoicesQuery = $client->invoices()->whereIn('status', ['unpaid', 'partially_paid']);
         
         if (!$user->isGlobal()) {
             $invoicesQuery->where('branch_id', $user->branch_id);
@@ -121,7 +121,7 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
             ],
             'notes' => 'nullable|string',
             'invoice_ids' => 'required|array|min:1',
-            'invoice_ids.*' => 'required|exists:sales_invoices,invoice_id',
+            'invoice_ids.*' => 'required|exists:invoices,invoice_id',
             'use_credit' => 'nullable|boolean',
         ];
         
@@ -157,7 +157,7 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
             $danaDariInput = round((float) ($validated['total_amount'] ?? 0), 2);
             $kreditAwalKlien = $client->balance;
             
-            $invoicesDipilih = SalesInvoice::whereIn('invoice_id', $validated['invoice_ids'])
+            $invoicesDipilih = Invoice::whereIn('invoice_id', $validated['invoice_ids'])
                 ->lockForUpdate()
                 ->orderBy('invoice_id', 'asc') // FIX: Cegah Deadlock MySQL
                 ->get();
@@ -257,7 +257,7 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
                 if ($kreditAkanDigunakan > 0) {
                     ClientLedger::create([
                         'client_id' => $client->client_id,
-                        'sales_invoice_id' => null, 
+                        'invoice_id' => null, 
                         'reference_type' => BulkSalesPayment::class,
                         'reference_id' => $bulkPayment->bulk_sales_payment_id,
                         'transaction_date' => $validated['payment_date'],
@@ -317,7 +317,7 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
                 if ($totalDepositBaru > 0.01) {
                     ClientLedger::create([
                         'client_id' => $client->client_id,
-                        'sales_invoice_id' => null,
+                        'invoice_id' => null,
                         'reference_type' => BulkSalesPayment::class,
                         'reference_id' => $bulkPayment->bulk_sales_payment_id,
                         'transaction_date' => $validated['payment_date'],
@@ -405,7 +405,7 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
         $details = $bulkSalesPayment->details ?? [];
         $invoiceIds = $details['invoice_ids'] ?? [];
         
-        $invoices = SalesInvoice::whereIn('invoice_id', $invoiceIds)
+        $invoices = Invoice::whereIn('invoice_id', $invoiceIds)
             ->with(['deductingReturns', 'adjustments'])
             ->get();
         
@@ -446,7 +446,7 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
             $details = $bulkSalesPayment->details ?? [];
             $invoiceIds = $details['invoice_ids'] ?? [];
             
-            $invoices = SalesInvoice::whereIn('invoice_id', $invoiceIds)
+            $invoices = Invoice::whereIn('invoice_id', $invoiceIds)
                 ->lockForUpdate()
                 ->orderBy('invoice_id', 'asc') // FIX: Cegah Deadlock MySQL
                 ->get();
@@ -686,13 +686,13 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
             'processedByUser', 
             'approvedByUser', 
             'rejectedByUser', 
-            'payments.salesInvoice',
+            'payments.invoice',
             'companyBankAccount'
         ]);
         
         $details = $bulkSalesPayment->details ?? [];
         $invoiceIds = $details['invoice_ids'] ?? [];
-        $invoices = SalesInvoice::whereIn('invoice_id', $invoiceIds)->get();
+        $invoices = Invoice::whereIn('invoice_id', $invoiceIds)->get();
     
         return view('admin.bulk_sales_payments.show', compact('bulkSalesPayment', 'invoices', 'details'));
     }
@@ -732,7 +732,7 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
                 ->delete();
 
             foreach ($bulkSalesPayment->payments as $payment) {
-                $invoice = $payment->salesInvoice;
+                $invoice = $payment->invoice;
                 $payment->delete();
                 
                 if ($invoice) {
@@ -760,7 +760,7 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
         $request->validate([
             'client_id' => 'required|exists:clients,client_id',
             'invoice_ids' => 'required|array|min:1',
-            'invoice_ids.*' => 'exists:sales_invoices,invoice_id',
+            'invoice_ids.*' => 'exists:invoices,invoice_id',
             'payment_method_id' => 'required|exists:payment_methods,payment_method_id',
             'use_credit' => 'boolean',
             'custom_amount' => 'nullable|numeric|min:1000' // <--- TERIMA NOMINAL CUSTOM
@@ -768,7 +768,7 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
 
         try {
             $client = Client::findOrFail($request->client_id);
-            $invoices = SalesInvoice::whereIn('invoice_id', $request->invoice_ids)->get();
+            $invoices = Invoice::whereIn('invoice_id', $request->invoice_ids)->get();
             
             // Hitung Total Tagihan Real Maksimal
             $totalTagihan = 0;

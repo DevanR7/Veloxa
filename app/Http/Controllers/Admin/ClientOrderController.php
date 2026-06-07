@@ -1,0 +1,352 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Client;
+use App\Models\Product;
+use App\Models\ClientOrder;
+use App\Models\ClientOrderItem;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
+use Carbon\Carbon;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class ClientOrderController extends Controller implements HasMiddleware
+{
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('can:view-sales-orders', only: ['index', 'show', 'printOrder']),
+            new Middleware('can:create-sales-orders', only: ['create', 'store']),
+            new Middleware('can:edit-sales-orders', only: ['edit', 'update', 'cancel']),
+        ];
+    }
+    
+    public function index(Request $request): Response
+    {
+        Gate::authorize('viewAny', ClientClientOrder::class);
+        $user = Auth::user();
+
+        $query = ClientOrder::with(['client', 'sales'])->where('order_source', 'sales');
+
+        $tab = $request->get('tab', 'active');
+        if ($tab === 'cancelled') {
+            $query->where('status', 'rejected');
+        } else {
+            $query->where('status', '!=', 'rejected');
+        }
+
+        if ($user->hasRole('sales')) {
+            $query->where('user_id_sales', $user->user_id);
+        }
+
+        $uniqueDatesQuery = ClientOrder::where('order_source', 'sales');
+        if ($tab === 'cancelled') {
+            $uniqueDatesQuery->where('status', 'rejected');
+        } else {
+            $uniqueDatesQuery->where('status', '!=', 'rejected');
+        }
+        
+        if ($user->hasRole('sales')) {
+            $uniqueDatesQuery->where('user_id_sales', $user->user_id);
+        }
+
+        $uniqueDates = $uniqueDatesQuery
+            ->select(DB::raw("DATE_FORMAT(order_date, '%Y-%m') as ym"))
+            ->distinct()
+            ->orderBy('ym', 'desc')
+            ->get()
+            ->mapWithKeys(function ($item) {
+                return [$item->ym => Carbon::createFromFormat('Y-m', $item->ym)->isoFormat('MMMM YYYY')];
+            });
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('order_number', 'like', "%{$search}%")
+                  ->orWhereHas('client', function ($q) use ($search) {
+                      $q->where('client_name', 'like', "%{$search}%");
+                  });
+            });
+        }
+
+        if ($request->filled('date')) {
+            try {
+                $date = Carbon::createFromFormat('Y-m', $request->date);
+                $query->whereYear('order_date', $date->year)
+                      ->whereMonth('order_date', $date->month);
+            } catch (\Exception $e) {}
+        }
+
+        if ($request->filled('status_filter') && $tab !== 'cancelled') {
+             $query->where('status', $request->status_filter);
+        }
+
+        $sort = $request->get('sort', 'terbaru');
+        switch ($sort) {
+            case 'terlama':
+                $query->orderBy('order_date', 'asc')->orderBy('order_id', 'asc');
+                break;
+            case 'klien_az':
+                $query->join('clients', 'orders.client_id', '=', 'clients.client_id')
+                      ->orderBy('clients.client_name', 'asc')
+                      ->select('orders.*'); 
+                break;
+            case 'klien_za':
+                $query->join('clients', 'orders.client_id', '=', 'clients.client_id')
+                      ->orderBy('clients.client_name', 'desc')
+                      ->select('orders.*');
+                break;
+            default:
+                $query->orderBy('order_date', 'desc')->orderBy('order_id', 'desc');
+                break;
+        }
+
+        $orders = $query->paginate(15)->appends($request->query());
+
+        return Inertia::render('ClientOrders/Index', [
+            'orders' => $orders,
+            'uniqueDates' => $uniqueDates,
+            'tab' => $tab,
+            'filters' => $request->only(['search', 'date', 'status_filter', 'sort'])
+        ]);
+    }
+
+    public function create(): Response
+    {
+        Gate::authorize('create', ClientClientOrder::class);
+        $clients = Client::orderBy('client_name')->get();
+        $products = Product::with(['unit'])->where('is_active', true)->orderBy('product_name')->get()->each->append(['selling_price']); 
+        $salesUsers = User::getAvailableSales(); 
+
+        return Inertia::render('ClientOrders/Create', [
+            'clients' => $clients,
+            'products' => $products,
+            'salesUsers' => $salesUsers
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        Gate::authorize('create', ClientClientOrder::class);
+
+        $validated = $request->validate([
+            'client_id' => 'required|exists:clients,client_id',
+            'order_date' => 'required|date',
+            'sales_id' => 'nullable|exists:users,user_id',
+            'notes' => 'nullable|string',
+            'products' => 'required|array|min:1', 
+            'products.*.product_id' => 'required|exists:products,product_id',
+            'products.*.quantity' => 'required|numeric|min:0.01', 
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $order = new ClientOrder();
+            // Otomatis suntik branch_id dari sales yang login untuk isolasi multitenant
+            $order->branch_id = Auth::user()->branch_id;
+            $order->client_id = $validated['client_id'];
+            $order->order_date = $validated['order_date'];
+            $order->notes = $validated['notes'] ?? null;
+            
+            if (Auth::user()->hasRole('sales')) {
+                $order->user_id_sales = Auth::id();
+            } else {
+                $order->user_id_sales = $validated['sales_id'] ?? Auth::id();
+            }
+            $order->order_number = ClientOrder::generateOrderNumber($order->user_id_sales, $order->order_date);
+            
+            $order->status = 'pending';
+            $order->order_source = 'sales';
+            $order->total_amount = 0;
+            $order->save();
+
+            $totalAmount = 0;
+
+            foreach ($validated['products'] as $itemData) {
+                $product = Product::find($itemData['product_id']);
+                $price = $product->selling_price; 
+                $subtotal = $itemData['quantity'] * $price;
+                $totalAmount += $subtotal;
+
+                OrderItem::create([
+                    'order_id' => $order->order_id,
+                    'product_id' => $itemData['product_id'],
+                    'quantity' => $itemData['quantity'],
+                    'price_per_unit' => $price,
+                    'subtotal' => $subtotal,
+                ]);
+            }
+
+            $order->update(['total_amount' => $totalAmount]);
+
+            DB::commit();
+
+            return redirect()
+                ->route('admin.client-orders.show', $order->order_id)
+                ->with('success', 'Pesanan Penjualan berhasil dibuat.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()
+                ->with('error', 'Gagal membuat pesanan: ' . $e->getMessage())
+                ->withInput();
+        }
+    }
+
+    public function show(ClientClientOrder $order): Response
+    {
+        Gate::authorize('view', $order);
+        $order->load(['client', 'sales', 'items.product.unit']); 
+
+        return Inertia::render('ClientOrders/Show', [
+            'order' => $order
+        ]);
+    }
+
+    public function edit(ClientClientOrder $order): Response
+    {
+        Gate::authorize('update', $order);
+        
+        if ($order->status !== 'pending') {
+            abort(403, 'Pesanan yang sudah diproses tidak dapat diedit.');
+        }
+        
+        $order->load(['items.product']);
+        
+        $clients = Client::all();
+        $products = Product::with(['unit'])->where('is_active', true)->get()->each->append(['selling_price']);
+        $salesUsers = User::getAvailableSales();
+        
+        return Inertia::render('ClientOrders/Edit', [
+            'order' => $order,
+            'clients' => $clients,
+            'products' => $products,
+            'salesUsers' => $salesUsers
+        ]);
+    }
+
+    public function update(Request $request, ClientClientOrder $order): RedirectResponse
+    {
+        Gate::authorize('update', $order);
+        
+        if ($order->status !== 'pending') {
+            return back()->with('error', 'Pesanan yang sudah diproses tidak dapat diedit.');
+        }
+
+        $validated = $request->validate([
+            'client_id' => 'required|exists:clients,client_id',
+            'order_date' => 'required|date',
+            'sales_id' => 'nullable|exists:users,user_id',
+            'notes' => 'nullable|string',
+            'products' => 'required|array|min:1', 
+            'products.*.product_id' => 'required|exists:products,product_id',
+            'products.*.quantity' => 'required|numeric|min:0.01',
+        ]);
+
+        try {
+            DB::beginTransaction();
+            
+            if (Auth::user()->hasRole('sales')) {
+                $newSalesId = Auth::id();
+            } else {
+                $newSalesId = $validated['sales_id'] ?? null;
+            }
+            $oldSalesId = $order->user_id_sales;
+
+            $newOrderDate = \Carbon\Carbon::parse($validated['order_date']);
+            $oldOrderDate = \Carbon\Carbon::parse($order->order_date);
+            
+            $dateChanged = ($newOrderDate->format('Y-m') !== $oldOrderDate->format('Y-m'));
+            $salesChanged = ($newSalesId != $oldSalesId);
+
+            if ($salesChanged || $dateChanged) {
+                $newOrderNumber = ClientOrder::generateOrderNumber($newSalesId, $newOrderDate);
+            } else {
+                $newOrderNumber = $order->order_number;
+            }
+            
+            $oldNotes = $order->notes ?? '';
+            preg_match_all('/\[Sistem:.*?\]/s', $oldNotes, $matches);
+            $systemLogs = $matches[0] ?? [];
+            
+            $finalNotes = $validated['notes'] ?? '';
+            if (count($systemLogs) > 0) {
+                $finalNotes .= "\n\n" . implode("\n\n", $systemLogs);
+            }
+
+            $updateData = [
+                'order_number' => $newOrderNumber,
+                'client_id' => $validated['client_id'],
+                'user_id_sales' => $newSalesId, 
+                'order_date' => $validated['order_date'],
+                'notes' => trim($finalNotes),
+            ];
+
+            $order->update($updateData);
+            $order->items()->delete();
+            
+            $totalAmount = 0;
+            foreach ($validated['products'] as $itemData) {
+                $product = Product::find($itemData['product_id']);
+                $price = $product->selling_price; 
+                $subtotal = $itemData['quantity'] * $price;
+                $totalAmount += $subtotal;
+
+                OrderItem::create([
+                    'order_id' => $order->order_id,
+                    'product_id' => $itemData['product_id'],
+                    'quantity' => $itemData['quantity'],
+                    'price_per_unit' => $price,
+                    'subtotal' => $subtotal,
+                ]);
+            }
+
+            $order->update(['total_amount' => $totalAmount]);
+            DB::commit();
+
+            return redirect()
+                ->route('admin.client-orders.index')
+                ->with('success', 'Pesanan Penjualan berhasil diperbarui.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()
+                ->with('error', 'Gagal mengupdate pesanan: ' . $e->getMessage())
+                ->withInput();
+        }
+    }
+
+    public function cancel(ClientClientOrder $order): RedirectResponse
+    {
+        Gate::authorize('update', $order);
+        
+        if ($order->status !== 'pending') {
+            return back()->with('error', 'Hanya pesanan dengan status Pending yang dapat dibatalkan.');
+        }
+
+        try {
+            DB::beginTransaction();
+
+            $order->update([
+                'status' => 'rejected',
+                'notes'  => $order->notes . "\n[Sistem: Dibatalkan Manual oleh Admin pada " . now()->format('d-m-Y H:i') . "]"
+            ]);
+
+            DB::commit();
+            return redirect()->route('admin.client-orders.show', $order->order_id)
+                ->with('success', 'Pesanan berhasil dibatalkan.');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal membatalkan pesanan: ' . $e->getMessage());
+        }
+    }
+}

@@ -1,7 +1,7 @@
 <script setup>
 import { useId } from 'vue';
 import FileUpload from 'primevue/fileupload';
-import { AlertCircle } from 'lucide-vue-next'; // Tetap pakai Lucide untuk ikon error
+import { AlertCircle } from 'lucide-vue-next';
 
 const model = defineModel();
 
@@ -38,6 +38,8 @@ const onRemove = () => {
             :accept="accept"
             :maxFileSize="maxFileSize"
             :mode="mode"
+            :showUploadButton="false"
+            :showCancelButton="false"
             @select="onSelect"
             @remove="onRemove"
             @clear="onRemove"
@@ -60,3 +62,22 @@ const onRemove = () => {
 <script>
 export default { inheritAttrs: false };
 </script>
+
+<style scoped>
+/* Membasmi garis Progress Bar PrimeVue */
+:deep(.p-progressbar) {
+    display: none !important;
+}
+
+/* Membasmi tulisan "Pending" warna oranye yang tidak relevan di Inertia */
+:deep(.p-badge), 
+:deep(.p-fileupload-file-badge) {
+    display: none !important;
+}
+
+/* Memperbaiki jarak kosong yang ditinggalkan oleh progress bar */
+:deep(.p-fileupload-header) {
+    border-bottom: none !important;
+    padding-bottom: 0.5rem !important;
+}
+</style>

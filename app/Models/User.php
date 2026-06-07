@@ -10,7 +10,7 @@ use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Permission\Traits\HasRoles;
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use App\Models\PurchaseOrder;
 use App\Traits\LogsActivity;
 
@@ -28,6 +28,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'sales_code',
         'google_id',
         'is_approved',
+        'is_locked',
         'nik',
         'address',
         'phone_number',
@@ -43,16 +44,22 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $casts = [
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
+        'is_locked' => 'boolean',
+        'is_approved' => 'boolean',
     ];
 
-    public function salesInvoices(): HasMany
+    protected $appends = [
+        'avatar_url',
+    ];
+
+    public function invoices(): HasMany
     {
-        return $this->hasMany(SalesInvoice::class, 'user_id_sales', 'user_id');
+        return $this->hasMany(Invoice::class, 'user_id_sales', 'user_id');
     }
 
     public function purchaseOrders(): HasMany
     {
-        return $this->hasMany(PurchaseOrder::class, 'user_id_admin', 'user_id');
+        return $this->hasMany(PurchaseClientOrder::class, 'user_id_admin', 'user_id');
     }
 
     public function getAvatarUrlAttribute()

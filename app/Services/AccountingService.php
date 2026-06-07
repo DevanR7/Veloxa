@@ -17,7 +17,7 @@ class AccountingService
      * @param string $description Deskripsi umum untuk grup jurnal
      * @param array $debitEntries Array [[account_id, amount, description_override (opsional)], ...]
      * @param array $creditEntries Array [[account_id, amount, description_override (opsional)], ...]
-     * @param Model $referenceModel Model Eloquent yang menjadi sumber (e.g., $salesInvoice)
+     * @param Model $referenceModel Model Eloquent yang menjadi sumber (e.g., $invoice)
      * @param int|null $userId ID user yang melakukan aksi (opsional)
      * @throws \Exception Jika jurnal tidak seimbang (unbalanced)
      */
@@ -30,7 +30,11 @@ class AccountingService
         Model $referenceModel,
         ?int $userId = null
     ) {
-        DB::transaction(function () use ($journalGroupId, $entryDate, $description, $debitEntries, $creditEntries, $referenceModel, $userId) {
+        // Pastikan tanggal diformat ke standar MySQL agar kompatibel dengan insert
+        $formattedDate = \Carbon\Carbon::parse($entryDate)->format('Y-m-d H:i:s');
+
+        DB::transaction(function () use ($journalGroupId, $formattedDate, $description, $debitEntries, $creditEntries, $referenceModel, $userId) {
+            $entryDate = $formattedDate;
 
             // 1. Simpan status rekonsiliasi lama (jika ini update transaksi)
             // Agar jika transaksi diedit, status 'reconciled' pada baris jurnal yang akunnya sama tidak hilang (opsional, best effort)

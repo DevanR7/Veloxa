@@ -12,6 +12,7 @@ import TextareaInput from '@/Components/Form/TextareaInput.vue';
 import CheckboxInput from '@/Components/Form/CheckboxInput.vue';
 import MultiSelectInput from '@/Components/Form/MultiSelectInput.vue';
 import FileInput from '@/Components/Form/FileInput.vue';
+import ImageCropperInput from '@/Components/Form/ImageCropperInput.vue';
 
 import ActivityTimeline from '@/Components/UI/ActivityTimeline.vue';
 import Stepper from 'primevue/stepper';
@@ -249,6 +250,7 @@ const radarChartOption = ref({
 const formUpload = ref({
     logo_perusahaan: null,
     dokumen_legal: [],
+    avatar_crop: null,
 });
 
 // Data Dummy untuk ActivityTimeline (Riwayat Pesanan)
@@ -730,9 +732,31 @@ const toggleTheme = () => {
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-10">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-10">
+                
                 <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800">
-                    <h3 class="font-bold text-lg mb-5 dark:text-white">Dropzone (Advanced)</h3>
+                    <h3 class="font-bold text-lg mb-5 dark:text-white flex items-center gap-2">
+                        <span class="material-symbols-rounded text-purple-500">crop</span>
+                        Image Cropper (Avatar)
+                    </h3>
+                    
+                    <ImageCropperInput 
+                        v-model="formUpload.avatar_crop"
+                        label="Foto Profil Karyawan"
+                        required
+                    />
+
+                    <div v-if="formUpload.avatar_crop" class="mt-4 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg text-[10px] font-mono break-all text-gray-500">
+                        <strong>Terdeteksi:</strong> Object File (Blob)<br>
+                        <strong>Ukuran:</strong> {{ (formUpload.avatar_crop.size / 1024).toFixed(2) }} KB
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800">
+                    <h3 class="font-bold text-lg mb-5 dark:text-white flex items-center gap-2">
+                        <span class="material-symbols-rounded text-blue-500">cloud_upload</span>
+                        Dropzone (Advanced)
+                    </h3>
                     <FileInput 
                         v-model="formUpload.logo_perusahaan"
                         label="Upload Logo Perusahaan"
@@ -742,7 +766,10 @@ const toggleTheme = () => {
                 </div>
 
                 <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800">
-                    <h3 class="font-bold text-lg mb-5 dark:text-white">File Input (Basic)</h3>
+                    <h3 class="font-bold text-lg mb-5 dark:text-white flex items-center gap-2">
+                        <span class="material-symbols-rounded text-green-500">attach_file</span>
+                        File Input (Basic)
+                    </h3>
                     <FileInput 
                         v-model="formUpload.dokumen_legal"
                         label="Lampiran NPWP & Akta"
@@ -752,6 +779,7 @@ const toggleTheme = () => {
                         helpText="Pilih dokumen PDF/Word"
                     />
                 </div>
+
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-10">

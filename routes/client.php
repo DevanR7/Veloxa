@@ -96,7 +96,7 @@ Route::prefix('client')->name('client.')->group(function () {
             });
 
             // Sales Placed Orders
-            Route::prefix('sales-orders')->name('sales-orders.')->group(function() {
+            Route::prefix('client-orders')->name('client-orders.')->group(function() {
                 Route::get('/', [SalesPlacedOrderController::class, 'index'])->name('index'); 
                 Route::get('/{order}', [SalesPlacedOrderController::class, 'show'])->name('show'); 
                 

@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use App\Traits\LogsActivity;
 
 class Tax extends Model
@@ -23,8 +23,8 @@ class Tax extends Model
         'is_active' => 'boolean',
     ];
     
-    public function salesInvoices()
+    public function invoices()
     {
-        return $this->belongsToMany(SalesInvoice::class, 'invoice_tax', 'tax_id', 'invoice_id');
+        return $this->belongsToMany(Invoice::class, 'invoice_tax', 'tax_id', 'invoice_id');
     }
 }

@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use App\Models\PurchaseOrder;
 use App\Models\FixedAsset;
 use App\Models\EquityTransaction;
@@ -177,7 +177,7 @@ class ReportController extends Controller implements HasMiddleware
         $cash_ending = $cash_beginning + $net_increase_cash;
 
         // --- 4. DETAILS (Tetap Sama) ---
-        $laporanPiutang = SalesInvoice::with('client')
+        $laporanPiutang = Invoice::with('client')
             ->when($branchId, fn($q) => $q->where('branch_id', $branchId))
             ->whereIn('status', ['unpaid', 'partially_paid'])
             ->orderBy('due_date', 'asc')->get();
@@ -250,7 +250,7 @@ class ReportController extends Controller implements HasMiddleware
         // ---------------------------------------------------------
         // PERBAIKAN 1: Optimasi N+1 Query pada Piutang (AR)
         // ---------------------------------------------------------
-        $unpaidInvoices = SalesInvoice::with(['client', 'branch'])
+        $unpaidInvoices = Invoice::with(['client', 'branch'])
             ->when($branchId, fn($q) => $q->where('branch_id', $branchId))
             ->whereIn('status', ['unpaid', 'partially_paid'])
             ->withSum(['payments as total_paid' => fn($q) => $q->where('status', 'completed')], 'amount')

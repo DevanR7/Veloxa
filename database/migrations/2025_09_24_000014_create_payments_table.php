@@ -12,7 +12,7 @@ return new class extends Migration
             $table->id('payment_id');
             $table->foreignId('branch_id')->nullable()->constrained('branches')->restrictOnDelete();
             $table->foreignId('invoice_id')
-                ->constrained('sales_invoices', 'invoice_id')
+                ->constrained('invoices', 'invoice_id')
                 ->onDelete('restrict'); 
             $table->foreignId('bulk_sales_payment_id')
                 ->nullable()

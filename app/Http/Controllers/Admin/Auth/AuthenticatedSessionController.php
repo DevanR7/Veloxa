@@ -37,9 +37,19 @@ class AuthenticatedSessionController extends Controller
         $request->authenticate();
 
         $user = Auth::user();
+        
+        // Pengecekan status kunci akun (Locked)
+        if ($user->is_locked) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()->route('admin.login')
+                ->with('error', 'Akun Anda ditangguhkan/dikunci sementara karena sedang dalam peninjauan. Silakan hubungi Superadmin.');
+        }
+
         $isAdmin = $user->hasRole(['admin', 'superadmin']);
 
-        // Pengecekan status approval
         // Pengecekan status approval
         if (!$user->is_approved && !$isAdmin) {
             $guard = Auth::guard('web');

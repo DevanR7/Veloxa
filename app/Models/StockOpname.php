@@ -52,7 +52,7 @@ class StockOpname extends Model
         });
     }
 
-    public function branch(): BelongsTo
+    public function branch()
     {
         return $this->belongsTo(Branch::class, 'branch_id');
     }

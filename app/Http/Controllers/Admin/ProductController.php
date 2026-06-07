@@ -2,22 +2,22 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Http\Controllers\BaseController;
+use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\Category;
-use App\Models\Brand; // <-- IMPORT BRAND
+use App\Models\Brand;
 use App\Models\Unit;
 use App\Models\Supplier;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Intervention\Image\Laravel\Facades\Image; 
-
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
-use App\Http\Controllers\Controller;
+use Milon\Barcode\Facades\DNS1DFacade as DNS1D; // <-- Pastikan class ini valid di project Anda
+use Inertia\Inertia;
+use Inertia\Response;
 
 class ProductController extends Controller implements HasMiddleware
 {
@@ -31,17 +31,15 @@ class ProductController extends Controller implements HasMiddleware
         ];
     }
     
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
-        // Eager load brand agar nama merek bisa dipanggil di view tanpa query berulang
         $query = Product::with(['unit', 'supplier', 'category', 'brand']);
 
-        // Filter: Sampah (Arsip)
-        if ($request->get('status') === 'trash') {
+        $isTrashMode = $request->get('status') === 'trash';
+        if ($isTrashMode) {
             $query->onlyTrashed();
         }
 
-        // Filter: Pencarian (Kode atau Nama)
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
@@ -50,36 +48,36 @@ class ProductController extends Controller implements HasMiddleware
             });
         }
 
-        // Filter: Sorting
         if ($request->filled('sort')) {
             switch ($request->sort) {
-                case 'A-Z':
-                    $query->orderBy('product_name', 'asc');
-                    break;
-                case 'Z-A':
-                    $query->orderBy('product_name', 'desc');
-                    break;
-                case 'terbaru':
-                default:
-                    $query->latest('product_id');
+                case 'A-Z': $query->orderBy('product_name', 'asc'); break;
+                case 'Z-A': $query->orderBy('product_name', 'desc'); break;
+                case 'terbaru': default: $query->latest('product_id'); break;
             }
         } else {
             $query->latest('product_id');
         }
 
-        $products = $query->paginate(12)->appends($request->query());
+        // Tambahkan append getSellingPriceAttribute() ke setiap item agar terbaca di tabel
+        $products = $query->paginate(12)->withQueryString()->through(function($product) {
+            $product->append(['selling_price', 'stock_quantity']);
+            return $product;
+        });
 
-        return view('admin.products.index', compact('products'));
+        return Inertia::render('Products/Index', [
+            'products' => $products,
+            'filters' => $request->only(['search', 'status', 'sort'])
+        ]);
     }
 
-    public function create(): View
+    public function create(): Response
     {
-        $categories = Category::pluck('name', 'category_id');
-        $brands     = Brand::pluck('name', 'brand_id'); // Tarik data Brand
-        $units      = Unit::pluck('name', 'unit_id');
-        $suppliers  = Supplier::pluck('supplier_name', 'supplier_id');
+        $categories = Category::orderBy('name')->get()->map(fn($item) => ['value' => $item->category_id, 'label' => $item->name]);
+        $brands     = Brand::orderBy('name')->get()->map(fn($item) => ['value' => $item->brand_id, 'label' => $item->name]);
+        $units      = Unit::orderBy('name')->get()->map(fn($item) => ['value' => $item->unit_id, 'label' => $item->name]);
+        $suppliers  = Supplier::orderBy('supplier_name')->get()->map(fn($item) => ['value' => $item->supplier_id, 'label' => $item->supplier_name]);
 
-        return view('admin.products.create', compact('categories', 'brands', 'units', 'suppliers'));
+        return Inertia::render('Products/Create', compact('categories', 'brands', 'units', 'suppliers'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -88,7 +86,7 @@ class ProductController extends Controller implements HasMiddleware
             'supplier_id'    => 'required|exists:suppliers,supplier_id',
             'product_code'   => 'required|string|max:50|unique:products,product_code',
             'category_id'    => 'nullable|exists:categories,category_id',
-            'brand_id'       => 'nullable|exists:brands,brand_id', // Validasi Brand
+            'brand_id'       => 'nullable|exists:brands,brand_id',
             'product_name'   => 'required|string|max:200',
             'purchase_price' => 'nullable|numeric|min:0',
             'selling_price'  => 'nullable|numeric|min:0',
@@ -96,21 +94,20 @@ class ProductController extends Controller implements HasMiddleware
             'unit_id'        => 'required|exists:units,unit_id',
             'description'    => 'nullable|string',
             'image'          => 'nullable|image|mimes:jpeg,png,jpg|max:10240', 
-            'is_active'      => 'nullable', 
+            'is_active'      => 'nullable|boolean', 
         ]);
 
-        $validated['is_active'] = $request->has('is_active');
+        $validated['is_active'] = $request->boolean('is_active');
 
         if ($request->hasFile('image')) {
             $image = $request->file('image');
             $filename = 'products/' . uniqid() . '.' . $image->getClientOriginalExtension();
-            $img = Image::read($image);
+            $img = Image::decode($image);
             $img->scaleDown(800, 800);
             Storage::disk('public')->put($filename, (string) $img->encode());
             $validated['image_path'] = $filename;
         }
 
-        // Ekstrak Data Stok & Harga untuk tabel product_stocks
         $stockData = [
             'purchase_price' => $validated['purchase_price'] ?? 0,
             'selling_price'  => $validated['selling_price'] ?? 0,
@@ -118,22 +115,15 @@ class ProductController extends Controller implements HasMiddleware
             'average_cost'   => $validated['purchase_price'] ?? 0, 
         ];
         
-        unset($validated['purchase_price'], $validated['selling_price'], $validated['stock_quantity'], $validated['average_cost']);
+        unset($validated['purchase_price'], $validated['selling_price'], $validated['stock_quantity'], $validated['average_cost'], $validated['image']);
 
-        // 1. Simpan Master Produk
         $product = Product::create($validated);
 
-        // 2. Simpan Data Stok ke Cabang User Saat Ini (DENGAN SABUK PENGAMAN HQ)
         $user = \Illuminate\Support\Facades\Auth::user();
-        
-        // Auto-Create HQ jika database masih kosong
         $hqBranch = \App\Models\Branch::where('is_hq', true)->first();
+        
         if (!$hqBranch) {
-            $hqBranch = \App\Models\Branch::create([
-                'name' => 'Kantor Pusat (HQ)',
-                'code' => 'HQ',
-                'is_hq' => true,
-            ]);
+            $hqBranch = \App\Models\Branch::create(['name' => 'Kantor Pusat (HQ)', 'code' => 'HQ', 'is_hq' => true]);
         }
         
         $branchId = $hqBranch->id;
@@ -147,25 +137,36 @@ class ProductController extends Controller implements HasMiddleware
             'branch_id'  => $branchId,
         ]));
 
-        return redirect()->route('admin.products.index')->with('success', 'Produk baru berhasil ditambahkan!');
+        // Otomatis buat entri product_suppliers sebagai supplier utama
+        // agar langsung muncul di tab "Pemasok Terdaftar" di halaman Show
+        if ($product->supplier_id) {
+            \App\Models\ProductSupplier::create([
+                'product_id'   => $product->product_id,
+                'supplier_id'  => $product->supplier_id,
+                'is_primary'   => true,
+                'is_active'    => true,
+                'is_taxable'   => false,
+                'purchase_price' => $stockData['purchase_price'] ?? null,
+            ]);
+        }
+
+        return redirect()->route('admin.products.show', $product->product_id)->with('success', 'Produk baru berhasil ditambahkan! Silakan lengkapi detail harga & pajak per supplier di tab Pemasok Terdaftar.');
     }
 
-    public function show(Product $product): View
+    public function show(Product $product): Response
     {
         $product->load([
-            'unit', 
-            'supplier',
-            'category',
-            'brand', // Eager Load Brand
+            'unit', 'supplier', 'category', 'brand',
             'stockOpnameItems.opname.user',
-            'invoiceItems'
+            'invoiceItems',
+            'supplierLinks.supplier', // Load semua relasi product-supplier untuk Tab Pemasok
         ]);
 
-        // Hitung Statistik (Global / Konsolidasi)
+        $product->append(['selling_price', 'purchase_price', 'average_cost', 'stock_quantity']);
+
         $totalSold = $product->invoiceItems->sum('quantity');
         $totalRevenue = $product->invoiceItems->sum('subtotal');
         
-        // Hitung Margin Profit berdasarkan Harga dan Stok Cabang Saat ini
         $stockRecord = $product->getCurrentStockRecord();
         $currentSellingPrice = $stockRecord ? $stockRecord->selling_price : 0;
         $currentAvgCost = $stockRecord ? $stockRecord->average_cost : 0;
@@ -174,29 +175,39 @@ class ProductController extends Controller implements HasMiddleware
         $marginPerUnit = $currentSellingPrice - $currentAvgCost;
         $marginPercentage = $currentSellingPrice > 0 ? ($marginPerUnit / $currentSellingPrice) * 100 : 0;
         $markupPercentage = $currentAvgCost > 0 ? ($marginPerUnit / $currentAvgCost) * 100 : 100;
-        
-        // Potensi Profit dari stok yang ada di cabang ini
         $potentialProfit = $currentStockQty * $marginPerUnit;
 
-        return view('admin.products.show', compact(
-            'product', 
-            'totalSold', 
-            'totalRevenue', 
-            'marginPerUnit', 
-            'marginPercentage', 
-            'markupPercentage',
-            'potentialProfit'
+        // Generate Barcode Server-side untuk dikirim ke Vue
+        $barcodeSVG = DNS1D::getBarcodeSVG($product->product_code, 'C128', 1.5, 45, 'black', false);
+        $barcodePNG = DNS1D::getBarcodePNG($product->product_code, 'C128', 1.8, 50, array(0,0,0), true);
+
+        // Ambil Log Aktivitas (Aman jika trait tidak dimuat)
+        $activities = method_exists($product, 'activities') 
+            ? $product->activities()->latest()->take(20)->with('user')->get() 
+            : [];
+
+        // Daftar semua supplier untuk dropdown modal "Tambah Pemasok"
+        $allSuppliers = Supplier::orderBy('supplier_name')
+            ->get(['supplier_id', 'supplier_name', 'supplier_code']);
+
+        return Inertia::render('Products/Show', compact(
+            'product', 'totalSold', 'totalRevenue', 'marginPerUnit', 
+            'marginPercentage', 'markupPercentage', 'potentialProfit',
+            'barcodeSVG', 'barcodePNG', 'activities', 'allSuppliers'
         ));
     }
 
-    public function edit(Product $product): View
-    {
-        $categories = Category::pluck('name', 'category_id');
-        $brands     = Brand::pluck('name', 'brand_id');
-        $units      = Unit::pluck('name', 'unit_id');
-        $suppliers  = Supplier::pluck('supplier_name', 'supplier_id');
 
-        return view('admin.products.edit', compact('product', 'categories', 'brands', 'units', 'suppliers'));
+    public function edit(Product $product): Response
+    {
+        $categories = Category::orderBy('name')->get()->map(fn($item) => ['value' => $item->category_id, 'label' => $item->name]);
+        $brands     = Brand::orderBy('name')->get()->map(fn($item) => ['value' => $item->brand_id, 'label' => $item->name]);
+        $units      = Unit::orderBy('name')->get()->map(fn($item) => ['value' => $item->unit_id, 'label' => $item->name]);
+        $suppliers  = Supplier::orderBy('supplier_name')->get()->map(fn($item) => ['value' => $item->supplier_id, 'label' => $item->supplier_name]);
+
+        $product->append(['selling_price', 'purchase_price']);
+
+        return Inertia::render('Products/Edit', compact('product', 'categories', 'brands', 'units', 'suppliers'));
     }
 
     public function update(Request $request, Product $product): RedirectResponse
@@ -205,17 +216,17 @@ class ProductController extends Controller implements HasMiddleware
             'product_code' => ['required', 'string', 'max:50', Rule::unique('products')->ignore($product->product_id, 'product_id')],
             'product_name' => 'required|string|max:200',
             'category_id'  => 'nullable|exists:categories,category_id',
-            'brand_id'     => 'nullable|exists:brands,brand_id', // Validasi Brand
+            'brand_id'     => 'nullable|exists:brands,brand_id',
             'supplier_id'  => 'required|exists:suppliers,supplier_id',
             'unit_id'      => 'required|exists:units,unit_id',
             'purchase_price' => 'nullable|numeric|min:0',
             'selling_price' => 'nullable|numeric|min:0',
             'description' => 'nullable|string',
             'image' => 'nullable|image|mimes:jpeg,png,jpg|max:10240',
-            'is_active' => 'nullable',
+            'is_active' => 'nullable|boolean',
         ]);
 
-        $validated['is_active'] = $request->has('is_active');
+        $validated['is_active'] = $request->boolean('is_active');
 
         if ($request->hasFile('image')) {
             if ($product->image_path) {
@@ -223,33 +234,77 @@ class ProductController extends Controller implements HasMiddleware
             }
             $image = $request->file('image');
             $filename = 'products/' . uniqid() . '.' . $image->getClientOriginalExtension();
-            $img = Image::read($image);
+            $img = Image::decode($image);
             $img->scaleDown(800, 800);
             Storage::disk('public')->put($filename, (string) $img->encode());
             $validated['image_path'] = $filename;
         }
 
-        // Ekstrak Data Harga
         $stockData = [];
         if (array_key_exists('purchase_price', $validated)) $stockData['purchase_price'] = $validated['purchase_price'];
         if (array_key_exists('selling_price', $validated)) $stockData['selling_price'] = $validated['selling_price'];
 
-        unset($validated['purchase_price'], $validated['selling_price'], $validated['stock_quantity']);
+        unset($validated['purchase_price'], $validated['selling_price'], $validated['image']);
 
-        // 1. Update Master Produk
         $product->update($validated);
 
-        // 2. Update Stok & Harga di Cabang Saat Ini
-        if (!empty($stockData)) {
-            $hqBranch = \App\Models\Branch::where('is_hq', true)->first();
-            if (!$hqBranch) {
-                $hqBranch = \App\Models\Branch::create(['name' => 'Kantor Pusat (HQ)', 'code' => 'HQ', 'is_hq' => true]);
-            }
+        // Sinkronkan supplier_id ke product_suppliers
+        // Jika supplier berubah atau belum ada entri primary, buat/update entry
+        if (!empty($validated['supplier_id'])) {
+            $newSupplierId = $validated['supplier_id'];
+            $existingPrimary = \App\Models\ProductSupplier::where('product_id', $product->product_id)
+                ->where('is_primary', true)
+                ->first();
 
+            if ($existingPrimary) {
+                if ((string) $existingPrimary->supplier_id !== (string) $newSupplierId) {
+                    // Supplier utama berubah: non-primary yang lama, set/buat yang baru
+                    $existingPrimary->update(['is_primary' => false]);
+
+                    $newEntry = \App\Models\ProductSupplier::where('product_id', $product->product_id)
+                        ->where('supplier_id', $newSupplierId)
+                        ->first();
+
+                    if ($newEntry) {
+                        $newEntry->update(['is_primary' => true, 'is_active' => true]);
+                    } else {
+                        \App\Models\ProductSupplier::create([
+                            'product_id'  => $product->product_id,
+                            'supplier_id' => $newSupplierId,
+                            'is_primary'  => true,
+                            'is_active'   => true,
+                            'is_taxable'  => false,
+                        ]);
+                    }
+                }
+            } else {
+                // Belum ada entri primary sama sekali → buat baru
+                $existingLink = \App\Models\ProductSupplier::where('product_id', $product->product_id)
+                    ->where('supplier_id', $newSupplierId)
+                    ->first();
+
+                if ($existingLink) {
+                    $existingLink->update(['is_primary' => true, 'is_active' => true]);
+                } else {
+                    \App\Models\ProductSupplier::create([
+                        'product_id'  => $product->product_id,
+                        'supplier_id' => $newSupplierId,
+                        'is_primary'  => true,
+                        'is_active'   => true,
+                        'is_taxable'  => false,
+                    ]);
+                }
+            }
+        }
+
+        if (!empty($stockData)) {
             $stockRecord = $product->getCurrentStockRecord();
             if ($stockRecord) {
                 $stockRecord->update($stockData);
             } else {
+                $hqBranch = \App\Models\Branch::where('is_hq', true)->first();
+                if (!$hqBranch) $hqBranch = \App\Models\Branch::create(['name' => 'Kantor Pusat (HQ)', 'code' => 'HQ', 'is_hq' => true]);
+                
                 $branchId = $hqBranch->id;
                 $user = \Illuminate\Support\Facades\Auth::user();
                 if ($user && $user->branch_id) {
@@ -266,17 +321,18 @@ class ProductController extends Controller implements HasMiddleware
         return redirect()->route('admin.products.show', $product->product_id)->with('success', 'Produk berhasil diperbarui!');
     }
 
+    // ... sisa method (destroy, restore, forceDelete, toggleStatus) biarkan sama seperti blade lama ...
+    // (Karena method tersebut hanya mengembalikan RedirectResponse, mereka sudah Inertia-Ready).
+    
     public function destroy(Product $product): RedirectResponse
     {
-        // Validasi: Stok harus 0 di cabang saat ini
         $stockRecord = $product->getCurrentStockRecord();
         if ($stockRecord && $stockRecord->stock_quantity > 0) {
             return back()->with('error', 'Gagal: Produk masih memiliki stok fisik di cabang ini.');
         }
         
-        // Validasi: Tidak sedang digunakan di transaksi Pending
         $hasPendingInvoice = \App\Models\InvoiceItem::where('product_id', $product->product_id)
-            ->whereHas('salesInvoice', function($q) {
+            ->whereHas('invoice', function($q) {
                 $q->whereIn('status', ['draft', 'unpaid', 'partially_paid']);
             })->exists();
         
@@ -297,8 +353,7 @@ class ProductController extends Controller implements HasMiddleware
     {
         $product = Product::onlyTrashed()->findOrFail($id);
         $product->restore();
-        return redirect()->route('admin.products.index', ['status' => 'trash'])
-            ->with('success', "Produk '{$product->product_name}' berhasil dipulihkan.");
+        return redirect()->route('admin.products.index', ['status' => 'trash'])->with('success', "Produk berhasil dipulihkan.");
     }
 
     public function forceDelete($id): RedirectResponse
@@ -310,29 +365,21 @@ class ProductController extends Controller implements HasMiddleware
                       \Illuminate\Support\Facades\DB::table('purchase_order_items')->where('product_id', $id)->exists();
 
         if ($hasHistory) {
-            return back()->with('error', 'Gagal: Produk ini memiliki riwayat transaksi (Penjualan/Pembelian/Opname). Tidak bisa dihapus permanen demi integritas laporan. Biarkan di sampah (Arsip).');
+            return back()->with('error', 'Gagal: Produk ini memiliki riwayat transaksi (Penjualan/Pembelian/Opname). Tidak bisa dihapus permanen demi integritas laporan.');
         }
 
-        // Hapus Gambar Fisik
         if ($product->image_path) {
             Storage::disk('public')->delete($product->image_path);
         }
 
         $product->forceDelete();
-        return redirect()->route('admin.products.index', ['status' => 'trash'])
-            ->with('success', 'Produk berhasil dihapus permanen.');
+        return redirect()->route('admin.products.index', ['status' => 'trash'])->with('success', 'Produk berhasil dihapus permanen.');
     }
 
     public function toggleStatus(Product $product): RedirectResponse
     {
         $product->update(['is_active' => !$product->is_active]);
-    
         $status = $product->is_active ? 'diaktifkan' : 'dinonaktifkan';
-        return back()->with('success', "Produk '{$product->product_name}' berhasil {$status}.");
-    }
-
-    public function printBarcode(Product $product): View
-    {
-        return view('admin.products.print-barcode', compact('product'));
+        return back()->with('success', "Status produk berhasil {$status}.");
     }
 }

@@ -58,16 +58,40 @@ class BulkPurchasePayment extends Model
         return $this->belongsTo(CompanyBankAccount::class, 'company_bank_account_id', 'company_bank_account_id');
     }
 
-    public static function generateNumber(): string
+    public static function generateNumber($paymentDate = null): string
     {
-        $ym = now()->format('Ym');
+        $date = $paymentDate ? \Carbon\Carbon::parse($paymentDate) : now();
+        $ym = $date->format('Ym');
+        $year = $date->format('Y');
+        $month = $date->format('m');
         $type = 'purchase';
 
         $user = \Illuminate\Support\Facades\Auth::user();
         $branchId = $user ? $user->branch_id : null;
         $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
 
-        return DB::transaction(function() use ($ym, $type, $branchId, $branchCode) {
+        return DB::transaction(function() use ($ym, $type, $branchId, $branchCode, $year, $month) {
+            $isUnique = false;
+            $nextSequence = 1;
+            $paymentNumber = '';
+
+            // Self-Healing Loop to prevent sequence gaps by searching for the first unused sequence
+            while (!$isUnique) {
+                $seqFormatted = str_pad($nextSequence, 4, '0', STR_PAD_LEFT);
+                $paymentNumber = "BULK/{$branchCode}/PO/{$year}/{$month}/{$seqFormatted}";
+
+                $exists = DB::table('bulk_purchase_payments')
+                    ->where('payment_number', $paymentNumber)
+                    ->exists();
+
+                if (!$exists) {
+                    $isUnique = true;
+                } else {
+                    $nextSequence++;
+                }
+            }
+
+            // Sync/update counter table so it maintains the high water mark
             $counter = DB::table('bulk_payment_counters')
                 ->where('branch_id', $branchId)
                 ->where('ym', $ym)
@@ -76,36 +100,41 @@ class BulkPurchasePayment extends Model
                 ->first();
 
             if ($counter) {
-                $nextSequence = $counter->last_sequence + 1;
-                DB::table('bulk_payment_counters')
-                    ->where('branch_id', $branchId)
-                    ->where('ym', $ym)
-                    ->where('type', $type)
-                    ->update(['last_sequence' => $nextSequence, 'updated_at' => now()]);
+                if ($nextSequence > $counter->last_sequence) {
+                    DB::table('bulk_payment_counters')
+                        ->where('branch_id', $branchId)
+                        ->where('ym', $ym)
+                        ->where('type', $type)
+                        ->update(['last_sequence' => $nextSequence, 'updated_at' => now()]);
+                }
             } else {
                 try {
-                    $nextSequence = 1;
                     DB::table('bulk_payment_counters')->insert([
                         'branch_id' => $branchId,
-                        'ym' => $ym, 'type' => $type, 
-                        'last_sequence' => $nextSequence, 
-                        'created_at' => now(), 'updated_at' => now()
+                        'ym' => $ym,
+                        'type' => $type,
+                        'last_sequence' => $nextSequence,
+                        'created_at' => now(),
+                        'updated_at' => now()
                     ]);
                 } catch (\Exception $e) {
                     $counter = DB::table('bulk_payment_counters')
                         ->where('branch_id', $branchId)
-                        ->where('ym', $ym)->where('type', $type)
-                        ->lockForUpdate()->first();
-                    $nextSequence = $counter->last_sequence + 1;
-                    DB::table('bulk_payment_counters')
-                        ->where('branch_id', $branchId)
-                        ->where('ym', $ym)->where('type', $type)
-                        ->update(['last_sequence' => $nextSequence, 'updated_at' => now()]);
+                        ->where('ym', $ym)
+                        ->where('type', $type)
+                        ->lockForUpdate()
+                        ->first();
+                    if ($counter && $nextSequence > $counter->last_sequence) {
+                        DB::table('bulk_payment_counters')
+                            ->where('branch_id', $branchId)
+                            ->where('ym', $ym)
+                            ->where('type', $type)
+                            ->update(['last_sequence' => $nextSequence, 'updated_at' => now()]);
+                    }
                 }
             }
 
-            $seq = str_pad($nextSequence, 4, '0', STR_PAD_LEFT);
-            return "BULK/{$branchCode}/PO/" . now()->format('Y') . "/" . now()->format('m') . "/" . $seq;
+            return $paymentNumber;
         });
     }
 

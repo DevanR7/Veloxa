@@ -15,7 +15,7 @@ return new class extends Migration
             $table->foreignId('client_id')
                 ->constrained('clients', 'client_id');
             $table->foreignId('sales_invoice_id')
-                ->constrained('sales_invoices', 'invoice_id');
+                ->constrained('invoices', 'invoice_id');
             $table->foreignId('user_id')
                 ->constrained('users', 'user_id');
             $table->date('return_date');

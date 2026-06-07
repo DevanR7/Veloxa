@@ -14,7 +14,7 @@ class ClientLedger extends Model
 
     protected $fillable = [
         'client_id',
-        'sales_invoice_id',
+        'invoice_id',
         'reference_type',
         'reference_id',
         'transaction_date',
@@ -45,8 +45,8 @@ class ClientLedger extends Model
         return $this->belongsTo(User::class, 'user_id', 'user_id');
     }
 
-    public function salesInvoice(): BelongsTo
+    public function invoice(): BelongsTo
     {
-        return $this->belongsTo(SalesInvoice::class, 'sales_invoice_id', 'invoice_id')->withTrashed(); // Tambahkan di sini juga
+        return $this->belongsTo(Invoice::class, 'invoice_id', 'invoice_id')->withTrashed(); // Tambahkan di sini juga
     }
 }

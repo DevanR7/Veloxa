@@ -22,6 +22,7 @@ class ChartOfAccountsSeeder extends Seeder
                 ChartOfAccount::create(['parent_account_id' => $asetLancar->account_id, 'account_number' => '1102', 'account_name' => 'Piutang Usaha', 'account_type' => 'Aset', 'normal_balance' => 'Debit', 'created_at' => $now, 'updated_at' => $now]);
                 ChartOfAccount::create(['parent_account_id' => $asetLancar->account_id, 'account_number' => '1105', 'account_name' => 'Persediaan Barang Dagang', 'account_type' => 'Aset', 'normal_balance' => 'Debit', 'created_at' => $now, 'updated_at' => $now]);
                 ChartOfAccount::create(['parent_account_id' => $asetLancar->account_id, 'account_number' => '1106', 'account_name' => 'Uang Muka Pembelian (Deposit Supplier)', 'account_type' => 'Aset', 'normal_balance' => 'Debit', 'created_at' => $now, 'updated_at' => $now]);
+                ChartOfAccount::create(['parent_account_id' => $asetLancar->account_id, 'account_number' => '1107', 'account_name' => 'PPN Masukan', 'account_type' => 'Aset', 'normal_balance' => 'Debit', 'created_at' => $now, 'updated_at' => $now]);
 
             $asetTetap = ChartOfAccount::create(['parent_account_id' => $aset->account_id, 'account_number' => '1500', 'account_name' => 'Aset Tetap', 'account_type' => 'Aset', 'normal_balance' => 'Debit', 'created_at' => $now, 'updated_at' => $now]);
                 ChartOfAccount::create(['parent_account_id' => $asetTetap->account_id, 'account_number' => '1501', 'account_name' => 'Kendaraan', 'account_type' => 'Aset', 'normal_balance' => 'Debit', 'created_at' => $now, 'updated_at' => $now]);
@@ -66,5 +67,6 @@ class ChartOfAccountsSeeder extends Seeder
             ChartOfAccount::create(['parent_account_id' => $beban->account_id, 'account_number' => '6109', 'account_name' => 'Beban Penyusutan - Kendaraan', 'account_type' => 'Beban', 'normal_balance' => 'Debit', 'created_at' => $now, 'updated_at' => $now]);
             ChartOfAccount::create(['parent_account_id' => $beban->account_id, 'account_number' => '6110', 'account_name' => 'Beban Penyusutan - Peralatan', 'account_type' => 'Beban', 'normal_balance' => 'Debit', 'created_at' => $now, 'updated_at' => $now]);
             ChartOfAccount::create(['parent_account_id' => $beban->account_id, 'account_number' => '6201', 'account_name' => 'Beban Selisih Stok', 'account_type' => 'Beban', 'normal_balance' => 'Debit', 'created_at' => $now, 'updated_at' => $now]);
+            ChartOfAccount::create(['parent_account_id' => $beban->account_id, 'account_number' => '6202', 'account_name' => 'Beban Selisih Pembulatan', 'account_type' => 'Beban', 'normal_balance' => 'Debit', 'created_at' => $now, 'updated_at' => $now]);
     }
 }

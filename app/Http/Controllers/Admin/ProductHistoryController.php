@@ -40,19 +40,19 @@ class ProductHistoryController extends Controller implements HasMiddleware
                 
                 // 1. Penjualan (Sales Invoice)
                 $sales = DB::table('invoice_items')
-                    ->join('sales_invoices', 'invoice_items.invoice_id', '=', 'sales_invoices.invoice_id')
+                    ->join('invoices', 'invoice_items.invoice_id', '=', 'invoices.invoice_id')
                     ->where('invoice_items.product_id', $selectedProduct->product_id)
-                    ->whereNotIn('sales_invoices.status', ['draft', 'cancelled'])
-                    ->when($filterBranchId, fn($q) => $q->where('sales_invoices.branch_id', $filterBranchId))
+                    ->whereNotIn('invoices.status', ['draft', 'cancelled'])
+                    ->when($filterBranchId, fn($q) => $q->where('invoices.branch_id', $filterBranchId))
                     ->select(
-                        'sales_invoices.order_date as date',
-                        'sales_invoices.invoice_number as reference',
-                        DB::raw("'sales_invoice' as source"),   
+                        'invoices.order_date as date',
+                        'invoices.invoice_number as reference',
+                        DB::raw("'invoice' as source"),   
                         DB::raw("'Penjualan' as type"),         
                         DB::raw("'Penjualan ke Klien' as description"),
                         DB::raw('0 as qty_in'),
                         'invoice_items.quantity as qty_out',
-                        'sales_invoices.created_at'
+                        'invoices.created_at'
                     );
 
                 // 2. Pembelian (Purchase Order)

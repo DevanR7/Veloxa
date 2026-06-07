@@ -4,10 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
-use App\Http\Controllers\BaseController;
+use App\Http\Controllers\Controller;
 use App\Models\StockOpname;
 use App\Models\StockOpnameItem;
 use App\Models\Product;
+use App\Models\ProductStock; // <-- IMPORT MODEL INI
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,9 @@ use Illuminate\Support\Facades\Log;
 use App\Services\AccountingService;
 use App\Services\AccountingSettingService;
 use App\Traits\ValidatesAccountingPeriod;
-use App\Http\Controllers\Controller;
+use Inertia\Inertia;
+use Inertia\Response;
+use Illuminate\Http\RedirectResponse;
 
 class StockOpnameController extends Controller implements HasMiddleware
 {
@@ -39,13 +42,29 @@ class StockOpnameController extends Controller implements HasMiddleware
         $this->accountingSettings = $accountingSettingService;
     }
 
-    public function index()
+    public function index(Request $request): Response
     {
-        $opnames = StockOpname::with('user')->latest('opname_date')->paginate(15)->appends(request()->query());
-        return view('admin.stock_opnames.index', compact('opnames'));
+        $query = StockOpname::with('user', 'branch');
+
+        if ($request->filled('search')) {
+            $query->where('opname_number', 'like', '%' . $request->search . '%');
+        }
+
+        $opnames = $query->latest('opname_date')->paginate(15)->withQueryString();
+        
+        // TAMBAHAN: Kirim data kategori dan brand untuk opsi filter cetak
+        $categories = \App\Models\Category::orderBy('name')->get()->map(fn($item) => ['value' => $item->category_id, 'label' => $item->name]);
+        $brands     = \App\Models\Brand::orderBy('name')->get()->map(fn($item) => ['value' => $item->brand_id, 'label' => $item->name]);
+
+        return Inertia::render('StockOpnames/Index', [
+            'opnames' => $opnames,
+            'filters' => $request->only('search'),
+            'categories' => $categories,
+            'brands' => $brands
+        ]);
     }
 
-    public function create()
+    public function create(): Response
     {
         $user = Auth::user();
         $branchId = $user->isGlobal() ? (\App\Models\Branch::where('is_hq', true)->first()->id ?? null) : $user->branch_id;
@@ -55,7 +74,11 @@ class StockOpnameController extends Controller implements HasMiddleware
             ->orderBy('product_name')
             ->get()
             ->map(function ($product) use ($branchId) {
-                $stockRecord = getStockRecord($product->product_id, false, $branchId);
+                // PERBAIKAN: Query langsung ke ProductStock
+                $stockRecord = ProductStock::where('product_id', $product->product_id)
+                                           ->where('branch_id', $branchId)
+                                           ->first();
+
                 $qty = $stockRecord ? $stockRecord->stock_quantity : 0;
                 
                 return [
@@ -68,10 +91,12 @@ class StockOpnameController extends Controller implements HasMiddleware
                 ];
             });
 
-        return view('admin.stock_opnames.create', compact('products'));
+        return Inertia::render('StockOpnames/Create', [
+            'products' => $products
+        ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {   
         $validated = $request->validate([
             'opname_date' => 'required|date',
@@ -81,24 +106,31 @@ class StockOpnameController extends Controller implements HasMiddleware
             'products.*.physical_qty' => 'required|numeric|min:0',
         ]);
         
-        if ($this->isDateClosed($request->opname_date)) {
-            return back()->with('error', 'Gagal: Tanggal Opname masuk periode tutup buku.')->withInput();
+        // Memformat tanggal ke standar MySQL agar kompatibel dengan kolom DATETIME
+        $validated['opname_date'] = \Carbon\Carbon::parse($validated['opname_date'])->format('Y-m-d H:i:s');
+        
+        if ($this->isDateClosed($validated['opname_date'])) {
+            return back()->with('error', 'Gagal: Tanggal Opname masuk periode tutup buku.');
         }
 
         $inventoryAccountId = $this->accountingSettings->getInventoryId();
         $adjustmentAccountId = $this->accountingSettings->getInventoryAdjustmentId(); 
 
         if (!$inventoryAccountId || !$adjustmentAccountId) {
-            return back()->with('error', 'Gagal: Akun Persediaan atau Akun Penyesuaian Stok belum diatur di Pengaturan.')->withInput();
+            return back()->with('error', 'Gagal: Akun Persediaan atau Akun Penyesuaian Stok belum diatur di Pengaturan.');
         }
 
         DB::beginTransaction();
         try {
+            $user = Auth::user();
+            $branchId = $user->isGlobal() ? (\App\Models\Branch::where('is_hq', true)->first()->id ?? null) : $user->branch_id;
+
             $opname = StockOpname::create([
+                'branch_id' => $branchId,
                 'opname_number' => StockOpname::generateNumber(),
                 'opname_date' => $validated['opname_date'],
                 'notes' => $validated['notes'],
-                'user_id' => Auth::id(),
+                'user_id' => $user->user_id,
                 'status' => 'completed', 
                 'total_adjustment_value' => 0
             ]);
@@ -109,15 +141,16 @@ class StockOpnameController extends Controller implements HasMiddleware
             foreach ($validated['products'] as $itemData) {
                 $product = Product::find($itemData['product_id']);
                 
-                // Gunakan branch_id dari header opname
-                $stockRecord = getStockRecord($itemData['product_id'], true, $opname->branch_id ?? null);
-                if(!$stockRecord) continue;
+                // PERBAIKAN: Gunakan firstOrCreate agar aman jika produk belum punya baris stok di cabang ini
+                $stockRecord = ProductStock::firstOrCreate(
+                    ['product_id' => $itemData['product_id'], 'branch_id' => $opname->branch_id],
+                    ['stock_quantity' => 0, 'purchase_price' => 0, 'selling_price' => 0, 'average_cost' => 0]
+                );
 
                 $systemQty = $stockRecord->stock_quantity;
                 $physicalQty = (float) $itemData['physical_qty'];
                 $difference = $physicalQty - $systemQty; 
                 
-                // FIX: Jika average cost 0 (belum ada histori beli), gunakan harga beli master product
                 $cost = $stockRecord->average_cost;
                 if ($cost <= 0) {
                     $cost = $product->purchase_price ?? 0;
@@ -151,7 +184,6 @@ class StockOpnameController extends Controller implements HasMiddleware
 
             $opname->update(['total_adjustment_value' => $totalAdjustmentValue]);
 
-            // 3. Jurnal Akuntansi (Net Journal)
             if (abs($totalAdjustmentValue) > 0.01) {
                 $journalGroupId = "SO-" . $opname->opname_number;
                 $description = "Penyesuaian Stok Opname #" . $opname->opname_number;
@@ -190,13 +222,13 @@ class StockOpnameController extends Controller implements HasMiddleware
         }
     }
 
-    public function show(StockOpname $stockOpname)
+    public function show(StockOpname $stockOpname): Response
     {
-        $stockOpname->load('items.product', 'user');
-        return view('admin.stock_opnames.show', compact('stockOpname'));
+        $stockOpname->load(['items.product.unit', 'user', 'branch']);
+        return Inertia::render('StockOpnames/Show', compact('stockOpname'));
     }
 
-    public function destroy(StockOpname $stockOpname): \Illuminate\Http\RedirectResponse
+    public function destroy(StockOpname $stockOpname): RedirectResponse
     {
         $journalGroupId = "SO-" . $stockOpname->opname_number;
         
@@ -207,13 +239,15 @@ class StockOpnameController extends Controller implements HasMiddleware
         DB::beginTransaction();
         try {
             foreach ($stockOpname->items as $item) {
-                $stockRecord = getStockRecord($item->product_id, true, $stockOpname->branch_id);
+                // PERBAIKAN: Query langsung
+                $stockRecord = ProductStock::where('product_id', $item->product_id)
+                                           ->where('branch_id', $stockOpname->branch_id)
+                                           ->first();
                 if ($stockRecord) {
                     $stockRecord->decrement('stock_quantity', $item->difference);
                 }
             }
 
-            // --- UPGRADE: BUAT JURNAL REVERSAL, JANGAN DIHAPUS FISIK ---
             $originalEntries = DB::table('general_ledgers')->where('journal_group_id', $journalGroupId)->get();
             if ($originalEntries->isNotEmpty()) {
                 $debitEntries = []; $creditEntries = [];
@@ -227,8 +261,7 @@ class StockOpnameController extends Controller implements HasMiddleware
             $stockOpname->delete();
 
             DB::commit();
-            return redirect()->route('admin.stock-opnames.index')
-                ->with('success', 'Stock Opname berhasil dibatalkan. Stok dikembalikan dan Jurnal direversal.');
+            return redirect()->route('admin.stock-opnames.index')->with('success', 'Stock Opname berhasil dibatalkan. Stok dikembalikan dan Jurnal direversal.');
 
         } catch (\Exception $e) {
             DB::rollBack();
@@ -237,30 +270,49 @@ class StockOpnameController extends Controller implements HasMiddleware
         }
     }
 
-    public function downloadWorksheet()
+    public function printWorksheet(Request $request)
     {
         $user = Auth::user();
         $branchId = $user->isGlobal() ? (\App\Models\Branch::where('is_hq', true)->first()->id ?? null) : $user->branch_id;
 
-        $products = Product::with('unit')
-            ->where('is_active', true)
-            ->orderBy('product_name', 'asc')
-            ->get()
+        // TAMBAHAN: Terapkan Query Filter
+        $query = Product::with('unit:unit_id,name')->where('is_active', true);
+
+        if ($request->filled('category_id')) {
+            $query->where('category_id', $request->category_id);
+        }
+        
+        if ($request->filled('brand_id')) {
+            $query->where('brand_id', $request->brand_id);
+        }
+
+        $products = $query->orderBy('product_name', 'asc')
+            ->get(['product_id', 'product_code', 'product_name', 'unit_id']) 
             ->map(function ($product) use ($branchId) {
-                // FIX MULTI-BRANCH UNTUK CETAK PDF
-                $stockRecord = getStockRecord($product->product_id, false, $branchId);
-                $product->stock_quantity = $stockRecord ? $stockRecord->stock_quantity : 0;
-                return $product;
+                $stockRecord = \App\Models\ProductStock::where('product_id', $product->product_id)
+                                           ->where('branch_id', $branchId)
+                                           ->first(['stock_quantity']);
+                
+                return [
+                    'code' => $product->product_code,
+                    'name' => $product->product_name,
+                    'unit' => $product->unit->name ?? 'Pcs',
+                    'system_qty' => $stockRecord ? (float) $stockRecord->stock_quantity : 0,
+                ];
             });
 
-        $data = [
-            'products' => $products,
-            'date' => now(),
-        ];
+        $categoryName = $request->filled('category_id') ? (\App\Models\Category::find($request->category_id)->name ?? 'Semua') : 'Semua';
+        $brandName = $request->filled('brand_id') ? (\App\Models\Brand::find($request->brand_id)->name ?? 'Semua') : 'Semua';
 
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('admin.stock_opnames.pdf_worksheet', $data);
-        $pdf->setPaper('a4', 'portrait');
-        
-        return $pdf->stream('Lembar-Kerja-Stock-Opname-' . now()->format('d-m-Y') . '.pdf');
+        return Inertia::render('StockOpnames/PrintWorksheet', [
+            'products' => $products,
+            'printDate' => now()->format('d M Y, H:i'),
+            'branchName' => \App\Models\Branch::find($branchId)->name ?? 'Kantor Pusat (HQ)',
+            // Kirim kembali info filter apa yang sedang aktif untuk dicetak di header PDF
+            'filterInfo' => [
+                'category' => $categoryName,
+                'brand' => $brandName
+            ]
+        ]);
     }
 }

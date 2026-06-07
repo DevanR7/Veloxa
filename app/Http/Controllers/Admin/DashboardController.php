@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
 
 // Import Semua Model
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use App\Models\PurchaseOrder;
 use App\Models\Payment;
 use App\Models\PurchaseOrderPayment;
@@ -63,7 +63,7 @@ class DashboardController extends Controller implements HasMiddleware
         // Eager load roles untuk Optgroup TomSelect di View
         $allUsers = $isAdmin ? User::with('roles')->orderBy('full_name')->get() : collect([]);
 
-        $availableYears = DB::table('sales_invoices')
+        $availableYears = DB::table('invoices')
             ->selectRaw('YEAR(order_date) as year')
             ->union(DB::table('purchase_orders')->selectRaw('YEAR(order_date) as year'))
             ->distinct()->orderByDesc('year')->pluck('year');
@@ -141,11 +141,11 @@ class DashboardController extends Controller implements HasMiddleware
             $currMonth = Carbon::now()->month;
             $currYear = Carbon::now()->year;
             
-            $srMonth = SalesReturn::when($selectedBranchId, fn($q) => $q->whereHas('salesInvoice', fn($sq) => $sq->where('branch_id', $selectedBranchId)))
+            $srMonth = SalesReturn::when($selectedBranchId, fn($q) => $q->whereHas('invoice', fn($sq) => $sq->where('branch_id', $selectedBranchId)))
                             ->whereMonth('return_date', $currMonth)->whereYear('return_date', $currYear)->sum('total_amount');
             $prMonth = PurchaseReturn::when($selectedBranchId, fn($q) => $q->whereHas('purchaseOrder', fn($sq) => $sq->where('branch_id', $selectedBranchId)))
                             ->whereMonth('return_date', $currMonth)->whereYear('return_date', $currYear)->sum('total_amount');
-            $adjInvMonth = InvoiceAdjustment::when($selectedBranchId, fn($q) => $q->whereHas('salesInvoice', fn($sq) => $sq->where('branch_id', $selectedBranchId)))
+            $adjInvMonth = InvoiceAdjustment::when($selectedBranchId, fn($q) => $q->whereHas('invoice', fn($sq) => $sq->where('branch_id', $selectedBranchId)))
                             ->where('is_calculation_adjustment', false)->whereMonth('adjustment_date', $currMonth)->whereYear('adjustment_date', $currYear)->sum('amount');
             $adjPoMonth = PurchaseOrderAdjustment::when($selectedBranchId, fn($q) => $q->whereHas('purchaseOrder', fn($sq) => $sq->where('branch_id', $selectedBranchId)))
                             ->where('is_calculation_adjustment', false)->whereMonth('adjustment_date', $currMonth)->whereYear('adjustment_date', $currYear)->sum('amount');
@@ -179,7 +179,7 @@ class DashboardController extends Controller implements HasMiddleware
                 
             $stats['assets'] = FixedAsset::sum('current_book_value'); 
             
-            $stats['receivables_global'] = SalesInvoice::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
+            $stats['receivables_global'] = Invoice::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
                 ->whereIn('status', ['unpaid', 'partially_paid'])
                 ->where('status', '!=', 'cancelled')->sum(DB::raw('total_amount - amount_paid'));
 
@@ -212,7 +212,7 @@ class DashboardController extends Controller implements HasMiddleware
             // 7. AGING SCHEDULE AR & AP
             $today = Carbon::now()->startOfDay();
             
-            $arInvoices = SalesInvoice::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))->whereIn('status', ['unpaid', 'partially_paid'])->where('status', '!=', 'cancelled')->get();
+            $arInvoices = Invoice::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))->whereIn('status', ['unpaid', 'partially_paid'])->where('status', '!=', 'cancelled')->get();
             foreach($arInvoices as $inv) {
                 $bal = max(0, $inv->total_amount - $inv->amount_paid);
                 if ($bal <= 0.01) continue;
@@ -234,7 +234,7 @@ class DashboardController extends Controller implements HasMiddleware
             }
 
             // 8. FORECAST
-            $forecast['incoming_30_days'] = SalesInvoice::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
+            $forecast['incoming_30_days'] = Invoice::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
                 ->whereIn('status', ['unpaid', 'partially_paid'])->where('status', '!=', 'cancelled')
                 ->whereBetween('due_date', [Carbon::now(), Carbon::now()->addDays(30)])
                 ->sum(DB::raw('total_amount - amount_paid'));
@@ -254,7 +254,7 @@ class DashboardController extends Controller implements HasMiddleware
             }
 
             // 9. TOP CLIENTS
-            $topClients = SalesInvoice::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
+            $topClients = Invoice::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
                 ->whereYear('order_date', $selectedYear)->where('status', '!=', 'cancelled')
                 ->select('client_id', DB::raw('SUM(total_amount) as total_spent'))
                 ->with('client:client_id,client_name')->groupBy('client_id')->orderByDesc('total_spent')->take(5)->get();
@@ -264,7 +264,7 @@ class DashboardController extends Controller implements HasMiddleware
         // BAGIAN 2: OPERATIONAL & ALERTS (SEMUA USER BISA MELIHAT)
         // =========================================================================
         
-        $baseSalesQuery = SalesInvoice::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
+        $baseSalesQuery = Invoice::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
             ->whereYear('order_date', $selectedYear)->where('status', '!=', 'cancelled');
             
         if ($selectedUserId) $baseSalesQuery->where('user_id_sales', $selectedUserId);
@@ -305,12 +305,12 @@ class DashboardController extends Controller implements HasMiddleware
 
         // TOP PRODUCTS CHART
         $topProducts = DB::table('invoice_items')
-            ->join('sales_invoices', 'invoice_items.invoice_id', '=', 'sales_invoices.invoice_id')
+            ->join('invoices', 'invoice_items.invoice_id', '=', 'invoices.invoice_id')
             ->join('products', 'invoice_items.product_id', '=', 'products.product_id')
-            ->whereYear('sales_invoices.order_date', $selectedYear)
-            ->where('sales_invoices.status', '!=', 'cancelled')
-            ->when($selectedUserId, fn($q) => $q->where('sales_invoices.user_id_sales', $selectedUserId))
-            ->when($selectedBranchId, fn($q) => $q->where('sales_invoices.branch_id', $selectedBranchId))
+            ->whereYear('invoices.order_date', $selectedYear)
+            ->where('invoices.status', '!=', 'cancelled')
+            ->when($selectedUserId, fn($q) => $q->where('invoices.user_id_sales', $selectedUserId))
+            ->when($selectedBranchId, fn($q) => $q->where('invoices.branch_id', $selectedBranchId))
             ->select('products.product_name', DB::raw('SUM(invoice_items.quantity) as total_qty'))
             ->groupBy('products.product_id', 'products.product_name')->orderByDesc('total_qty')->limit(15)->get();
 
@@ -322,7 +322,7 @@ class DashboardController extends Controller implements HasMiddleware
         $pendingPoPayments = PurchaseOrderPayment::when($selectedBranchId, fn($q) => $q->whereHas('purchaseOrder', fn($sq) => $sq->where('branch_id', $selectedBranchId)))->whereIn('status', ['pending_clearance', 'pending_verification'])->get();
         
         $pendingActions = [
-            'invoice_draft' => SalesInvoice::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))->where('status', 'draft')->when($selectedUserId, fn($q) => $q->where('user_id_sales', $selectedUserId))->count(),
+            'invoice_draft' => Invoice::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))->where('status', 'draft')->when($selectedUserId, fn($q) => $q->where('user_id_sales', $selectedUserId))->count(),
             'po_draft' => ($isAdmin) ? PurchaseOrder::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))->where('status', 'draft')->count() : 0,
             'pending_clearance_count' => $pendingSalesPayments->count() + $pendingPoPayments->count(),
             'pending_clearance_amount' => $pendingSalesPayments->sum('amount') + $pendingPoPayments->sum('amount'),

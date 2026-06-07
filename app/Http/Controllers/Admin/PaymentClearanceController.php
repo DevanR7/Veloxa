@@ -52,7 +52,7 @@ class PaymentClearanceController extends Controller implements HasMiddleware
         }
 
         $salesQuery = Payment::whereIn('status', $statuses)
-            ->with(['salesInvoice.client', 'paymentMethod', 'companyBankAccount']);
+            ->with(['invoice.client', 'paymentMethod', 'companyBankAccount']);
 
         $purchaseQuery = PurchaseOrderPayment::whereIn('status', $statuses)
             ->with(['purchaseOrder.supplier', 'paymentMethod', 'companyBankAccount']);
@@ -91,7 +91,7 @@ class PaymentClearanceController extends Controller implements HasMiddleware
 
             $payment->update(['status' => 'completed']);
             
-            $invoice = $payment->salesInvoice;
+            $invoice = $payment->invoice;
             if ($invoice) {
                 $invoice->updatePaymentStatus();
                 
@@ -212,8 +212,8 @@ class PaymentClearanceController extends Controller implements HasMiddleware
             ]);
             
             // Update Invoice Status kembali
-            if ($payment->salesInvoice) {
-                $payment->salesInvoice->updatePaymentStatus();
+            if ($payment->invoice) {
+                $payment->invoice->updatePaymentStatus();
             }
 
             // Hapus referensi ledger "pending" jika ada

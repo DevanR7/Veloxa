@@ -40,9 +40,9 @@ class Payment extends Model
 
     // --- RELASI ---
 
-    public function salesInvoice(): BelongsTo
+    public function invoice(): BelongsTo
     {
-        return $this->belongsTo(SalesInvoice::class, 'invoice_id', 'invoice_id');
+        return $this->belongsTo(Invoice::class, 'invoice_id', 'invoice_id');
     }
 
     public function companyBankAccount(): BelongsTo

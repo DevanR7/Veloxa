@@ -13,7 +13,7 @@ import {
     WalletCards, LineChart, ShieldCheck, CreditCard, FileBarChart, 
     BookCopy, CalendarClock, LockKeyhole, Settings, Building, Store, 
     Ruler, Landmark, UsersRound, Shield, Megaphone, HardDriveDownload, 
-    ChevronDown 
+    ChevronDown, FileOutput
 } from 'lucide-vue-next';
 
 const props = defineProps({ isCollapsed: Boolean });
@@ -49,12 +49,12 @@ const menuGroups = [
     },
     {
         section: 'Sales',
-        permission: ['view-sales-orders', 'view-client-orders', 'view-order-change-requests'],
+        permission: ['view-client-orders', 'view-order-change-requests'],
         items: [
             {
-                label: 'Sales Order', icon: ShoppingCart, key: 'sales', badge: 'badgeTotalSalesGroup',
+                label: 'Client Order', icon: ShoppingCart, key: 'sales', badge: 'badgeTotalSalesGroup',
                 children: [
-                    { label: 'List Pesanan', icon: ReceiptText, route: 'admin.sales-orders.index', permission: 'view-sales-orders', dot: 'badgePendingOrders' },
+                    { label: 'List Pesanan', icon: ReceiptText, route: 'admin.client-orders.index', permission: 'view-client-orders', dot: 'badgePendingOrders' },
                     { label: 'Review Order', icon: MessageSquareQuote, route: 'admin.client-order-reviews.index', permission: 'view-client-orders', dot: 'badgeClientReviews' },
                     { label: 'Request Perubahan', icon: FileEdit, route: 'admin.order-change-requests.index', permission: 'view-order-change-requests', dot: 'badgeChangeRequests' }
                 ]
@@ -81,7 +81,7 @@ const menuGroups = [
             {
                 label: 'Faktur & Retur', icon: Receipt, key: 'billing', badge: 'badgeTotalTrxSalesGroup',
                 children: [
-                    { label: 'Invoice', icon: FileSpreadsheet, route: 'admin.invoices.index', permission: 'view-invoices', dot: 'badgeOverdueInvoices' },
+                    { label: 'Daftar Invoice', icon: FileOutput, route: 'admin.invoices.index', permission: 'view-invoices', dot: 'badgeUnpaidInvoices' },
                     { label: 'Penyesuaian', icon: SlidersHorizontal, route: 'admin.invoice-adjustments.index', permission: 'view-invoice-adjustments' },
                     { label: 'Retur Penjualan', icon: Undo2, route: 'admin.sales-returns.index', permission: 'view-sales-returns' }
                 ]
@@ -96,7 +96,7 @@ const menuGroups = [
                 label: 'Transaksi Beli', icon: ShoppingBag, key: 'purchasing', badge: 'badgeTotalPurchasingGroup',
                 children: [
                     { label: 'Purchase Order', icon: ShoppingCart, route: 'admin.purchase-orders.index', permission: 'view-purchase-orders', dot: 'badgeDraftPOs' },
-                    { label: 'Penyesuaian PO', icon: Wrench, route: 'admin.purchase-order-adjustments.index', permission: 'view-purchase-adjustments' },
+                    { label: 'Penyesuaian PO', icon: SlidersHorizontal, route: 'admin.purchase-order-adjustments.index', permission: 'view-purchase-adjustments' },
                     { label: 'Retur Pembelian', icon: PackageMinus, route: 'admin.purchase-returns.index', permission: 'view-purchase-returns' }
                 ]
             }
@@ -110,7 +110,6 @@ const menuGroups = [
                 label: 'Kas & Verifikasi', icon: Wallet, key: 'finance', badge: 'badgeTotalPaymentGroup',
                 children: [
                     { label: 'Terima Piutang', icon: ArrowDownToLine, route: 'admin.bulk-sales-payments.index', permission: 'view-bulk-payments' },
-                    { label: 'Bayar Hutang', icon: ArrowUpFromLine, route: 'admin.bulk-purchase-payments.index', permission: 'view-bulk-payments' },
                     { label: 'Kliring', icon: CheckCircle, route: 'admin.payment-clearance.index', permission: 'view-payment-clearance', dot: 'badgePendingClearance' },
                     { label: 'Verifikasi Bayar', icon: BadgeCheck, route: 'admin.bulk-sales-payments.pending', permission: 'view-payment-clearance' }
                 ]

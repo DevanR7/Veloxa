@@ -1,108 +1,79 @@
 <script setup>
-import DangerButton from '@/Components/UI/DangerButton.vue';
-import InputError from '@/Components/Form/InputError.vue';
-import InputLabel from '@/Components/Form/InputLabel.vue';
-import Modal from '@/Components/UI/Modal.vue';
-import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
-import TextInput from '@/Components/Form/TextInput.vue';
+import { ref } from 'vue';
 import { useForm } from '@inertiajs/vue3';
-import { nextTick, ref } from 'vue';
+import CardWrapper from '@/Components/Card/CardWrapper.vue';
+import TextInput from '@/Components/Form/TextInput.vue';
+import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
+import DangerButton from '@/Components/UI/DangerButton.vue';
+import Dialog from 'primevue/dialog';
+import { ShieldAlert, Trash2, Lock } from 'lucide-vue-next';
 
 const confirmingUserDeletion = ref(false);
-const passwordInput = ref(null);
-
-const form = useForm({
+const deleteForm = useForm({
     password: '',
 });
 
 const confirmUserDeletion = () => {
     confirmingUserDeletion.value = true;
-
-    nextTick(() => passwordInput.value.focus());
 };
 
 const deleteUser = () => {
-    form.delete(route('profile.destroy'), {
+    deleteForm.delete(route('admin.profile.destroy'), {
         preserveScroll: true,
-        onSuccess: () => closeModal(),
-        onError: () => passwordInput.value.focus(),
-        onFinish: () => form.reset(),
+        onSuccess: () => (confirmingUserDeletion.value = false),
+        onError: () => deleteForm.focus(),
+        onFinish: () => deleteForm.reset(),
     });
 };
 
-const closeModal = () => {
+const closeDeleteModal = () => {
     confirmingUserDeletion.value = false;
-
-    form.clearErrors();
-    form.reset();
+    deleteForm.reset();
 };
 </script>
 
 <template>
-    <section class="space-y-6">
-        <header>
-            <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
-                Delete Account
-            </h2>
-
-            <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                Once your account is deleted, all of its resources and data will
-                be permanently deleted. Before deleting your account, please
-                download any data or information that you wish to retain.
-            </p>
-        </header>
-
-        <DangerButton @click="confirmUserDeletion">Delete Account</DangerButton>
-
-        <Modal :show="confirmingUserDeletion" @close="closeModal">
-            <div class="p-6">
-                <h2
-                    class="text-lg font-medium text-gray-900 dark:text-gray-100"
-                >
-                    Are you sure you want to delete your account?
-                </h2>
-
-                <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                    Once your account is deleted, all of its resources and data
-                    will be permanently deleted. Please enter your password to
-                    confirm you would like to permanently delete your account.
-                </p>
-
-                <div class="mt-6">
-                    <InputLabel
-                        for="password"
-                        value="Password"
-                        class="sr-only"
-                    />
-
-                    <TextInput
-                        id="password"
-                        ref="passwordInput"
-                        v-model="form.password"
-                        type="password"
-                        class="mt-1 block w-3/4"
-                        placeholder="Password"
-                        @keyup.enter="deleteUser"
-                    />
-
-                    <InputError :message="form.errors.password" class="mt-2" />
-                </div>
-
-                <div class="mt-6 flex justify-end">
-                    <SecondaryButton @click="closeModal">
-                        Cancel
-                    </SecondaryButton>
-
-                    <DangerButton
-                        class="ms-3"
-                        :class="{ 'opacity-25': form.processing }"
-                        :disabled="form.processing"
-                        @click="deleteUser"
-                    >
-                        Delete Account
-                    </DangerButton>
+    <div>
+        <CardWrapper class="border border-red-200 dark:border-red-900 shadow-sm">
+            <div class="p-6 bg-red-50/50 dark:bg-red-900/10 rounded-xl">
+                <div class="flex items-start gap-4">
+                    <div class="p-3 bg-red-100 text-red-600 rounded-xl dark:bg-red-900/50 dark:text-red-400">
+                        <ShieldAlert :size="28" />
+                    </div>
+                    <div class="flex-1">
+                        <h3 class="text-lg font-bold text-red-700 dark:text-red-400 mb-1">Hapus Akun Permanen</h3>
+                        <p class="text-sm text-red-600/80 dark:text-red-300/80 mb-4 max-w-3xl leading-relaxed">
+                            Setelah akun Anda dihapus, semua data profil, foto, dan kredensial akses akan hilang selamanya. Dokumen transaksi (seperti PO atau Faktur) yang sudah mencatat ID Anda tetap akan tersimpan di sistem, namun nama Anda akan ditandai sebagai pengguna yang dihapus.
+                        </p>
+                        <DangerButton @click="confirmUserDeletion" label="Hapus Akun Saya" />
+                    </div>
                 </div>
             </div>
-        </Modal>
-    </section>
+        </CardWrapper>
+
+        <Dialog v-model:visible="confirmingUserDeletion" modal header="Konfirmasi Penghapusan Akun" :style="{ width: '32rem' }" :closable="false">
+            <div class="space-y-4 pt-2">
+                <p class="text-sm text-gray-600 dark:text-gray-400">
+                    Apakah Anda yakin ingin menghapus akun Anda? Proses ini tidak dapat dibatalkan. Masukkan kata sandi Anda untuk memverifikasi tindakan ini.
+                </p>
+
+                <TextInput 
+                    type="password" 
+                    label="Kata Sandi Anda *" 
+                    v-model="deleteForm.password" 
+                    :leftIcon="Lock"
+                    :errorMessage="deleteForm.errors.password" 
+                    placeholder="Ketik sandi Anda di sini..."
+                    @keyup.enter="deleteUser"
+                />
+            </div>
+
+            <template #footer>
+                <div class="flex justify-end gap-3 w-full">
+                    <SecondaryButton label="Batal" @click="closeDeleteModal" />
+                    <DangerButton label="Hapus Permanen" :icon="Trash2" @click="deleteUser" :isLoading="deleteForm.processing" />
+                </div>
+            </template>
+        </Dialog>
+    </div>
 </template>

@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\Client;
 use App\Models\Supplier;
@@ -42,7 +42,7 @@ class GlobalSearchController extends Controller
 
         // 2. Cari Invoice Penjualan (Hanya jika punya akses)
         if ($user->can('view-invoices')) {
-            $invoices = SalesInvoice::where('invoice_number', 'like', "%{$query}%")
+            $invoices = Invoice::where('invoice_number', 'like', "%{$query}%")
                 ->take(3)->get();
 
             foreach ($invoices as $inv) {

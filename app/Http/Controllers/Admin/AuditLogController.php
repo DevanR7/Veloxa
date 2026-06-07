@@ -63,7 +63,7 @@ class AuditLogController extends Controller implements HasMiddleware
             ]);
         // Memetakan Nama Model ke format PrimeVue Dropdown
         $subjects = collect([
-            'App\Models\SalesInvoice' => 'Sales Invoice',
+            'App\Models\Invoice' => 'Sales Invoice',
             'App\Models\PurchaseOrder' => 'Purchase Order',
             'App\Models\Product' => 'Produk',
             'App\Models\Client' => 'Klien',

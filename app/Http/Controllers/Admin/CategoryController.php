@@ -6,11 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class CategoryController extends Controller implements HasMiddleware
 {
@@ -24,11 +24,12 @@ class CategoryController extends Controller implements HasMiddleware
         ];
     }
     
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $query = Category::query()->withCount('products'); 
 
-        if ($request->get('status') === 'trash') {
+        $isTrashMode = $request->get('status') === 'trash';
+        if ($isTrashMode) {
             $query->onlyTrashed();
         }
 
@@ -36,22 +37,25 @@ class CategoryController extends Controller implements HasMiddleware
             $query->where('name', 'like', '%' . $request->search . '%');
         }
 
-        $categories = $query->latest()->paginate(10)->appends($request->query());
+        $categories = $query->latest()->paginate(10)->withQueryString();
         
-        return view('admin.categories.index', compact('categories'));
+        return Inertia::render('Categories/Index', [
+            'categories' => $categories,
+            'filters' => $request->only(['search', 'status'])
+        ]);
     }
 
-    public function create(): View
+    public function create(): Response
     {
-        return view('admin.categories.create');
+        return Inertia::render('Categories/Create');
     }
 
     public function store(Request $request): RedirectResponse
     {
         $request->validate([
             'name' => 'required|string|max:255|unique:categories,name',
-            'icon' => 'nullable|string|max:50', // Validasi Ikon
-            'is_active' => 'nullable',
+            'icon' => 'nullable|string|max:50',
+            'is_active' => 'nullable|boolean',
         ]);
 
         $data = $request->only(['name', 'description', 'icon']);
@@ -59,25 +63,24 @@ class CategoryController extends Controller implements HasMiddleware
         $slug = Str::slug($request->name);
         $count = Category::where('slug', 'LIKE', "{$slug}%")->withTrashed()->count();
         $data['slug'] = $count ? "{$slug}-{$count}" : $slug;
-        $data['is_active'] = $request->has('is_active'); 
+        $data['is_active'] = $request->boolean('is_active', true); 
 
-        // Tidak perlu lagi upload image! Langsung save!
         Category::create($data);
 
         return redirect()->route('admin.categories.index')->with('success', 'Kategori berhasil ditambahkan.');
     }
 
-    public function edit(Category $category): View
+    public function edit(Category $category): Response
     {
-        return view('admin.categories.edit', compact('category'));
+        return Inertia::render('Categories/Edit', compact('category'));
     }
  
     public function update(Request $request, Category $category): RedirectResponse
     {
         $request->validate([
             'name' => 'required|string|max:255|unique:categories,name,' . $category->category_id . ',category_id',
-            'icon' => 'nullable|string|max:50', // Validasi Ikon
-            'is_active' => 'nullable',
+            'icon' => 'nullable|string|max:50',
+            'is_active' => 'nullable|boolean',
         ]);
 
         $data = $request->only(['name', 'description', 'icon']);
@@ -88,7 +91,7 @@ class CategoryController extends Controller implements HasMiddleware
             $data['slug'] = $count ? "{$slug}-{$count}" : $slug;
         }
         
-        $data['is_active'] = $request->has('is_active');
+        $data['is_active'] = $request->boolean('is_active', true);
         $category->update($data);
 
         return redirect()->route('admin.categories.index')->with('success', 'Kategori berhasil diperbarui.');
@@ -96,8 +99,6 @@ class CategoryController extends Controller implements HasMiddleware
 
     public function destroy(Category $category): RedirectResponse
     {
-        // REVISI: Cek integritas data (termasuk produk yang sudah di-soft delete)
-        // Agar tidak ada data yatim piatu di masa depan jika produk di-restore
         if ($category->products()->withTrashed()->count() > 0) {
              return back()->with('error', 'Gagal: Kategori ini digunakan oleh Produk (Aktif/Arsip). Silakan ganti kategori produk terkait terlebih dahulu.');
         }
@@ -111,8 +112,7 @@ class CategoryController extends Controller implements HasMiddleware
         $category = Category::onlyTrashed()->findOrFail($id);
         $category->restore();
 
-        return redirect()->route('admin.categories.index', ['status' => 'trash'])
-            ->with('success', 'Kategori berhasil dipulihkan.');
+        return redirect()->route('admin.categories.index', ['status' => 'trash'])->with('success', 'Kategori berhasil dipulihkan.');
     }
 
     public function forceDelete($id): RedirectResponse
@@ -122,12 +122,9 @@ class CategoryController extends Controller implements HasMiddleware
         if ($category->products()->withTrashed()->count() > 0) {
              return back()->with('error', 'Gagal: Masih ada produk yang terhubung dengan kategori ini.');
         }
-
-        // Hapus logika Storage::disk('public')->delete($category->image_path);
         
         $category->forceDelete();
 
-        return redirect()->route('admin.categories.index', ['status' => 'trash'])
-            ->with('success', 'Kategori dihapus permanen.');
+        return redirect()->route('admin.categories.index', ['status' => 'trash'])->with('success', 'Kategori dihapus permanen.');
     }
 }

@@ -132,6 +132,13 @@ createInertiaApp({
                    options: {
                        darkModeSelector: '.dark',
                    }
+               },
+               zIndex: {
+                   modal: 1100,        // Dialog, Sidebar, Modal
+                   overlay: 1000,      // Dropdown, Popover
+                   menu: 1000,         // Context Menu
+                   tooltip: 1100,      // Tooltip
+                   toast: 1200         // Toast (Harus selalu paling tinggi)
                }
            })
            .use(ConfirmationService)

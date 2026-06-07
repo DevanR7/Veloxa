@@ -1,0 +1,59 @@
+<?php
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration {
+    public function up(): void {
+        Schema::create('invoices', function (Blueprint $table) {
+            $table->id('invoice_id');
+            
+            // SUNTIKAN BRANCH_ID
+            $table->foreignId('branch_id')->nullable()->constrained('branches')->restrictOnDelete();
+
+            $table->string('invoice_number', 50)->unique();
+            $table->foreignId('client_id')->constrained('clients', 'client_id');
+            $table->foreignId('user_id_sales')->nullable()->constrained('users', 'user_id')->onDelete('set null');
+            $table->date('order_date')->index();
+            $table->date('due_date');
+            
+            // Calculator Fields
+            $table->decimal('subtotal', 20, 2)->default(0);
+            $table->decimal('discount_percentage', 5, 2)->default(0); 
+            $table->decimal('discount_amount', 20, 2)->default(0);
+            
+            // Flexibilitas PKP / Diskon tambahan
+            $table->boolean('apply_disc_fee')->default(false);
+            $table->decimal('disc_fee_percent', 5, 2)->nullable();
+            $table->decimal('disc_fee_amount', 20, 2)->nullable();
+            
+            $table->boolean('apply_rounding_discount')->default(false);
+            $table->decimal('rounding_discount_amount', 20, 2)->nullable();
+            
+            $table->boolean('use_custom_dpp_factor')->default(false);
+            $table->decimal('custom_dpp_factor', 12, 8)->nullable();
+            $table->decimal('taxable_amount', 20, 2)->nullable();
+            $table->decimal('dpp', 20, 2)->nullable();
+            $table->decimal('ppn', 20, 2)->nullable();
+            
+            // total_amount di sistem lama Invoice adalah Grand Total. Kita tetap pertahankan agar tidak pecah.
+            $table->decimal('total_amount', 20, 2)->default(0.00); 
+            
+            $table->decimal('amount_paid', 20, 2)->default(0.00);
+            $table->decimal('total_refunded', 20, 2)->default(0);
+            
+            $table->enum('status', ['draft','pending_approval','unpaid', 'partially_paid', 'paid', 'overdue', 'cancelled'])->default('draft')->index();
+            $table->enum('delivery_status', ['pending', 'processing', 'packing', 'shipping', 'delivered', 'returned'])->default('pending')->index();
+            $table->string('pending_snap_token')->nullable();
+            $table->timestamp('pending_snap_expires_at')->nullable();
+            $table->text('notes')->nullable();
+            $table->string('payment_link')->nullable();
+            $table->dateTime('payment_link_expires_at')->nullable();
+            $table->integer('total_coly')->nullable();
+            $table->timestamps();
+        });
+    }
+    public function down(): void {
+        Schema::dropIfExists('invoices');
+    }
+};

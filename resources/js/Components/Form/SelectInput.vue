@@ -1,5 +1,5 @@
 <script setup>
-import { useId } from 'vue';
+import { useId, ref } from 'vue';
 import Select from 'primevue/select';
 import { AlertCircle } from 'lucide-vue-next';
 
@@ -14,13 +14,24 @@ defineProps({
     errorMessage: { type: String, default: null },
     required: { type: Boolean, default: false },
     filter: { type: Boolean, default: true }, // Fitur pencarian/search otomatis aktif
+    showClear: { type: Boolean, default: true }, // Menampilkan tombol silang untuk mengosongkan pilihan
 });
 
 const autoId = useId();
+const wrapperRef = ref(null);
+
+const onBeforeShow = () => {
+    if (wrapperRef.value) {
+        // Kalkulasi lebar asli dari kotak input saat ini
+        const width = wrapperRef.value.offsetWidth;
+        // Terapkan sebagai variabel CSS global sesaat sebelum dropdown terbuka
+        document.documentElement.style.setProperty('--dynamic-select-width', `${width}px`);
+    }
+};
 </script>
 
 <template>
-    <div class="flex flex-col gap-1.5 w-full text-left">
+    <div class="flex flex-col gap-1.5 w-full text-left" ref="wrapperRef">
         <label v-if="label" :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300">
             {{ label }} <span v-if="required" class="text-red-500">*</span>
         </label>
@@ -33,13 +44,40 @@ const autoId = useId();
             :optionValue="optionValue"
             :placeholder="placeholder"
             :filter="filter"
+            :showClear="showClear"
             :invalid="!!errorMessage"
             fluid
+            appendTo="body"
+            panelClass="mobile-safe-select-panel !max-w-[var(--dynamic-select-width,95vw)] sm:!max-w-none text-sm whitespace-normal break-words"
+            @before-show="onBeforeShow"
             v-bind="$attrs"
-        />
+        >
+            <template #option="slotProps">
+                <div class="w-full text-sm leading-snug whitespace-normal break-words pr-2">
+                    {{ slotProps.option[optionLabel] }}
+                </div>
+            </template>
+        </Select>
 
         <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
             <AlertCircle :size="14" class="shrink-0" /> {{ errorMessage }}
         </small>
     </div>
 </template>
+
+<style>
+/* CSS TANPA SCOPED: Memaksa elemen internal PrimeVue agar mau turun ke baris baru (word-wrap) */
+.mobile-safe-select-panel {
+    max-width: 95vw !important; /* Keamanan ganda untuk HP */
+    overflow-x: hidden !important;
+}
+
+/* Membasmi white-space: nowrap bawaan PrimeVue */
+.mobile-safe-select-panel .p-select-option {
+    white-space: normal !important;
+    word-break: break-word !important;
+    padding-top: 10px !important;
+    padding-bottom: 10px !important;
+    align-items: flex-start !important; /* Agar teks panjang sejajar di atas */
+}
+</style>

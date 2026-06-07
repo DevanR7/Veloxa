@@ -21,6 +21,7 @@ use App\Http\Controllers\Admin\GlobalSearchController; // Pastikan ini di-import
 
 // Import Master Data Controllers
 use App\Http\Controllers\Admin\ProductController;
+use App\Http\Controllers\Admin\ProductSupplierController;
 use App\Http\Controllers\Admin\BrandController;
 use App\Http\Controllers\Admin\ProductHistoryController;
 use App\Http\Controllers\Admin\CategoryController;
@@ -32,8 +33,8 @@ use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\StockTransferController;
 
 // Import Sales Controllers
-use App\Http\Controllers\Admin\SalesOrderController;
-use App\Http\Controllers\Admin\SalesInvoiceController;
+use App\Http\Controllers\Admin\ClientOrderController;
+use App\Http\Controllers\Admin\InvoiceController;
 use App\Http\Controllers\Admin\SalesReturnController;
 use App\Http\Controllers\Admin\ClientOrderReviewController;
 use App\Http\Controllers\Admin\OrderChangeRequestController;
@@ -51,7 +52,7 @@ use App\Http\Controllers\Admin\StockCardController;
 use App\Http\Controllers\Admin\ExpenseController;
 use App\Http\Controllers\Admin\LoanController;
 use App\Http\Controllers\Admin\LoanPaymentController;
-use App\Http\Controllers\Admin\SalesInvoicePaymentController;
+use App\Http\Controllers\Admin\InvoicePaymentController;
 use App\Http\Controllers\Admin\PaymentClearanceController;
 use App\Http\Controllers\Admin\BulkSalesPaymentController;
 use App\Http\Controllers\Admin\BulkPurchasePaymentController;
@@ -127,6 +128,14 @@ Route::middleware(['auth'])->group(function () {
         Route::patch('/{product}/toggle-status', 'toggleStatus')->name('toggle-status');
     });
     Route::resource('products', ProductController::class);
+
+    // Routes untuk manajemen supplier per produk (Multi-Supplier)
+    Route::prefix('products/{product}/suppliers')->name('products.suppliers.')->group(function () {
+        Route::post('/', [ProductSupplierController::class, 'store'])->name('store');
+        Route::put('/{productSupplier}', [ProductSupplierController::class, 'update'])->name('update');
+        Route::delete('/{productSupplier}', [ProductSupplierController::class, 'destroy'])->name('destroy');
+        Route::post('/{productSupplier}/set-primary', [ProductSupplierController::class, 'setPrimary'])->name('set-primary');
+    });
     
     Route::get('/reports/product-history', [ProductHistoryController::class, 'index'])->name('reports.product-history');
     Route::get('/reports/stock-card', [StockCardController::class, 'index'])->name('reports.stock-card');
@@ -154,7 +163,7 @@ Route::middleware(['auth'])->group(function () {
 
     // Stock Opname
     Route::prefix('stock-opnames')->name('stock-opnames.')->controller(StockOpnameController::class)->group(function() {
-        Route::get('/worksheet', 'downloadWorksheet')->name('worksheet');
+        Route::get('/worksheet', 'printWorksheet')->name('worksheet');
     });
     Route::resource('stock-opnames', StockOpnameController::class)->only(['index', 'create', 'store', 'show', 'destroy']);
 
@@ -165,6 +174,7 @@ Route::middleware(['auth'])->group(function () {
         Route::patch('/{client}/unlock', 'unlock')->name('unlock');
         Route::patch('/{client}/restore', 'restore')->name('restore')->withTrashed();
         Route::get('/{client}/tab-content', 'getTabContent')->name('tab-content');
+        Route::post('/{client}/refund-deposit', 'refundDeposit')->name('refund-deposit');
     });
     Route::resource('clients', ClientController::class);
 
@@ -180,16 +190,14 @@ Route::middleware(['auth'])->group(function () {
     });
     Route::resource('announcements', AnnouncementController::class);
 
-
     // --- C. SALES MODULE (PENJUALAN) ---
 
     // 1. Sales Orders (Input by Sales/Admin)
-    // 1. Sales Orders (Input by Sales/Admin)
-    Route::prefix('sales-orders')->name('sales-orders.')->controller(SalesOrderController::class)->group(function () {
+    Route::prefix('client-orders')->name('client-orders.')->controller(ClientOrderController::class)->group(function () {
         Route::post('/{order}/cancel', 'cancel')->name('cancel');
         Route::get('/{order}/print', 'printOrder')->name('print');
     });
-    Route::resource('sales-orders', SalesOrderController::class)->parameters(['sales-orders' => 'order'])->except(['destroy']);
+    Route::resource('client-orders', ClientOrderController::class)->parameters(['client-orders' => 'order'])->except(['destroy']);
     
     // 2. Client Order Reviews (Orders from Client Portal)
     Route::prefix('client-order-reviews')->name('client-order-reviews.')->controller(ClientOrderReviewController::class)->group(function() {
@@ -208,7 +216,7 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // 4. Invoices
-    Route::prefix('invoices')->name('invoices.')->controller(SalesInvoiceController::class)->group(function(){
+    Route::prefix('invoices')->name('invoices.')->controller(InvoiceController::class)->group(function(){
         Route::get('/create/from-order/{order}', 'createFromOrder')->name('createFromOrder');
         Route::patch('/{invoice}/update-coly', 'updateColy')->name('update-coly');
         Route::post('/{invoice}/cancel', 'cancel')->name('cancel');
@@ -225,8 +233,8 @@ Route::middleware(['auth'])->group(function () {
         
         Route::post('/{invoice}/reset-token', 'resetToken')->name('reset-token');
     });
-    Route::get('invoices/{invoice}/tab/{tab}', [SalesInvoiceController::class, 'getTab'])->name('invoices.tab');
-    Route::resource('invoices', SalesInvoiceController::class)->except(['destroy']);
+    Route::get('invoices/{invoice}/tab/{tab}', [InvoiceController::class, 'getTab'])->name('invoices.tab');
+    Route::resource('invoices', InvoiceController::class)->except(['destroy']);
     
     // 5. Invoice Adjustments
     Route::prefix('invoice-adjustments')->name('invoice-adjustments.')->controller(InvoiceAdjustmentController::class)->group(function () {
@@ -252,13 +260,14 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/{purchaseOrder}/mark-as-paid', 'markAsPaid')->name('markAsPaid');
         Route::post('/{purchaseOrder}/add-supplier-invoice', 'addSupplierInvoice')->name('addSupplierInvoice');
         Route::get('/{purchaseOrder}/download-pdf', 'downloadPDF')->name('pdf');
+        Route::get('/{purchaseOrder}/print', 'printPO')->name('print');
         Route::post('/{purchaseOrder}/refund', 'processRefund')->name('refund');
         Route::delete('/{purchaseOrder}/refunds/{encoded_journal_id}', 'cancelRefund')->name('cancel-refund');
     });
     Route::resource('purchase-orders', PurchaseOrderController::class);
     
     // 2. Purchase Order Payment (Internal Outgoing)
-    Route::post('/purchase-orders/{purchaseOrder}/payments', [PurchaseOrderPaymentController::class, 'store'])->name('purchase-orders.payments.store');
+    // Route::post('/purchase-orders/{purchaseOrder}/payments', [PurchaseOrderPaymentController::class, 'store'])->name('purchase-orders.payments.store'); // Consolidated to BulkPurchasePaymentController@store
     Route::delete('/purchase-order-payments/{payment}', [PurchaseOrderPaymentController::class, 'destroy'])->name('purchase-orders.payments.destroy');
 
     Route::prefix('stock-transfers')->name('stock-transfers.')->controller(StockTransferController::class)->group(function () {
@@ -311,22 +320,22 @@ Route::middleware(['auth'])->group(function () {
 
     // 3. Bulk Purchase Payment (Pembayaran Massal ke Supplier)
     Route::prefix('bulk-purchase-payments')->name('bulk-purchase-payments.')->controller(BulkPurchasePaymentController::class)->group(function () {
-        Route::get('/', 'index')->name('index'); // <--- TAMBAHKAN INI
+        Route::get('/', 'index')->name('index'); 
         Route::get('/create', 'create')->name('create');
         Route::post('/', 'store')->name('store');
-        Route::get('/get-unpaid-pos/{supplier}', 'getUnpaidPurchaseOrdersApi')->name('get-unpaid-pos');
-        Route::get('/{bulkPayment}', 'show')->name('show'); // <--- TAMBAHKAN INI
-        Route::delete('/{bulkPayment}', 'destroy')->name('destroy'); // <--- TAMBAHKAN INI JIKA BELUM ADA
+        Route::get('/{bulkPayment}', 'show')->name('show'); 
+        Route::get('/{bulkPayment}/details-api', 'getDetailsApi')->name('details-api');
+        Route::delete('/{bulkPayment}', 'destroy')->name('destroy'); 
     });
 
     // 4. Single Payments (Manual Input by Admin/Sales)
-    Route::prefix('payments')->name('payments.')->controller(SalesInvoicePaymentController::class)->group(function() {
+    Route::prefix('payments')->name('payments.')->controller(InvoicePaymentController::class)->group(function() {
         Route::delete('/{payment}', 'destroy')->name('destroy');
         Route::post('/{payment}/approve', 'approve')->name('approve'); 
         Route::post('/{payment}/reject', 'reject')->name('reject');
     });
-    Route::post('/invoices/{invoice}/payments', [SalesInvoicePaymentController::class, 'store'])->name('payments.store');
-    Route::post('/invoices/{invoice}/generate-gateway', [SalesInvoicePaymentController::class, 'generateGatewayLink'])->name('invoices.generate-gateway');
+    Route::post('/invoices/{invoice}/payments', [InvoicePaymentController::class, 'store'])->name('payments.store');
+    Route::post('/invoices/{invoice}/generate-gateway', [InvoicePaymentController::class, 'generateGatewayLink'])->name('invoices.generate-gateway');
 
     // 5. Expenses (Pengeluaran Operasional)
     Route::resource('expenses', ExpenseController::class);
@@ -413,6 +422,7 @@ Route::middleware(['auth'])->group(function () {
         Route::patch('/{user}/approve', 'approve')->name('approve');
         Route::patch('/{user}/restore', 'restore')->name('restore')->withTrashed();
         Route::delete('/{user}/archive', 'archive')->name('archive');
+        Route::patch('/{user}/toggle-lock', 'toggleLock')->name('toggle-lock');
     });
     
     Route::resource('users', UserController::class)->except(['destroy']);
@@ -485,7 +495,7 @@ Route::middleware(['auth'])->group(function () {
     })->name('api.clients.details');
 
     // Invoice Items
-    Route::get('/api/invoices/{invoice}/items', function (Illuminate\Http\Request $request, \App\Models\SalesInvoice $invoice) {
+    Route::get('/api/invoices/{invoice}/items', function (Illuminate\Http\Request $request, \App\Models\Invoice $invoice) {
         if ($request->user()->cannot('view', $invoice)) { return response()->json(['message' => 'Unauthorized'], 403); }
         $invoice->load('items.product');
         return response()->json(['invoice' => $invoice, 'items' => $invoice->items]);
@@ -636,7 +646,7 @@ Route::prefix('client')->name('client.')->group(function () {
             });
 
             // Sales Placed Orders
-            Route::prefix('sales-orders')->name('sales-orders.')->group(function() {
+            Route::prefix('client-orders')->name('client-orders.')->group(function() {
                 Route::get('/', [SalesPlacedOrderController::class, 'index'])->name('index'); 
                 Route::get('/{order}', [SalesPlacedOrderController::class, 'show'])->name('show'); 
                 

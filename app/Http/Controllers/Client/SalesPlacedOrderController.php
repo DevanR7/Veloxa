@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
-use App\Models\Order;
+use App\Models\ClientOrder;
 use Illuminate\Http\Request; 
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -42,18 +42,18 @@ class SalesPlacedOrderController extends Controller
         $sort = $request->get('sort', 'terbaru');
         $query->orderBy('order_date', $sort === 'terlama' ? 'asc' : 'desc');
 
-        $salesOrders = $query->paginate(15)->appends($request->query());
+        $clientOrders = $query->paginate(15)->appends($request->query());
 
-        return view('client.sales_orders.index', compact('salesOrders', 'uniqueDates'));
+        return view('client.client_orders.index', compact('clientOrders', 'uniqueDates'));
     }
 
-    public function show(Order $order): View|RedirectResponse
+    public function show(ClientOrder $order): View|RedirectResponse
     {
         if ($order->client_id !== Auth::guard('client')->id() || $order->order_source !== 'sales') {
             return redirect()->route('client.sales-orders.index')->with('error', 'Pesanan tidak ditemukan.');
         }
 
         $order->load(['items.product', 'sales', 'changeRequests']);
-        return view('client.sales_orders.show', compact('order'));
+        return view('client.client_orders.show', compact('order'));
     }
 }

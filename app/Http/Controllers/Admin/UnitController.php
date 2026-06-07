@@ -5,11 +5,12 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Unit;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\Rule;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class UnitController extends Controller implements HasMiddleware
 {
@@ -23,11 +24,12 @@ class UnitController extends Controller implements HasMiddleware
         ];
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $query = Unit::query();
+        $isTrashMode = $request->get('status') === 'trash';
 
-        if ($request->get('status') === 'trash') {
+        if ($isTrashMode) {
             $query->onlyTrashed();
         }
 
@@ -35,14 +37,17 @@ class UnitController extends Controller implements HasMiddleware
             $query->where('name', 'like', '%' . $request->search . '%');
         }
 
-        $units = $query->latest('unit_id')->paginate(10)->appends($request->query());
+        $units = $query->latest('unit_id')->paginate(10)->withQueryString();
 
-        return view('admin.units.index', compact('units'));
+        return Inertia::render('Units/Index', [
+            'units' => $units,
+            'filters' => $request->only(['search', 'status'])
+        ]);
     }
 
-    public function create(): View
+    public function create(): Response
     {
-        return view('admin.units.create');
+        return Inertia::render('Units/Create');
     }
 
     public function store(Request $request): RedirectResponse
@@ -59,9 +64,11 @@ class UnitController extends Controller implements HasMiddleware
         return redirect()->route('admin.units.index')->with('success', 'Satuan baru berhasil ditambahkan.');
     }
 
-    public function edit(Unit $unit): View
+    public function edit(Unit $unit): Response
     {
-        return view('admin.units.edit', compact('unit'));
+        return Inertia::render('Units/Edit', [
+            'unit' => $unit
+        ]);
     }
 
     public function update(Request $request, Unit $unit): RedirectResponse
@@ -80,13 +87,12 @@ class UnitController extends Controller implements HasMiddleware
 
     public function destroy(Unit $unit): RedirectResponse
     {
-        // REVISI: Cek produk aktif DAN yang di sampah (withTrashed)
         if ($unit->products()->withTrashed()->count() > 0) {
              return back()->with('error', 'Gagal: Satuan ini digunakan oleh Produk (Aktif/Arsip). Non-aktifkan saja jika tidak ingin digunakan.');
         }
 
         $unit->delete();
-        return redirect()->route('admin.units.index')->with('success', 'Satuan dipindahkan ke sampah.');
+        return redirect()->route('admin.units.index')->with('success', 'Satuan dipindahkan ke arsip.');
     }
 
     public function restore($id): RedirectResponse

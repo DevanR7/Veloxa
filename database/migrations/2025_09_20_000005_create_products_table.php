@@ -11,10 +11,7 @@ return new class extends Migration {
             $table->string('product_code', 50)->unique()->index();
             $table->string('product_name', 200)->index();
             $table->foreignId('category_id')->nullable()->constrained('categories', 'category_id')->nullOnDelete();
-            
-            // SUNTIKAN BRAND_ID (Pastikan tabel brands sudah dibuat sebelumnya)
             $table->foreignId('brand_id')->nullable()->constrained('brands', 'brand_id')->nullOnDelete();
-            
             $table->text('description')->nullable();
             $table->string('image_path')->nullable();
             $table->boolean('is_active')->default(true); 

@@ -2,7 +2,7 @@
 
 namespace App\Events;
 
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
@@ -13,12 +13,12 @@ class PaymentStatusUpdated implements ShouldBroadcast
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
-    public SalesInvoice $invoice;
+    public Invoice $invoice;
 
     /**
      * Create a new event instance.
      */
-    public function __construct(SalesInvoice $invoice)
+    public function __construct(Invoice $invoice)
     {
         $this->invoice = $invoice;
     }

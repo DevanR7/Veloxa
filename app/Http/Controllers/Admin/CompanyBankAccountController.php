@@ -7,11 +7,13 @@ use App\Models\CompanyBankAccount;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
-use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
 use App\Models\ChartOfAccount;
+use App\Models\Branch;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class CompanyBankAccountController extends Controller implements HasMiddleware
 {
@@ -25,27 +27,23 @@ class CompanyBankAccountController extends Controller implements HasMiddleware
         ];
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $query = CompanyBankAccount::with(['account', 'branch']);
 
-        // ========================================================
-        // FIX BUG: ISOLASI DATA REKENING BANK BERDASARKAN CABANG
-        // ========================================================
         $user = Auth::user();
         if (!$user->isGlobal()) {
             $query->where(function($q) use ($user) {
-                $q->where('branch_id', $user->branch_id) // Hanya bisa lihat Rekening Cabangnya sendiri
-                  ->orWhereNull('branch_id');            // DAN biarkan mereka melihat Rekening Pusat (HQ)
+                $q->where('branch_id', $user->branch_id)
+                  ->orWhereNull('branch_id');
             });
         }
 
-        // Filter Sampah
-        if ($request->get('status') === 'trash') {
+        $isTrashMode = $request->get('status') === 'trash';
+        if ($isTrashMode) {
             $query->onlyTrashed();
         }
 
-        // Pencarian
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function($q) use ($search) {
@@ -55,20 +53,31 @@ class CompanyBankAccountController extends Controller implements HasMiddleware
             });
         }
 
-        $accounts = $query->orderBy('bank_name')->paginate(15)->appends($request->query());
-        return view('admin.company_bank_accounts.index', compact('accounts'));
+        $accounts = $query->orderBy('bank_name')->paginate(15)->withQueryString();
+        
+        return Inertia::render('CompanyBankAccounts/Index', [
+            'accounts' => $accounts,
+            'filters' => $request->only(['search', 'status'])
+        ]);
     }
 
-    public function create(): View
+    public function create(): Response
     {
+        // Format untuk PrimeVue SelectInput
         $assetAccounts = ChartOfAccount::where('account_type', 'Aset')
-                            ->where('is_active', true)
-                            ->orderBy('account_number')
-                            ->get();
-        
-        $branches = \App\Models\Branch::orderBy('name')->get();
+            ->where('is_active', true)
+            ->orderBy('account_number')
+            ->get()
+            ->map(fn($item) => ['value' => $item->account_id, 'label' => $item->account_number . ' - ' . $item->account_name]);
+            
+        $branches = Branch::orderBy('name')
+            ->get()
+            ->map(fn($item) => ['value' => $item->id, 'label' => $item->name]);
                             
-        return view('admin.company_bank_accounts.create', compact('assetAccounts', 'branches'));
+        return Inertia::render('CompanyBankAccounts/Create', [
+            'assetAccounts' => $assetAccounts,
+            'branches' => $branches
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -88,20 +97,22 @@ class CompanyBankAccountController extends Controller implements HasMiddleware
 
         CompanyBankAccount::create($validated);
         
-        return redirect()->route('admin.company-bank-accounts.index')
-                         ->with('success', 'Akun bank baru berhasil ditambahkan.');
+        return redirect()->route('admin.company-bank-accounts.index')->with('success', 'Akun bank baru berhasil ditambahkan.');
     }
 
-    public function edit(CompanyBankAccount $companyBankAccount): View
+    public function edit(CompanyBankAccount $companyBankAccount): Response
     {
         $assetAccounts = ChartOfAccount::where('account_type', 'Aset')
-                            ->where('is_active', true)
-                            ->orderBy('account_number')
-                            ->get();
+            ->where('is_active', true)
+            ->orderBy('account_number')
+            ->get()
+            ->map(fn($item) => ['value' => $item->account_id, 'label' => $item->account_number . ' - ' . $item->account_name]);
                             
-        $branches = \App\Models\Branch::orderBy('name')->get(); 
+        $branches = Branch::orderBy('name')
+            ->get()
+            ->map(fn($item) => ['value' => $item->id, 'label' => $item->name]);
                             
-        return view('admin.company_bank_accounts.edit', [
+        return Inertia::render('CompanyBankAccounts/Edit', [
             'account' => $companyBankAccount,
             'assetAccounts' => $assetAccounts,
             'branches' => $branches
@@ -125,50 +136,31 @@ class CompanyBankAccountController extends Controller implements HasMiddleware
 
         $companyBankAccount->update($validated);
         
-        return redirect()->route('admin.company-bank-accounts.index')
-                         ->with('success', 'Akun bank berhasil diperbarui.');
+        return redirect()->route('admin.company-bank-accounts.index')->with('success', 'Akun bank berhasil diperbarui.');
     }
 
     public function destroy(CompanyBankAccount $companyBankAccount): RedirectResponse
     {
-        try {
-            $companyBankAccount->delete();
-            return redirect()
-                ->route('admin.company-bank-accounts.index')
-                ->with('success', 'Akun bank dipindahkan ke sampah.');
-        } catch (\Exception $e) {
-            return back()->with('error', 'Gagal menghapus akun: ' . $e->getMessage());
-        }
+        $companyBankAccount->delete();
+        return redirect()->route('admin.company-bank-accounts.index')->with('success', 'Akun bank dipindahkan ke arsip.');
     }
 
     public function restore($id): RedirectResponse
     {
-        try {
-            $account = CompanyBankAccount::onlyTrashed()->findOrFail($id);
-            $account->restore();
-            return redirect()
-                ->route('admin.company-bank-accounts.index', ['status' => 'trash'])
-                ->with('success', 'Akun bank berhasil dipulihkan.');
-        } catch (\Exception $e) {
-            return back()->with('error', 'Gagal memulihkan akun: ' . $e->getMessage());
-        }
+        $account = CompanyBankAccount::onlyTrashed()->findOrFail($id);
+        $account->restore();
+        return redirect()->route('admin.company-bank-accounts.index', ['status' => 'trash'])->with('success', 'Akun bank berhasil dipulihkan.');
     }
 
     public function forceDelete($id): RedirectResponse
     {
-        try {
-            $account = CompanyBankAccount::onlyTrashed()->findOrFail($id);
+        $account = CompanyBankAccount::onlyTrashed()->findOrFail($id);
 
-            if ($account->salesPayments()->exists() || $account->purchasePayments()->exists()) {
-                return back()->with('error', 'Gagal: Akun ini memiliki riwayat transaksi pembayaran. Tidak bisa dihapus permanen demi integritas laporan.');
-            }
-
-            $account->forceDelete();
-            return redirect()
-                ->route('admin.company-bank-accounts.index', ['status' => 'trash'])
-                ->with('success', 'Akun bank dihapus permanen.');
-        } catch (\Exception $e) {
-            return back()->with('error', 'Gagal menghapus permanen: ' . $e->getMessage());
+        if ($account->salesPayments()->exists() || $account->purchasePayments()->exists()) {
+            return back()->with('error', 'Gagal: Akun ini memiliki riwayat transaksi pembayaran. Tidak bisa dihapus permanen demi integritas laporan.');
         }
+
+        $account->forceDelete();
+        return redirect()->route('admin.company-bank-accounts.index', ['status' => 'trash'])->with('success', 'Akun bank dihapus permanen.');
     }
 }

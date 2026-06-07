@@ -3,7 +3,7 @@
 namespace App\Services\Gateways;
 
 use App\Contracts\PaymentGatewayInterface;
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use Illuminate\Http\Request;
 use Midtrans\Config;
 use Midtrans\Snap;
@@ -18,7 +18,7 @@ class MidtransGateway implements PaymentGatewayInterface
         Config::$is3ds = true;
     }
 
-    public function createTransaction(SalesInvoice $invoice, float $amount, float $creditUsed): array
+    public function createTransaction(Invoice $invoice, float $amount, float $creditUsed): array
     {
         // Format ID pesanan ke Midtrans
         $orderId = "INV-{$invoice->invoice_id}-T" . time() . "-C" . $creditUsed;

@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('billing_logs', function (Blueprint $table) {
             $table->id('log_id');
             $table->foreignId('invoice_id')
-                ->constrained('sales_invoices', 'invoice_id');
+                ->constrained('invoices', 'invoice_id');
             $table->foreignId('user_id')
                 ->constrained('users', 'user_id');
             $table->dateTime('billing_date');

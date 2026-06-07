@@ -7,13 +7,13 @@ use App\Models\PurchaseReturn;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\PurchaseOrderAdjustment;
-use App\Models\Product;
+use App\Models\ProductStock;
+use App\Models\Branch;
 use App\Models\SupplierLedger;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\View\View;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\Gate;
 use App\Services\AccountingService;
 use App\Services\AccountingSettingService;
 use App\Traits\ValidatesAccountingPeriod;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class PurchaseReturnController extends Controller implements HasMiddleware
 {
@@ -46,7 +48,7 @@ class PurchaseReturnController extends Controller implements HasMiddleware
         $this->accountingSettings = $accountingSettingService;
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         Gate::authorize('viewAny', PurchaseReturn::class);
 
@@ -73,17 +75,39 @@ class PurchaseReturnController extends Controller implements HasMiddleware
             $query->where('return_handling_type', $request->return_handling_type);
         }
 
-        $purchaseReturns = $query->latest('return_date')
-                                 ->latest('return_id')
-                                 ->paginate(15)
+        $sortBy = $request->input('sort_by', 'return_date');
+        $sortDir = $request->input('sort_dir', 'desc');
+        $allowedSorts = ['return_number', 'return_date', 'return_handling_type', 'total_amount', 'supplier_name', 'po_number'];
+
+        if (in_array($sortBy, $allowedSorts)) {
+            if ($sortBy === 'supplier_name') {
+                $query->join('suppliers', 'purchase_returns.supplier_id', '=', 'suppliers.supplier_id')
+                      ->select('purchase_returns.*')
+                      ->orderBy('suppliers.supplier_name', $sortDir);
+            } elseif ($sortBy === 'po_number') {
+                $query->join('purchase_orders', 'purchase_returns.purchase_order_id', '=', 'purchase_orders.po_id')
+                      ->select('purchase_returns.*')
+                      ->orderBy('purchase_orders.po_number', $sortDir);
+            } else {
+                $query->orderBy('purchase_returns.' . $sortBy, $sortDir);
+            }
+        } else {
+            $query->latest('return_date')->latest('return_id');
+        }
+
+        $purchaseReturns = $query->paginate(15)
                                  ->appends($request->query());
 
         $suppliers = \App\Models\Supplier::orderBy('supplier_name')->get(['supplier_id', 'supplier_name']);
 
-        return view('admin.purchase_returns.index', compact('purchaseReturns', 'suppliers'));
+        return Inertia::render('PurchaseReturns/Index', [
+            'purchaseReturns' => $purchaseReturns,
+            'suppliers' => $suppliers,
+            'filters' => $request->only(['search', 'return_date', 'supplier_id', 'return_handling_type', 'sort_by', 'sort_dir'])
+        ]);
     }
 
-    public function create(Request $request): View
+    public function create(Request $request): Response
     {
         Gate::authorize('create', PurchaseReturn::class);
         
@@ -94,7 +118,10 @@ class PurchaseReturnController extends Controller implements HasMiddleware
 
         $preselectedPoId = $request->query('purchase_order_id');
             
-        return view('admin.purchase_returns.create', compact('purchaseOrders', 'preselectedPoId'));
+        return Inertia::render('PurchaseReturns/Create', [
+            'purchaseOrders' => $purchaseOrders,
+            'preselectedPoId' => $preselectedPoId
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -108,7 +135,6 @@ class PurchaseReturnController extends Controller implements HasMiddleware
             'notes' => 'nullable|string',
             'items' => 'required|array|min:1',
             'items.*.item_id' => 'required|exists:purchase_order_items,item_id',
-            // [FIX BUG]: Ubah min:0.01 menjadi min:0 agar tidak silent error
             'items.*.quantity' => 'nullable|numeric|min:0', 
         ]);
 
@@ -132,7 +158,6 @@ class PurchaseReturnController extends Controller implements HasMiddleware
             return back()->with('error', $msg)->withInput();
         }
 
-        // 🔒 PROTEKSI DOKUMEN DILUAR TRANSACTION
         $poCheck = PurchaseOrder::findOrFail($validated['purchase_order_id']);
         if ($poCheck->total_refunded > 0) {
             return back()->withInput()->with('error', 'GAGAL: PO ini sudah pernah dicairkan (Refund Tunai). Batalkan Refund terlebih dahulu di Detail PO sebelum memproses Retur.');
@@ -141,10 +166,11 @@ class PurchaseReturnController extends Controller implements HasMiddleware
         DB::beginTransaction();
 
         try {
-            // 🔒 LOCKING DATABASE UNTUK MENCEGAH RACE CONDITION
             $purchaseOrder = PurchaseOrder::lockForUpdate()->with(['tax', 'supplier'])->find($validated['purchase_order_id']);
 
             $totalReturnValue = 0;
+            $totalNetReturnValue = 0;
+            $totalPpnReturnValue = 0;
             $hasReturnedItems = false;
             $handlingType = $validated['return_handling_type'];
 
@@ -158,6 +184,13 @@ class PurchaseReturnController extends Controller implements HasMiddleware
                 'notes' => $validated['notes'],
                 'total_amount' => 0, 
             ]);
+
+            // Logic Fallback Branch ID
+            $targetBranchId = $purchaseReturn->branch_id ?? $purchaseOrder->branch_id;
+            if (!$targetBranchId) {
+                $hq = Branch::where('is_hq', true)->first() ?? Branch::first();
+                $targetBranchId = $hq ? $hq->getKey() : null;
+            }
 
             foreach ($validated['items'] as $itemData) {
                 if (empty($itemData['quantity']) || $itemData['quantity'] <= 0) continue;
@@ -175,32 +208,45 @@ class PurchaseReturnController extends Controller implements HasMiddleware
                 foreach ($originalItem->discounts as $discount) {
                     $netPricePerUnit *= (1 - ($discount->percentage / 100));
                 }
+                $netPricePerUnit = round($netPricePerUnit); // --- [ROUND TO WHOLE RUPIAH FOR ERP STANDARD] ---
 
+                $ppnPerUnit = 0;
                 if ($purchaseOrder->tax) {
-                    $dppFactor = $purchaseOrder->custom_dpp_factor ?? (1 / 1.11);
-                    $taxRate = $purchaseOrder->tax->rate ?? 11;
-                    $dpp = round($netPricePerUnit * $dppFactor);
-                    $ppn = round($dpp * ($taxRate / 100));
-                    $totalValuePerUnit = $netPricePerUnit + $ppn;
-                } else {
-                    $totalValuePerUnit = $netPricePerUnit;
+                    $taxRate = $purchaseOrder->tax->rate ?? 12;
+                    if ($purchaseOrder->use_custom_dpp_factor) {
+                        $dppFactor = $purchaseOrder->custom_dpp_factor ?? (11/12);
+                        $dpp = round($netPricePerUnit * $dppFactor);
+                    } else {
+                        $dpp = $netPricePerUnit;
+                    }
+                    $ppnPerUnit = round($dpp * ($taxRate / 100));
                 }
 
-                $subtotal = $itemData['quantity'] * $totalValuePerUnit;
+                $totalValuePerUnit = $netPricePerUnit + $ppnPerUnit;
+                
+                $qty = (float) $itemData['quantity'];
+                $subtotal = $qty * $totalValuePerUnit;
+                
                 $totalReturnValue += $subtotal;
+                $totalNetReturnValue += ($qty * $netPricePerUnit);
+                $totalPpnReturnValue += ($qty * $ppnPerUnit);
 
                 $purchaseReturn->items()->create([
                     'product_id' => $originalItem->product_id,
-                    'quantity' => $itemData['quantity'],
+                    'quantity' => $qty,
                     'price_per_unit' => $totalValuePerUnit,
                     'subtotal' => $subtotal,
                 ]);
 
-                $originalItem->increment('quantity_returned', $itemData['quantity']);
+                $originalItem->increment('quantity_returned', $qty);
 
-                $stockRecord = getStockRecord($originalItem->product_id, true, $purchaseReturn->branch_id);
-                if ($stockRecord) {
-                    $stockRecord->decrement('stock_quantity', $itemData['quantity']);
+                // FIX: Penggunaan FirstOrCreate Asli Eloquent
+                if ($targetBranchId) {
+                    $stockRecord = ProductStock::firstOrCreate(
+                        ['product_id' => $originalItem->product_id, 'branch_id' => $targetBranchId],
+                        ['stock_quantity' => 0, 'purchase_price' => 0, 'selling_price' => 0, 'average_cost' => 0]
+                    );
+                    $stockRecord->decrement('stock_quantity', $qty);
                 }
             }
 
@@ -213,8 +259,25 @@ class PurchaseReturnController extends Controller implements HasMiddleware
             $journalGroupId = "PUR-RET-" . $purchaseReturn->return_id;
             $description = "Retur Pembelian #" . $purchaseReturn->return_number . " untuk PO #" . $purchaseOrder->po_number;
             
-            $debitEntries = [[$apAccountId, $totalReturnValue, "Potongan hutang dari retur PO #" . $purchaseOrder->po_number]];
-            $creditEntries = [[$inventoryAccountId, $totalReturnValue, "Pengembalian persediaan dari retur #" . $purchaseReturn->return_number]];
+            $vatInAccountId = $this->accountingSettings->getVatInId();
+            $hasVatIn = $vatInAccountId && $totalPpnReturnValue > 0;
+
+            $debitEntries = [
+                [$apAccountId, $totalReturnValue, "Potongan hutang dari retur PO #" . $purchaseOrder->po_number]
+            ];
+
+            if ($hasVatIn) {
+                // --- [PKP UPDATE]: Pemecahan Jurnal untuk PKP ---
+                $creditEntries = [
+                    [$inventoryAccountId, $totalNetReturnValue, "Pengembalian persediaan dari retur #" . $purchaseReturn->return_number],
+                    [$vatInAccountId, $totalPpnReturnValue, "Pengembalian PPN Masukan dari retur #" . $purchaseReturn->return_number]
+                ];
+            } else {
+                // --- Standar Non-PKP ---
+                $creditEntries = [
+                    [$inventoryAccountId, $totalReturnValue, "Pengembalian persediaan dari retur #" . $purchaseReturn->return_number]
+                ];
+            }
 
             $this->accountingService->postJournal(
                 $journalGroupId, $validated['return_date'], $description,
@@ -266,11 +329,14 @@ class PurchaseReturnController extends Controller implements HasMiddleware
         }
     }
 
-    public function show(PurchaseReturn $purchaseReturn): View
+    public function show(PurchaseReturn $purchaseReturn): Response
     {
         Gate::authorize('view', $purchaseReturn);
         $purchaseReturn->load(['supplier', 'purchaseOrder', 'user', 'items.product.unit', 'activities.user']);
-        return view('admin.purchase_returns.show', compact('purchaseReturn'));
+        
+        return Inertia::render('PurchaseReturns/Show', [
+            'purchaseReturn' => $purchaseReturn
+        ]);
     }
 
     public function destroy(PurchaseReturn $purchaseReturn): RedirectResponse
@@ -281,7 +347,6 @@ class PurchaseReturnController extends Controller implements HasMiddleware
             return back()->with('error', 'GAGAL MENGHAPUS: PO ini sudah memiliki riwayat Pencairan Refund Tunai. Batalkan Refund di Detail PO terlebih dahulu!');
         }
 
-        // 🔒 SABUK PENGAMAN 1: JIKA RETUR STORE AS DEPOSIT
         if ($purchaseReturn->return_handling_type === 'store_as_deposit') {
             $ledger = SupplierLedger::where('reference_type', PurchaseReturn::class)
                         ->where('reference_id', $purchaseReturn->return_id)
@@ -295,13 +360,11 @@ class PurchaseReturnController extends Controller implements HasMiddleware
             }
         }
 
-        // 🔒 SABUK PENGAMAN 2 (BARU): JIKA RETUR DEDUCT INVOICE DAN MEMICU DEPOSIT OTOMATIS
         if ($purchaseReturn->return_handling_type === 'deduct_invoice' && $purchaseReturn->purchaseOrder) {
             $po = $purchaseReturn->purchaseOrder;
-            // Cek apakah PO ini memiliki sisa deposit otomatis yang tercipta dari overpayment
-            $systemDepositNet = SupplierLedger::where('reference_type', PurchaseOrder::class)
+            $systemDepositNet = SupplierLedger::where('reference_type', PurchaseClientClientOrder::class)
                 ->where('reference_id', $po->po_id)
-                ->sum(DB::raw("CASE WHEN type = 'credit' THEN amount ELSE -amount END"));
+                ->sum('amount');
 
             if ($systemDepositNet > 0.01 && $po->supplier->balance < $systemDepositNet) {
                 return back()->with('error', 'GAGAL MENGHAPUS: Retur ini telah memicu Deposit (Kelebihan Bayar) otomatis yang sudah terpakai. Saldo Supplier saat ini tidak cukup untuk ditarik kembali.');
@@ -331,10 +394,21 @@ class PurchaseReturnController extends Controller implements HasMiddleware
                 }
             }
 
+            // Fallback branch
+            $targetBranchId = $purchaseReturn->branch_id ?? ($purchaseOrder->branch_id ?? null);
+            if (!$targetBranchId) {
+                $hq = Branch::where('is_hq', true)->first() ?? Branch::first();
+                $targetBranchId = $hq ? $hq->getKey() : null;
+            }
+
             foreach ($purchaseReturn->items as $item) {
-                $stockRecord = getStockRecord($item->product_id, true, $purchaseReturn->branch_id);
-                if ($stockRecord) {
-                    $stockRecord->increment('stock_quantity', $item->quantity); // Barang balik dari supplier
+                // FIX: Gunakan FirstOrCreate Eloquent Asli
+                if ($targetBranchId) {
+                    $stockRecord = ProductStock::firstOrCreate(
+                        ['product_id' => $item->product_id, 'branch_id' => $targetBranchId],
+                        ['stock_quantity' => 0, 'purchase_price' => 0, 'selling_price' => 0, 'average_cost' => 0]
+                    );
+                    $stockRecord->increment('stock_quantity', $item->quantity); 
                 }
 
                 $poItem = PurchaseOrderItem::where('po_id', $purchaseReturn->purchase_order_id)
@@ -368,9 +442,6 @@ class PurchaseReturnController extends Controller implements HasMiddleware
         }
     }
 
-    // ====================================================================
-    // MESIN DELTA OVERPAYMENT (PERMANENT FIX FOR SCENARIO 4)
-    // ====================================================================
     private function handleOverpayment(PurchaseOrder $purchaseOrder, $originalReference, string $context = 'dibuat')
     {
         $purchaseOrder->refresh();
@@ -407,10 +478,10 @@ class PurchaseReturnController extends Controller implements HasMiddleware
             $ledgerEntry = \App\Models\SupplierLedger::create([
                 'supplier_id' => $supplier->supplier_id,
                 'purchase_order_id' => $purchaseOrder->po_id,
-                'reference_type' => PurchaseOrder::class, 
+                'reference_type' => PurchaseClientClientOrder::class, 
                 'reference_id' => $purchaseOrder->po_id,
                 'transaction_date' => $transDate,
-                'type' => 'credit', // Saldo nambah
+                'type' => 'credit', 
                 'amount' => $delta,
                 'status' => 'available',
                 'description' => 'System: Kelebihan bayar PO #' . $purchaseOrder->po_number,
@@ -439,10 +510,10 @@ class PurchaseReturnController extends Controller implements HasMiddleware
             $ledgerEntry = \App\Models\SupplierLedger::create([
                 'supplier_id' => $supplier->supplier_id,
                 'purchase_order_id' => $purchaseOrder->po_id,
-                'reference_type' => PurchaseOrder::class, 
+                'reference_type' => PurchaseClientClientOrder::class, 
                 'reference_id' => $purchaseOrder->po_id,
                 'transaction_date' => $transDate,
-                'type' => 'debit', // Saldo ditarik
+                'type' => 'debit', 
                 'amount' => -$reduceAmt,
                 'status' => 'available',
                 'description' => 'System: Penarikan kembali overpayment PO #' . $purchaseOrder->po_number,

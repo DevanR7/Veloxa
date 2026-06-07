@@ -3,7 +3,7 @@
 namespace App\Events;
 
 
-use App\Models\SalesInvoice;
+use App\Models\Invoice;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
@@ -15,7 +15,7 @@ class PaymentReceived implements ShouldBroadcast
 
     public $invoice;
 
-    public function __construct(SalesInvoice $invoice)
+    public function __construct(Invoice $invoice)
     {
         $this->invoice = $invoice;
     }

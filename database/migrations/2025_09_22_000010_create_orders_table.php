@@ -14,7 +14,7 @@ return new class extends Migration {
             $table->string('order_number')->unique();
             $table->foreignId('client_id')->constrained('clients', 'client_id');
             $table->foreignId('user_id_sales')->nullable()->constrained('users', 'user_id');
-            $table->foreignId('invoice_id')->nullable()->constrained('sales_invoices', 'invoice_id');
+            $table->foreignId('invoice_id')->nullable()->constrained('invoices', 'invoice_id');
             $table->date('order_date');
             $table->decimal('total_amount', 20, 2);
             $table->enum('status', ['pending', 'approved', 'rejected', 'invoiced', 'pending_review'])->default('pending');

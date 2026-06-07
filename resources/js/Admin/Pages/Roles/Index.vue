@@ -26,7 +26,7 @@ const onPageChange = (event) => {
 
 const confirmDelete = (id) => {
     confirm.require({
-        message: 'Apakah Anda yakin ingin menghapus Role ini? Pengguna dengan role ini akan kehilangan akses.',
+        message: 'Apakah Anda yakin ingin menghapus Role ini? Penghapusan bersifat permanen.',
         header: 'Konfirmasi Penghapusan',
         icon: 'pi pi-exclamation-triangle',
         acceptClass: 'p-button-danger',
@@ -59,18 +59,16 @@ const confirmDelete = (id) => {
                             </template>
                         </Column>
 
-                        <Column header="Hak Akses Terpasang">
+                        <Column header="Hak Akses (Permissions)">
                             <template #body="{ data }">
-                                <div class="flex items-center gap-2">
-                                    <span class="px-2.5 py-1 rounded-md border text-xs font-semibold shadow-sm bg-gray-50 text-gray-700 border-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700 max-w-[16rem] truncate" :title="data.permissions.map(p => p.name).join(', ') || 'Belum ada hak akses'">
-                                        <template v-if="data.permissions.length > 0">
-                                            {{ data.permissions.slice(0, 3).map(p => p.name).join(', ') }}
-                                            <span v-if="data.permissions.length > 3" class="text-blue-500 ml-1 font-bold">+{{ data.permissions.length - 3 }}++</span>
-                                        </template>
-                                        <template v-else>
-                                            <span class="text-gray-400 italic">Belum ada hak akses</span>
-                                        </template>
+                                <div class="flex flex-wrap gap-1.5 items-center">
+                                    <span v-for="perm in data.permissions.slice(0, 3)" :key="perm.id" class="px-2 py-0.5 rounded border text-[10px] font-medium bg-gray-50 text-gray-600 border-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700">
+                                        {{ perm.name }}
                                     </span>
+                                    <span v-if="data.permissions.length > 3" class="px-2 py-0.5 rounded border text-[10px] font-bold bg-blue-50 text-blue-600 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800">
+                                        +{{ data.permissions.length - 3 }} lainnya
+                                    </span>
+                                    <span v-if="data.permissions.length === 0" class="text-xs text-gray-400 italic">Belum ada</span>
                                 </div>
                             </template>
                         </Column>
@@ -79,20 +77,20 @@ const confirmDelete = (id) => {
                             <template #body="{ data }">
                                 <div class="flex items-center justify-end gap-2 pr-2">
                                     <TableActionButton :icon="Edit" :href="route('admin.roles.edit', data.id)" title="Edit Role" severity="info" />
+                                    
                                     <TableActionButton 
-                                        v-if="data.name !== 'admin' && data.name !== 'superadmin'"
+                                        v-if="data.name === 'admin' || data.name === 'superadmin'"
                                         :icon="Trash2" 
-                                        @click="confirmDelete(data.id)" 
-                                        title="Hapus Role" 
-                                        severity="danger" 
+                                        title="Sistem Terkunci: Role inti tidak dapat dihapus." 
+                                        severity="secondary" 
+                                        class="opacity-50 !cursor-not-allowed"
                                     />
                                     <TableActionButton 
                                         v-else
                                         :icon="Trash2" 
-                                        title="Role sistem inti tidak dapat dihapus" 
-                                        severity="secondary"
-                                        class="opacity-50 cursor-not-allowed"
-                                        @click.prevent
+                                        @click="confirmDelete(data.id)" 
+                                        title="Hapus Role" 
+                                        severity="danger" 
                                     />
                                 </div>
                             </template>
@@ -106,19 +104,34 @@ const confirmDelete = (id) => {
                         <div class="flex justify-between items-start gap-2">
                             <div class="flex flex-col">
                                 <span class="font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wide flex items-center gap-1.5"><Shield :size="14" class="text-blue-500" /> {{ data.name }}</span>
-                                <span class="text-xs text-gray-500 mt-1 flex items-center gap-1 truncate max-w-[16rem]" :title="data.permissions.map(p => p.name).join(', ')">
-                                    <Key :size="12" class="shrink-0" /> 
-                                    <template v-if="data.permissions.length > 0">
-                                        {{ data.permissions.slice(0, 2).map(p => p.name).join(', ') }} <span v-if="data.permissions.length > 2" class="text-blue-500 font-bold ml-1">+{{ data.permissions.length - 2 }}++</span>
-                                    </template>
-                                    <template v-else>Belum ada hak akses</template>
-                                </span>
+                                <div class="flex flex-wrap gap-1 mt-2">
+                                    <span v-for="perm in data.permissions.slice(0, 2)" :key="perm.id" class="px-1.5 py-0.5 rounded border text-[9px] bg-gray-50 text-gray-600 border-gray-200">
+                                        {{ perm.name }}
+                                    </span>
+                                    <span v-if="data.permissions.length > 2" class="px-1.5 py-0.5 rounded border text-[9px] font-bold bg-blue-50 text-blue-600 border-blue-200">
+                                        +{{ data.permissions.length - 2 }}
+                                    </span>
+                                </div>
                             </div>
                         </div>
                         <div class="flex justify-end gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
                             <SecondaryButton :icon="Edit" label="Edit" :href="route('admin.roles.edit', data.id)" class="!text-xs" />
-                            <SecondaryButton v-if="data.name !== 'admin' && data.name !== 'superadmin'" :icon="Trash2" label="Hapus" @click="confirmDelete(data.id)" severity="danger" class="!text-xs" />
-                            <SecondaryButton v-else :icon="Trash2" label="Hapus" title="Role sistem inti tidak dapat dihapus" severity="secondary" class="!text-xs opacity-50 cursor-not-allowed" @click.prevent />
+                            
+                            <SecondaryButton 
+                                v-if="data.name === 'admin' || data.name === 'superadmin'" 
+                                :icon="Trash2" 
+                                label="Terkunci" 
+                                v-tooltip.top="'Role inti tidak dapat dihapus.'"
+                                class="!text-xs opacity-50 !cursor-not-allowed" 
+                            />
+                            <SecondaryButton 
+                                v-else 
+                                :icon="Trash2" 
+                                label="Hapus" 
+                                @click="confirmDelete(data.id)" 
+                                severity="danger" 
+                                class="!text-xs" 
+                            />
                         </div>
                     </div>
                 </template>

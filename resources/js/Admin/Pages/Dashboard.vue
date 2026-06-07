@@ -290,9 +290,9 @@ const topProductsOption = computed(() => ({
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pb-2 overflow-y-auto max-h-[240px]">
-                            <Link v-if="$can('create-sales-orders')" :href="route('admin.sales-orders.create')" class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 rounded-xl hover:border-blue-500 hover:shadow-md transition-all group">
+                            <Link v-if="$can('create-client-orders')" :href="route('admin.client-orders.create')" class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 rounded-xl hover:border-blue-500 hover:shadow-md transition-all group">
                                 <div class="w-10 h-10 rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform"><span class="material-symbols-rounded text-[20px]">add_shopping_cart</span></div>
-                                <div class="min-w-0"><p class="text-xs font-bold text-gray-900 dark:text-white leading-tight truncate">Buat Pesanan</p><p class="text-[10px] text-gray-500 truncate">Sales Order Baru</p></div>
+                                <div class="min-w-0"><p class="text-xs font-bold text-gray-900 dark:text-white leading-tight truncate">Buat Pesanan</p><p class="text-[10px] text-gray-500 truncate">Client Order Baru</p></div>
                             </Link>
 
                             <Link v-if="$can('create-invoices')" :href="route('admin.invoices.create')" class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 rounded-xl hover:border-blue-500 hover:shadow-md transition-all group">

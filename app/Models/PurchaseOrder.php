@@ -59,6 +59,12 @@ class PurchaseOrder extends Model
         'total_returned', 
     ];
 
+    protected $appends = [
+        'remaining_balance',
+        'real_remaining_balance',
+        'available_overpayment'
+    ];
+
     protected $casts = [
         'order_date' => 'date',
         'due_date' => 'date',
@@ -83,17 +89,20 @@ class PurchaseOrder extends Model
     ];
     
     // =========================================================================
-    // FIX BUG: GENERATOR NOMOR PO DINAMIS (ANTI DUPLICATE ENTRY 1062)
+    // FIX BUG: GENERATOR NOMOR PO DINAMIS (MENDUKUNG BACKDATING)
     // =========================================================================
-    public static function generatePoNumber($supplierId): string
+    public static function generatePoNumber($supplierId, $orderDate = null): string
     {
         if (empty($supplierId)) {
             throw new \Exception("Supplier ID diperlukan.");
         }
 
-        $ym = now()->format('Ym');
-        $year = now()->format('Y');
-        $month = now()->format('m');
+        // Gunakan orderDate jika ada, jika tidak gunakan waktu sekarang
+        $date = $orderDate ? \Carbon\Carbon::parse($orderDate) : now();
+        
+        $ym = $date->format('Ym');
+        $year = $date->format('Y');
+        $month = $date->format('m');
         
         $prefixPO = strtoupper(Setting::getValue('prefix_po', 'PO'));
         $hqAlias = strtoupper(Setting::getValue('hq_code_alias', 'HQ'));
@@ -110,46 +119,49 @@ class PurchaseOrder extends Model
             $isUnique = false;
             $poNumber = '';
 
-            // Loop Self-Healing: Mencari angka unik yang benar-benar belum terpakai di tabel asli
+            // Loop Self-Healing (Mencari nomor terkecil yang tersedia / bolong)
+            $isUnique = false;
+            $nextSeq = 1;
+            $poNumber = '';
+            
             while (!$isUnique) {
-                $counter = DB::table('po_counters')
-                    ->where('branch_id', $branchId)
-                    ->where('ym', $ym)
-                    ->where('supplier_id', $supplierId)
-                    ->lockForUpdate()
-                    ->first();
-
-                if (!$counter) {
-                    $nextSeq = 1;
-                    try {
-                        DB::table('po_counters')->insert([
-                            'branch_id' => $branchId,
-                            'ym' => $ym,
-                            'supplier_id' => $supplierId,
-                            'last_sequence' => $nextSeq,
-                            'created_at' => now(),
-                            'updated_at' => now()
-                        ]);
-                    } catch (\Exception $e) {
-                        // Jika kena race condition saat Insert, ambil datanya dan Update
-                        $counter = DB::table('po_counters')->where('branch_id', $branchId)->where('ym', $ym)->where('supplier_id', $supplierId)->lockForUpdate()->first();
-                        $nextSeq = $counter->last_sequence + 1;
-                        DB::table('po_counters')->where('id', $counter->id)->update(['last_sequence' => $nextSeq, 'updated_at' => now()]);
-                    }
-                } else {
-                    $nextSeq = $counter->last_sequence + 1;
-                    DB::table('po_counters')
-                        ->where('id', $counter->id)
-                        ->update(['last_sequence' => $nextSeq, 'updated_at' => now()]);
-                }
-
                 $seqFormatted = str_pad($nextSeq, 4, '0', STR_PAD_LEFT);
                 $poNumber = "{$prefixPO}/{$branchCode}/{$supCode}/{$year}/{$month}/{$seqFormatted}";
 
-                // Pengecekan tabel nyata
                 $exists = DB::table('purchase_orders')->where('po_number', $poNumber)->exists();
                 if (!$exists) {
                     $isUnique = true; 
+                } else {
+                    $nextSeq++;
+                }
+            }
+            
+            // Catat sequence tertinggi yang pernah dicapai (hanya jika melebihi last_sequence)
+            $counter = DB::table('po_counters')
+                ->where('branch_id', $branchId)
+                ->where('ym', $ym)
+                ->where('supplier_id', $supplierId)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$counter) {
+                try {
+                    DB::table('po_counters')->insert([
+                        'branch_id' => $branchId,
+                        'ym' => $ym,
+                        'supplier_id' => $supplierId,
+                        'last_sequence' => $nextSeq,
+                        'created_at' => now(),
+                        'updated_at' => now()
+                    ]);
+                } catch (\Exception $e) {
+                    // Ignore insert collision
+                }
+            } else {
+                if ($nextSeq > $counter->last_sequence) {
+                    DB::table('po_counters')
+                        ->where('id', $counter->id)
+                        ->update(['last_sequence' => $nextSeq, 'updated_at' => now()]);
                 }
             }
             
