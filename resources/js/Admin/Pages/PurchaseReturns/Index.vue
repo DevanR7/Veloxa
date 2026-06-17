@@ -178,11 +178,9 @@ const handlingOptions = [
                             <span class="text-gray-500">Total Nilai:</span>
                             <span class="font-black text-gray-900 dark:text-white">{{ formatCurrency(item.total_amount) }}</span>
                         </div>
-                        <div class="flex justify-end gap-1.5 pt-2 border-t border-gray-100 dark:border-gray-800">
-                            <TableActionButton :icon="Trash2" @click="deleteReturn(item.return_id)" severity="danger" />
-                            <Link :href="route('admin.purchase-returns.show', item.return_id)" class="flex-1 max-w-[120px]">
-                                <PrimaryButton :icon="Eye" label="Detail" class="w-full justify-center !py-1.5 !text-xs h-8" />
-                            </Link>
+                        <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-gray-100 dark:border-gray-800">
+                            <TableActionButton :icon="Eye" :href="route('admin.purchase-returns.show', item.return_id)" title="Detail Retur" severity="info" />
+                            <TableActionButton :icon="Trash2" @click="deleteReturn(item.return_id)" title="Batal & Hapus" severity="danger" />
                         </div>
                     </div>
                 </template>

@@ -8,13 +8,13 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('sales_returns', function (Blueprint $table) {
+        Schema::create('invoice_returns', function (Blueprint $table) {
             $table->id('return_id');
             $table->string('return_number')->unique();
             $table->foreignId('branch_id')->nullable()->constrained('branches')->restrictOnDelete();
             $table->foreignId('client_id')
                 ->constrained('clients', 'client_id');
-            $table->foreignId('sales_invoice_id')
+            $table->foreignId('invoice_id')
                 ->constrained('invoices', 'invoice_id');
             $table->foreignId('user_id')
                 ->constrained('users', 'user_id');
@@ -30,6 +30,6 @@ return new class extends Migration
     
     public function down(): void
     {
-        Schema::dropIfExists('sales_returns');
+        Schema::dropIfExists('invoice_returns');
     }
 };

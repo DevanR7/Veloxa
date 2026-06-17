@@ -44,7 +44,7 @@ class CompanyBankAccount extends Model
         return $this->belongsTo(Branch::class, 'branch_id');
     }
 
-    public function salesPayments(): HasMany
+    public function invoicePayments(): HasMany
     {
         return $this->hasMany(Payment::class, 'company_bank_account_id', 'company_bank_account_id');
     }

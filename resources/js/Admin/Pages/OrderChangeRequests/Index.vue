@@ -153,10 +153,8 @@ const formatDate = (dateString) => new Date(dateString).toLocaleString('id-ID', 
                                 {{ item.status }}
                             </span>
                         </div>
-                        <div class="flex justify-end mt-1">
-                            <Link :href="route('admin.order-change-requests.show', item.request_id)" class="w-full">
-                                <PrimaryButton label="Buka & Proses" :icon="Eye" class="w-full justify-center !py-1.5 !text-xs h-8" />
-                            </Link>
+                        <div class="flex items-center justify-end pt-2 border-t border-gray-100 dark:border-gray-800">
+                            <TableActionButton :icon="Eye" :href="route('admin.order-change-requests.show', item.request_id)" title="Tinjau Ajuan" severity="info" />
                         </div>
                     </div>
                 </template>

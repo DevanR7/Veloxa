@@ -59,7 +59,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function purchaseOrders(): HasMany
     {
-        return $this->hasMany(PurchaseClientOrder::class, 'user_id_admin', 'user_id');
+        return $this->hasMany(PurchaseOrder::class, 'user_id_admin', 'user_id');
     }
 
     public function getAvatarUrlAttribute()

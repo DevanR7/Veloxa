@@ -120,6 +120,10 @@ defineProps({
                                 <dt class="text-gray-500 shrink-0">PPN Masukan (VAT In - PKP)</dt>
                                 <dd class="font-mono text-right text-indigo-600 dark:text-indigo-400 break-all">{{ settings.acct_default_vat_in || 'Belum diatur' }}</dd>
                             </div>
+                            <div class="py-3 flex items-center justify-between gap-4">
+                                <dt class="text-gray-500 shrink-0">PPN Keluaran (VAT Out - PKP)</dt>
+                                <dd class="font-mono text-right text-indigo-600 dark:text-indigo-400 break-all">{{ settings.acct_default_vat_out || 'Belum diatur' }}</dd>
+                            </div>
                         </dl>
                         <div class="mt-4 text-center">
                             <Link :href="route('admin.settings.edit')" class="text-xs font-bold text-blue-600 hover:underline dark:text-blue-400">

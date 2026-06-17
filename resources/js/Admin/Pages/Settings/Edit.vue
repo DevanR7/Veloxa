@@ -49,6 +49,7 @@ const form = useForm({
     acct_default_retained_earnings: props.settings.acct_default_retained_earnings ? String(props.settings.acct_default_retained_earnings) : null,
     acct_default_rounding_difference: props.settings.acct_default_rounding_difference ? String(props.settings.acct_default_rounding_difference) : null,
     acct_default_vat_in: props.settings.acct_default_vat_in ? String(props.settings.acct_default_vat_in) : null,
+    acct_default_vat_out: props.settings.acct_default_vat_out ? String(props.settings.acct_default_vat_out) : null,
 });
 
 const submit = () => {
@@ -120,6 +121,7 @@ const submit = () => {
                                 <SelectInput label="Akun Laba Ditahan (Retained Earnings)" v-model="form.acct_default_retained_earnings" :options="allAccounts" placeholder="Pilih akun..." :errorMessage="form.errors.acct_default_retained_earnings" />
                                 <SelectInput label="Akun Selisih Pembulatan (Rounding Difference)" v-model="form.acct_default_rounding_difference" :options="allAccounts" placeholder="Pilih akun..." :errorMessage="form.errors.acct_default_rounding_difference" />
                                 <SelectInput label="Akun PPN Masukan (VAT In - Standar PKP)" v-model="form.acct_default_vat_in" :options="allAccounts" placeholder="Pilih akun..." :errorMessage="form.errors.acct_default_vat_in" />
+                                <SelectInput label="Akun PPN Keluaran (VAT Out - Standar PKP)" v-model="form.acct_default_vat_out" :options="allAccounts" placeholder="Pilih akun..." :errorMessage="form.errors.acct_default_vat_out" />
                             </div>
                         </CardSection>
 

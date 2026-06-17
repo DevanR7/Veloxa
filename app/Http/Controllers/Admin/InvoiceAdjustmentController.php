@@ -131,7 +131,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
         DB::beginTransaction();
         try {
             $adjustment = InvoiceAdjustment::create([
-                'sales_invoice_id' => $invoice->invoice_id,
+                'invoice_id' => $invoice->invoice_id,
                 'user_id' => Auth::id(),
                 'adjustment_date' => $validated['adjustment_date'],
                 'type' => $validated['type'],
@@ -309,7 +309,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
             $adjustmentType = $diffAmount > 0 ? 'credit_note' : 'debit_note';
             
             $adjustment = InvoiceAdjustment::create([
-                'sales_invoice_id' => $invoice->invoice_id,
+                'invoice_id' => $invoice->invoice_id,
                 'user_id' => Auth::id(),
                 'adjustment_date' => now(),
                 'type' => $adjustmentType,
@@ -424,7 +424,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
     private function postAdjustmentJournal($adjustment, $invoice, $typeStr) 
     {
         $arId = $this->accountingSettings->getAccountsReceivableId();
-        $retId = $this->accountingSettings->getSalesReturnId();
+        $retId = $this->accountingSettings->getInvoiceReturnId();
         $revId = $this->accountingSettings->getSalesRevenueId();
 
         $journalGroupId = "INV-ADJ-" . $adjustment->adjustment_id;
@@ -500,7 +500,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
             ]);
 
             $autoAdj = InvoiceAdjustment::create([
-                'sales_invoice_id' => $invoice->invoice_id,
+                'invoice_id' => $invoice->invoice_id,
                 'user_id' => Auth::id(),
                 'adjustment_date' => $transDate,
                 'type' => 'debit_note', 
@@ -531,7 +531,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
             ]);
 
             $autoAdj = InvoiceAdjustment::create([
-                'sales_invoice_id' => $invoice->invoice_id,
+                'invoice_id' => $invoice->invoice_id,
                 'user_id' => Auth::id(),
                 'adjustment_date' => $transDate,
                 'type' => 'credit_note', 

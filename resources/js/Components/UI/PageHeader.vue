@@ -13,7 +13,7 @@ defineProps({
             <p v-if="subtitle" class="text-sm text-gray-500 dark:text-gray-400 mt-1">{{ subtitle }}</p>
         </div>
 
-        <div v-if="$slots.default" class="flex items-center gap-2 shrink-0">
+        <div v-if="$slots.default" class="flex items-center gap-2 shrink-0 mt-4 md:mt-0 w-full md:w-auto justify-end">
             <slot />
         </div>
         

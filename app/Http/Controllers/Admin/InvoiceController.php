@@ -12,7 +12,7 @@ use App\Models\Tax;
 use App\Models\PaymentMethod;
 use App\Models\CompanyBankAccount;
 use App\Models\User;
-use App\Models\SalesReturn;
+use App\Models\InvoiceReturn;
 use App\Models\InvoiceAdjustment;
 use App\Models\ClientLedger;
 use App\Models\GeneralLedger;
@@ -63,53 +63,86 @@ class InvoiceController extends Controller implements HasMiddleware
     {
         Gate::authorize('viewAny', Invoice::class);
         
-        $query = Invoice::with(['client', 'sales', 'returns', 'items.product', 'adjustments', 'deductingReturns', 'payments']);
-
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('invoice_number', 'like', "%{$search}%")
-                  ->orWhereHas('client', fn($q) => $q->where('client_name', 'like', "%{$search}%"));
-            });
-        }
-
         $tab = $request->input('tab', 'all');
-        match ($tab) {
-            'active'    => $query->whereNotIn('status', ['draft', 'cancelled', 'pending_approval']),
-            'draft'     => $query->whereIn('status', ['draft', 'pending_approval']),
-            'cancelled' => $query->where('status', 'cancelled'),
-            default     => null,
-        };
+        $invoices = null;
+        $bulkPayments = null;
 
-        if ($request->filled('start_date')) $query->whereDate('order_date', '>=', $request->start_date);
-        if ($request->filled('end_date')) $query->whereDate('order_date', '<=', $request->end_date);
-        
-        if ($request->filled('status')) {
-            if ($request->status === 'overdue') {
-                $query->whereNotIn('status', ['paid', 'cancelled', 'draft', 'pending_approval'])
-                      ->whereDate('due_date', '<', now());
-            } else {
-                $query->where('status', $request->status);
+        if ($tab === 'payments') {
+            if (!Auth::user()->can('view-bulk-payments')) {
+                abort(403, 'Anda tidak memiliki wewenang untuk melihat riwayat pembayaran.');
             }
-        }
 
-        $sort = $request->get('sort', 'terbaru');
-        switch ($sort) {
-            case 'terlama':
-                $query->orderBy('order_date', 'asc');
-                break;
-            case 'klien_az':
-                $query->join('clients', 'invoices.client_id', '=', 'clients.client_id')->orderBy('clients.client_name', 'asc')->select('invoices.*');
-                break;
-            case 'klien_za':
-                $query->join('clients', 'invoices.client_id', '=', 'clients.client_id')->orderBy('clients.client_name', 'desc')->select('invoices.*');
-                break;
-            default:
-                $query->orderBy('order_date', 'desc')->orderBy('invoice_id', 'desc');
-                break;
-        }
+            $bpQuery = \App\Models\BulkInvoicePayment::with(['client', 'paymentMethod', 'processedByUser'])
+                ->latest();
 
-        $invoices = $query->paginate(15)->appends($request->query());
+            if (!Auth::user()->isGlobal()) {
+                $bpQuery->where('branch_id', Auth::user()->branch_id);
+            }
+
+            if ($request->filled('search')) {
+                $search = $request->search;
+                $bpQuery->where(function ($q) use ($search) {
+                    $q->where('payment_number', 'like', "%{$search}%")
+                      ->orWhere('reference_number', 'like', "%{$search}%")
+                      ->orWhereHas('client', function ($c) use ($search) {
+                          $c->where('client_name', 'like', "%{$search}%");
+                      });
+                });
+            }
+
+            if ($request->filled('start_date')) $bpQuery->whereDate('payment_date', '>=', $request->start_date);
+            if ($request->filled('end_date')) $bpQuery->whereDate('payment_date', '<=', $request->end_date);
+            if ($request->filled('status')) $bpQuery->where('status', $request->status);
+
+            $bulkPayments = $bpQuery->paginate(15)->withQueryString();
+        } else {
+            $query = Invoice::with(['client', 'sales', 'returns', 'items.product', 'adjustments', 'deductingReturns', 'payments']);
+
+            if ($request->filled('search')) {
+                $search = $request->search;
+                $query->where(function($q) use ($search) {
+                    $q->where('invoice_number', 'like', "%{$search}%")
+                      ->orWhereHas('client', fn($q) => $q->where('client_name', 'like', "%{$search}%"));
+                });
+            }
+
+            match ($tab) {
+                'active'    => $query->whereNotIn('status', ['draft', 'cancelled', 'pending_approval']),
+                'draft'     => $query->whereIn('status', ['draft', 'pending_approval']),
+                'cancelled' => $query->where('status', 'cancelled'),
+                default     => null,
+            };
+
+            if ($request->filled('start_date')) $query->whereDate('order_date', '>=', $request->start_date);
+            if ($request->filled('end_date')) $query->whereDate('order_date', '<=', $request->end_date);
+            
+            if ($request->filled('status')) {
+                if ($request->status === 'overdue') {
+                    $query->whereNotIn('status', ['paid', 'cancelled', 'draft', 'pending_approval'])
+                          ->whereDate('due_date', '<', now());
+                } else {
+                    $query->where('status', $request->status);
+                }
+            }
+
+            $sort = $request->get('sort', 'terbaru');
+            switch ($sort) {
+                case 'terlama':
+                    $query->orderBy('order_date', 'asc');
+                    break;
+                case 'klien_az':
+                    $query->join('clients', 'invoices.client_id', '=', 'clients.client_id')->orderBy('clients.client_name', 'asc')->select('invoices.*');
+                    break;
+                case 'klien_za':
+                    $query->join('clients', 'invoices.client_id', '=', 'clients.client_id')->orderBy('clients.client_name', 'desc')->select('invoices.*');
+                    break;
+                default:
+                    $query->orderBy('order_date', 'desc')->orderBy('invoice_id', 'desc');
+                    break;
+            }
+
+            $invoices = $query->paginate(15)->appends($request->query());
+        }
 
         $unpaidInvoices = Invoice::whereIn('status', ['unpaid', 'partially_paid'])
                             ->with(['adjustments', 'deductingReturns', 'payments'])
@@ -123,9 +156,15 @@ class InvoiceController extends Controller implements HasMiddleware
             'overdue_count' => Invoice::whereNotIn('status', ['paid', 'cancelled', 'draft', 'pending_approval'])->whereDate('due_date', '<', now())->count()
         ];
 
+        $paymentMethods = PaymentMethod::where('is_active', true)->orderBy('name')->get();
+        $companyBankAccounts = CompanyBankAccount::getAvailableBanks()->where('show_in_invoice', true)->load('branch');
+
         return Inertia::render('Invoices/Index', [
             'invoices' => $invoices,
+            'bulkPayments' => $bulkPayments,
             'stats' => $stats,
+            'paymentMethods' => $paymentMethods,
+            'companyBankAccounts' => $companyBankAccounts,
             'filters' => $request->only(['search', 'start_date', 'end_date', 'status', 'sort', 'tab'])
         ]);
     }
@@ -157,18 +196,35 @@ class InvoiceController extends Controller implements HasMiddleware
         $invoice->load([
             'client', 'sales', 'payments.receivedBy', 'payments.paymentMethod',
             'items.product' => fn($query) => $query->withTrashed(),
-            'taxes', 'adjustments', 'returns', 'additionalCosts'
+            'tax', 'adjustments', 'returns', 'additionalCosts'
         ]);
 
         $paymentMethods = PaymentMethod::where('is_active', true)->orderBy('name')->get();
         $companyBankAccounts = CompanyBankAccount::getAvailableBanks()->where('show_in_invoice', true)->load('branch');
         $gatewayMethod = PaymentMethod::where('is_active', true)->where('type', 'gateway')->first();
 
+        // Ambil riwayat refund dari Jurnal Umum secara presisi
+        $refunds = \App\Models\GeneralLedger::where('reference_type', Invoice::class)
+            ->where('reference_id', $invoice->invoice_id)
+            ->where('journal_group_id', 'LIKE', 'REFUND-INV-%')
+            ->where('debit', '>', 0)
+            ->get()
+            ->map(function ($item) {
+                return [
+                    'journal_group_id' => $item->journal_group_id,
+                    'encoded_journal_id' => base64_encode($item->journal_group_id),
+                    'transaction_date' => $item->transaction_date ? \Carbon\Carbon::parse($item->transaction_date)->format('Y-m-d') : null,
+                    'amount' => (float)$item->debit,
+                    'description' => $item->description,
+                ];
+            })->values();
+
         return Inertia::render('Invoices/Show', [
             'invoice' => $invoice,
             'paymentMethods' => $paymentMethods,
             'companyBankAccounts' => $companyBankAccounts,
-            'gatewayMethod' => $gatewayMethod
+            'gatewayMethod' => $gatewayMethod,
+            'refunds' => $refunds
         ]);
     }
 
@@ -290,7 +346,7 @@ class InvoiceController extends Controller implements HasMiddleware
                 'rounding_discount_amount' => $validated['rounding_discount_amount'] ?? null,
                 'use_custom_dpp_factor' => $validated['use_custom_dpp_factor'] ?? false,
                 'custom_dpp_factor' => $validated['custom_dpp_factor'] ?? null,
-                'tax_ids' => $validated['taxes'] ?? [],
+                'tax_ids' => !empty($validated['tax_id']) ? [$validated['tax_id']] : [],
                 'additional_costs_total' => $totalAdditionalCosts,
             ];
 
@@ -306,10 +362,14 @@ class InvoiceController extends Controller implements HasMiddleware
                 }
             }
 
+            $hasTax = !empty($validated['tax_id']) || !empty($validated['taxes']);
+            $invoiceNumber = Invoice::generateInvoiceNumber($validated['order_date'], $salesUserId, $orderSource, $hasTax);
+
             $invoice = Invoice::create([
                 'branch_id' => Auth::user()->branch_id,
                 'client_id' => $validated['client_id'],
-                'invoice_number' => Invoice::generateInvoiceNumber($salesUserId, $orderSource),
+                'invoice_number' => $invoiceNumber,
+                'tax_id' => $validated['tax_id'] ?? null,
                 'order_date' => $validated['order_date'],
                 'due_date' => $validated['due_date'],
                 'total_coly' => $request->input('total_coly', 1), 
@@ -334,15 +394,7 @@ class InvoiceController extends Controller implements HasMiddleware
                 'notes' => $validated['notes'] ?? null,
             ]);
 
-            $taxesToAttach = [];
-            foreach ($calcResult['tax_amounts'] as $taxInfo) {
-                 $taxesToAttach[$taxInfo['tax_id']] = [
-                     'name' => $taxInfo['name'],
-                     'rate' => $taxInfo['rate'],
-                     'amount' => $taxInfo['amount'],
-                 ];
-            }
-            $invoice->taxes()->attach($taxesToAttach);
+            // Pivot table has been removed in favor of single tax_id
             $invoice->items()->createMany($productsToSave);
 
             if (!empty($additionalCostsToSave)) {
@@ -373,7 +425,7 @@ class InvoiceController extends Controller implements HasMiddleware
                 ->with('error', 'Hanya dokumen Draft dan Menunggu Persetujuan yang bisa diubah.');
         }
 
-        $invoice->load(['items.product', 'taxes', 'additionalCosts']);
+        $invoice->load(['items.product', 'tax', 'additionalCosts']);
         $clients = Client::all();
         $products = Product::where('is_active', true)->orderBy('product_name')->get()->each->append(['selling_price']);
         $taxes = Tax::where('is_active', true)->get();
@@ -416,7 +468,7 @@ class InvoiceController extends Controller implements HasMiddleware
             'additional_costs.*.description' => 'required_with:additional_costs|string|max:255',
             'additional_costs.*.amount' => 'required_with:additional_costs|numeric|min:0',
             'discount_percentage' => 'nullable|numeric|min:0|max:100',
-            'taxes' => 'nullable|array',
+            'tax_id' => 'nullable|exists:taxes,id',
             'notes' => 'nullable|string',
         ]);
 
@@ -494,6 +546,15 @@ class InvoiceController extends Controller implements HasMiddleware
                             'discounts' => empty($discounts) ? null : $discounts,
                             'hpp' => $currentHpp 
                         ]);
+                    } else {
+                        $invoice->items()->create([
+                            'product_id' => $product->product_id,
+                            'quantity' => $quantity,
+                            'price_per_unit' => $price,
+                            'subtotal' => $itemSubtotal,
+                            'discounts' => empty($discounts) ? null : $discounts,
+                            'hpp' => $currentHpp 
+                        ]);
                     }
                 } else {
                     $invoice->items()->create([
@@ -540,7 +601,7 @@ class InvoiceController extends Controller implements HasMiddleware
                 'rounding_discount_amount' => $validated['rounding_discount_amount'] ?? null,
                 'use_custom_dpp_factor' => $validated['use_custom_dpp_factor'] ?? false,
                 'custom_dpp_factor' => $validated['custom_dpp_factor'] ?? null,
-                'tax_ids' => $validated['taxes'] ?? [],
+                'tax_ids' => !empty($validated['tax_id']) ? [$validated['tax_id']] : [],
                 'additional_costs_total' => $totalAdditionalCosts,
             ];
 
@@ -552,6 +613,7 @@ class InvoiceController extends Controller implements HasMiddleware
             $invoice->update([
                 'invoice_number' => $newInvoiceNumber,
                 'client_id' => $validated['client_id'],
+                'tax_id' => $validated['tax_id'] ?? null,
                 'user_id_sales' => $newSalesId,
                 'order_date' => $validated['order_date'],
                 'due_date' => $validated['due_date'],
@@ -575,16 +637,7 @@ class InvoiceController extends Controller implements HasMiddleware
                 'notes' => $validated['notes'] ?? null,
             ]);
 
-            $taxesToSync = [];
-            foreach ($calcResult['tax_amounts'] as $taxInfo) {
-                 $taxesToSync[$taxInfo['tax_id']] = [
-                     'name' => $taxInfo['name'],
-                     'rate' => $taxInfo['rate'],
-                     'amount' => $taxInfo['amount'],
-                 ];
-            }
-            $invoice->taxes()->sync($taxesToSync);
-
+            // taxes()->sync has been removed as we use single tax_id
 
             DB::commit();
             $msg = $newStatus === 'draft' && $invoice->status === 'pending_approval' ? 'Invoice diubah dan status dikembalikan menjadi DRAFT.' : 'Invoice berhasil diperbarui.';
@@ -713,7 +766,7 @@ class InvoiceController extends Controller implements HasMiddleware
             $description = "Penjualan Invoice #" . $invoice->invoice_number . " (" . $invoice->client->client_name . ")";
 
             $totalAdditionalCosts = $invoice->additionalCosts()->sum('amount');
-            $totalTaxJournal = $invoice->taxes()->sum('invoice_tax.amount');
+            $totalTaxJournal = $invoice->ppn ?? 0;
             $revenueFromProducts = round($invoice->total_amount - $totalAdditionalCosts - $totalTaxJournal, 2);
             $debitEntries = [
                 [$arAccountId, $invoice->total_amount, "Piutang atas " . $invoice->client->client_name],
@@ -813,7 +866,7 @@ class InvoiceController extends Controller implements HasMiddleware
                 }
 
                 $totalAdditionalCosts = $invoice->additionalCosts()->sum('amount');
-                $totalTaxJournal = $invoice->taxes()->sum('invoice_tax.amount');
+                $totalTaxJournal = $invoice->ppn ?? 0;
                 $revenueFromProducts = round($invoice->total_amount - $totalAdditionalCosts - $totalTaxJournal, 2);
 
                 $journalGroupId = "INV-REV-" . $invoice->invoice_number;
@@ -853,6 +906,7 @@ class InvoiceController extends Controller implements HasMiddleware
 
             $invoice->update([
                 'status' => 'cancelled',
+                'invoice_number' => $invoice->invoice_number . '-CANC-' . time(), 
                 'notes' => $invoice->notes . "\n[Dibatalkan pada " . now()->format('d-m-Y H:i') . " oleh " . Auth::user()->full_name . "]"
             ]);
 
@@ -1107,22 +1161,23 @@ class InvoiceController extends Controller implements HasMiddleware
         }
     }
 
-    public function downloadPDF(Invoice $invoice)
+    public function downloadPDF(Invoice $invoice, Request $request)
     {
         Gate::authorize('view', $invoice);
         
-        $invoice->load(['client', 'items.product.unit', 'taxes', 'sales', 'additionalCosts']);
+        $invoice->load(['client', 'items.product.unit', 'tax', 'sales', 'additionalCosts']);
 
         $settings = \App\Models\Setting::getAllSettings();
         $bankAccounts = \App\Models\CompanyBankAccount::where('is_active', true)->get();
+        $documentTitle = $request->query('title', 'INVOICE');
 
         $customPaper = [0, 0, 684, 396]; 
 
-        $pdf = Pdf::loadView('admin.invoices.pdf_template', compact('invoice', 'settings', 'bankAccounts'));
+        $pdf = Pdf::loadView('admin.invoices.pdf_template', compact('invoice', 'settings', 'bankAccounts', 'documentTitle'));
         $pdf->setPaper($customPaper);
         
         $cleanInvoiceNumber = str_replace('/', '-', $invoice->invoice_number);
-        $fileName = 'Faktur-' . $cleanInvoiceNumber . '.pdf';
+        $fileName = $documentTitle . '-' . $cleanInvoiceNumber . '.pdf';
 
         return $pdf->stream($fileName); 
     }

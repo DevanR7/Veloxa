@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('sales_return_counters', function (Blueprint $table) {
+        Schema::create('invoice_return_counters', function (Blueprint $table) {
             $table->id(); // KEMBALIKAN ID STANDAR
             $table->string('ym', 6); // HILANGKAN ->primary() DARI SINI
             $table->unsignedInteger('last_sequence')->default(0);
@@ -22,6 +22,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('sales_return_counters');
+        Schema::dropIfExists('invoice_return_counters');
     }
 };

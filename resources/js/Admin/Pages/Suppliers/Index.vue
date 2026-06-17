@@ -129,10 +129,8 @@ const statusOptions = [
                             <span v-if="!item.deleted_at" class="px-2 py-0.5 rounded text-[9px] font-bold uppercase bg-green-50 text-green-600">Aktif</span>
                             <span v-else class="px-2 py-0.5 rounded text-[9px] font-bold uppercase bg-red-50 text-red-600">Dihapus</span>
                         </div>
-                        <div class="flex justify-end gap-1.5 pt-2 border-t border-gray-100 dark:border-gray-800">
-                            <Link :href="route('admin.suppliers.show', item.supplier_id)" class="flex-1 max-w-[120px]">
-                                <PrimaryButton :icon="Eye" label="Detail" class="w-full justify-center !py-1.5 !text-xs h-8" />
-                            </Link>
+                        <div class="flex justify-end items-center gap-1.5 pt-2 border-t border-gray-100 dark:border-gray-800">
+                            <TableActionButton :icon="Eye" :href="route('admin.suppliers.show', item.supplier_id)" title="Detail" severity="info" />
                             <TableActionButton v-if="!item.deleted_at" :icon="Edit" :href="route('admin.suppliers.edit', item.supplier_id)" severity="warning" />
                             <TableActionButton v-if="!item.deleted_at" :icon="Trash2" @click="deleteSupplier(item.supplier_id)" severity="danger" />
                         </div>

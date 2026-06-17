@@ -405,17 +405,17 @@ const topProductsOption = computed(() => ({
                             </div>
                             <div class="bg-green-50 dark:bg-green-900/20 p-4 rounded-lg text-center border border-green-100 dark:border-green-800/50">
                                 <p class="text-[10px] font-bold text-green-600 dark:text-green-500 uppercase tracking-widest">Lunas (Paid)</p>
-                                <p class="text-2xl font-black text-green-700 dark:text-green-400 mt-1">{{ stats.sales_breakdown.paid || 0 }}</p>
+                                <p class="text-2xl font-black text-green-700 dark:text-green-400 mt-1">{{ stats.invoice_breakdown.paid || 0 }}</p>
                             </div>
                         </div>
                         <div class="space-y-3">
                             <div class="flex justify-between items-center text-sm border-b border-gray-100 dark:border-gray-700 pb-2">
                                 <span class="text-gray-600 dark:text-gray-400">Belum Lunas (Aktif)</span>
-                                <span class="font-bold text-yellow-600 dark:text-yellow-500">{{ stats.sales_breakdown.unpaid_current || 0 }} Dokumen</span>
+                                <span class="font-bold text-yellow-600 dark:text-yellow-500">{{ stats.invoice_breakdown.unpaid_current || 0 }} Dokumen</span>
                             </div>
                             <div class="flex justify-between items-center text-sm border-b border-gray-100 dark:border-gray-700 pb-2">
                                 <span class="text-gray-600 dark:text-gray-400">Melebihi Jatuh Tempo</span>
-                                <span class="font-bold text-red-600 dark:text-red-400">{{ stats.sales_breakdown.overdue || 0 }} Dokumen</span>
+                                <span class="font-bold text-red-600 dark:text-red-400">{{ stats.invoice_breakdown.overdue || 0 }} Dokumen</span>
                             </div>
                         </div>
                     </div>

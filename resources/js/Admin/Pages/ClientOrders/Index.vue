@@ -195,10 +195,10 @@ const sortOptions = [
                             <span class="text-xs text-gray-400">{{ formatDate(item.order_date) }}</span>
                             <span class="font-black text-gray-900 dark:text-white">{{ formatCurrency(item.total_amount) }}</span>
                         </div>
-                        <div class="flex gap-2 justify-end mt-1">
-                            <Link :href="route('admin.client-orders.show', item.order_id)" class="w-full">
-                                <PrimaryButton label="Buka Berkas" :icon="Eye" class="w-full justify-center !py-1.5 !text-xs h-8" />
-                            </Link>
+                        <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-gray-100 dark:border-gray-800">
+                            <TableActionButton :icon="Eye" :href="route('admin.client-orders.show', item.order_id)" title="Detail SO" severity="info" />
+                            <TableActionButton v-if="item.status === 'pending'" :icon="Edit" :href="route('admin.client-orders.edit', item.order_id)" title="Ubah SO" severity="warn" />
+                            <TableActionButton v-if="item.status === 'pending'" :icon="Ban" @click="cancelOrder(item.order_id)" title="Batalkan SO" severity="danger" />
                         </div>
                     </div>
                 </template>

@@ -52,7 +52,7 @@ class ClientOnlineOrderController extends Controller
         return view('client.client_online_orders.index', compact('myOrders', 'uniqueDates'));
     }
 
-    public function show(ClientClientOrder $order): View|RedirectResponse
+    public function show(ClientOrder $order): View|RedirectResponse
     {
         if ($order->client_id !== Auth::guard('client')->id() || $order->order_source !== 'client') {
             return redirect()->route('client.client-orders.index')->with('error', 'Pesanan tidak ditemukan.');

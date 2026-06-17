@@ -22,7 +22,8 @@ import PaymentDetailModal from './Partials/PaymentDetailModal.vue';
 
 import { 
     ShoppingCart, Search, Plus, Eye, FileText, Banknote, Edit, Printer,
-    XCircle, CheckCircle2, Inbox, Clock, AlertCircle, History, Receipt
+    XCircle, CheckCircle2, Inbox, Clock, AlertCircle, History, Receipt,
+    CheckSquare
 } from 'lucide-vue-next';
 import { usePermissions } from '@/Admin/Composables/usePermissions';
 
@@ -140,6 +141,13 @@ const isRowSelectable = (event) => {
     return event.data.status === 'completed' && event.data.payment_status !== 'paid';
 };
 
+const totalSelectedAmount = computed(() => {
+    return selectedPOs.value.reduce((sum, po) => {
+        const sisa = po.sisa_tagihan !== undefined ? po.sisa_tagihan : Math.max(0, po.grand_total - po.amount_paid);
+        return sum + sisa;
+    }, 0);
+});
+
 const canPayBulk = computed(() => {
     if (selectedPOs.value.length === 0) return false;
     const firstSupplierId = selectedPOs.value[0].supplier_id;
@@ -160,6 +168,16 @@ const bulkPaymentError = computed(() => {
 const openBulkPayment = () => {
     if (!canPayBulk.value) return;
     isPaymentModalOpen.value = true;
+};
+
+const clearSelection = () => {
+    selectedPOs.value = [];
+};
+
+const handlePaymentSuccess = () => {
+    isPaymentModalOpen.value = false;
+    clearSelection();
+    router.reload();
 };
 </script>
 
@@ -214,7 +232,7 @@ const openBulkPayment = () => {
             </div>
         </div>
 
-        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800" :class="{ 'mb-24': selectedPOs.length > 0 }">
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col gap-4 rounded-t-2xl">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <TabSwitcher v-model="activeTab" :options="tabOptions" />
@@ -233,15 +251,6 @@ const openBulkPayment = () => {
                 </div>
             </div>
 
-            <div v-if="selectedPOs.length > 0" class="px-4 py-3 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-blue-50 dark:bg-blue-900/30 border-blue-100 dark:border-blue-800">
-                <div class="flex items-center gap-2 text-sm">
-                    <span class="font-bold text-blue-800 dark:text-blue-300">
-                        <template v-if="canPayBulk">{{ selectedPOs.length }} PO terpilih siap dibayar</template>
-                        <template v-else>{{ selectedPOs.length }} PO terpilih — {{ bulkPaymentError }}</template>
-                    </span>
-                </div>
-                <PrimaryButton :icon="Banknote" label="Bayar Terpilih" @click="openBulkPayment" :disabled="!canPayBulk" class="!py-1.5 w-full sm:w-auto justify-center"/>
-            </div>
 
             <ResponsiveTable :items="activeTab === 'payments' ? bulkPayments.data : purchaseOrders.data">
                 <template #desktop>
@@ -389,6 +398,40 @@ const openBulkPayment = () => {
             />
         </div>
         
+        <transition 
+            enter-active-class="transition ease-out duration-300 transform" 
+            enter-from-class="translate-y-full opacity-0" 
+            enter-to-class="translate-y-0 opacity-100" 
+            leave-active-class="transition ease-in duration-200 transform" 
+            leave-from-class="translate-y-0 opacity-100" 
+            leave-to-class="translate-y-full opacity-0"
+        >
+            <div v-if="selectedPOs.length > 0" class="fixed bottom-0 left-0 lg:left-64 right-0 z-50 p-4 md:p-6 pointer-events-none">
+                <div class="max-w-4xl mx-auto bg-slate-900 text-white rounded-2xl shadow-2xl p-4 md:p-5 flex flex-col md:flex-row items-center justify-between gap-4 pointer-events-auto border border-slate-700 relative overflow-hidden">
+                    <div class="absolute right-0 top-0 w-32 h-32 bg-indigo-500/10 rounded-bl-full blur-2xl"></div>
+                    <div class="flex items-center gap-4 relative z-10 w-full md:w-auto">
+                        <div v-if="bulkPaymentError" class="w-12 h-12 rounded-full bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0 border border-rose-500/30">
+                            <AlertCircle :size="24" />
+                        </div>
+                        <div v-else class="w-12 h-12 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0 border border-indigo-500/30">
+                            <CheckSquare :size="24" />
+                        </div>
+                        <div class="text-left">
+                            <p class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-0.5">{{ selectedPOs.length }} PO Terpilih</p>
+                            <p v-if="bulkPaymentError" class="text-sm font-semibold text-rose-400 leading-tight">{{ bulkPaymentError }}</p>
+                            <p v-else class="text-xl font-black font-mono text-indigo-300 tracking-tight">{{ formatCurrency(totalSelectedAmount) }}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3 w-full md:w-auto relative z-10">
+                        <button @click="clearSelection" class="text-xs font-bold text-slate-400 hover:text-white uppercase px-3 py-2 transition-colors">Batal</button>
+                        <button @click="openBulkPayment" :disabled="!canPayBulk" class="flex-1 md:flex-none bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-bold py-3 px-6 rounded-xl shadow-lg shadow-indigo-600/30 disabled:shadow-none flex items-center justify-center gap-2 transition-all hover:scale-105 active:scale-95 disabled:hover:scale-100">
+                            <Banknote :size="18" /> Bayar Sekaligus
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </transition>
+
         <PaymentModal 
             v-if="selectedPOs.length > 0"
             v-model:show="isPaymentModalOpen" 
@@ -397,7 +440,7 @@ const openBulkPayment = () => {
             :supplierBalance="selectedPOs[0]?.supplier?.balance || 0"
             :paymentMethods="paymentMethods"
             :companyBankAccounts="companyBankAccounts"
-            @success="selectedPOs = []"
+            @success="handlePaymentSuccess"
         />
 
         <PaymentDetailModal 

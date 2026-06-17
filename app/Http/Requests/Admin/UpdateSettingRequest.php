@@ -36,7 +36,7 @@ class UpdateSettingRequest extends FormRequest
             'acct_default_inventory' => 'nullable|exists:chart_of_accounts,account_id',
             'acct_default_sales_revenue' => 'nullable|exists:chart_of_accounts,account_id',
             'acct_default_cogs' => 'nullable|exists:chart_of_accounts,account_id',
-            'acct_default_sales_return' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_invoice_return' => 'nullable|exists:chart_of_accounts,account_id',
             'acct_default_purchase_return' => 'nullable|exists:chart_of_accounts,account_id',
             'acct_default_supplier_deposit' => 'nullable|exists:chart_of_accounts,account_id',
             'acct_default_client_deposit' => 'nullable|exists:chart_of_accounts,account_id',
@@ -45,6 +45,7 @@ class UpdateSettingRequest extends FormRequest
             'acct_default_retained_earnings' => 'nullable|exists:chart_of_accounts,account_id',
             'acct_default_rounding_difference' => 'nullable|exists:chart_of_accounts,account_id',
             'acct_default_vat_in' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_vat_out' => 'nullable|exists:chart_of_accounts,account_id',
         ];
     }
 

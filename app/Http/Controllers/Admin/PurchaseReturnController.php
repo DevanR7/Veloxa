@@ -362,7 +362,7 @@ class PurchaseReturnController extends Controller implements HasMiddleware
 
         if ($purchaseReturn->return_handling_type === 'deduct_invoice' && $purchaseReturn->purchaseOrder) {
             $po = $purchaseReturn->purchaseOrder;
-            $systemDepositNet = SupplierLedger::where('reference_type', PurchaseClientClientOrder::class)
+            $systemDepositNet = SupplierLedger::where('reference_type', PurchaseOrder::class)
                 ->where('reference_id', $po->po_id)
                 ->sum('amount');
 
@@ -478,7 +478,7 @@ class PurchaseReturnController extends Controller implements HasMiddleware
             $ledgerEntry = \App\Models\SupplierLedger::create([
                 'supplier_id' => $supplier->supplier_id,
                 'purchase_order_id' => $purchaseOrder->po_id,
-                'reference_type' => PurchaseClientClientOrder::class, 
+                'reference_type' => PurchaseOrder::class, 
                 'reference_id' => $purchaseOrder->po_id,
                 'transaction_date' => $transDate,
                 'type' => 'credit', 
@@ -510,7 +510,7 @@ class PurchaseReturnController extends Controller implements HasMiddleware
             $ledgerEntry = \App\Models\SupplierLedger::create([
                 'supplier_id' => $supplier->supplier_id,
                 'purchase_order_id' => $purchaseOrder->po_id,
-                'reference_type' => PurchaseClientClientOrder::class, 
+                'reference_type' => PurchaseOrder::class, 
                 'reference_id' => $purchaseOrder->po_id,
                 'transaction_date' => $transDate,
                 'type' => 'debit', 

@@ -498,10 +498,9 @@ const submit = () => {
                                         <button type="button" @click="addDiscount(index)" class="text-[10px] text-blue-600 font-bold flex items-center"><Plus :size="12"/> Tambah</button>
                                     </div>
                                     <div class="flex flex-wrap gap-2">
-                                        <div v-for="(disc, dIdx) in item.discounts" :key="dIdx" class="flex items-center gap-1 border border-gray-200 dark:border-gray-700 rounded p-1">
-                                            <InputNumber v-model="item.discounts[dIdx]" :min="0" :max="100" class="w-12 text-xs" :pt="{ pcInputText: { root: { class: '!p-1 !text-center !text-xs' } } }"/>
-                                            <span class="text-xs text-gray-500">%</span>
-                                            <button type="button" @click="removeDiscount(index, dIdx)" class="text-red-500 p-0.5"><MinusCircle :size="14"/></button>
+                                        <div v-for="(disc, dIdx) in item.discounts" :key="dIdx" class="flex items-center gap-0.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm">
+                                            <InputNumber v-model="item.discounts[dIdx]" :min="0" :max="100" suffix="%" :minFractionDigits="0" :maxFractionDigits="2" :pt="{ pcInputText: { root: { class: '!w-16 !text-xs !py-1.5 !px-2 !text-center' } } }"/>
+                                            <button type="button" @click="removeDiscount(index, dIdx)" class="p-1 text-red-400 hover:text-red-600 transition-colors pr-1.5"><MinusCircle :size="14"/></button>
                                         </div>
                                     </div>
                                     <p v-if="item.discounts.length > 0" class="text-[10px] text-blue-500 mt-2 font-bold">Harga Netto: {{ formatCurrency(getItemFinalPrice(item)) }}</p>

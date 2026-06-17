@@ -186,8 +186,8 @@ const proceedToCreate = () => {
                                 {{ item.type === 'debit_note' ? '+' : '-' }} {{ formatCurrency(item.amount) }}
                             </span>
                         </div>
-                        <div class="flex justify-end gap-1.5 pt-2 border-t border-gray-100 dark:border-gray-800">
-                            <PrimaryButton :icon="Trash2" label="Batalkan" @click="deleteAdjustment(item.adjustment_id)" class="w-full justify-center !bg-red-600 hover:!bg-red-700 !border-red-600 !py-1.5 !text-xs h-8" />
+                        <div class="flex items-center justify-end pt-2 border-t border-gray-100 dark:border-gray-800">
+                            <TableActionButton :icon="Trash2" @click="deleteAdjustment(item.adjustment_id)" title="Batal & Hapus" severity="danger" />
                         </div>
                     </div>
                 </template>

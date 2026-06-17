@@ -38,7 +38,7 @@ const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-I
                     </td>
                     <td class="p-4 text-right font-black text-red-600 dark:text-red-400">{{ formatCurrency(item.total_amount) }}</td>
                     <td class="p-4 text-right">
-                        <Link :href="route('admin.sales-returns.show', item.return_id)" class="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-2.5 py-1.5 rounded-lg transition-colors dark:bg-indigo-900/30 dark:text-indigo-400">Detail <ArrowRight :size="14"/></Link>
+                        <Link :href="route('admin.invoice-returns.show', item.return_id)" class="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-2.5 py-1.5 rounded-lg transition-colors dark:bg-indigo-900/30 dark:text-indigo-400">Detail <ArrowRight :size="14"/></Link>
                     </td>
                 </tr>
             </tbody>

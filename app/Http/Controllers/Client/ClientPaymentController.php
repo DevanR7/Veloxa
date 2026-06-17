@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
-use App\Models\BulkSalesPayment;
+use App\Models\BulkInvoicePayment;
 use App\Models\ClientLedger;
 use App\Models\PaymentMethod;
 use App\Models\CompanyBankAccount;
@@ -193,9 +193,9 @@ class ClientPaymentController extends Controller
         DB::beginTransaction();
         try {
             // Buat Record Bulk Payment
-            $bulkPayment = BulkSalesPayment::create([
+            $bulkPayment = BulkInvoicePayment::create([
                 'client_id' => $client->client_id,
-                'payment_number' => BulkSalesPayment::generateNumber(),
+                'payment_number' => BulkInvoicePayment::generateNumber(),
                 'processed_by_user_id' => null, // Null karena dilakukan oleh Client sendiri
                 'payment_date' => now(),
                 'total_amount' => $grossAmount, 
@@ -207,7 +207,7 @@ class ClientPaymentController extends Controller
                 'payment_method_id' => $request->payment_method_id, 
             ]);
 
-            $uniqueOrderId = 'BULK-' . $bulkPayment->bulk_sales_payment_id . '-T' . time() . '-C' . $creditUsed;
+            $uniqueOrderId = 'BULK-' . $bulkPayment->bulk_invoice_payment_id . '-T' . time() . '-C' . $creditUsed;
 
             $params = [
                 'transaction_details' => [
@@ -221,7 +221,7 @@ class ClientPaymentController extends Controller
                 ],
                 'item_details' => [
                     [
-                        'id' => "BULK-" . $bulkPayment->bulk_sales_payment_id,
+                        'id' => "BULK-" . $bulkPayment->bulk_invoice_payment_id,
                         'price' => $grossAmount,
                         'quantity' => 1,
                         'name' => "Pembayaran Massal #" . $bulkPayment->payment_number . ($amountToProcess < $totalTagihan ? " (Cicilan)" : "")
@@ -313,7 +313,7 @@ class ClientPaymentController extends Controller
     {
         $client = Auth::guard('client')->user();
         
-        $query = BulkSalesPayment::where('client_id', $client->client_id)
+        $query = BulkInvoicePayment::where('client_id', $client->client_id)
             ->with(['paymentMethod'])
             ->orderBy('created_at', 'desc');
 
@@ -329,7 +329,7 @@ class ClientPaymentController extends Controller
     /**
      * Menampilkan detail spesifik satu Bulk Payment Klien
      */
-    public function bulkShow(BulkSalesPayment $bulkPayment): \Illuminate\View\View
+    public function bulkShow(BulkInvoicePayment $bulkPayment): \Illuminate\View\View
     {
         // Proteksi: Pastikan ini benar-benar milik klien yang sedang login
         if ($bulkPayment->client_id !== Auth::guard('client')->id()) {

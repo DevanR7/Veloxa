@@ -34,7 +34,7 @@ class PurchaseOrderAdjustment extends Model
 
     public function purchaseOrder(): BelongsTo
     {
-        return $this->belongsTo(PurchaseClientOrder::class, 'purchase_order_id', 'po_id');
+        return $this->belongsTo(PurchaseOrder::class, 'purchase_order_id', 'po_id');
     }
 
     public function user(): BelongsTo

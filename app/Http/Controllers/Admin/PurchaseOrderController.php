@@ -357,7 +357,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         $companyBankAccounts = CompanyBankAccount::getAvailableBanks();
 
         // Ambil riwayat refund dari Jurnal Umum secara presisi
-        $refunds = \App\Models\GeneralLedger::where('reference_type', PurchaseClientClientOrder::class)
+        $refunds = \App\Models\GeneralLedger::where('reference_type', PurchaseOrder::class)
             ->where('reference_id', $purchaseOrder->po_id)
             ->where('journal_group_id', 'LIKE', 'REFUND-PO-%')
             ->where('debit', '>', 0)
@@ -418,7 +418,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             \App\Models\SupplierLedger::create([
                 'supplier_id' => $purchaseOrder->supplier_id,
                 'purchase_order_id' => $purchaseOrder->po_id,
-                'reference_type' => PurchaseClientClientOrder::class,
+                'reference_type' => PurchaseOrder::class,
                 'reference_id' => $purchaseOrder->po_id,
                 'transaction_date' => $request->refund_date,
                 'type' => 'debit', 
@@ -463,7 +463,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             }
             $this->reverseAndClearJournal($journalGroupId);
 
-            \App\Models\SupplierLedger::where('reference_type', PurchaseClientClientOrder::class)
+            \App\Models\SupplierLedger::where('reference_type', PurchaseOrder::class)
                 ->where('reference_id', $purchaseOrder->po_id)
                 ->where('type', 'debit')
                 ->where('description', 'like', '%Pencairan Tunai Refund%')
@@ -580,6 +580,13 @@ class PurchaseOrderController extends Controller implements HasMiddleware
                             'subtotal' => $subtotalItem,
                         ]);
                         $currentItem = $existingItem;
+                    } else {
+                        $currentItem = $purchaseOrder->items()->create([
+                            'product_id' => $p['product_id'],
+                            'quantity' => $p['quantity'],
+                            'price_per_unit' => $p['price_per_unit'],
+                            'subtotal' => $subtotalItem,
+                        ]);
                     }
                 } else {
                     $currentItem = $purchaseOrder->items()->create([

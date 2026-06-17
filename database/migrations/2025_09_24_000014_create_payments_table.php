@@ -14,9 +14,9 @@ return new class extends Migration
             $table->foreignId('invoice_id')
                 ->constrained('invoices', 'invoice_id')
                 ->onDelete('restrict'); 
-            $table->foreignId('bulk_sales_payment_id')
+            $table->foreignId('bulk_invoice_payment_id')
                 ->nullable()
-                ->constrained('bulk_sales_payments', 'bulk_sales_payment_id')
+                ->constrained('bulk_invoice_payments', 'bulk_invoice_payment_id')
                 ->nullOnDelete();
             $table->foreignId('received_by_user_id')
                 ->nullable()

@@ -32,7 +32,7 @@ use App\Http\Controllers\Admin\StockTransferController;
 // Import Sales Controllers
 use App\Http\Controllers\Admin\ClientOrderController;
 use App\Http\Controllers\Admin\InvoiceController;
-use App\Http\Controllers\Admin\SalesReturnController;
+use App\Http\Controllers\Admin\InvoiceReturnController;
 use App\Http\Controllers\Admin\ClientOrderReviewController;
 use App\Http\Controllers\Admin\OrderChangeRequestController;
 use App\Http\Controllers\Admin\InvoiceAdjustmentController;
@@ -51,7 +51,7 @@ use App\Http\Controllers\Admin\LoanController;
 use App\Http\Controllers\Admin\LoanPaymentController;
 use App\Http\Controllers\Admin\InvoicePaymentController;
 use App\Http\Controllers\Admin\PaymentClearanceController;
-use App\Http\Controllers\Admin\BulkSalesPaymentController;
+use App\Http\Controllers\Admin\BulkInvoicePaymentController;
 use App\Http\Controllers\Admin\BulkPurchasePaymentController;
 use App\Http\Controllers\Admin\CompanyBankAccountController;
 use App\Http\Controllers\Admin\PaymentMethodController;
@@ -247,7 +247,7 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // 6. Sales Returns
-    Route::resource('sales-returns', SalesReturnController::class);
+    Route::resource('invoice-returns', InvoiceReturnController::class);
 
 
     // --- D. PURCHASING MODULE (PEMBELIAN) ---
@@ -297,24 +297,25 @@ Route::middleware(['auth'])->group(function () {
     // 1. Payment Clearance (Persetujuan Pembayaran Pending)
     Route::prefix('payment-clearance')->name('payment-clearance.')->controller(PaymentClearanceController::class)->group(function () {
         Route::get('/', 'index')->name('index');
-        Route::post('/sales/{payment}/approve', 'approveSalesPayment')->name('sales.approve');
-        Route::post('/sales/{payment}/reject', 'rejectSalesPayment')->name('sales.reject');
+        Route::post('/invoice-payments/{payment}/approve', 'approveInvoicePayment')->name('invoice-payments.approve');
+        Route::post('/invoice-payments/{payment}/reject', 'rejectInvoicePayment')->name('invoice-payments.reject');
         Route::post('/purchase/{purchaseOrderPayment}/approve', 'approvePurchasePayment')->name('purchase.approve');
         Route::post('/purchase/{purchaseOrderPayment}/reject', 'rejectPurchasePayment')->name('purchase.reject');
     });
 
-    // 2. Bulk Sales Payment (Penerimaan Massal)
-    Route::prefix('bulk-sales-payments')->name('bulk-sales-payments.')->controller(BulkSalesPaymentController::class)->group(function () {
+    // 2. Bulk Invoice Payment (Penerimaan Massal)
+    Route::prefix('bulk-invoice-payments')->name('bulk-invoice-payments.')->controller(BulkInvoicePaymentController::class)->group(function () {
         Route::get('/', 'index')->name('index'); 
         Route::get('/create', 'create')->name('create');
         Route::post('/', 'store')->name('store');
         Route::get('/pending', 'pending')->name('pending'); 
-        Route::get('/pending/{bulkSalesPayment}', 'showPending')->name('showPending');
-        Route::get('/{bulkSalesPayment}', 'show')->name('show');
-        Route::post('/{bulkSalesPayment}/approve', 'approve')->name('approve');
-        Route::post('/{bulkSalesPayment}/reject', 'reject')->name('reject');
+        Route::get('/pending/{bulkInvoicePayment}', 'showPending')->name('showPending');
+        Route::get('/{bulkInvoicePayment}', 'show')->name('show');
+        Route::get('/{bulkInvoicePayment}/details-api', 'getDetailsApi')->name('details-api');
+        Route::post('/{bulkInvoicePayment}/approve', 'approve')->name('approve');
+        Route::post('/{bulkInvoicePayment}/reject', 'reject')->name('reject');
         Route::get('/get-unpaid-invoices/{client}', 'getUnpaidInvoicesApi')->name('get-unpaid-invoices'); 
-        Route::delete('/{bulkSalesPayment}', 'destroy')->name('destroy');
+        Route::delete('/{bulkInvoicePayment}', 'destroy')->name('destroy');
         Route::post('/generate-gateway', 'generateGatewayLink')->name('generate-gateway');
     });
 

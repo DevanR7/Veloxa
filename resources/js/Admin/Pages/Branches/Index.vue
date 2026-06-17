@@ -159,14 +159,20 @@ const restoreData = (id) => router.patch(route('admin.branches.restore', id));
                             <div class="flex items-center gap-1.5"><PackageOpen :size="12"/> Induk: {{ data.inventory_source?.name || 'Mandiri' }}</div>
                             <div class="flex items-center gap-1.5"><MapPin :size="12"/> {{ data.address || '-' }}</div>
                         </div>
-                        <div class="flex justify-end gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
+                        <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-gray-100 dark:border-gray-800">
                             <template v-if="!isTrash">
-                                <SecondaryButton :icon="Edit" label="Edit" :href="route('admin.branches.edit', data.id)" class="!text-xs" />
-                                <SecondaryButton v-if="!data.is_hq" :icon="Archive" label="Nonaktifkan" @click="confirmArchive(data.id)" severity="warn" class="!text-xs" />
+                                <TableActionButton :icon="Edit" :href="route('admin.branches.edit', data.id)" title="Edit" severity="info" />
+                                <TableActionButton 
+                                    v-if="!data.is_hq" 
+                                    :icon="Archive" 
+                                    @click="confirmArchive(data.id)" 
+                                    title="Nonaktifkan" 
+                                    severity="warn" 
+                                />
                             </template>
                             <template v-else>
-                                <SecondaryButton :icon="RefreshCw" label="Pulihkan" @click="restoreData(data.id)" class="!text-xs" severity="success" />
-                                <SecondaryButton :icon="XCircle" label="Hapus" @click="confirmForceDelete(data.id)" severity="danger" class="!text-xs" />
+                                <TableActionButton :icon="RefreshCw" @click="restoreData(data.id)" title="Pulihkan" severity="success" />
+                                <TableActionButton :icon="XCircle" @click="confirmForceDelete(data.id)" title="Hapus Permanen" severity="danger" />
                             </template>
                         </div>
                     </div>

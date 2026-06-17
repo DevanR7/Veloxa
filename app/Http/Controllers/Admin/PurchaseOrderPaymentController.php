@@ -162,7 +162,7 @@ class PurchaseOrderPaymentController extends Controller implements HasMiddleware
             $ledgerEntry = \App\Models\SupplierLedger::create([
                 'supplier_id' => $supplier->supplier_id,
                 'purchase_order_id' => $purchaseOrder->po_id,
-                'reference_type' => PurchaseClientClientOrder::class, 
+                'reference_type' => PurchaseOrder::class, 
                 'reference_id' => $purchaseOrder->po_id,
                 'transaction_date' => now(),
                 'type' => 'credit', 
@@ -194,7 +194,7 @@ class PurchaseOrderPaymentController extends Controller implements HasMiddleware
             $ledgerEntry = \App\Models\SupplierLedger::create([
                 'supplier_id' => $supplier->supplier_id,
                 'purchase_order_id' => $purchaseOrder->po_id,
-                'reference_type' => PurchaseClientClientOrder::class, 
+                'reference_type' => PurchaseOrder::class, 
                 'reference_id' => $purchaseOrder->po_id,
                 'transaction_date' => now(),
                 'type' => 'debit', 

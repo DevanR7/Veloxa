@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
+import { useToast } from 'primevue/usetoast';
 import { useDraft } from '@/Composables/useDraft'; // <-- Import Composable Global Draft
 
 // Layout & UI Components
@@ -21,8 +22,10 @@ import DateInput from '@/Components/Form/DateInput.vue';
 import CurrencyInput from '@/Components/Form/CurrencyInput.vue';
 import CheckboxInput from '@/Components/Form/CheckboxInput.vue';
 
-
 import MultiSelectInput from '@/Components/Form/MultiSelectInput.vue';
+
+import InputNumber from 'primevue/inputnumber';
+import Divider from 'primevue/divider';
 
 import {
     Save, Package, FileText, Calculator, Truck, Plus, Trash2, 
@@ -37,6 +40,8 @@ const props = defineProps({
     salesUsers: Array,
     order: Object // Jika diconvert dari Sales Order
 });
+
+const toast = useToast();
 
 // Helper Tanggal Bawaan
 const today = new Date();
@@ -86,7 +91,7 @@ const form = useForm({
     rounding_discount_amount: null,
     use_custom_dpp_factor: false,
     custom_dpp_factor: (11/12),
-    taxes: []
+    tax_id: null
 });
 
 // Menggunakan Composable Global Draft
@@ -195,14 +200,11 @@ const calcDpp = computed(() => {
 });
 
 const calcTaxAmount = computed(() => {
-    let totalTax = 0;
-    if (form.taxes && form.taxes.length > 0) {
-        form.taxes.forEach(taxId => {
-            const tax = props.taxes.find(t => t.id === taxId);
-            if (tax) totalTax += Math.round(calcDpp.value * (parseFloat(tax.rate) / 100));
-        });
+    if (form.tax_id) {
+        const tax = props.taxes.find(t => t.id === form.tax_id);
+        if (tax) return Math.round(calcDpp.value * (parseFloat(tax.rate) / 100));
     }
-    return totalTax;
+    return 0;
 });
 
 const calcGrandTotal = computed(() => calcTaxableBase.value + calcTaxAmount.value + calcAdditionalCostsTotal.value);
@@ -210,11 +212,29 @@ const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currenc
 const showAdvanced = ref(false);
 
 const submit = () => {
-    if (!form.client_id) return alert("Mohon pilih Pelanggan (Klien) terlebih dahulu.");
-    if (form.products.some(p => !p.product_id)) return alert("Mohon pilih katalog item produk dengan lengkap.");
-    
-    const invalidQty = form.products.some(p => parseFloat(p.quantity) <= 0);
-    if (invalidQty) return alert("Kuantitas barang tidak boleh 0.");
+    form.clearErrors();
+    let hasError = false;
+
+    if (!form.client_id) {
+        form.setError('client_id', 'Pelanggan (Klien) wajib dipilih.');
+        hasError = true;
+    }
+
+    form.products.forEach((p, index) => {
+        if (!p.product_id) {
+            form.setError(`products.${index}.product_id`, 'Katalog produk wajib dipilih.');
+            hasError = true;
+        }
+        if (parseFloat(p.quantity) <= 0 || !p.quantity) {
+            form.setError(`products.${index}.quantity`, 'Kuantitas tidak boleh 0.');
+            hasError = true;
+        }
+    });
+
+    if (hasError) {
+        toast.add({ severity: 'warn', summary: 'Peringatan', detail: 'Silakan lengkapi data formulir yang bertanda merah.', life: 4000 });
+        return;
+    }
 
     const parseDate = (dObj) => {
         if (!dObj) return null;
@@ -240,8 +260,8 @@ const submit = () => {
     <Head title="Terbitkan Faktur Baru" />
 
     <AuthenticatedLayout>
-        <PageHeader title="Penerbitan Faktur (Sales Invoice)" :subtitle="order ? `Konversi dokumen penagihan dari SO #${order.order_number}` : 'Buat tagihan piutang dan keluarkan stok untuk penjualan reguler.'">
-            <BackButton :href="order ? route('admin.sales-orders.show', order.order_id) : route('admin.invoices.index')" />
+        <PageHeader title="Penerbitan Faktur (Invoice)" :subtitle="order ? `Konversi dokumen penagihan dari Client Order #${order.order_number}` : 'Buat tagihan piutang dan keluarkan stok untuk penjualan reguler.'">
+            <BackButton :href="order ? route('admin.client-orders.show', order.order_id) : route('admin.invoices.index')" />
         </PageHeader>
 
         <div v-if="order" class="bg-blue-50 dark:bg-blue-900/20 border-l-4 border-blue-500 p-4 rounded-r-xl mb-6 shadow-sm flex items-start gap-3">
@@ -377,13 +397,14 @@ const submit = () => {
                                         <input type="checkbox" v-model="item.selected" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
                                     </td>
                                     <td class="px-3 py-3 max-w-[280px]">
-                                        <SelectInput v-model="item.product_id" :options="productOptions" placeholder="Cari katalog..." @update:modelValue="onProductSelect(index)" :pt="{ label: { class: 'truncate whitespace-nowrap' } }" />
+                                        <SelectInput v-model="item.product_id" :options="productOptions" placeholder="Cari katalog..." @update:modelValue="onProductSelect(index)" :pt="{ label: { class: 'truncate whitespace-nowrap' } }" :errorMessage="form.errors[`products.${index}.product_id`]" />
                                         <div class="mt-2 pl-1">
                                             <CheckboxInput v-model="item.update_master_price" label="Simpan Harga Jual Baru" class="!text-[10px]" />
                                         </div>
                                     </td>
                                     <td class="px-3 py-3 bg-gray-50/30 dark:bg-gray-800/10 border-x border-gray-100 dark:border-gray-800">
                                         <InputNumber v-model="item.quantity" :min="0.01" fluid :maxFractionDigits="2" :pt="{ pcInputText: { root: { class: '!text-center' } } }" />
+                                        <span v-if="form.errors[`products.${index}.quantity`]" class="text-xs text-red-500 mt-1 block">{{ form.errors[`products.${index}.quantity`] }}</span>
                                     </td>
                                     <td class="px-3 py-3">
                                         <CurrencyInput v-model="item.custom_price" />
@@ -430,11 +451,12 @@ const submit = () => {
                                 <button type="button" @click="removeRow(index)" :disabled="form.products.length === 1" class="text-red-500 p-1 bg-red-50 dark:bg-red-900/30 rounded-lg disabled:opacity-50"><Trash2 :size="16"/></button>
                             </div>
                             <div class="space-y-4">
-                                <SelectInput v-model="item.product_id" :options="productOptions" placeholder="Cari..." @update:modelValue="onProductSelect(index)" :pt="{ label: { class: 'truncate whitespace-nowrap' } }" />
+                                <SelectInput v-model="item.product_id" :options="productOptions" placeholder="Cari..." @update:modelValue="onProductSelect(index)" :pt="{ label: { class: 'truncate whitespace-nowrap' } }" :errorMessage="form.errors[`products.${index}.product_id`]" />
                                 <div class="grid grid-cols-2 gap-3">
                                     <div>
                                         <label class="text-[10px] font-bold text-gray-500 uppercase mb-1 block">Qty</label>
                                         <InputNumber v-model="item.quantity" fluid :pt="{ pcInputText: { root: { class: '!text-center' } } }" />
+                                        <span v-if="form.errors[`products.${index}.quantity`]" class="text-xs text-red-500 mt-1 block">{{ form.errors[`products.${index}.quantity`] }}</span>
                                     </div>
                                     <div>
                                         <label class="text-[10px] font-bold text-gray-500 uppercase mb-1 block">Harga/Unit</label>
@@ -447,10 +469,9 @@ const submit = () => {
                                         <button type="button" @click="addDiscount(index)" class="text-[10px] text-blue-600 font-bold flex items-center"><Plus :size="12"/> Tambah</button>
                                     </div>
                                     <div class="flex flex-wrap gap-2">
-                                        <div v-for="(disc, dIdx) in item.discounts" :key="dIdx" class="flex items-center gap-1 border border-gray-200 dark:border-gray-700 rounded p-1">
-                                            <InputNumber v-model="item.discounts[dIdx]" :min="0" :max="100" class="w-12 text-xs" :pt="{ pcInputText: { root: { class: '!p-1 !text-center !text-xs' } } }"/>
-                                            <span class="text-xs text-gray-500">%</span>
-                                            <button type="button" @click="removeDiscount(index, dIdx)" class="text-red-500 p-0.5"><MinusCircle :size="14"/></button>
+                                        <div v-for="(disc, dIdx) in item.discounts" :key="dIdx" class="flex items-center gap-0.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm">
+                                            <InputNumber v-model="item.discounts[dIdx]" :min="0" :max="100" suffix="%" :minFractionDigits="0" :maxFractionDigits="2" :pt="{ pcInputText: { root: { class: '!w-16 !text-xs !py-1.5 !px-2 !text-center' } } }"/>
+                                            <button type="button" @click="removeDiscount(index, dIdx)" class="p-1 text-red-400 hover:text-red-600 transition-colors pr-1.5"><MinusCircle :size="14"/></button>
                                         </div>
                                     </div>
                                     <p v-if="item.discounts.length > 0" class="text-[10px] text-blue-500 mt-2 font-bold">Harga Netto: {{ formatCurrency(getItemFinalPrice(item)) }}</p>
@@ -549,20 +570,15 @@ const submit = () => {
                             </div>
 
                             <div class="pt-2">
-                                <MultiSelectInput 
-                                    v-model="form.taxes" 
+                                <SelectInput 
+                                    v-model="form.tax_id" 
                                     :options="taxOptions" 
-                                    optionLabel="label" 
-                                    optionValue="value" 
-                                    placeholder="Pilih Pajak Kenaan (Bisa Multi)" 
+                                    placeholder="Tanpa Pajak / Non-PKP" 
                                     label="Pengenaan PPN (Opsional)" 
-                                    display="chip" 
-                                    filter 
-                                    fluid 
-                                    :errorMessage="form.errors.taxes" 
+                                    :errorMessage="form.errors.tax_id" 
                                 />
                                 
-                                <div v-if="form.taxes && form.taxes.length > 0" class="mt-3 p-3 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg">
+                                <div v-if="form.tax_id" class="mt-3 p-3 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg">
                                     <div class="flex justify-between text-sm mb-3">
                                         <span class="text-gray-500">DPP</span>
                                         <span class="font-bold text-gray-900 dark:text-white">{{ formatCurrency(calcDpp) }}</span>
@@ -614,7 +630,7 @@ const submit = () => {
                     </button>
                 </div>
                 <div class="flex items-center gap-3 w-full md:w-auto">
-                    <BackButton :href="order ? route('admin.sales-orders.show', order.order_id) : route('admin.invoices.index')" label="Batal" class="flex-1 md:flex-none justify-center" />
+                    <BackButton :href="order ? route('admin.client-orders.show', order.order_id) : route('admin.invoices.index')" label="Batal" class="flex-1 md:flex-none justify-center" />
                     <PrimaryButton type="submit" :icon="Save" label="Simpan Tagihan (Draf)" :isLoading="form.processing" :disabled="calcGrandTotal <= 0 || form.products.length === 0" class="flex-1 md:flex-none justify-center !bg-indigo-600 hover:!bg-indigo-700 !border-indigo-600" />
                 </div>
             </div>

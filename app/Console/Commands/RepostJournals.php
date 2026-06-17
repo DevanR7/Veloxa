@@ -386,7 +386,7 @@ class RepostJournals extends Command
     private function postInvoiceAdjustment($adj)
     {
         $arId = $this->settings->getAccountsReceivableId();
-        $retId = $this->settings->getSalesReturnId();
+        $retId = $this->settings->getInvoiceReturnId();
         $revId = $this->settings->getSalesRevenueId();
 
         if (!$arId || !$retId) return;

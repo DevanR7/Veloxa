@@ -13,7 +13,7 @@ return new class extends Migration
             $table->foreignId('client_id')
                 ->constrained('clients', 'client_id')
                 ->onDelete('restrict');
-            $table->foreignId('sales_invoice_id')
+            $table->foreignId('invoice_id')
                 ->nullable()
                 ->constrained('invoices', 'invoice_id')
                 ->onDelete('set null');

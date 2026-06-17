@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\Invoice;
-use App\Models\SalesReturn;
+use App\Models\InvoiceReturn;
 use App\Models\InvoiceAdjustment;
 use App\Models\CompanyBankAccount;
 use Illuminate\Http\Request;
@@ -129,7 +129,7 @@ class ClientController extends Controller implements HasMiddleware
                 return response()->json($data);
 
             case 'returns':
-                $data = SalesReturn::where('client_id', $client->client_id)->with('invoice')->latest('return_date')->paginate(10);
+                $data = InvoiceReturn::where('client_id', $client->client_id)->with('invoice')->latest('return_date')->paginate(10);
                 return response()->json($data);
 
             case 'adjustments':

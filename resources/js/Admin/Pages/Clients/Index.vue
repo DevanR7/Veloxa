@@ -161,10 +161,11 @@ const getInitials = (name) => {
                                 </div>
                             </div>
                         </div>
-                        <div class="flex justify-end mt-1">
-                            <Link v-if="!item.deleted_at" :href="route('admin.clients.show', item.client_id)" class="w-full">
-                                <PrimaryButton label="Buka Profil" :icon="Eye" class="w-full justify-center !py-1.5 !text-xs h-8" />
-                            </Link>
+                        <div class="flex justify-end items-center mt-3 pt-3 border-t border-gray-100 dark:border-gray-800 gap-1.5">
+                            <template v-if="!item.deleted_at">
+                                <TableActionButton :icon="Eye" :href="route('admin.clients.show', item.client_id)" title="Lihat Dasbor Klien" severity="info" />
+                                <TableActionButton :icon="Edit" :href="route('admin.clients.edit', item.client_id)" title="Edit Profil" severity="warn" />
+                            </template>
                         </div>
                     </div>
                 </template>

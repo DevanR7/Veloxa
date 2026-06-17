@@ -192,7 +192,7 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
             $invoice = Invoice::create([
                 'client_id' => $order->client_id,
                 'branch_id' => $order->branch_id,
-                'invoice_number' => Invoice::generateInvoiceNumber(null, $order->order_source),
+                'invoice_number' => Invoice::generateInvoiceNumber($order->order_date, null, $order->order_source, false),
                 'order_date' => $order->order_date,
                 'due_date' => $order->order_date->addDays(30), 
                 'subtotal' => $subtotalInvoice,

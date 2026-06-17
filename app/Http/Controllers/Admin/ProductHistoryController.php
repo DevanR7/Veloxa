@@ -39,7 +39,7 @@ class ProductHistoryController extends Controller implements HasMiddleware
             if ($selectedProduct) {
                 
                 // 1. Penjualan (Sales Invoice)
-                $sales = DB::table('invoice_items')
+                $invoices = DB::table('invoice_items')
                     ->join('invoices', 'invoice_items.invoice_id', '=', 'invoices.invoice_id')
                     ->where('invoice_items.product_id', $selectedProduct->product_id)
                     ->whereNotIn('invoices.status', ['draft', 'cancelled'])
@@ -90,19 +90,19 @@ class ProductHistoryController extends Controller implements HasMiddleware
                     );
 
                 // 4. Retur Penjualan
-                $salesReturns = DB::table('sales_return_items')
-                    ->join('sales_returns', 'sales_return_items.return_id', '=', 'sales_returns.return_id')
-                    ->where('sales_return_items.product_id', $selectedProduct->product_id)
-                    ->when($filterBranchId, fn($q) => $q->where('sales_returns.branch_id', $filterBranchId))
+                $InvoiceReturns = DB::table('invoice_return_items')
+                    ->join('invoice_returns', 'invoice_return_items.return_id', '=', 'invoice_returns.return_id')
+                    ->where('invoice_return_items.product_id', $selectedProduct->product_id)
+                    ->when($filterBranchId, fn($q) => $q->where('invoice_returns.branch_id', $filterBranchId))
                     ->select(
-                        'sales_returns.return_date as date',
-                        'sales_returns.return_number as reference',
-                        DB::raw("'sales_return' as source"),
+                        'invoice_returns.return_date as date',
+                        'invoice_returns.return_number as reference',
+                        DB::raw("'invoice_return' as source"),
                         DB::raw("'Retur Jual' as type"),        
                         DB::raw("'Retur dari Klien' as description"),
-                        'sales_return_items.quantity as qty_in',
+                        'invoice_return_items.quantity as qty_in',
                         DB::raw('0 as qty_out'),
-                        'sales_returns.created_at'
+                        'invoice_returns.created_at'
                     );
 
                 // 5. Retur Pembelian
@@ -123,9 +123,9 @@ class ProductHistoryController extends Controller implements HasMiddleware
 
                 // Gabungkan Semua
                 $history = $purchases
-                    ->unionAll($sales)
+                    ->unionAll($invoices)
                     ->unionAll($opnames)
-                    ->unionAll($salesReturns)
+                    ->unionAll($InvoiceReturns)
                     ->unionAll($purchaseReturns)
                     ->orderBy('date', 'asc')
                     ->orderBy('created_at', 'asc')

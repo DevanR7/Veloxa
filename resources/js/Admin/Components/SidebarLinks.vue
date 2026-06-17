@@ -52,7 +52,7 @@ const menuGroups = [
         permission: ['view-client-orders', 'view-order-change-requests'],
         items: [
             {
-                label: 'Client Order', icon: ShoppingCart, key: 'sales', badge: 'badgeTotalSalesGroup',
+                label: 'Client Order', icon: ShoppingCart, key: 'client-orders', badge: 'badgeTotalClientOrderGroup',
                 children: [
                     { label: 'List Pesanan', icon: ReceiptText, route: 'admin.client-orders.index', permission: 'view-client-orders', dot: 'badgePendingOrders' },
                     { label: 'Review Order', icon: MessageSquareQuote, route: 'admin.client-order-reviews.index', permission: 'view-client-orders', dot: 'badgeClientReviews' },
@@ -79,11 +79,11 @@ const menuGroups = [
         permission: ['view-invoices', 'view-sales-returns', 'view-invoice-adjustments'],
         items: [
             {
-                label: 'Faktur & Retur', icon: Receipt, key: 'billing', badge: 'badgeTotalTrxSalesGroup',
+                label: 'Faktur & Retur', icon: Receipt, key: 'billing', badge: 'badgeTotalInvoiceGroup',
                 children: [
                     { label: 'Daftar Invoice', icon: FileOutput, route: 'admin.invoices.index', permission: 'view-invoices', dot: 'badgeUnpaidInvoices' },
                     { label: 'Penyesuaian', icon: SlidersHorizontal, route: 'admin.invoice-adjustments.index', permission: 'view-invoice-adjustments' },
-                    { label: 'Retur Penjualan', icon: Undo2, route: 'admin.sales-returns.index', permission: 'view-sales-returns' }
+                    { label: 'Retur Invoice', icon: Undo2, route: 'admin.invoice-returns.index', permission: 'view-sales-returns' }
                 ]
             }
         ]
@@ -109,9 +109,9 @@ const menuGroups = [
             {
                 label: 'Kas & Verifikasi', icon: Wallet, key: 'finance', badge: 'badgeTotalPaymentGroup',
                 children: [
-                    { label: 'Terima Piutang', icon: ArrowDownToLine, route: 'admin.bulk-sales-payments.index', permission: 'view-bulk-payments' },
+                    { label: 'Terima Piutang', icon: ArrowDownToLine, route: 'admin.bulk-invoice-payments.index', permission: 'view-bulk-payments' },
                     { label: 'Kliring', icon: CheckCircle, route: 'admin.payment-clearance.index', permission: 'view-payment-clearance', dot: 'badgePendingClearance' },
-                    { label: 'Verifikasi Bayar', icon: BadgeCheck, route: 'admin.bulk-sales-payments.pending', permission: 'view-payment-clearance' }
+                    { label: 'Verifikasi Bayar', icon: BadgeCheck, route: 'admin.bulk-invoice-payments.pending', permission: 'view-payment-clearance' }
                 ]
             }
         ]

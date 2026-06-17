@@ -32,7 +32,7 @@ class ClientOrderController extends Controller implements HasMiddleware
     
     public function index(Request $request): Response
     {
-        Gate::authorize('viewAny', ClientClientOrder::class);
+        Gate::authorize('viewAny', ClientOrder::class);
         $user = Auth::user();
 
         $query = ClientOrder::with(['client', 'sales'])->where('order_source', 'sales');
@@ -122,7 +122,7 @@ class ClientOrderController extends Controller implements HasMiddleware
 
     public function create(): Response
     {
-        Gate::authorize('create', ClientClientOrder::class);
+        Gate::authorize('create', ClientOrder::class);
         $clients = Client::orderBy('client_name')->get();
         $products = Product::with(['unit'])->where('is_active', true)->orderBy('product_name')->get()->each->append(['selling_price']); 
         $salesUsers = User::getAvailableSales(); 
@@ -136,7 +136,7 @@ class ClientOrderController extends Controller implements HasMiddleware
 
     public function store(Request $request): RedirectResponse
     {
-        Gate::authorize('create', ClientClientOrder::class);
+        Gate::authorize('create', ClientOrder::class);
 
         $validated = $request->validate([
             'client_id' => 'required|exists:clients,client_id',
@@ -202,7 +202,7 @@ class ClientOrderController extends Controller implements HasMiddleware
         }
     }
 
-    public function show(ClientClientOrder $order): Response
+    public function show(ClientOrder $order): Response
     {
         Gate::authorize('view', $order);
         $order->load(['client', 'sales', 'items.product.unit']); 
@@ -212,7 +212,7 @@ class ClientOrderController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function edit(ClientClientOrder $order): Response
+    public function edit(ClientOrder $order): Response
     {
         Gate::authorize('update', $order);
         
@@ -234,7 +234,7 @@ class ClientOrderController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function update(Request $request, ClientClientOrder $order): RedirectResponse
+    public function update(Request $request, ClientOrder $order): RedirectResponse
     {
         Gate::authorize('update', $order);
         
@@ -324,7 +324,7 @@ class ClientOrderController extends Controller implements HasMiddleware
         }
     }
 
-    public function cancel(ClientClientOrder $order): RedirectResponse
+    public function cancel(ClientOrder $order): RedirectResponse
     {
         Gate::authorize('update', $order);
         

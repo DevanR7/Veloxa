@@ -18,7 +18,7 @@ class InvoiceAdjustment extends Model
     protected $primaryKey = 'adjustment_id';
 
     protected $fillable = [
-        'sales_invoice_id',
+        'invoice_id',
         'user_id',
         'adjustment_date',
         'type',
@@ -37,7 +37,7 @@ class InvoiceAdjustment extends Model
 
     public function invoice(): BelongsTo
     {
-        return $this->belongsTo(Invoice::class, 'sales_invoice_id', 'invoice_id');
+        return $this->belongsTo(Invoice::class, 'invoice_id', 'invoice_id');
     }
 
     public function user(): BelongsTo

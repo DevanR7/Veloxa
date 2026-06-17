@@ -64,7 +64,7 @@ class StockCardController extends Controller implements HasMiddleware
                         case 'invoice': // Jual = Keluar
                             $out = $trx->qty;
                             break;
-                        case 'sales_return': // Retur Jual = Masuk Kembali
+                        case 'invoice_return': // Retur Jual = Masuk Kembali
                             $in = $trx->qty;
                             break;
                         case 'purchase_return': // Retur Beli = Keluar Kembali
@@ -124,7 +124,7 @@ class StockCardController extends Controller implements HasMiddleware
             ->when($branchId, fn($q) => $q->where('po.branch_id', $branchId))
             ->selectRaw("'purchase_order' as source, po.order_date as date, po.po_number as reference, 'Pembelian Barang' as description, poi.quantity as qty, po.created_at");
 
-        $sales = DB::table('invoice_items as ii')
+        $invoices = DB::table('invoice_items as ii')
             ->join('invoices as si', 'ii.invoice_id', '=', 'si.invoice_id')
             ->where('ii.product_id', $productId)
             ->whereNotIn('si.status', ['draft', 'cancelled'])
@@ -132,12 +132,12 @@ class StockCardController extends Controller implements HasMiddleware
             ->when($branchId, fn($q) => $q->where('si.branch_id', $branchId))
             ->selectRaw("'invoice' as source, si.order_date as date, si.invoice_number as reference, 'Penjualan Barang' as description, ii.quantity as qty, si.created_at");
 
-        $salesReturns = DB::table('sales_return_items as sri')
-            ->join('sales_returns as sr', 'sri.return_id', '=', 'sr.return_id')
+        $InvoiceReturns = DB::table('invoice_return_items as sri')
+            ->join('invoice_returns as sr', 'sri.return_id', '=', 'sr.return_id')
             ->where('sri.product_id', $productId)
             ->whereBetween('sr.return_date', [$start, $end])
             ->when($branchId, fn($q) => $q->where('sr.branch_id', $branchId))
-            ->selectRaw("'sales_return' as source, sr.return_date as date, sr.return_number as reference, 'Retur Penjualan' as description, sri.quantity as qty, sr.created_at");
+            ->selectRaw("'invoice_return' as source, sr.return_date as date, sr.return_number as reference, 'Retur Penjualan' as description, sri.quantity as qty, sr.created_at");
 
         $purchaseReturns = DB::table('purchase_return_items as pri')
             ->join('purchase_returns as pr', 'pri.return_id', '=', 'pr.return_id')
@@ -155,8 +155,8 @@ class StockCardController extends Controller implements HasMiddleware
             ->selectRaw("'stock_opname' as source, so.opname_date as date, so.opname_number as reference, 'Penyesuaian Stok' as description, soi.difference as qty, so.created_at");
 
         return $purchases
-            ->unionAll($sales)
-            ->unionAll($salesReturns)
+            ->unionAll($invoices)
+            ->unionAll($InvoiceReturns)
             ->unionAll($purchaseReturns)
             ->unionAll($opnames)
             ->orderBy('date')
@@ -172,7 +172,7 @@ class StockCardController extends Controller implements HasMiddleware
         foreach ($transactions as $trx) {
             if ($trx->source == 'purchase_order') $balance += $trx->qty;
             elseif ($trx->source == 'invoice') $balance -= $trx->qty;
-            elseif ($trx->source == 'sales_return') $balance += $trx->qty;
+            elseif ($trx->source == 'invoice_return') $balance += $trx->qty;
             elseif ($trx->source == 'purchase_return') $balance -= $trx->qty;
             elseif ($trx->source == 'stock_opname') $balance += $trx->qty; 
         }

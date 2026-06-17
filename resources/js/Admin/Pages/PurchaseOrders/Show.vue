@@ -184,7 +184,7 @@ const activeTab = ref('payments');
 const tabOptions = computed(() => [
     { label: 'Pembayaran & Refund', value: 'payments', icon: Banknote },
     { label: `Retur Pembelian (${props.purchaseOrder.returns?.length || 0})`, value: 'returns', icon: RotateCcw },
-    { label: `Penyesuaian (${props.purchaseOrder.adjustments?.length || 0})`, value: 'adjustments', icon: Calculator }
+    { label: `Penyesuaian (Adjustment) (${props.purchaseOrder.adjustments?.length || 0})`, value: 'adjustments', icon: Calculator }
 ]);
 </script>
 

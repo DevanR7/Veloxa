@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
+use App\Http\Controllers\Admin\PaymentClearanceController;
 use App\Services\AccountingService;
 use App\Services\AccountingSettingService;
 use App\Traits\ValidatesAccountingPeriod;
@@ -407,8 +408,11 @@ class InvoicePaymentController extends Controller implements HasMiddleware
 
     public function destroy(Payment $payment): RedirectResponse
     {
-        if ($payment->bulk_sales_payment_id) {
-            return back()->with('error', 'GAGAL: Pembayaran ini adalah bagian dari Pembayaran Massal (Bulk). Hapus dari menu Pembayaran Massal.');
+        if ($payment->bulk_invoice_payment_id) {
+            $bulkPayment = \App\Models\BulkInvoicePayment::find($payment->bulk_invoice_payment_id);
+            if ($bulkPayment) {
+                return app(BulkInvoicePaymentController::class)->destroy($bulkPayment);
+            }
         }
         
         $invoice = $payment->invoice;
@@ -500,7 +504,7 @@ class InvoicePaymentController extends Controller implements HasMiddleware
             ]);
 
             $autoAdj = \App\Models\InvoiceAdjustment::create([
-                'sales_invoice_id' => $invoice->invoice_id,
+                'invoice_id' => $invoice->invoice_id,
                 'user_id' => Auth::id(),
                 'adjustment_date' => now(),
                 'type' => 'credit_note', 
@@ -528,7 +532,7 @@ class InvoicePaymentController extends Controller implements HasMiddleware
             ]);
 
             $autoAdj = \App\Models\InvoiceAdjustment::create([
-                'sales_invoice_id' => $invoice->invoice_id,
+                'invoice_id' => $invoice->invoice_id,
                 'user_id' => Auth::id(),
                 'adjustment_date' => now(),
                 'type' => 'debit_note', 
@@ -546,15 +550,15 @@ class InvoicePaymentController extends Controller implements HasMiddleware
     
     public function approve(Payment $payment): RedirectResponse
     {
-        return app(PaymentClearanceController::class)->approveSalesPayment($payment);
+        return app(PaymentClearanceController::class)->approveInvoicePayment($payment);
     }
 
-    public function reject(Payment $payment): RedirectResponse
+    public function reject(Request $request, Payment $payment): RedirectResponse
     {
-        return app(PaymentClearanceController::class)->rejectSalesPayment($payment);
+        return app(PaymentClearanceController::class)->rejectInvoicePayment($request, $payment);
     }
 
-    private function reverseAndClearJournal($journalGroupId, $payment)
+    private function reverseAndClearJournal($journalGroupId, $paymentOrDescription, $referenceModel = null)
     {
         $entries = GeneralLedger::where('journal_group_id', $journalGroupId)->get();
         if ($entries->isEmpty()) return;
@@ -568,7 +572,21 @@ class InvoicePaymentController extends Controller implements HasMiddleware
         }
 
         if (!empty($debitEntries)) {
-            $this->accountingService->postJournal("PAY-REV-" . $payment->payment_id, now(), "Reversal Pembayaran", $debitEntries, $creditEntries, $payment, Auth::id());
+            if (is_string($paymentOrDescription) && $referenceModel) {
+                // 3 arguments version (used in Refund Reversal)
+                $description = $paymentOrDescription;
+                $reference = $referenceModel;
+                $journalPrefix = "REV-REF-";
+                $id = $reference->invoice_id ?? $reference->id ?? rand(1000, 9999);
+            } else {
+                // 2 arguments version (used in Payment Reversal)
+                $description = "Reversal Pembayaran";
+                $reference = $paymentOrDescription;
+                $journalPrefix = "PAY-REV-";
+                $id = $reference->payment_id ?? $reference->id ?? rand(1000, 9999);
+            }
+
+            $this->accountingService->postJournal($journalPrefix . $id, now(), $description, $debitEntries, $creditEntries, $reference, Auth::id());
         }
     }
 }

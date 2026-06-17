@@ -8,8 +8,8 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('bulk_sales_payments', function (Blueprint $table) {
-            $table->id('bulk_sales_payment_id');
+        Schema::create('bulk_invoice_payments', function (Blueprint $table) {
+            $table->id('bulk_invoice_payment_id');
             $table->foreignId('branch_id')->nullable()->constrained('branches')->restrictOnDelete();
             $table->foreignId('client_id')
                 ->constrained('clients', 'client_id');
@@ -50,6 +50,6 @@ return new class extends Migration
     
     public function down(): void
     {
-        Schema::dropIfExists('bulk_sales_payments');
+        Schema::dropIfExists('bulk_invoice_payments');
     }
 };

@@ -53,9 +53,9 @@ class AccountingSettingService
     /**
      * Mengambil ID Akun (COA) untuk Retur Penjualan / Potongan.
      */
-    public function getSalesReturnId(): ?int
+    public function getInvoiceReturnId(): ?int
     {
-        return (int) Setting::getValue('acct_default_sales_return');
+        return (int) Setting::getValue('acct_default_invoice_return');
     }
     
     /**

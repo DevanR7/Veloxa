@@ -10,12 +10,12 @@ use Illuminate\Support\Facades\DB;
 use App\Traits\LogsActivity;
 use App\Traits\Tenantable;
 
-class BulkSalesPayment extends Model
+class BulkInvoicePayment extends Model
 {
     use HasFactory, LogsActivity, Tenantable;
 
-    protected $table = 'bulk_sales_payments';
-    protected $primaryKey = 'bulk_sales_payment_id';
+    protected $table = 'bulk_invoice_payments';
+    protected $primaryKey = 'bulk_invoice_payment_id';
 
     protected $fillable = [
         'branch_id', // <-- WAJIB ADA UNTUK MULTI-BRANCH
@@ -73,7 +73,7 @@ class BulkSalesPayment extends Model
 
     public function payments(): HasMany
     {
-        return $this->hasMany(Payment::class, 'bulk_sales_payment_id', 'bulk_sales_payment_id');
+        return $this->hasMany(Payment::class, 'bulk_invoice_payment_id', 'bulk_invoice_payment_id');
     }
 
     public function paymentMethod(): BelongsTo
@@ -92,7 +92,7 @@ class BulkSalesPayment extends Model
     public static function generateNumber(): string
     {
         $ym = now()->format('Ym');
-        $type = 'sales';
+        $type = 'invoice';
 
         // Deteksi User secara spesifik (Bisa Admin/Web, Bisa Client)
         $user = null;

@@ -27,7 +27,7 @@ use App\Models\User;
 use App\Models\Branch;
 use App\Models\CompanyBankAccount;
 use App\Models\GeneralLedger;
-use App\Models\SalesReturn;
+use App\Models\InvoiceReturn;
 use App\Models\PurchaseReturn;
 use App\Models\InvoiceAdjustment;
 use App\Models\PurchaseOrderAdjustment;
@@ -141,7 +141,7 @@ class DashboardController extends Controller implements HasMiddleware
             $currMonth = Carbon::now()->month;
             $currYear = Carbon::now()->year;
             
-            $srMonth = SalesReturn::when($selectedBranchId, fn($q) => $q->whereHas('invoice', fn($sq) => $sq->where('branch_id', $selectedBranchId)))
+            $srMonth = InvoiceReturn::when($selectedBranchId, fn($q) => $q->whereHas('invoice', fn($sq) => $sq->where('branch_id', $selectedBranchId)))
                             ->whereMonth('return_date', $currMonth)->whereYear('return_date', $currYear)->sum('total_amount');
             $prMonth = PurchaseReturn::when($selectedBranchId, fn($q) => $q->whereHas('purchaseOrder', fn($sq) => $sq->where('branch_id', $selectedBranchId)))
                             ->whereMonth('return_date', $currMonth)->whereYear('return_date', $currYear)->sum('total_amount');
@@ -277,11 +277,13 @@ class DashboardController extends Controller implements HasMiddleware
             COUNT(*) as total, SUM(total_amount) as total_value, COUNT(DISTINCT client_id) as distinct_clients
         ")->first();
 
-        $stats['sales_breakdown'] = [
-            'paid' => $salesStatsRaw->paid, 'partial' => $salesStatsRaw->partial, 
-            'unpaid_current' => $salesStatsRaw->unpaid_current, 'overdue' => $salesStatsRaw->overdue
+        $stats['invoice_breakdown'] = [
+            'paid' => $salesStatsRaw->paid,
+            'partial' => $salesStatsRaw->partial,
+            'unpaid_current' => $salesStatsRaw->unpaid_current,
+            'overdue' => $salesStatsRaw->overdue,
+            'total_value' => $salesStatsRaw->total_value,
         ];
-        
         $stats['total_invoices'] = $salesStatsRaw->total;
         $stats['paid_invoices'] = $salesStatsRaw->paid;
         $stats['total_sales_value'] = $salesStatsRaw->total_value ?? 0;

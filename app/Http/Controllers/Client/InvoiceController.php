@@ -7,7 +7,7 @@ use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\ClientLedger;
 use App\Models\PaymentMethod;
-use App\Models\BulkSalesPayment;
+use App\Models\BulkInvoicePayment;
 use App\Models\User;
 use App\Models\CompanyBankAccount;
 use Illuminate\Http\Request;
@@ -252,9 +252,9 @@ public function storeBulkProof(Request $request): RedirectResponse
             
             $status = $paymentMethod ? $paymentMethod->client_status_default : 'pending_verification';
 
-            BulkSalesPayment::create([
+            BulkInvoicePayment::create([
                 'client_id'             => $client->client_id,
-                'payment_number' => BulkSalesPayment::generateNumber(),
+                'payment_number' => BulkInvoicePayment::generateNumber(),
                 'processed_by_user_id'  => null,
                 'payment_date'          => now(),
                 'total_amount'          => $validated['payment_amount'], 

@@ -51,8 +51,7 @@ class StoreInvoiceRequest extends FormRequest
             'use_custom_dpp_factor' => 'nullable|boolean',
             'custom_dpp_factor' => 'nullable|numeric|min:0',
             
-            'taxes' => 'nullable|array',
-            'taxes.*' => 'exists:taxes,id',
+            'tax_id' => 'nullable|exists:taxes,id',
             
             // Lainnya
             'delivery_status' => 'nullable|in:pending,processing,packing,shipping,delivered,returned',

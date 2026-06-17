@@ -162,7 +162,6 @@ createInertiaApp({
         const { hasPermission, hasRole } = usePermissions();
         app.config.globalProperties.$can = hasPermission;
         app.config.globalProperties.$role = hasRole;
-
         app.mount(el);
     },
     progress: {

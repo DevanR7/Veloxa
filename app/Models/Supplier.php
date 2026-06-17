@@ -63,7 +63,7 @@ class Supplier extends Model
 
     public function purchaseOrders(): HasMany
     {
-        return $this->hasMany(PurchaseClientOrder::class, 'supplier_id', 'supplier_id');
+        return $this->hasMany(PurchaseOrder::class, 'supplier_id', 'supplier_id');
     }
 
     public function bulkPurchasePayments(): HasMany

@@ -16,13 +16,23 @@ import DateInput from '@/Components/Form/DateInput.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import Column from 'primevue/column';
 
-import { Search, Plus, Eye, Receipt, Banknote, AlertCircle, FileEdit, CheckCircle2, Inbox, Clock, XCircle, Printer, Truck, Ban } from 'lucide-vue-next';
+// Import Modal Pembayaran yang sudah kita buat sebelumnya
+import PaymentModal from './Partials/PaymentModal.vue';
+import PaymentDetailModal from './Partials/PaymentDetailModal.vue';
+
+import { Search, Plus, Eye, Receipt, Banknote, AlertCircle, FileEdit, CheckCircle2, Inbox, Clock, XCircle, Printer, Truck, Ban, CheckSquare, History } from 'lucide-vue-next';
+import { usePermissions } from '@/Admin/Composables/usePermissions';
 
 const props = defineProps({
     invoices: Object,
+    bulkPayments: Object,
     stats: Object,
     filters: Object,
+    paymentMethods: Array,
+    companyBankAccounts: Array,
 });
+
+const { hasPermission } = usePermissions();
 
 const search = ref(props.filters.search || '');
 const start_date = ref(props.filters.start_date ? new Date(props.filters.start_date) : null);
@@ -31,16 +41,23 @@ const status = ref(props.filters.status || null);
 const sort = ref(props.filters.sort || 'terbaru');
 const activeTab = ref(props.filters.tab || 'all');
 
-const tabOptions = [
-    { label: 'Semua Faktur', value: 'all', icon: Inbox },
-    { label: 'Terbit / Aktif', value: 'active', icon: CheckCircle2 },
-    { label: 'Draft', value: 'draft', icon: Clock },
-    { label: 'Dibatalkan', value: 'cancelled', icon: XCircle },
-];
+const tabOptions = computed(() => {
+    const options = [
+        { label: 'Semua Faktur', value: 'all', icon: Inbox },
+        { label: 'Terbit / Aktif', value: 'active', icon: CheckCircle2 },
+        { label: 'Draft', value: 'draft', icon: Clock },
+        { label: 'Dibatalkan', value: 'cancelled', icon: XCircle },
+    ];
+    if (hasPermission('view-bulk-payments')) {
+        options.push({ label: 'Riwayat Pembayaran', value: 'payments', icon: History });
+    }
+    return options;
+});
 
 const statusOptions = [
     { label: 'Semua Status', value: null },
     { label: 'Draft (Belum Diposting)', value: 'draft' },
+    { label: 'Menunggu Persetujuan', value: 'pending_approval' },
     { label: 'Belum Dibayar (Unpaid)', value: 'unpaid' },
     { label: 'Dibayar Sebagian (Partially)', value: 'partially_paid' },
     { label: 'Lunas (Paid)', value: 'paid' },
@@ -75,19 +92,15 @@ const parseDate = (dObj) => {
 };
 
 watch(activeTab, () => {
-    if (activeTab.value === 'draft' || activeTab.value === 'cancelled') {
+    selectedInvoices.value = [];
+    if (activeTab.value === 'draft' || activeTab.value === 'cancelled' || activeTab.value === 'payments') {
         status.value = null;
     }
 });
 
 watch([search, start_date, end_date, status, sort, activeTab], throttle(([s, sd, ed, st, srt, tab]) => {
     router.get(route('admin.invoices.index'), {
-        search: s, 
-        start_date: parseDate(sd), 
-        end_date: parseDate(ed), 
-        status: st, 
-        sort: srt,
-        tab: tab
+        search: s, start_date: parseDate(sd), end_date: parseDate(ed), status: st, sort: srt, tab: tab
     }, { preserveState: true, replace: true });
 }, 300));
 
@@ -95,13 +108,60 @@ const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currenc
 const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 
 const cancelInvoice = (id) => {
-    if (confirm('Apakah Anda yakin ingin membatalkan faktur ini?')) {
+    if (confirm('Apakah Anda yakin ingin membatalkan faktur ini? Stok akan dikembalikan dan jurnal dibalikkan.')) {
         router.post(route('admin.invoices.cancel', id), {}, { preserveScroll: true });
     }
 };
 
-const openPdf = (url) => {
-    window.open(url, '_blank');
+const openPdf = (url) => window.open(url, '_blank');
+
+// ==========================================
+// BULK PAYMENT (SMART SELECTION LOGIC)
+// ==========================================
+const selectedInvoices = ref([]);
+const isPaymentModalOpen = ref(false);
+const selectedBulkPaymentId = ref(null);
+const isDetailModalOpen = ref(false);
+
+const openPaymentDetail = (id) => {
+    selectedBulkPaymentId.value = id;
+    isDetailModalOpen.value = true;
+};
+
+const selectedClientId = computed(() => selectedInvoices.value.length > 0 ? selectedInvoices.value[0].client_id : null);
+const selectedClientBalance = computed(() => selectedInvoices.value.length > 0 ? (selectedInvoices.value[0].client?.balance || 0) : 0);
+const totalSelectedAmount = computed(() => selectedInvoices.value.reduce((sum, inv) => sum + Math.max(0, inv.total_amount - inv.amount_paid), 0));
+
+const isInvoiceSelected = (id) => selectedInvoices.value.some(i => i.invoice_id === id);
+const canBeSelected = (invoice) => ['unpaid', 'partially_paid', 'overdue'].includes(invoice.status);
+
+const toggleSelection = (invoice) => {
+    if (!canBeSelected(invoice)) return;
+
+    const idx = selectedInvoices.value.findIndex(i => i.invoice_id === invoice.invoice_id);
+    if (idx > -1) {
+        selectedInvoices.value.splice(idx, 1);
+    } else {
+        if (selectedInvoices.value.length > 0 && selectedInvoices.value[0].client_id !== invoice.client_id) {
+            alert('Pembayaran Massal (Bulk Payment) hanya dapat dilakukan untuk faktur dari Pelanggan yang sama!');
+            return;
+        }
+        selectedInvoices.value.push(invoice);
+    }
+};
+
+const clearSelection = () => {
+    selectedInvoices.value = [];
+};
+
+const openBulkModal = () => {
+    isPaymentModalOpen.value = true;
+};
+
+const handlePaymentSuccess = () => {
+    isPaymentModalOpen.value = false;
+    clearSelection();
+    router.reload();
 };
 </script>
 
@@ -117,18 +177,14 @@ const openPdf = (url) => {
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
             <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-5 shadow-sm flex items-center gap-4">
-                <div class="w-12 h-12 rounded-full bg-green-50 dark:bg-green-900/20 text-green-600 flex items-center justify-center shrink-0">
-                    <Banknote :size="24" />
-                </div>
+                <div class="w-12 h-12 rounded-full bg-green-50 dark:bg-green-900/20 text-green-600 flex items-center justify-center shrink-0"><Banknote :size="24" /></div>
                 <div>
                     <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Pendapatan Lunas</p>
                     <p class="text-xl font-black text-gray-900 dark:text-white font-mono">{{ formatCurrency(stats.revenue_paid) }}</p>
                 </div>
             </div>
             <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-5 shadow-sm flex items-center gap-4">
-                <div class="w-12 h-12 rounded-full bg-amber-50 dark:bg-amber-900/20 text-amber-600 flex items-center justify-center shrink-0">
-                    <Receipt :size="24" />
-                </div>
+                <div class="w-12 h-12 rounded-full bg-amber-50 dark:bg-amber-900/20 text-amber-600 flex items-center justify-center shrink-0"><Receipt :size="24" /></div>
                 <div>
                     <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Piutang Tertunda</p>
                     <p class="text-xl font-black text-gray-900 dark:text-white font-mono">{{ formatCurrency(stats.unpaid_amount) }}</p>
@@ -137,18 +193,14 @@ const openPdf = (url) => {
             </div>
             <div class="bg-white dark:bg-gray-900 border border-red-200 dark:border-red-900/50 rounded-2xl p-5 shadow-sm flex items-center gap-4 relative overflow-hidden">
                 <div class="absolute right-0 top-0 w-16 h-16 bg-red-500/10 rounded-bl-full"></div>
-                <div class="w-12 h-12 rounded-full bg-red-50 dark:bg-red-900/20 text-red-600 flex items-center justify-center shrink-0">
-                    <AlertCircle :size="24" />
-                </div>
+                <div class="w-12 h-12 rounded-full bg-red-50 dark:bg-red-900/20 text-red-600 flex items-center justify-center shrink-0"><AlertCircle :size="24" /></div>
                 <div>
                     <p class="text-[10px] font-bold text-red-500 uppercase tracking-widest">Jatuh Tempo (Overdue)</p>
                     <p class="text-2xl font-black text-red-600 font-mono">{{ stats.overdue_count }} <span class="text-sm font-bold text-red-400">Berkas</span></p>
                 </div>
             </div>
             <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-5 shadow-sm flex items-center gap-4">
-                <div class="w-12 h-12 rounded-full bg-blue-50 dark:bg-blue-900/20 text-blue-600 flex items-center justify-center shrink-0">
-                    <FileEdit :size="24" />
-                </div>
+                <div class="w-12 h-12 rounded-full bg-blue-50 dark:bg-blue-900/20 text-blue-600 flex items-center justify-center shrink-0"><FileEdit :size="24" /></div>
                 <div>
                     <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Draf Belum Posting</p>
                     <p class="text-2xl font-black text-gray-900 dark:text-white font-mono">{{ stats.draft_count }} <span class="text-sm font-bold text-gray-500">Berkas</span></p>
@@ -156,74 +208,136 @@ const openPdf = (url) => {
             </div>
         </div>
 
-        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800" :class="{ 'mb-24': selectedInvoices.length > 0 }">
+            
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col gap-4 rounded-t-2xl">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <TabSwitcher v-model="activeTab" :options="tabOptions" />
                     <div class="text-xs text-gray-500 dark:text-gray-400 hidden sm:block">
-                        <span>{{ invoices?.total || 0 }} dokumen ditemukan</span>
+                        <span v-if="activeTab === 'payments'">{{ bulkPayments?.total || 0 }} pembayaran ditemukan</span>
+                        <span v-else-if="invoices?.total">{{ invoices.total }} dokumen ditemukan</span>
                     </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4">
                     <TextInput v-model="search" :leftIcon="Search" placeholder="Cari No. Faktur atau Klien..." class="w-full" />
                     <DateInput v-model="start_date" placeholder="Dari Tanggal" class="w-full" />
                     <DateInput v-model="end_date" placeholder="Sampai Tanggal" class="w-full" />
-                    <SelectInput v-model="status" :options="filteredStatusOptions" :filter="false" class="w-full" :disabled="activeTab === 'draft' || activeTab === 'cancelled'" />
+                    <SelectInput v-model="status" :options="filteredStatusOptions" :filter="false" class="w-full" :disabled="activeTab === 'draft' || activeTab === 'cancelled' || activeTab === 'payments'" />
                     <SelectInput v-model="sort" :options="sortOptions" :filter="false" class="w-full" />
                 </div>
             </div>
 
-            <ResponsiveTable :items="invoices.data">
+            <ResponsiveTable :items="activeTab === 'payments' ? bulkPayments.data : invoices.data">
                 <template #desktop>
-                    <DataTable :value="invoices.data" dataKey="invoice_id" :paginator="false" hoverableRows>
+                    <DataTable v-if="activeTab === 'payments'" :value="bulkPayments.data" dataKey="bulk_invoice_payment_id" :paginator="false" hoverableRows>
+                        <Column field="payment_number" header="Nomor Bukti & Tanggal">
+                            <template #body="{ data }">
+                                <div class="flex flex-col gap-0.5 text-left">
+                                    <span class="font-bold font-mono tracking-wider text-slate-900 dark:text-white">{{ data.payment_number }}</span>
+                                    <span class="text-xs text-gray-500">{{ formatDate(data.payment_date) }}</span>
+                                </div>
+                            </template>
+                        </Column>
+                        <Column field="client.client_name" header="Klien">
+                            <template #body="{ data }">
+                                <span class="font-bold text-gray-900 dark:text-gray-100 flex text-left">{{ data.client?.client_name || 'N/A' }}</span>
+                            </template>
+                        </Column>
+                        <Column field="payment_method.name" header="Metode">
+                            <template #body="{ data }">
+                                <span class="px-2 py-0.5 text-xs font-semibold rounded bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">{{ data.payment_method?.name || 'Saldo Deposit' }}</span>
+                            </template>
+                        </Column>
+                        <Column field="total_amount" header="Total Bayar" align="right">
+                            <template #body="{ data }">
+                                <span class="font-bold font-mono text-emerald-600 dark:text-emerald-400">{{ formatCurrency(data.total_amount) }}</span>
+                            </template>
+                        </Column>
+                        <Column header="Status" align="center">
+                            <template #body="{ data }">
+                                <span v-if="data.status === 'completed' || data.status === 'approved'" class="px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider bg-green-50 text-green-600 border border-green-200">Berhasil</span>
+                                <span v-else class="px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider bg-amber-50 text-amber-600 border border-amber-200">Kliring</span>
+                            </template>
+                        </Column>
+                        <Column header="Aksi" style="width: 8rem" alignFrozen="right" frozen>
+                            <template #body="{ data }">
+                                <div class="flex items-center justify-end gap-1.5 pr-2">
+                                    <TableActionButton :icon="Eye" @click="openPaymentDetail(data.bulk_invoice_payment_id)" title="Detail" severity="info" />
+                                </div>
+                            </template>
+                        </Column>
+                    </DataTable>
+
+                    <DataTable v-else :value="invoices.data" dataKey="invoice_id" :paginator="false" hoverableRows>
+                        
+                        <Column style="width: 3rem" alignFrozen="left" frozen>
+                            <template #body="{ data }">
+                                <div class="flex items-center justify-center">
+                                    <input 
+                                        type="checkbox" 
+                                        :checked="isInvoiceSelected(data.invoice_id)" 
+                                        @change="toggleSelection(data)"
+                                        :disabled="!canBeSelected(data)"
+                                        class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                                        title="Centang untuk Pembayaran Massal"
+                                    >
+                                </div>
+                            </template>
+                        </Column>
+
                         <Column field="invoice_number" header="Nomor Faktur & Tanggal" sortable>
                             <template #body="{ data }">
-                                <div class="flex flex-col gap-0.5">
+                                <div class="flex flex-col gap-0.5" :class="{ 'opacity-50': data.status === 'cancelled' }">
                                     <span class="font-black text-gray-900 dark:text-white font-mono tracking-wider text-sm">{{ data.invoice_number }}</span>
-                                    <span class="text-[11px] text-gray-500">{{ formatDate(data.order_date) }} <span v-if="data.status !== 'paid' && data.status !== 'cancelled' && data.status !== 'draft'" class="text-red-500 font-bold ml-1 border-l pl-1 border-gray-300">Tempo: {{ formatDate(data.due_date) }}</span></span>
+                                    <span class="text-[11px] text-gray-500">{{ formatDate(data.order_date) }} <span v-if="data.status !== 'paid' && data.status !== 'cancelled' && data.status !== 'draft' && data.status !== 'pending_approval'" class="text-red-500 font-bold ml-1 border-l pl-1 border-gray-300">Tempo: {{ formatDate(data.due_date) }}</span></span>
                                 </div>
                             </template>
                         </Column>
 
                         <Column field="client.client_name" header="Ditagihkan Kepada" sortable>
                             <template #body="{ data }">
-                                <span class="font-bold text-gray-900 dark:text-white">{{ data.client?.client_name }}</span>
+                                <span class="font-bold text-gray-900 dark:text-white" :class="{ 'opacity-50': data.status === 'cancelled' }">{{ data.client?.client_name }}</span>
                             </template>
                         </Column>
 
                         <Column field="status" header="Status" align="center" sortable>
                             <template #body="{ data }">
-                                <span v-if="data.status === 'draft'" class="text-[10px] bg-gray-100 text-gray-600 px-2.5 py-1 rounded font-bold uppercase tracking-wider border border-gray-200">Draf / Pending</span>
-                                <span v-else-if="data.status === 'paid'" class="text-[10px] bg-green-50 text-green-600 px-2.5 py-1 rounded font-bold uppercase tracking-wider border border-green-200 dark:bg-green-900/30 flex items-center justify-center gap-1 w-fit mx-auto"><CheckCircle2 :size="12"/> Lunas</span>
-                                <span v-else-if="data.status === 'unpaid'" class="text-[10px] bg-red-50 text-red-600 px-2.5 py-1 rounded font-bold uppercase tracking-wider border border-red-200 dark:bg-red-900/30">Belum Bayar</span>
-                                <span v-else-if="data.status === 'partially_paid'" class="text-[10px] bg-amber-50 text-amber-600 px-2.5 py-1 rounded font-bold uppercase tracking-wider border border-amber-200 dark:bg-amber-900/30">Cicilan</span>
-                                <span v-else-if="data.status === 'overdue'" class="text-[10px] bg-red-600 text-white px-2.5 py-1 rounded font-bold uppercase tracking-wider shadow-sm animate-pulse">Jatuh Tempo</span>
-                                <span v-else class="text-[10px] bg-gray-800 text-gray-300 px-2.5 py-1 rounded font-bold uppercase tracking-wider line-through">Batal</span>
-                                
-                                <span v-if="data.status !== 'draft' && data.status !== 'cancelled' && data.delivery_status" class="block mt-1 text-[9px] bg-blue-50 text-blue-600 px-2 py-0.5 rounded font-bold uppercase tracking-wider w-fit mx-auto border border-blue-200">{{ data.delivery_status }}</span>
+                                <div class="flex flex-col items-center gap-1">
+                                    <span v-if="data.status === 'draft'" class="text-[10px] bg-gray-100 text-gray-600 px-2.5 py-1 rounded font-bold uppercase tracking-wider border border-gray-200 whitespace-nowrap">Draf</span>
+                                    <span v-else-if="data.status === 'pending_approval'" class="text-[10px] bg-blue-50 text-blue-600 px-2.5 py-1 rounded font-bold uppercase tracking-wider border border-blue-200 whitespace-nowrap">Menunggu Approval</span>
+                                    <span v-else-if="data.status === 'paid'" class="text-[10px] bg-green-50 text-green-600 px-2.5 py-1 rounded font-bold uppercase tracking-wider border border-green-200 dark:bg-green-900/30 inline-flex items-center gap-1 whitespace-nowrap"><CheckCircle2 :size="12"/> Lunas</span>
+                                    <span v-else-if="data.status === 'unpaid'" class="text-[10px] bg-red-50 text-red-600 px-2.5 py-1 rounded font-bold uppercase tracking-wider border border-red-200 dark:bg-red-900/30 whitespace-nowrap">Belum Bayar</span>
+                                    <span v-else-if="data.status === 'partially_paid'" class="text-[10px] bg-amber-50 text-amber-600 px-2.5 py-1 rounded font-bold uppercase tracking-wider border border-amber-200 dark:bg-amber-900/30 whitespace-nowrap">Cicilan</span>
+                                    <span v-else-if="data.status === 'overdue'" class="text-[10px] bg-red-600 text-white px-2.5 py-1 rounded font-bold uppercase tracking-wider shadow-sm animate-pulse whitespace-nowrap">Jatuh Tempo</span>
+                                    <span v-else class="text-[10px] bg-gray-800 text-gray-300 px-2.5 py-1 rounded font-bold uppercase tracking-wider line-through whitespace-nowrap">Batal</span>
+                                    
+                                    <span v-if="data.status !== 'draft' && data.status !== 'pending_approval' && data.status !== 'cancelled' && data.delivery_status" class="text-[9px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded font-bold uppercase tracking-wider border border-indigo-200 whitespace-nowrap">{{ data.delivery_status }}</span>
+                                </div>
                             </template>
                         </Column>
 
                         <Column field="total_amount" header="Total Tagihan" align="right" sortable>
                             <template #body="{ data }">
-                                <span class="font-black text-gray-900 dark:text-white text-base font-mono">{{ formatCurrency(data.total_amount) }}</span>
+                                <span class="font-black text-gray-900 dark:text-white text-base font-mono" :class="{ 'opacity-50': data.status === 'cancelled' }">{{ formatCurrency(data.total_amount) }}</span>
                             </template>
                         </Column>
 
-                        <Column field="amount_paid" header="Telah Dibayar" align="right" sortable>
+                        <Column field="amount_paid" header="Sisa Tagihan" align="right" sortable>
                             <template #body="{ data }">
-                                <span class="font-bold font-mono text-green-600 dark:text-green-400">{{ formatCurrency(data.amount_paid) }}</span>
+                                <span v-if="['draft', 'pending_approval', 'cancelled', 'paid'].includes(data.status)" class="text-gray-400 font-bold">-</span>
+                                <span v-else class="font-bold font-mono text-red-600 dark:text-red-400">{{ formatCurrency(Math.max(0, data.total_amount - data.amount_paid)) }}</span>
                             </template>
                         </Column>
 
                         <Column header="Aksi" style="width: 5rem" alignFrozen="right" frozen>
                             <template #body="{ data }">
                                 <div class="flex items-center justify-end pr-2 gap-1.5">
-                                    <TableActionButton v-if="data.status === 'draft'" :icon="FileEdit" :href="route('admin.invoices.edit', data.invoice_id)" title="Edit Faktur" severity="secondary" />
-                                    <TableActionButton v-if="data.status !== 'cancelled' && data.status !== 'draft'" :icon="Printer" @click="openPdf(route('admin.invoices.pdf', data.invoice_id))" title="Print Invoice" severity="secondary" />
-                                    <TableActionButton v-if="data.status !== 'cancelled' && data.status !== 'draft'" :icon="Truck" @click="openPdf(route('admin.invoices.surat-jalan', data.invoice_id))" title="Print Surat Jalan" severity="secondary" />
                                     <TableActionButton :icon="Eye" :href="route('admin.invoices.show', data.invoice_id)" title="Buka Detail Faktur" severity="info" />
-                                    <TableActionButton v-if="data.status !== 'cancelled' && data.status !== 'paid'" :icon="Ban" @click="cancelInvoice(data.invoice_id)" title="Batalkan Faktur" severity="danger" />
+                                    <TableActionButton v-if="data.status === 'draft' || data.status === 'pending_approval'" :icon="FileEdit" :href="route('admin.invoices.edit', data.invoice_id)" title="Edit Draf" severity="secondary" />
+                                    <template v-if="!['draft', 'pending_approval', 'cancelled'].includes(data.status)">
+                                        <TableActionButton :icon="Printer" @click="openPdf(route('admin.invoices.pdf', data.invoice_id))" title="Print Invoice" severity="secondary" />
+                                        <TableActionButton :icon="Truck" @click="openPdf(route('admin.invoices.surat-jalan', data.invoice_id))" title="Print Surat Jalan" severity="secondary" />
+                                    </template>
                                 </div>
                             </template>
                         </Column>
@@ -231,39 +345,102 @@ const openPdf = (url) => {
                 </template>
 
                 <template #mobile="{ item }">
-                    <div class="p-4 flex flex-col gap-3">
-                        <div class="flex justify-between items-start">
+                    <!-- Mobile View for Payments -->
+                    <div v-if="activeTab === 'payments'" class="p-4 flex flex-col gap-3">
+                        <div class="flex items-start justify-between gap-2 text-left">
+                            <div>
+                                <p class="font-bold font-mono text-sm tracking-wider text-slate-900 dark:text-white">{{ item.payment_number }}</p>
+                                <p class="text-xs text-gray-500 mt-0.5">{{ formatDate(item.payment_date) }} · {{ item.client?.client_name }}</p>
+                            </div>
+                            <span v-if="item.status === 'completed' || item.status === 'approved'" class="text-[9px] bg-green-50 text-green-600 border border-green-200 px-1.5 py-0.5 rounded font-bold uppercase">Berhasil</span>
+                            <span v-else class="text-[9px] bg-amber-50 text-amber-600 border border-amber-200 px-1.5 py-0.5 rounded font-bold uppercase">Kliring</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-base font-black text-emerald-600 dark:text-emerald-400 font-mono">{{ formatCurrency(item.total_amount) }}</span>
+                            <TableActionButton :icon="Eye" @click="openPaymentDetail(item.bulk_invoice_payment_id)" title="Detail" severity="info" />
+                        </div>
+                    </div>
+
+                    <!-- Mobile View for Invoices -->
+                    <div v-else class="p-4 flex flex-col gap-3 relative" :class="{ 'opacity-60': item.status === 'cancelled' }">
+                        <div v-if="canBeSelected(item)" class="absolute top-4 right-4 z-10">
+                            <input type="checkbox" :checked="isInvoiceSelected(item.invoice_id)" @change="toggleSelection(item)" class="w-5 h-5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 shadow-sm">
+                        </div>
+
+                        <div class="flex justify-between items-start pr-8">
                             <div class="flex flex-col">
                                 <span class="font-bold font-mono text-gray-900">{{ item.invoice_number }}</span>
                                 <span class="text-xs text-gray-500 mt-0.5">{{ item.client?.client_name }}</span>
                             </div>
-                            <div class="flex flex-col gap-1 items-end">
-                                <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded" :class="item.status === 'paid' ? 'bg-green-50 text-green-600' : (item.status === 'draft' ? 'bg-gray-100 text-gray-600' : 'bg-red-50 text-red-600')">
-                                    {{ item.status.replace('_', ' ') }}
-                                </span>
-                                <span v-if="item.status !== 'draft' && item.status !== 'cancelled' && item.delivery_status" class="text-[8px] font-bold uppercase px-1.5 py-0.5 rounded bg-blue-50 text-blue-600 border border-blue-200">
-                                    {{ item.delivery_status }}
-                                </span>
-                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded" :class="item.status === 'paid' ? 'bg-green-50 text-green-600' : (['draft', 'pending_approval'].includes(item.status) ? 'bg-gray-100 text-gray-600' : 'bg-red-50 text-red-600')">
+                                {{ item.status.replace('_', ' ') }}
+                            </span>
+                            <span v-if="!['draft', 'pending_approval', 'cancelled'].includes(item.status) && item.delivery_status" class="text-[8px] font-bold uppercase px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600 border border-indigo-200">
+                                {{ item.delivery_status }}
+                            </span>
                         </div>
                         <div class="flex justify-between items-center pt-2 border-t border-gray-100 dark:border-gray-800">
-                            <span class="text-xs text-gray-400 font-mono">{{ formatDate(item.order_date) }}</span>
-                            <span class="font-black text-gray-900 dark:text-white font-mono">{{ formatCurrency(item.total_amount) }}</span>
-                        </div>
-                        <div class="flex justify-end items-center mt-2 gap-2">
-                            <TableActionButton v-if="item.status === 'draft'" :icon="FileEdit" :href="route('admin.invoices.edit', item.invoice_id)" title="Edit" severity="secondary" />
-                            <TableActionButton v-if="item.status !== 'cancelled' && item.status !== 'draft'" :icon="Printer" @click="openPdf(route('admin.invoices.pdf', item.invoice_id))" title="Invoice" severity="secondary" />
-                            <TableActionButton v-if="item.status !== 'cancelled' && item.status !== 'draft'" :icon="Truck" @click="openPdf(route('admin.invoices.surat-jalan', item.invoice_id))" title="Surat Jalan" severity="secondary" />
-                            <TableActionButton v-if="item.status !== 'cancelled' && item.status !== 'paid'" :icon="Ban" @click="cancelInvoice(item.invoice_id)" title="Batalkan" severity="danger" />
-                            <Link :href="route('admin.invoices.show', item.invoice_id)" class="flex-1">
-                                <PrimaryButton label="Kelola Tagihan" :icon="Eye" class="w-full justify-center !py-1.5 !text-xs h-8" />
-                            </Link>
+                            <div class="flex flex-col">
+                                <span class="text-xs text-gray-400 font-mono">{{ formatDate(item.order_date) }}</span>
+                                <span class="font-black text-gray-900 dark:text-white font-mono">{{ formatCurrency(item.total_amount) }}</span>
+                            </div>
+                            <div class="flex items-center justify-end gap-1.5">
+                                <TableActionButton :icon="Eye" :href="route('admin.invoices.show', item.invoice_id)" title="Detail" severity="info" />
+                            </div>
                         </div>
                     </div>
                 </template>
             </ResponsiveTable>
 
-            <DataTablePaginator :totalRecords="invoices.total" :rows="invoices.per_page" :first="(invoices.current_page - 1) * invoices.per_page" @page="(e) => router.get(route('admin.invoices.index', { page: e.page + 1, ...route().params }), {}, { preserveState: true, preserveScroll: true })" />
+            <DataTablePaginator 
+                :totalRecords="activeTab === 'payments' ? bulkPayments.total : invoices.total" 
+                :rows="activeTab === 'payments' ? bulkPayments.per_page : invoices.per_page" 
+                :first="activeTab === 'payments' ? (bulkPayments.current_page - 1) * bulkPayments.per_page : (invoices.current_page - 1) * invoices.per_page" 
+                @page="(e) => router.get(route('admin.invoices.index', { page: e.page + 1, ...route().params }), {}, { preserveState: true, preserveScroll: true })" 
+            />
         </div>
+
+        <transition enter-active-class="transition ease-out duration-300 transform" enter-from-class="translate-y-full opacity-0" enter-to-class="translate-y-0 opacity-100" leave-active-class="transition ease-in duration-200 transform" leave-from-class="translate-y-0 opacity-100" leave-to-class="translate-y-full opacity-0">
+            <div v-if="selectedInvoices.length > 0" class="fixed bottom-0 left-0 lg:left-64 right-0 z-50 p-4 md:p-6 pointer-events-none">
+                <div class="max-w-4xl mx-auto bg-slate-900 text-white rounded-2xl shadow-2xl p-4 md:p-5 flex flex-col md:flex-row items-center justify-between gap-4 pointer-events-auto border border-slate-700 relative overflow-hidden">
+                    <div class="absolute right-0 top-0 w-32 h-32 bg-indigo-500/10 rounded-bl-full blur-2xl"></div>
+                    <div class="flex items-center gap-4 relative z-10 w-full md:w-auto">
+                        <div class="w-12 h-12 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0 border border-indigo-500/30">
+                            <CheckSquare :size="24" />
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-0.5">{{ selectedInvoices.length }} Faktur Terpilih</p>
+                            <p class="text-xl font-black font-mono text-indigo-300 tracking-tight">{{ formatCurrency(totalSelectedAmount) }}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3 w-full md:w-auto relative z-10">
+                        <button @click="clearSelection" class="text-xs font-bold text-slate-400 hover:text-white uppercase px-3 py-2 transition-colors">Batal</button>
+                        <button @click="openBulkModal" class="flex-1 md:flex-none bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 px-6 rounded-xl shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-2 transition-all hover:scale-105 active:scale-95">
+                            <Banknote :size="18" /> Bayar Sekaligus
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </transition>
+
+        <PaymentModal 
+            v-model:show="isPaymentModalOpen" 
+            :selectedInvoices="selectedInvoices"
+            :clientId="selectedClientId"
+            :clientBalance="selectedClientBalance"
+            :paymentMethods="paymentMethods"
+            :companyBankAccounts="companyBankAccounts"
+            :isBulkMode="selectedInvoices.length > 1"
+            @success="handlePaymentSuccess"
+        />
+
+        <PaymentDetailModal 
+            v-model:show="isDetailModalOpen"
+            :bulkPaymentId="selectedBulkPaymentId"
+            @deleted="router.reload({ only: ['bulkPayments'] })"
+        />
+
     </AuthenticatedLayout>
 </template>

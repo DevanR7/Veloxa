@@ -25,7 +25,7 @@ class PaymentClearanceController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('can:view-payment-clearance', only: ['index', 'approveSalesPayment', 'approvePurchasePayment']),
+            new Middleware('can:view-payment-clearance', only: ['index', 'approveInvoicePayment', 'approvePurchasePayment']),
         ];
     }
 
@@ -51,23 +51,23 @@ class PaymentClearanceController extends Controller implements HasMiddleware
             $statuses = ['pending_clearance', 'pending_verification'];
         }
 
-        $salesQuery = Payment::whereIn('status', $statuses)
+        $invoiceQuery = Payment::whereIn('status', $statuses)
             ->with(['invoice.client', 'paymentMethod', 'companyBankAccount']);
 
         $purchaseQuery = PurchaseOrderPayment::whereIn('status', $statuses)
             ->with(['purchaseOrder.supplier', 'paymentMethod', 'companyBankAccount']);
 
         if (!$user->isGlobal()) {
-            $salesQuery->where('branch_id', $user->branch_id);
+            $invoiceQuery->where('branch_id', $user->branch_id);
             $purchaseQuery->whereHas('purchaseOrder', function($q) use ($user) {
                 $q->where('branch_id', $user->branch_id);
             });
         }
 
-        $salesPayments = $salesQuery->orderBy('payment_date', 'desc')->get();
+        $invoicePayments = $invoiceQuery->orderBy('payment_date', 'desc')->get();
         $purchasePayments = $purchaseQuery->orderBy('payment_date', 'desc')->get();
 
-        $combined = $salesPayments->map(function ($item) {
+        $combined = $invoicePayments->map(function ($item) {
             $item->payment_type = 'Piutang (Masuk)';
             return $item;
         })->concat($purchasePayments->map(function ($item) {
@@ -80,7 +80,7 @@ class PaymentClearanceController extends Controller implements HasMiddleware
         return view('admin.payment_clearance.index', compact('pendingPayments', 'viewMode'));
     }
 
-    public function approveSalesPayment(Payment $payment): RedirectResponse
+    public function approveInvoicePayment(Payment $payment): RedirectResponse
     {
         if (!in_array($payment->status, ['pending_clearance', 'pending_verification'])) {
             return back()->with('error', 'Status pembayaran ini tidak valid untuk disetujui.');
@@ -191,7 +191,7 @@ class PaymentClearanceController extends Controller implements HasMiddleware
     /**
      * Tolak Pembayaran Penjualan
      */
-    public function rejectSalesPayment(Request $request, Payment $payment): RedirectResponse
+    public function rejectInvoicePayment(Request $request, Payment $payment): RedirectResponse
     {
         if (!in_array($payment->status, ['pending_clearance', 'pending_verification'])) {
             return back()->with('error', 'Status pembayaran ini tidak valid untuk ditolak.');

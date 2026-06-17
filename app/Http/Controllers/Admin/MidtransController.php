@@ -9,7 +9,7 @@ use App\Models\Payment;
 use App\Models\Invoice;
 use App\Models\PaymentGatewayCallback;
 use App\Models\ClientLedger;
-use App\Models\BulkSalesPayment;
+use App\Models\BulkInvoicePayment;
 use App\Models\PaymentMethod;
 use App\Models\CompanyBankAccount;
 use Illuminate\Http\Request;
@@ -214,7 +214,7 @@ class MidtransController extends Controller
 
         DB::transaction(function () use ($bulkId, $transactionId, $transactionStatus, $grossAmount, $creditUsed, $totalPaymentAmount, $accountingService, $accountingSettings, $notification) {
             
-            $bulkPayment = BulkSalesPayment::lockForUpdate()->find($bulkId);
+            $bulkPayment = BulkInvoicePayment::lockForUpdate()->find($bulkId);
             
             if (!$bulkPayment || $bulkPayment->status === 'completed') return;
 
@@ -255,8 +255,8 @@ class MidtransController extends Controller
                     ClientLedger::create([
                         // FIX: 'branch_id' DIHAPUS DARI SINI
                         'client_id' => $bulkPayment->client_id,
-                        'reference_type' => BulkSalesPayment::class,
-                        'reference_id' => $bulkPayment->bulk_sales_payment_id,
+                        'reference_type' => BulkInvoicePayment::class,
+                        'reference_id' => $bulkPayment->bulk_invoice_payment_id,
                         'transaction_date' => now(),
                         'type' => 'debit',
                         'amount' => -$creditUsed,
@@ -280,7 +280,7 @@ class MidtransController extends Controller
 
                     $inv->payments()->create([
                         'branch_id' => $inv->branch_id, 
-                        'bulk_sales_payment_id' => $bulkPayment->bulk_sales_payment_id,
+                        'bulk_invoice_payment_id' => $bulkPayment->bulk_invoice_payment_id,
                         'payment_date' => now(),
                         'amount' => $bayarIni,
                         'payment_method_id' => $gatewayMethod->payment_method_id ?? null,
@@ -301,8 +301,8 @@ class MidtransController extends Controller
                     ClientLedger::create([
                         // FIX: 'branch_id' DIHAPUS DARI SINI
                         'client_id' => $bulkPayment->client_id,
-                        'reference_type' => BulkSalesPayment::class,
-                        'reference_id' => $bulkPayment->bulk_sales_payment_id,
+                        'reference_type' => BulkInvoicePayment::class,
+                        'reference_id' => $bulkPayment->bulk_invoice_payment_id,
                         'transaction_date' => now(),
                         'type' => 'credit',
                         'amount' => $danaTersisa,
@@ -312,7 +312,7 @@ class MidtransController extends Controller
                     ]);
                 }
 
-                $journalGroupId = "BULK-" . $bulkPayment->bulk_sales_payment_id;
+                $journalGroupId = "BULK-" . $bulkPayment->bulk_invoice_payment_id;
                 $debitEntries = [];
                 $creditEntries = [];
 
@@ -326,7 +326,7 @@ class MidtransController extends Controller
             }
         });
         // SUNTIKKAN PENGIRIMAN EMAIL DI SINI (SETELAH TRANSAKSI DATABASE SELESAI & AMAN)
-        $bulkPayment = BulkSalesPayment::find($bulkId); // Tarik ulang data segar
+        $bulkPayment = BulkInvoicePayment::find($bulkId); // Tarik ulang data segar
         if ($bulkPayment && $bulkPayment->status === 'completed') {
             if ($bulkPayment->client && $bulkPayment->client->email) {
                 try {

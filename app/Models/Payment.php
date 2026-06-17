@@ -17,7 +17,7 @@ class Payment extends Model
     protected $fillable = [
         'branch_id', 
         'invoice_id',
-        'bulk_sales_payment_id',
+        'bulk_invoice_payment_id',
         'payment_method_id',
         'company_bank_account_id',
         'reference_number',
@@ -62,7 +62,7 @@ class Payment extends Model
 
     public function bulkPayment(): BelongsTo
     {
-        return $this->belongsTo(BulkSalesPayment::class, 'bulk_sales_payment_id', 'bulk_sales_payment_id');
+        return $this->belongsTo(BulkInvoicePayment::class, 'bulk_invoice_payment_id', 'bulk_invoice_payment_id');
     }
 
     public function branch(): BelongsTo

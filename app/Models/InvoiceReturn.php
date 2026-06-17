@@ -10,11 +10,11 @@ use Illuminate\Support\Facades\DB;
 use App\Models\Invoice;
 use App\Models\Client;
 use App\Models\User;
-use App\Models\SalesReturnItem;
+use App\Models\InvoiceReturnItem;
 use App\Traits\LogsActivity;
 use App\Traits\Tenantable;
 
-class SalesReturn extends Model
+class InvoiceReturn extends Model
 {
     use HasFactory, LogsActivity, Tenantable;
     protected $primaryKey = 'return_id';
@@ -23,7 +23,7 @@ class SalesReturn extends Model
         'branch_id',
         'return_number',
         'client_id',
-        'sales_invoice_id',
+        'invoice_id',
         'user_id',
         'return_date',
         'return_handling_type',
@@ -51,7 +51,7 @@ class SalesReturn extends Model
         return DB::transaction(function() use ($year, $month, $branchId, $branchCode) {
             
             // Cerdas: Cari nomor retur terakhir di bulan dan cabang ini langsung dari tabel asli
-            $lastRecord = DB::table('sales_returns')
+            $lastRecord = DB::table('invoice_returns')
                 ->where('branch_id', $branchId)
                 ->whereYear('return_date', $year)
                 ->whereMonth('return_date', $month)
@@ -78,7 +78,7 @@ class SalesReturn extends Model
 
     public function invoice(): BelongsTo
     {
-        return $this->belongsTo(Invoice::class, 'sales_invoice_id', 'invoice_id');
+        return $this->belongsTo(Invoice::class, 'invoice_id', 'invoice_id');
     }
 
     public function client(): BelongsTo
@@ -93,7 +93,7 @@ class SalesReturn extends Model
 
     public function items(): HasMany
     {
-        return $this->hasMany(SalesReturnItem::class, 'return_id', 'return_id');
+        return $this->hasMany(InvoiceReturnItem::class, 'return_id', 'return_id');
     }
 
     public function branch(): BelongsTo

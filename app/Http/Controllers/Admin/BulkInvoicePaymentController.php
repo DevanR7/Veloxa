@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Mail;
 use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\Invoice;
-use App\Models\BulkSalesPayment;
+use App\Models\BulkInvoicePayment;
 use App\Models\ClientLedger;
 use App\Models\PaymentMethod;
 use App\Models\Payment;
@@ -28,7 +28,7 @@ use App\Services\AccountingService;
 use App\Services\AccountingSettingService;
 use App\Traits\ValidatesAccountingPeriod;
 
-class BulkSalesPaymentController extends Controller implements HasMiddleware
+class BulkInvoicePaymentController extends Controller implements HasMiddleware
 {
     public static function middleware(): array
     {
@@ -53,18 +53,9 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
         $this->accountingSettings = $accountingSettingService;
     }
 
-    public function create(): View
+    public function create(): RedirectResponse
     {
-        $clients = Client::orderBy('client_name')->get();
-        
-        $paymentMethods = PaymentMethod::where('is_active', true)
-                                    ->whereIn('type', ['direct', 'pending', 'gateway']) 
-                                    ->where('is_available_for_admin', true)
-                                    ->orderBy('name')->get();
-                                    
-        $companyBankAccounts = CompanyBankAccount::getAvailableBanks();
-        
-        return view('admin.bulk_sales_payments.create', compact('clients', 'paymentMethods', 'companyBankAccounts'));
+        return redirect('/admin/invoices?tab=payments');
     }
 
     public function getUnpaidInvoicesApi(Client $client): JsonResponse
@@ -225,17 +216,16 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
                 }
             }
 
-            $paymentMethodType = $paymentMethod->type ?? 'direct';
-            $newPaymentStatus = ($paymentMethodType == 'pending') ? 'pending_verification' : 'completed';
+            $newPaymentStatus = ($paymentMethod && $paymentMethod->internal_status_default === 'pending_verification') ? 'pending_verification' : 'completed';
 
             $proofPath = $request->hasFile('proof_of_payment')
                 ? $request->file('proof_of_payment')->store('payment_proofs', 'public')
                 : null;
 
-            $bulkPayment = BulkSalesPayment::create([
+            $bulkPayment = BulkInvoicePayment::create([
                 'branch_id' => Auth::user()->branch_id, // <--- [PERBAIKAN TEMUAN 2]
                 'client_id' => $validated['client_id'],
-                'payment_number' => BulkSalesPayment::generateNumber(),
+                'payment_number' => BulkInvoicePayment::generateNumber(),
                 'processed_by_user_id' => Auth::id(),
                 'payment_date' => $validated['payment_date'],
                 'total_amount' => $danaDariInput, 
@@ -258,8 +248,8 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
                     ClientLedger::create([
                         'client_id' => $client->client_id,
                         'invoice_id' => null, 
-                        'reference_type' => BulkSalesPayment::class,
-                        'reference_id' => $bulkPayment->bulk_sales_payment_id,
+                        'reference_type' => BulkInvoicePayment::class,
+                        'reference_id' => $bulkPayment->bulk_invoice_payment_id,
                         'transaction_date' => $validated['payment_date'],
                         'type' => 'debit',
                         'amount' => -$kreditAkanDigunakan,
@@ -293,7 +283,7 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
 
                     $invoice->payments()->create([
                         'branch_id' => $invoice->branch_id, // <--- [PERBAIKAN TEMUAN 2]
-                        'bulk_sales_payment_id' => $bulkPayment->bulk_sales_payment_id,
+                        'bulk_invoice_payment_id' => $bulkPayment->bulk_invoice_payment_id,
                         'payment_date' => $validated['payment_date'],
                         'amount' => $jumlahBayar,
                         'payment_method_id' => $validated['payment_method_id'] ?? null,
@@ -318,8 +308,8 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
                     ClientLedger::create([
                         'client_id' => $client->client_id,
                         'invoice_id' => null,
-                        'reference_type' => BulkSalesPayment::class,
-                        'reference_id' => $bulkPayment->bulk_sales_payment_id,
+                        'reference_type' => BulkInvoicePayment::class,
+                        'reference_id' => $bulkPayment->bulk_invoice_payment_id,
                         'transaction_date' => $validated['payment_date'],
                         'type' => 'credit',
                         'amount' => $totalDepositBaru,
@@ -329,7 +319,7 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
                     ]);
                 }
 
-                $journalGroupId = "BULK-" . $bulkPayment->bulk_sales_payment_id;
+                $journalGroupId = "BULK-" . $bulkPayment->bulk_invoice_payment_id;
                 $description = "Penerimaan Bulk #" . $bulkPayment->payment_number . " (" . $client->client_name . ")";
                 
                 $debitEntries = [];
@@ -368,7 +358,7 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
                 ? 'Pembayaran massal berhasil disimpan dan dialokasikan.' 
                 : 'Pembayaran massal disimpan sebagai draft (Menunggu Verifikasi).';
                 
-            return redirect()->route('admin.bulk-sales-payments.show', $bulkPayment->bulk_sales_payment_id)
+            return redirect()->route('admin.bulk-invoice-payments.show', $bulkPayment->bulk_invoice_payment_id)
                 ->with('success', $msg);
 
         } catch (\Exception $e) {
@@ -381,7 +371,7 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
     public function pending(): View
     {
         $user = Auth::user(); // <--- [PERBAIKAN TEMUAN 1]
-        $query = BulkSalesPayment::whereIn('status', ['pending_verification', 'pending'])
+        $query = BulkInvoicePayment::whereIn('status', ['pending_verification', 'pending'])
             ->with(['client', 'paymentMethod']);
 
         // Isolasi Data Pending Approval
@@ -391,18 +381,18 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
 
         $pendingBulkPayments = $query->orderBy('created_at', 'asc')->paginate(15);
         
-        return view('admin.bulk_sales_payments.pending', compact('pendingBulkPayments'));
+        return view('admin.bulk_invoice_payments.pending', compact('pendingBulkPayments'));
     }
 
-    public function showPending(BulkSalesPayment $bulkSalesPayment): View|RedirectResponse
+    public function showPending(BulkInvoicePayment $bulkInvoicePayment): View|RedirectResponse
     {
-        if (!in_array($bulkSalesPayment->status, ['pending_verification', 'pending'])) {
-            return redirect()->route('admin.bulk-sales-payments.pending')
+        if (!in_array($bulkInvoicePayment->status, ['pending_verification', 'pending'])) {
+            return redirect()->route('admin.bulk-invoice-payments.pending')
                 ->with('error', 'Pembayaran ini sudah diproses.');
         }
         
-        $bulkSalesPayment->load(['client', 'paymentMethod']);
-        $details = $bulkSalesPayment->details ?? [];
+        $bulkInvoicePayment->load(['client', 'paymentMethod']);
+        $details = $bulkInvoicePayment->details ?? [];
         $invoiceIds = $details['invoice_ids'] ?? [];
         
         $invoices = Invoice::whereIn('invoice_id', $invoiceIds)
@@ -415,8 +405,8 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
             
         $companyBankAccounts = CompanyBankAccount::getAvailableBanks();
 
-        return view('admin.bulk_sales_payments.show_pending', compact(
-            'bulkSalesPayment',
+        return view('admin.bulk_invoice_payments.show_pending', compact(
+            'BulkInvoicePayment',
             'invoices',
             'details',
             'salesUser',
@@ -424,10 +414,10 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
         ));
     }
 
-    public function approve(Request $request, BulkSalesPayment $bulkSalesPayment): RedirectResponse
+    public function approve(Request $request, BulkInvoicePayment $bulkInvoicePayment): RedirectResponse
     {
-        if (!in_array($bulkSalesPayment->status, ['pending_verification', 'pending'])) {
-            return redirect()->route('admin.bulk-sales-payments.pending')
+        if (!in_array($bulkInvoicePayment->status, ['pending_verification', 'pending'])) {
+            return redirect()->route('admin.bulk-invoice-payments.pending')
                 ->with('error', 'Pembayaran ini sudah diproses atau status tidak valid.');
         }
 
@@ -435,15 +425,15 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
             'company_bank_account_id' => 'required|exists:company_bank_accounts,company_bank_account_id'
         ]);
 
-        if ($this->isDateClosed($bulkSalesPayment->payment_date)) {
+        if ($this->isDateClosed($bulkInvoicePayment->payment_date)) {
             return back()->with('error', 'Gagal: Tanggal pembayaran masuk periode tutup buku.');
         }
 
         DB::beginTransaction();
         try {
-            $client = Client::lockForUpdate()->find($bulkSalesPayment->client_id);
+            $client = Client::lockForUpdate()->find($bulkInvoicePayment->client_id);
             
-            $details = $bulkSalesPayment->details ?? [];
+            $details = $bulkInvoicePayment->details ?? [];
             $invoiceIds = $details['invoice_ids'] ?? [];
             
             $invoices = Invoice::whereIn('invoice_id', $invoiceIds)
@@ -451,7 +441,7 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
                 ->orderBy('invoice_id', 'asc') // FIX: Cegah Deadlock MySQL
                 ->get();
 
-            $danaDariInput = round((float) $bulkSalesPayment->total_amount, 2);
+            $danaDariInput = round((float) $bulkInvoicePayment->total_amount, 2);
             $kreditAkanDigunakan = round((float) ($details['credit_amount_to_use'] ?? 0), 2);
             
             if ($kreditAkanDigunakan > 0 && $client->balance < $kreditAkanDigunakan) {
@@ -470,7 +460,7 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
             $sisaInput = $danaDariInput;
             $totalTerpakaiUntukInvoice = 0;
 
-            $paymentMethodId = $details['payment_method_id'] ?? $bulkSalesPayment->payment_method_id;
+            $paymentMethodId = $details['payment_method_id'] ?? $bulkInvoicePayment->payment_method_id;
 
             foreach ($invoices as $invoice) {
                 if ($sisaKredit <= 0.01 && $sisaInput <= 0.01) break;
@@ -502,16 +492,16 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
 
                 $invoice->payments()->create([
                     'branch_id' => $invoice->branch_id, // <--- [PERBAIKAN TEMUAN 2]
-                    'bulk_sales_payment_id' => $bulkSalesPayment->bulk_sales_payment_id,
-                    'payment_date' => $bulkSalesPayment->payment_date,
+                    'bulk_invoice_payment_id' => $bulkInvoicePayment->bulk_invoice_payment_id,
+                    'payment_date' => $bulkInvoicePayment->payment_date,
                     'amount' => $jumlahBayar,
                     'payment_method_id' => $paymentMethodId,
                     'company_bank_account_id' => $bankAccountId,
                     'status' => 'completed', 
                     'received_by_user_id' => Auth::id(),
-                    'notes' => 'Disetujui Bulk #' . $bulkSalesPayment->payment_number,
-                    'proof_of_payment_path' => $bulkSalesPayment->proof_of_payment_path,
-                    'reference_number' => $bulkSalesPayment->reference_number
+                    'notes' => 'Disetujui Bulk #' . $bulkInvoicePayment->payment_number,
+                    'proof_of_payment_path' => $bulkInvoicePayment->proof_of_payment_path,
+                    'reference_number' => $bulkInvoicePayment->reference_number
                 ]);
 
                 $invoice->updatePaymentStatus();
@@ -527,13 +517,13 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
             if ($depositTerpakai > 0) {
                 ClientLedger::create([
                     'client_id' => $client->client_id,
-                    'reference_type' => BulkSalesPayment::class,
-                    'reference_id' => $bulkSalesPayment->bulk_sales_payment_id,
-                    'transaction_date' => $bulkSalesPayment->payment_date,
+                    'reference_type' => BulkInvoicePayment::class,
+                    'reference_id' => $bulkInvoicePayment->bulk_invoice_payment_id,
+                    'transaction_date' => $bulkInvoicePayment->payment_date,
                     'type' => 'debit',
                     'amount' => -$depositTerpakai,
                     'status' => 'available',
-                    'description' => 'Digunakan untuk Bulk #' . $bulkSalesPayment->payment_number . ' (Approved)',
+                    'description' => 'Digunakan untuk Bulk #' . $bulkInvoicePayment->payment_number . ' (Approved)',
                     'user_id' => Auth::id(),
                 ]);
             }
@@ -541,26 +531,26 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
             if ($sisaInputTotal > 0.01) {
                 ClientLedger::create([
                     'client_id' => $client->client_id,
-                    'reference_type' => BulkSalesPayment::class,
-                    'reference_id' => $bulkSalesPayment->bulk_sales_payment_id,
-                    'transaction_date' => $bulkSalesPayment->payment_date,
+                    'reference_type' => BulkInvoicePayment::class,
+                    'reference_id' => $bulkInvoicePayment->bulk_invoice_payment_id,
+                    'transaction_date' => $bulkInvoicePayment->payment_date,
                     'type' => 'credit',
                     'amount' => $sisaInputTotal,
                     'status' => 'available',
-                    'description' => 'Kelebihan dana Bulk #' . $bulkSalesPayment->payment_number,
+                    'description' => 'Kelebihan dana Bulk #' . $bulkInvoicePayment->payment_number,
                     'user_id' => Auth::id(),
                 ]);
             }
 
-            $bulkSalesPayment->update([
+            $bulkInvoicePayment->update([
                 'status' => 'approved',
                 'approved_by_user_id' => Auth::id(),
                 'approved_at' => now(),
                 'company_bank_account_id' => $bankAccountId,
             ]);
 
-            $journalGroupId = "BULK-" . $bulkSalesPayment->bulk_sales_payment_id;
-            $description = "Persetujuan Bulk #" . $bulkSalesPayment->payment_number . " (" . $client->client_name . ")";
+            $journalGroupId = "BULK-" . $bulkInvoicePayment->bulk_invoice_payment_id;
+            $description = "Persetujuan Bulk #" . $bulkInvoicePayment->payment_number . " (" . $client->client_name . ")";
             
             $debitEntries = [];
             $creditEntries = [];
@@ -581,11 +571,11 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
             
             $this->accountingService->postJournal(
                 $journalGroupId,
-                $bulkSalesPayment->payment_date,
+                $bulkInvoicePayment->payment_date,
                 $description,
                 $debitEntries,
                 $creditEntries,
-                $bulkSalesPayment,
+                $bulkInvoicePayment,
                 Auth::id()
             );
 
@@ -594,14 +584,14 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
             // KODE BARU: Kirim Email Bulk Payment
             if ($client->email) {
                 try {
-                    Mail::to($client->email)->queue(new \App\Mail\PaymentReceivedNotification($bulkSalesPayment, 'bulk'));
+                    Mail::to($client->email)->queue(new \App\Mail\PaymentReceivedNotification($bulkInvoicePayment, 'bulk'));
                 } catch (\Exception $e) {
                     Log::error("Gagal mengirim email kuitansi (Manual Bulk): " . $e->getMessage());
                 }
             }
 
-            return redirect()->route('admin.bulk-sales-payments.pending')
-                ->with('success', 'Bulk #' . $bulkSalesPayment->payment_number . ' berhasil disetujui & Kuitansi dikirim.');
+            return redirect()->route('admin.bulk-invoice-payments.pending')
+                ->with('success', 'Bulk #' . $bulkInvoicePayment->payment_number . ' berhasil disetujui & Kuitansi dikirim.');
 
         } catch (\Exception $e) {
             DB::rollBack();
@@ -610,10 +600,10 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
         }
     }
 
-    public function reject(BulkSalesPayment $bulkSalesPayment, Request $request): RedirectResponse
+    public function reject(BulkInvoicePayment $bulkInvoicePayment, Request $request): RedirectResponse
     {
-        if (!in_array($bulkSalesPayment->status, ['pending_verification', 'pending'])) {
-            return redirect()->route('admin.bulk-sales-payments.pending')
+        if (!in_array($bulkInvoicePayment->status, ['pending_verification', 'pending'])) {
+            return redirect()->route('admin.bulk-invoice-payments.pending')
                 ->with('error', 'Pembayaran ini sudah diproses.');
         }
 
@@ -623,7 +613,7 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
 
         DB::beginTransaction();
         try {
-            $bulkSalesPayment->update([
+            $bulkInvoicePayment->update([
                 'status' => 'rejected',
                 'rejected_by_user_id' => Auth::id(),
                 'rejected_at' => now(),
@@ -631,8 +621,8 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
             ]);
 
             DB::commit();
-            return redirect()->route('admin.bulk-sales-payments.pending')
-                ->with('success', 'Bulk #' . $bulkSalesPayment->payment_number . ' berhasil ditolak.');
+            return redirect()->route('admin.bulk-invoice-payments.pending')
+                ->with('success', 'Bulk #' . $bulkInvoicePayment->payment_number . ' berhasil ditolak.');
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Gagal menolak bulk payment: ' . $e->getMessage());
@@ -640,77 +630,30 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
         }
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): RedirectResponse
     {
-        $user = Auth::user(); // <--- [PERBAIKAN TEMUAN 1]
-        $query = BulkSalesPayment::with(['client', 'paymentMethod', 'processedByUser']);
-
-        // Isolasi List Index History per Cabang
-        if (!$user->isGlobal()) {
-            $query->where('branch_id', $user->branch_id);
-        }
-
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('reference_number', 'like', "%{$search}%")
-                  ->orWhere('payment_number', 'like', "%{$search}%")
-                  ->orWhereHas('client', function($c) use ($search) {
-                      $c->where('client_name', 'like', "%{$search}%");
-                  });
-            });
-        }
-        
-        if ($request->filled('start_date')) {
-            $query->whereDate('payment_date', '>=', $request->start_date);
-        }
-        if ($request->filled('end_date')) {
-            $query->whereDate('payment_date', '<=', $request->end_date);
-        }
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        $bulkSalesPayments = $query->orderByDesc('created_at')
-            ->paginate(15)
-            ->appends($request->query());
-
-        return view('admin.bulk_sales_payments.index', compact('bulkSalesPayments'));
+        return redirect('/admin/invoices?tab=payments');
     }
 
-    public function show(BulkSalesPayment $bulkSalesPayment): View
+    public function show(BulkInvoicePayment $bulkInvoicePayment): RedirectResponse
     {
-        $bulkSalesPayment->load([
-            'client', 
-            'paymentMethod', 
-            'processedByUser', 
-            'approvedByUser', 
-            'rejectedByUser', 
-            'payments.invoice',
-            'companyBankAccount'
-        ]);
-        
-        $details = $bulkSalesPayment->details ?? [];
-        $invoiceIds = $details['invoice_ids'] ?? [];
-        $invoices = Invoice::whereIn('invoice_id', $invoiceIds)->get();
-    
-        return view('admin.bulk_sales_payments.show', compact('bulkSalesPayment', 'invoices', 'details'));
+        return redirect('/admin/invoices?tab=payments');
     }
 
-    public function destroy(BulkSalesPayment $bulkSalesPayment): RedirectResponse
+    public function destroy(BulkInvoicePayment $bulkInvoicePayment): RedirectResponse
     {
-        $journalGroupId = "BULK-" . $bulkSalesPayment->bulk_sales_payment_id;
+        $journalGroupId = "BULK-" . $bulkInvoicePayment->bulk_invoice_payment_id;
         
-        if ($error = $this->checkTransactionLock($bulkSalesPayment->payment_date, $journalGroupId)) {
+        if ($error = $this->checkTransactionLock($bulkInvoicePayment->payment_date, $journalGroupId)) {
             return back()->with('error', "Gagal Hapus: " . $error);
         }
 
-        $paymentDeposit = ClientLedger::where('reference_type', BulkSalesPayment::class)
-            ->where('reference_id', $bulkSalesPayment->bulk_sales_payment_id)
+        $paymentDeposit = ClientLedger::where('reference_type', BulkInvoicePayment::class)
+            ->where('reference_id', $bulkInvoicePayment->bulk_invoice_payment_id)
             ->where('type', 'credit')
             ->sum('amount');
 
-        if ($paymentDeposit > 0.01 && $bulkSalesPayment->client->balance < $paymentDeposit) {
+        if ($paymentDeposit > 0.01 && $bulkInvoicePayment->client->balance < $paymentDeposit) {
             return back()->with('error', 'GAGAL: Pembayaran massal ini tidak bisa dibatalkan karena telah memicu Deposit (Kelebihan Bayar) yang sudah terpakai oleh Klien untuk transaksi lain. Saldo Klien saat ini tidak mencukupi untuk ditarik kembali.');
         }
 
@@ -724,14 +667,14 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
                     if ($entry->debit > 0) $creditEntries[] = [$entry->chart_of_account_id, $entry->debit, "Reversal Bulk: " . $entry->description];
                     if ($entry->credit > 0) $debitEntries[] = [$entry->chart_of_account_id, $entry->credit, "Reversal Bulk: " . $entry->description];
                 }
-                $this->accountingService->postJournal($journalGroupId . "-REV", now(), "Reversal Bulk Payment #" . $bulkSalesPayment->payment_number, $debitEntries, $creditEntries, $bulkSalesPayment, Auth::id());
+                $this->accountingService->postJournal($journalGroupId . "-REV", now(), "Reversal Bulk Payment #" . $bulkInvoicePayment->payment_number, $debitEntries, $creditEntries, $bulkInvoicePayment, Auth::id());
             }
 
-            ClientLedger::where('reference_type', BulkSalesPayment::class)
-                ->where('reference_id', $bulkSalesPayment->bulk_sales_payment_id)
+            ClientLedger::where('reference_type', BulkInvoicePayment::class)
+                ->where('reference_id', $bulkInvoicePayment->bulk_invoice_payment_id)
                 ->delete();
 
-            foreach ($bulkSalesPayment->payments as $payment) {
+            foreach ($bulkInvoicePayment->payments as $payment) {
                 $invoice = $payment->invoice;
                 $payment->delete();
                 
@@ -740,10 +683,15 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
                 }
             }
 
-            $bulkSalesPayment->delete();
+            $bulkInvoicePayment->delete();
 
             DB::commit();
-            return redirect()->route('admin.bulk-sales-payments.index')
+            $referer = request()->header('referer');
+            if ($referer && (preg_match('/invoices\/\d+/', $referer) || preg_match('/invoices\?/', $referer))) {
+                return back()->with('success', 'Pembayaran massal berhasil dibatalkan. Jurnal dan deposit telah dibersihkan.');
+            }
+
+            return redirect('/admin/invoices?tab=payments')
                 ->with('success', 'Pembayaran massal berhasil dibatalkan. Jurnal dan deposit telah dibersihkan.');
 
         } catch (\Exception $e) {
@@ -803,10 +751,10 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
             if ($grossAmount < 1000) return response()->json(['status' => 'error', 'message' => 'Sisa tagihan yang dibayar via Gateway kurang dari Rp 1.000 (aturan Midtrans).'], 422);
 
             // 1. BUAT DRAFT BULK PAYMENT (Status Pending Gateway)
-            $bulkPayment = BulkSalesPayment::create([
+            $bulkPayment = BulkInvoicePayment::create([
                 'branch_id' => Auth::user()->branch_id, 
                 'client_id' => $client->client_id,
-                'payment_number' => BulkSalesPayment::generateNumber(),
+                'payment_number' => BulkInvoicePayment::generateNumber(),
                 'processed_by_user_id' => Auth::id(),
                 'payment_date' => now(),
                 'total_amount' => $grossAmount, 
@@ -825,7 +773,7 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
             \Midtrans\Config::$isSanitized = true;
             \Midtrans\Config::$is3ds = true;
 
-            $customOrderId = "BULK-{$bulkPayment->bulk_sales_payment_id}-T" . time() . "-C" . $creditUsed;
+            $customOrderId = "BULK-{$bulkPayment->bulk_invoice_payment_id}-T" . time() . "-C" . $creditUsed;
 
             $params = [
                 'transaction_details' => [
@@ -864,5 +812,28 @@ class BulkSalesPaymentController extends Controller implements HasMiddleware
             Log::error("Midtrans Bulk Error: " . $e->getMessage());
             return response()->json(['status' => 'error', 'message' => 'Gateway Error: ' . $e->getMessage()], 500);
         }
+    }
+
+    public function getDetailsApi(BulkInvoicePayment $bulkInvoicePayment): JsonResponse
+    {
+        if (!Auth::user()->can('view-bulk-payments')) {
+            return response()->json(['error' => 'Unauthorized'], 403);
+        }
+
+        $bulkInvoicePayment->load([
+            'client', 
+            'paymentMethod', 
+            'processedByUser', 
+            'approvedByUser', 
+            'rejectedByUser', 
+            'payments.invoice',
+            'companyBankAccount'
+        ]);
+
+        $bulkInvoicePayment->proof_of_payment_url = $bulkInvoicePayment->proof_of_payment_path 
+            ? asset('storage/' . $bulkInvoicePayment->proof_of_payment_path) 
+            : null;
+
+        return response()->json($bulkInvoicePayment);
     }
 }

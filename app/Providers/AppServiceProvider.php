@@ -27,7 +27,7 @@ use App\Models\PurchaseOrder;
 use App\Models\Supplier;
 use App\Models\Product;
 use App\Models\Invoice;
-use App\Models\SalesReturn;
+use App\Models\InvoiceReturn;
 use App\Models\PurchaseReturn;
 use App\Models\Announcement;
 use App\Models\OrderChangeRequest;
@@ -40,7 +40,7 @@ use App\Policies\PurchaseOrderPolicy;
 use App\Policies\SupplierPolicy;
 use App\Policies\ProductPolicy;
 use App\Policies\InvoicePolicy;
-use App\Policies\SalesReturnPolicy;
+use App\Policies\InvoiceReturnPolicy;
 use App\Policies\PurchaseReturnPolicy;
 use App\Policies\AnnouncementPolicy;
 
@@ -151,13 +151,15 @@ class AppServiceProvider extends ServiceProvider
             $pendingClearance = 0;
             try {
                 if (Schema::hasTable('payments') && Schema::hasTable('purchase_order_payments')) { 
-                    $pendingSales = Payment::when($branchId, fn($q) => $q->where('branch_id', $branchId))
-                                        ->whereIn('status', ['pending_clearance', 'pending_verification'])
-                                        ->count();
-                    $pendingPurch = PurchaseOrderPayment::when($branchId, fn($q) => $q->whereHas('purchaseOrder', fn($sq) => $sq->where('branch_id', $branchId)))
-                                        ->whereIn('status', ['pending_clearance', 'pending_verification'])
-                                        ->count();
-                    $pendingClearance = $pendingSales + $pendingPurch;
+                    if ($user->can('view-payment-clearance')) {
+                        $pendingInvoicePayments = Payment::when($branchId, fn($q) => $q->where('branch_id', $branchId))
+                            ->whereIn('status', ['pending_clearance', 'pending_verification'])
+                            ->count();
+                        $pendingPurch = PurchaseOrderPayment::when($branchId, fn($q) => $q->whereHas('purchaseOrder', fn($q2) => $q2->where('branch_id', $branchId)))
+                            ->whereIn('status', ['pending_clearance', 'pending_verification'])
+                            ->count();
+                        $pendingClearance = $pendingInvoicePayments + $pendingPurch;
+                    }
                 }
             } catch (\Exception $e) { }
 
@@ -166,10 +168,10 @@ class AppServiceProvider extends ServiceProvider
                 'badgePendingOrders' => $pendingOrdersCount,
                 'badgeClientReviews' => $pendingClientReviews,
                 'badgeChangeRequests' => $pendingChangeRequests,
-                'badgeTotalSalesGroup' => ($pendingOrdersCount + $pendingClientReviews + $pendingChangeRequests),
+                'badgeTotalClientOrderGroup' => ($pendingOrdersCount + $pendingClientReviews + $pendingChangeRequests),
                 
                 'badgeOverdueInvoices' => $overdueInvoices,
-                'badgeTotalTrxSalesGroup' => $overdueInvoices,
+                'badgeTotalInvoiceGroup' => $overdueInvoices,
 
                 'badgeDraftPOs' => $draftPOs,
                 'badgeTotalPurchasingGroup' => $draftPOs,
@@ -263,7 +265,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(\App\Models\Supplier::class, \App\Policies\SupplierPolicy::class);
         Gate::policy(\App\Models\Product::class, \App\Policies\ProductPolicy::class);
         Gate::policy(\App\Models\Invoice::class, \App\Policies\InvoicePolicy::class);
-        Gate::policy(\App\Models\SalesReturn::class, \App\Policies\SalesReturnPolicy::class);
+        Gate::policy(\App\Models\InvoiceReturn::class, \App\Policies\InvoiceReturnPolicy::class);
         Gate::policy(\App\Models\PurchaseReturn::class, \App\Policies\PurchaseReturnPolicy::class);
         Gate::policy(\App\Models\Announcement::class, \App\Policies\AnnouncementPolicy::class);
 

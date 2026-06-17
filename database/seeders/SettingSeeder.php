@@ -42,6 +42,7 @@ class SettingSeeder extends Seeder
             'acct_default_retained_earnings' => '3103', // Laba Ditahan
             'acct_default_rounding_difference' => '6202', // Selisih Pembulatan
             'acct_default_vat_in'            => '1107', // PPN Masukan
+            'acct_default_vat_out'           => '2107', // PPN Keluaran
         ];
 
         foreach ($accountMapping as $key => $accNumber) {

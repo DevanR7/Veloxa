@@ -6,10 +6,10 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('sales_return_items', function (Blueprint $table) {
+        Schema::create('invoice_return_items', function (Blueprint $table) {
             $table->id('item_id');
             $table->foreignId('return_id')
-                ->constrained('sales_returns', 'return_id')
+                ->constrained('invoice_returns', 'return_id')
                 ->onDelete('cascade');
             $table->foreignId('product_id')
                 ->constrained('products', 'product_id');
@@ -22,6 +22,6 @@ return new class extends Migration
     
     public function down(): void
     {
-        Schema::dropIfExists('sales_return_items');
+        Schema::dropIfExists('invoice_return_items');
     }
 };

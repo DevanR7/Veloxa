@@ -70,7 +70,8 @@ const cancelRefund = (encodedJournalId) => {
         </div>
 
         <div v-if="purchaseOrder.payments && purchaseOrder.payments.length === 0" class="text-center py-8 text-gray-500 text-sm italic border border-dashed rounded-xl dark:border-gray-700">
-            Belum ada pembayaran yang dicatat untuk dokumen ini.
+            <Banknote :size="48" class="mx-auto mb-3 opacity-20" />
+            <p>Belum ada pembayaran yang dicatat untuk dokumen ini.</p>
         </div>
         <div v-else class="space-y-3">
             <div v-for="payment in purchaseOrder.payments" :key="payment.id" class="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-gray-50 dark:bg-gray-800/30 rounded-xl border border-gray-200 dark:border-gray-700 gap-4 shadow-sm transition-colors hover:border-green-300 dark:hover:border-green-800">

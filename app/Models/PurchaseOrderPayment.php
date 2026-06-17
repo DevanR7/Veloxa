@@ -38,7 +38,7 @@ class PurchaseOrderPayment extends Model
 
     public function purchaseOrder(): BelongsTo 
     {
-        return $this->belongsTo(PurchaseClientOrder::class, 'po_id', 'po_id');
+        return $this->belongsTo(PurchaseOrder::class, 'po_id', 'po_id');
     }
 
     public function receivedBy(): BelongsTo 

@@ -4,7 +4,7 @@ import { router } from '@inertiajs/vue3';
 import { useConfirm } from "primevue/useconfirm";
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
-import { Plus, Settings2, ChevronDown, ChevronUp, Package, Truck, RotateCcw, Lock } from 'lucide-vue-next';
+import { Plus, Settings2, ChevronDown, ChevronUp, Package, Truck, RotateCcw, Lock, Calculator } from 'lucide-vue-next';
 
 const props = defineProps({
     purchaseOrder: Object,
@@ -198,7 +198,8 @@ const confirmRollbackAdjustment = (adj) => {
             </table>
         </div>
         <div v-else class="text-center py-8 text-gray-500 text-sm italic border border-dashed rounded-xl dark:border-gray-700">
-            Belum ada data penyesuaian (adjustment) untuk PO ini.
+            <Calculator :size="48" class="mx-auto mb-3 opacity-20" />
+            <p>Belum ada data penyesuaian (adjustment) untuk PO ini.</p>
         </div>
     </div>
 </template>

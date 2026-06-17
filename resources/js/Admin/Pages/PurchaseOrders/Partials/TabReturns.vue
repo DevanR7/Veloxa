@@ -140,7 +140,8 @@ const confirmRollbackReturn = (ret) => {
             </table>
         </div>
         <div v-else class="text-center py-8 text-gray-500 text-sm italic border border-dashed rounded-xl dark:border-gray-700">
-            Belum ada dokumen retur pembelian untuk PO ini.
+            <RotateCcw :size="48" class="mx-auto mb-3 opacity-20" />
+            <p>Belum ada dokumen retur pembelian untuk PO ini.</p>
         </div>
     </div>
 </template>

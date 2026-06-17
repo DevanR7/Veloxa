@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('invoice_adjustments', function (Blueprint $table) {
             $table->id('adjustment_id');
-            $table->foreignId('sales_invoice_id')
+            $table->foreignId('invoice_id')
                 ->constrained('invoices', 'invoice_id');
             $table->foreignId('user_id')
                 ->constrained('users', 'user_id');

@@ -47,6 +47,6 @@ class SupplierLedger extends Model
 
     public function purchaseOrder(): BelongsTo
     {
-        return $this->belongsTo(PurchaseClientOrder::class, 'purchase_order_id', 'po_id')->withTrashed(); // Tambahkan di sini juga
+        return $this->belongsTo(PurchaseOrder::class, 'purchase_order_id', 'po_id')->withTrashed(); // Tambahkan di sini juga
     }
 }
