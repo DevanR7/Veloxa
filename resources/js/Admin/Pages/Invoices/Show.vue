@@ -150,6 +150,14 @@ const handlePaymentSuccess = () => {
     router.reload();
 };
 
+const updateDeliveryStatus = (statusValue) => {
+    router.patch(route('admin.invoices.update-delivery-status', props.invoice.invoice_id), {
+        delivery_status: statusValue
+    }, {
+        preserveScroll: true
+    });
+};
+
 // ==========================================
 // TABS LOGIC
 // ==========================================
@@ -263,6 +271,24 @@ const tabs = computed(() => [
                             
                             <span class="text-gray-500">Pengiriman:</span>
                             <span class="font-bold text-gray-900 dark:text-white text-right">{{ invoice.total_coly }} Koli</span>
+
+                            <span class="text-gray-500">Status Kirim:</span>
+                            <span class="text-right">
+                                <span v-if="isDraft || isPendingApproval || isCancelled" class="font-bold text-gray-400 capitalize">{{ invoice.delivery_status }}</span>
+                                <select 
+                                    v-else 
+                                    :value="invoice.delivery_status" 
+                                    @change="updateDeliveryStatus($event.target.value)"
+                                    class="text-xs bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold rounded px-2 py-0.5 focus:ring-1 focus:ring-indigo-500 outline-none cursor-pointer dark:bg-indigo-950/20 dark:border-indigo-900 dark:text-indigo-400"
+                                >
+                                    <option value="pending">PENDING</option>
+                                    <option value="processing">PROCESSING</option>
+                                    <option value="packing">PACKING</option>
+                                    <option value="shipping">SHIPPING</option>
+                                    <option value="delivered">DELIVERED</option>
+                                    <option value="returned">RETURNED</option>
+                                </select>
+                            </span>
                         </div>
                     </div>
                 </div>

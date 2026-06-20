@@ -4,6 +4,7 @@ import { usePage, router } from '@inertiajs/vue3';
 import { useToast } from 'primevue/usetoast';
 import Toast from 'primevue/toast';
 import ConfirmDialog from 'primevue/confirmdialog';
+import { CheckCircle2, XCircle, AlertTriangle, Info, X } from 'lucide-vue-next';
 import Topbar from '../Components/Layout/Topbar.vue';
 import Sidebar from '../Components/AdminSidebar.vue';
 
@@ -22,54 +23,10 @@ const toggleSidebarLock = () => {
     localStorage.setItem('sidebar-locked', isSidebarLocked.value);
 };
 
-// Integrasi Notifikasi Toast Otomatis via Flash Message
-const page = usePage();
-const toast = useToast();
 
-// Variabel untuk melacak pesan agar tidak muncul ganda saat partial reload
-let lastFlashStr = '';
-
-// Reset lastFlashStr setiap kali request baru dimulai agar toast bisa mentrigger ulang pesan yang sama
-router.on('start', () => {
-    lastFlashStr = '';
-});
-
-const showFlashMessages = () => {
-    const flash = page.props.flash;
-    if (!flash) return;
-
-    // Cek apakah pesan flash ini sama dengan sebelumnya
-    const currentFlashStr = JSON.stringify(flash);
-    if (currentFlashStr === lastFlashStr) return;
-    lastFlashStr = currentFlashStr;
-
-    if (flash.success) {
-        toast.add({ severity: 'success', summary: 'Berhasil', detail: flash.success, life: 4000 });
-    }
-    if (flash.error) {
-        toast.add({ severity: 'error', summary: 'Gagal', detail: flash.error, life: 5000 });
-    }
-    if (flash.message) {
-        toast.add({ severity: 'info', summary: 'Info', detail: flash.message, life: 4000 });
-    }
-};
-
-onMounted(() => {
-    showFlashMessages();
-});
-
-watch(
-    () => page.props.flash,
-    () => {
-        showFlashMessages();
-    },
-    { deep: true }
-);
 </script>
 
 <template>
-    <Toast position="top-right" :pt="{ root: { class: '!top-4 !right-4 md:!top-6 md:!right-6 !z-[9999]' } }" />
-    <ConfirmDialog :style="{ width: '30rem' }" :breakpoints="{ '640px': '92vw' }" />
 
     <div class="h-[100dvh] overflow-hidden bg-gray-50 dark:bg-gray-900 font-sans antialiased text-gray-800 dark:text-gray-200 transition-colors duration-300 flex">
         

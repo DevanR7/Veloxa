@@ -35,7 +35,7 @@ class RoleAndPermissionSeeder extends Seeder
             'view-client-orders', 'approve-client-orders', 'reject-client-orders',
             'view-order-change-requests', 'process-order-change-requests',
             'view-invoices', 'create-invoices', 'edit-invoices', 'delete-invoices', 'cancel-invoices',
-            'view-sales-returns', 'create-sales-returns', 'delete-sales-returns',
+            'view-invoice-returns', 'create-invoice-returns', 'delete-invoice-returns',
             'view-invoice-adjustments', 'create-invoice-adjustments', 'delete-invoice-adjustments',
 
             // --- Purchasing & Inventory Module (Pembelian & Gudang) ---
@@ -118,7 +118,7 @@ class RoleAndPermissionSeeder extends Seeder
             'view-purchase-orders', 'create-purchase-orders', 'edit-purchase-orders', 'receive-purchase-orders',
             'view-stock-opnames', 'create-stock-opnames',
             'view-stock-transfers', 'create-stock-transfers', 'process-stock-transfers',
-            'view-sales-returns', 'create-sales-returns',
+            'view-invoice-returns', 'create-invoice-returns',
             'view-purchase-returns', 'create-purchase-returns',
             'view-invoice-adjustments', 'create-invoice-adjustments',
             'view-purchase-adjustments', 'create-purchase-adjustments',
@@ -134,7 +134,7 @@ class RoleAndPermissionSeeder extends Seeder
             'view-client-orders', 'create-client-orders', 'edit-client-orders',
             'view-invoices', 'create-invoices', 'edit-invoices',
             'view-client-orders', 'approve-client-orders', 'reject-client-orders',
-            'view-sales-returns', 'create-sales-returns',
+            'view-invoice-returns', 'create-invoice-returns',
         ]);
     }
 }

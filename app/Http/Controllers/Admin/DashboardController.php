@@ -33,6 +33,10 @@ use App\Models\InvoiceAdjustment;
 use App\Models\PurchaseOrderAdjustment;
 use App\Models\BankReconciliation;
 use App\Models\ManualJournal;
+use App\Models\ClientOrder;
+use App\Models\StockTransfer;
+use App\Models\StockOpname;
+use App\Models\OrderChangeRequest;
 
 class DashboardController extends Controller implements HasMiddleware
 {
@@ -305,6 +309,27 @@ class DashboardController extends Controller implements HasMiddleware
             ];
         }
 
+        // SALES ORDERS (CLIENT ORDERS) METRICS
+        $soStatsRaw = ClientOrder::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
+            ->whereYear('order_date', $selectedYear)
+            ->selectRaw("
+                COUNT(CASE WHEN status = 'pending' THEN 1 END) as pending,
+                COUNT(CASE WHEN status = 'approved' THEN 1 END) as approved,
+                COUNT(CASE WHEN status = 'processing' THEN 1 END) as processing,
+                COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed,
+                COUNT(CASE WHEN status = 'rejected' THEN 1 END) as rejected,
+                COUNT(*) as total, SUM(total_amount) as total_value
+            ")->first();
+        $stats['so_breakdown'] = [
+            'pending' => $soStatsRaw->pending,
+            'approved' => $soStatsRaw->approved,
+            'processing' => $soStatsRaw->processing,
+            'completed' => $soStatsRaw->completed,
+            'rejected' => $soStatsRaw->rejected,
+            'total' => $soStatsRaw->total,
+            'total_value' => $soStatsRaw->total_value ?? 0,
+        ];
+
         // TOP PRODUCTS CHART
         $topProducts = DB::table('invoice_items')
             ->join('invoices', 'invoice_items.invoice_id', '=', 'invoices.invoice_id')
@@ -328,6 +353,10 @@ class DashboardController extends Controller implements HasMiddleware
             'po_draft' => ($isAdmin) ? PurchaseOrder::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))->where('status', 'draft')->count() : 0,
             'pending_clearance_count' => $pendingSalesPayments->count() + $pendingPoPayments->count(),
             'pending_clearance_amount' => $pendingSalesPayments->sum('amount') + $pendingPoPayments->sum('amount'),
+            'so_change_requests_pending' => OrderChangeRequest::where('status', 'pending')->count(),
+            'stock_transfers_pending' => StockTransfer::where('status', 'pending')->count(),
+            'stock_opnames_draft' => StockOpname::where('status', 'draft')->count(),
+            'so_pending_count' => ClientOrder::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))->where('status', 'pending')->count(),
         ];
 
         // LOW STOCK ALERT
@@ -348,6 +377,16 @@ class DashboardController extends Controller implements HasMiddleware
             ->when($selectedUserId, fn($q) => $q->where('requester_user_id', $selectedUserId))
             ->with(['supplier', 'requester'])
             ->latest('order_date')->take(5)->get();
+
+        $recentClientOrders = ClientOrder::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
+            ->with(['client', 'sales'])
+            ->latest('order_date')->take(5)->get();
+
+        $recentStockTransfers = StockTransfer::when($selectedBranchId, function($q) use ($selectedBranchId) {
+                return $q->where('origin_branch_id', $selectedBranchId)->orWhere('destination_branch_id', $selectedBranchId);
+            })
+            ->with(['originBranch', 'destinationBranch', 'creator'])
+            ->latest('transfer_date')->take(5)->get();
 
         // =========================================================================
         // CLOSING BOOK & RECON ALERTS (Smart Detection)
@@ -384,7 +423,7 @@ class DashboardController extends Controller implements HasMiddleware
             'prev_year' => Carbon::now()->subYear()->year
         ];
 
-        return Inertia::render('Dashboard', [
+        return Inertia::render('Dashboard/Index', [
             'user' => $user,
             'availableYears' => $availableYears,
             'allUsers' => $allUsers,
@@ -396,6 +435,8 @@ class DashboardController extends Controller implements HasMiddleware
             'pendingActions' => $pendingActions,
             'recentInvoices' => $recentInvoices,
             'recentPurchases' => $recentPurchases,
+            'recentClientOrders' => $recentClientOrders,
+            'recentStockTransfers' => $recentStockTransfers,
             'lowStockProducts' => $lowStockProducts,
             'canViewFinancials' => $canViewFinancials,
             'canViewInventory' => $canViewInventory,

@@ -6,6 +6,7 @@ import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createApp, h } from 'vue';
 import { createPinia } from 'pinia';
 import { ZiggyVue } from '../../../vendor/tightenco/ziggy';
+import GlobalToast from '@/Components/UI/GlobalToast.vue';
 
 // Konfigurasi PrimeVue
 import PrimeVue from 'primevue/config';
@@ -121,7 +122,12 @@ createInertiaApp({
             import.meta.glob('./Pages/**/*.vue'),
         ),
     setup({ el, App, props, plugin }) {
-        const app = createApp({ render: () => h(App, props) });
+        const app = createApp({ 
+            render: () => h('div', [
+                h(App, props),
+                h(GlobalToast)
+            ]) 
+        });
 
         app.use(plugin)
            .use(pinia)

@@ -14,6 +14,7 @@ import TextInput from '@/Components/Form/TextInput.vue';
 import SelectInput from '@/Components/Form/SelectInput.vue';
 import DateInput from '@/Components/Form/DateInput.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
+import BulkSelectionBar from '@/Components/UI/BulkSelectionBar.vue';
 import Column from 'primevue/column';
 
 // Import Modal Pembayaran yang sudah kita buat sebelumnya
@@ -32,7 +33,10 @@ const props = defineProps({
     companyBankAccounts: Array,
 });
 
+import { useToast } from 'primevue/usetoast';
+
 const { hasPermission } = usePermissions();
+const toast = useToast();
 
 const search = ref(props.filters.search || '');
 const start_date = ref(props.filters.start_date ? new Date(props.filters.start_date) : null);
@@ -98,7 +102,52 @@ watch(activeTab, () => {
     }
 });
 
+// Watch props.filters to sync ref values back when redirected by the server (e.g. after bulk payment submit)
+watch(() => props.filters, (newFilters) => {
+    if (newFilters) {
+        if (newFilters.tab && activeTab.value !== newFilters.tab) {
+            activeTab.value = newFilters.tab;
+        }
+        if (newFilters.search !== undefined && search.value !== (newFilters.search || '')) {
+            search.value = newFilters.search || '';
+        }
+        if (newFilters.status !== undefined && status.value !== (newFilters.status || null)) {
+            status.value = newFilters.status || null;
+        }
+        if (newFilters.sort !== undefined && sort.value !== (newFilters.sort || 'terbaru')) {
+            sort.value = newFilters.sort || 'terbaru';
+        }
+        const newStart = newFilters.start_date ? new Date(newFilters.start_date) : null;
+        if (parseDate(start_date.value) !== parseDate(newStart)) {
+            start_date.value = newStart;
+        }
+        const newEnd = newFilters.end_date ? new Date(newFilters.end_date) : null;
+        if (parseDate(end_date.value) !== parseDate(newEnd)) {
+            end_date.value = newEnd;
+        }
+    }
+}, { deep: true });
+
 watch([search, start_date, end_date, status, sort, activeTab], throttle(([s, sd, ed, st, srt, tab]) => {
+    // Avoid double router requests if local ref values already match the current backend filters (e.g. right after a redirect)
+    const currentTab = props.filters.tab || 'all';
+    const currentSearch = props.filters.search || '';
+    const currentStatus = props.filters.status || null;
+    const currentSort = props.filters.sort || 'terbaru';
+    const currentStartDate = props.filters.start_date || null;
+    const currentEndDate = props.filters.end_date || null;
+
+    if (
+        s === currentSearch &&
+        tab === currentTab &&
+        st === currentStatus &&
+        srt === currentSort &&
+        parseDate(sd) === currentStartDate &&
+        parseDate(ed) === currentEndDate
+    ) {
+        return;
+    }
+
     router.get(route('admin.invoices.index'), {
         search: s, start_date: parseDate(sd), end_date: parseDate(ed), status: st, sort: srt, tab: tab
     }, { preserveState: true, replace: true });
@@ -133,19 +182,34 @@ const selectedClientBalance = computed(() => selectedInvoices.value.length > 0 ?
 const totalSelectedAmount = computed(() => selectedInvoices.value.reduce((sum, inv) => sum + Math.max(0, inv.total_amount - inv.amount_paid), 0));
 
 const isInvoiceSelected = (id) => selectedInvoices.value.some(i => i.invoice_id === id);
-const canBeSelected = (invoice) => ['unpaid', 'partially_paid', 'overdue'].includes(invoice.status);
+const canBeSelected = (invoice) => {
+    const isStatusValid = ['unpaid', 'partially_paid', 'overdue'].includes(invoice.status);
+    if (!isStatusValid) return false;
+    
+    // Jika sudah ada invoice terpilih, hanya izinkan invoice dari client yang sama
+    if (selectedInvoices.value.length > 0 && selectedInvoices.value[0].client_id !== invoice.client_id) {
+        return false;
+    }
+    return true;
+};
 
 const toggleSelection = (invoice) => {
-    if (!canBeSelected(invoice)) return;
+    if (!canBeSelected(invoice)) {
+        if (selectedInvoices.value.length > 0 && selectedInvoices.value[0].client_id !== invoice.client_id) {
+            toast.add({ 
+                severity: 'error', 
+                summary: 'Pelanggan Berbeda', 
+                detail: 'Pembayaran Massal (Bulk Payment) hanya dapat dilakukan untuk faktur dari Pelanggan yang sama!', 
+                life: 5000 
+            });
+        }
+        return;
+    }
 
     const idx = selectedInvoices.value.findIndex(i => i.invoice_id === invoice.invoice_id);
     if (idx > -1) {
         selectedInvoices.value.splice(idx, 1);
     } else {
-        if (selectedInvoices.value.length > 0 && selectedInvoices.value[0].client_id !== invoice.client_id) {
-            alert('Pembayaran Massal (Bulk Payment) hanya dapat dilakukan untuk faktur dari Pelanggan yang sama!');
-            return;
-        }
         selectedInvoices.value.push(invoice);
     }
 };
@@ -161,7 +225,6 @@ const openBulkModal = () => {
 const handlePaymentSuccess = () => {
     isPaymentModalOpen.value = false;
     clearSelection();
-    router.reload();
 };
 </script>
 
@@ -215,7 +278,7 @@ const handlePaymentSuccess = () => {
                     <TabSwitcher v-model="activeTab" :options="tabOptions" />
                     <div class="text-xs text-gray-500 dark:text-gray-400 hidden sm:block">
                         <span v-if="activeTab === 'payments'">{{ bulkPayments?.total || 0 }} pembayaran ditemukan</span>
-                        <span v-else-if="invoices?.total">{{ invoices.total }} dokumen ditemukan</span>
+                        <span v-else-if="invoices?.total">{{ invoices?.total || 0 }} dokumen ditemukan</span>
                     </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4">
@@ -227,9 +290,9 @@ const handlePaymentSuccess = () => {
                 </div>
             </div>
 
-            <ResponsiveTable :items="activeTab === 'payments' ? bulkPayments.data : invoices.data">
+            <ResponsiveTable :items="activeTab === 'payments' ? (bulkPayments?.data || []) : (invoices?.data || [])">
                 <template #desktop>
-                    <DataTable v-if="activeTab === 'payments'" :value="bulkPayments.data" dataKey="bulk_invoice_payment_id" :paginator="false" hoverableRows>
+                    <DataTable v-if="activeTab === 'payments'" :value="bulkPayments?.data || []" dataKey="bulk_invoice_payment_id" :paginator="false" hoverableRows>
                         <Column field="payment_number" header="Nomor Bukti & Tanggal">
                             <template #body="{ data }">
                                 <div class="flex flex-col gap-0.5 text-left">
@@ -268,7 +331,7 @@ const handlePaymentSuccess = () => {
                         </Column>
                     </DataTable>
 
-                    <DataTable v-else :value="invoices.data" dataKey="invoice_id" :paginator="false" hoverableRows>
+                    <DataTable v-else :value="invoices?.data || []" dataKey="invoice_id" :paginator="false" hoverableRows>
                         
                         <Column style="width: 3rem" alignFrozen="left" frozen>
                             <template #body="{ data }">
@@ -395,35 +458,22 @@ const handlePaymentSuccess = () => {
             </ResponsiveTable>
 
             <DataTablePaginator 
-                :totalRecords="activeTab === 'payments' ? bulkPayments.total : invoices.total" 
-                :rows="activeTab === 'payments' ? bulkPayments.per_page : invoices.per_page" 
-                :first="activeTab === 'payments' ? (bulkPayments.current_page - 1) * bulkPayments.per_page : (invoices.current_page - 1) * invoices.per_page" 
+                :totalRecords="activeTab === 'payments' ? (bulkPayments?.total || 0) : (invoices?.total || 0)" 
+                :rows="activeTab === 'payments' ? (bulkPayments?.per_page || 15) : (invoices?.per_page || 15)" 
+                :first="activeTab === 'payments' ? ((bulkPayments?.current_page || 1) - 1) * (bulkPayments?.per_page || 15) : ((invoices?.current_page || 1) - 1) * (invoices?.per_page || 15)" 
                 @page="(e) => router.get(route('admin.invoices.index', { page: e.page + 1, ...route().params }), {}, { preserveState: true, preserveScroll: true })" 
             />
         </div>
 
-        <transition enter-active-class="transition ease-out duration-300 transform" enter-from-class="translate-y-full opacity-0" enter-to-class="translate-y-0 opacity-100" leave-active-class="transition ease-in duration-200 transform" leave-from-class="translate-y-0 opacity-100" leave-to-class="translate-y-full opacity-0">
-            <div v-if="selectedInvoices.length > 0" class="fixed bottom-0 left-0 lg:left-64 right-0 z-50 p-4 md:p-6 pointer-events-none">
-                <div class="max-w-4xl mx-auto bg-slate-900 text-white rounded-2xl shadow-2xl p-4 md:p-5 flex flex-col md:flex-row items-center justify-between gap-4 pointer-events-auto border border-slate-700 relative overflow-hidden">
-                    <div class="absolute right-0 top-0 w-32 h-32 bg-indigo-500/10 rounded-bl-full blur-2xl"></div>
-                    <div class="flex items-center gap-4 relative z-10 w-full md:w-auto">
-                        <div class="w-12 h-12 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0 border border-indigo-500/30">
-                            <CheckSquare :size="24" />
-                        </div>
-                        <div>
-                            <p class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-0.5">{{ selectedInvoices.length }} Faktur Terpilih</p>
-                            <p class="text-xl font-black font-mono text-indigo-300 tracking-tight">{{ formatCurrency(totalSelectedAmount) }}</p>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-3 w-full md:w-auto relative z-10">
-                        <button @click="clearSelection" class="text-xs font-bold text-slate-400 hover:text-white uppercase px-3 py-2 transition-colors">Batal</button>
-                        <button @click="openBulkModal" class="flex-1 md:flex-none bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 px-6 rounded-xl shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-2 transition-all hover:scale-105 active:scale-95">
-                            <Banknote :size="18" /> Bayar Sekaligus
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </transition>
+        <BulkSelectionBar 
+            :show="selectedInvoices.length > 0"
+            :itemCount="selectedInvoices.length"
+            itemLabel="Faktur Terpilih"
+            :totalAmount="totalSelectedAmount"
+            :submitIcon="Banknote"
+            @submit="openBulkModal"
+            @clear="clearSelection"
+        />
 
         <PaymentModal 
             v-model:show="isPaymentModalOpen" 
@@ -439,7 +489,7 @@ const handlePaymentSuccess = () => {
         <PaymentDetailModal 
             v-model:show="isDetailModalOpen"
             :bulkPaymentId="selectedBulkPaymentId"
-            @deleted="router.reload({ only: ['bulkPayments'] })"
+            @deleted="clearSelection"
         />
 
     </AuthenticatedLayout>

@@ -33,7 +33,7 @@ class SettingSeeder extends Seeder
             'acct_default_inventory'         => '1105', // Persediaan
             'acct_default_sales_revenue'     => '4101', // Pendapatan
             'acct_default_cogs'              => '5101', // HPP
-            'acct_default_sales_return'      => '4102', // Retur Jual
+            'acct_default_invoice_return'    => '4102', // Retur Jual
             'acct_default_purchase_return'   => '5102', // Retur Beli
             'acct_default_client_deposit'    => '2105', // Deposit Klien
             'acct_default_supplier_deposit'  => '1106', // Deposit Supplier

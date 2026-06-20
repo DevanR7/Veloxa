@@ -36,6 +36,8 @@ class CompanyBankAccountSeeder extends Seeder
                 'account_number' => null,
                 'chart_of_account_id' => $kasMidtrans?->account_id, 
                 'is_active' => true,
+                'show_in_purchase_order' => false,
+                'show_in_invoice' => false,
             ],
         ];
 

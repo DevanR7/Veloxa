@@ -22,7 +22,7 @@ class Invoice extends Model
         'branch_id', 'client_id', 'user_id_sales', 'invoice_number',
         'order_date', 'due_date', 'subtotal', 'discount_percentage',
         'discount_amount', 'total_amount', 'amount_paid', 'status', 
-        'delivery_status', 'pending_snap_token', 'pending_snap_expires_at',
+        'delivery_status', 'pending_snap_token', 'pending_snap_order_id', 'pending_snap_expires_at',
         'notes', 'total_coly', 'apply_disc_fee', 'disc_fee_percent',
         'disc_fee_amount', 'apply_rounding_discount', 'rounding_discount_amount',
         'use_custom_dpp_factor', 'custom_dpp_factor', 'taxable_amount',

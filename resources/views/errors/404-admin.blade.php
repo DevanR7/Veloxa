@@ -76,7 +76,7 @@
         <h1>404</h1>
         <h2>Halaman Tidak Ditemukan</h2>
         <p>Maaf, halaman atau transaksi yang Anda cari tidak tersedia, sudah dihapus, atau Anda tidak memiliki akses.</p>
-        <a href="/admin">Kembali ke Dashboard</a>
+        <a href="/velx">Kembali ke Dashboard</a>
     </div>
 </body>
 </html>

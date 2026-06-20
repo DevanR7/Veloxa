@@ -76,14 +76,14 @@ const menuGroups = [
     },
     {
         section: 'Transaksi Jual',
-        permission: ['view-invoices', 'view-sales-returns', 'view-invoice-adjustments'],
+        permission: ['view-invoices', 'view-invoice-returns', 'view-invoice-adjustments'],
         items: [
             {
-                label: 'Faktur & Retur', icon: Receipt, key: 'billing', badge: 'badgeTotalInvoiceGroup',
+                label: 'Faktur & Retur', icon: Receipt, key: 'billing', badge: 'badgeTotalTrxSalesGroup',
                 children: [
                     { label: 'Daftar Invoice', icon: FileOutput, route: 'admin.invoices.index', permission: 'view-invoices', dot: 'badgeUnpaidInvoices' },
                     { label: 'Penyesuaian', icon: SlidersHorizontal, route: 'admin.invoice-adjustments.index', permission: 'view-invoice-adjustments' },
-                    { label: 'Retur Invoice', icon: Undo2, route: 'admin.invoice-returns.index', permission: 'view-sales-returns' }
+                    { label: 'Retur Invoice', icon: Undo2, route: 'admin.invoice-returns.index', permission: 'view-invoice-returns' }
                 ]
             }
         ]
@@ -104,14 +104,12 @@ const menuGroups = [
     },
     {
         section: 'Pembayaran',
-        permission: ['view-bulk-payments', 'view-payment-clearance'],
+        permission: ['view-payment-clearance'],
         items: [
             {
                 label: 'Kas & Verifikasi', icon: Wallet, key: 'finance', badge: 'badgeTotalPaymentGroup',
                 children: [
-                    { label: 'Terima Piutang', icon: ArrowDownToLine, route: 'admin.bulk-invoice-payments.index', permission: 'view-bulk-payments' },
-                    { label: 'Kliring', icon: CheckCircle, route: 'admin.payment-clearance.index', permission: 'view-payment-clearance', dot: 'badgePendingClearance' },
-                    { label: 'Verifikasi Bayar', icon: BadgeCheck, route: 'admin.bulk-invoice-payments.pending', permission: 'view-payment-clearance' }
+                    { label: 'Verifikasi Pembayaran', icon: CheckCircle, route: 'admin.payment-clearance.index', permission: 'view-payment-clearance', dot: 'badgePendingClearance' }
                 ]
             }
         ]

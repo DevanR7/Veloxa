@@ -176,7 +176,7 @@ class InvoiceController extends Controller implements HasMiddleware
 
         switch ($tab) {
             case 'history':
-                $data = $invoice->payments()->with(['receivedBy', 'paymentMethod'])->latest('payment_date')->get();
+                $data = $invoice->payments()->with(['receivedBy', 'paymentMethod', 'bulkPayment'])->latest('payment_date')->get();
                 return response()->json($data);
             case 'returns':
                 $data = $invoice->returns()->with('items.product')->latest('return_date')->get();
@@ -194,7 +194,7 @@ class InvoiceController extends Controller implements HasMiddleware
         Gate::authorize('view', $invoice);
         
         $invoice->load([
-            'client', 'sales', 'payments.receivedBy', 'payments.paymentMethod',
+            'client', 'sales', 'payments.receivedBy', 'payments.paymentMethod', 'payments.bulkPayment',
             'items.product' => fn($query) => $query->withTrashed(),
             'tax', 'adjustments', 'returns', 'additionalCosts'
         ]);
@@ -662,6 +662,21 @@ class InvoiceController extends Controller implements HasMiddleware
         return back()->with('success', 'Jumlah Koli berhasil disimpan. Silakan cetak PDF.');
     }
 
+    public function updateDeliveryStatus(Request $request, Invoice $invoice): RedirectResponse
+    {
+        Gate::authorize('update', $invoice);
+
+        $validated = $request->validate([
+            'delivery_status' => 'required|string|in:pending,processing,packing,shipping,delivered,returned'
+        ]);
+
+        $invoice->update([
+            'delivery_status' => $validated['delivery_status']
+        ]);
+
+        return back()->with('success', 'Status pengiriman berhasil diperbarui menjadi ' . strtoupper($validated['delivery_status']) . '.');
+    }
+
     // =========================================================================
     // FITUR BARU: MULTI-TIER AUTHORIZATION (Draft -> Pending -> Confirm)
     // =========================================================================
@@ -1013,9 +1028,10 @@ class InvoiceController extends Controller implements HasMiddleware
 
             $snapToken = \Midtrans\Snap::getSnapToken($params);
 
-            // Simpan / Timpa token ke database invoice
+            // Simpan / Timpa token ke database invoice (termasuk order_id untuk keperluan sinkronisasi)
             $invoice->update([
                 'pending_snap_token' => $snapToken,
+                'pending_snap_order_id' => $customOrderId,
                 'pending_snap_expires_at' => now()->addDay()
             ]);
 

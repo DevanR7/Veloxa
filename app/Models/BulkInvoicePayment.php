@@ -89,9 +89,10 @@ class BulkInvoicePayment extends Model
     /**
      * GENERATOR NOMOR OTOMATIS ANTI-BOCOR (ATOMIC INCREMENT)
      */
-    public static function generateNumber(): string
+    public static function generateNumber(?string $paymentDate = null): string
     {
-        $ym = now()->format('Ym');
+        $date = $paymentDate ? \Carbon\Carbon::parse($paymentDate) : now();
+        $ym = $date->format('Ym');
         $type = 'invoice';
 
         // Deteksi User secara spesifik (Bisa Admin/Web, Bisa Client)
@@ -104,7 +105,7 @@ class BulkInvoicePayment extends Model
         $branchId = $user ? $user->branch_id : null;
         $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
 
-        return DB::transaction(function() use ($ym, $type, $branchId, $branchCode) {
+        return DB::transaction(function() use ($ym, $type, $branchId, $branchCode, $date) {
             
             // 1. Pastikan record counter ADA menggunakan updateOrInsert (Mencegah Error 1062)
             DB::table('bulk_payment_counters')->updateOrInsert(
@@ -133,7 +134,7 @@ class BulkInvoicePayment extends Model
                 ->first();
 
             $seq = str_pad($counter->last_sequence, 4, '0', STR_PAD_LEFT);
-            return "BULK/{$branchCode}/SLS/" . now()->format('Y') . "/" . now()->format('m') . "/" . $seq;
+            return "BULK/{$branchCode}/SLS/" . $date->format('Y') . "/" . $date->format('m') . "/" . $seq;
         });
     }
 }

@@ -40,7 +40,7 @@ const form = useForm({
     acct_default_inventory: props.settings.acct_default_inventory ? String(props.settings.acct_default_inventory) : null,
     acct_default_sales_revenue: props.settings.acct_default_sales_revenue ? String(props.settings.acct_default_sales_revenue) : null,
     acct_default_cogs: props.settings.acct_default_cogs ? String(props.settings.acct_default_cogs) : null,
-    acct_default_sales_return: props.settings.acct_default_sales_return ? String(props.settings.acct_default_sales_return) : null,
+    acct_default_invoice_return: props.settings.acct_default_invoice_return ? String(props.settings.acct_default_invoice_return) : null,
     acct_default_purchase_return: props.settings.acct_default_purchase_return ? String(props.settings.acct_default_purchase_return) : null,
     acct_default_supplier_deposit: props.settings.acct_default_supplier_deposit ? String(props.settings.acct_default_supplier_deposit) : null,
     acct_default_client_deposit: props.settings.acct_default_client_deposit ? String(props.settings.acct_default_client_deposit) : null,
@@ -112,7 +112,7 @@ const submit = () => {
                                 
                                 <hr class="border-gray-200 dark:border-gray-700 my-2" />
                                 
-                                <SelectInput label="Akun Retur Penjualan" v-model="form.acct_default_sales_return" :options="allAccounts" placeholder="Pilih akun..." :errorMessage="form.errors.acct_default_sales_return" />
+                                <SelectInput label="Akun Retur Penjualan" v-model="form.acct_default_invoice_return" :options="allAccounts" placeholder="Pilih akun..." :errorMessage="form.errors.acct_default_invoice_return" />
                                 <SelectInput label="Akun Retur Pembelian" v-model="form.acct_default_purchase_return" :options="allAccounts" placeholder="Pilih akun..." :errorMessage="form.errors.acct_default_purchase_return" />
                                 <SelectInput label="Akun Titipan Klien (Uang Muka Penjualan)" v-model="form.acct_default_client_deposit" :options="allAccounts" placeholder="Pilih akun..." :errorMessage="form.errors.acct_default_client_deposit" />
                                 <SelectInput label="Akun Uang Muka Supplier" v-model="form.acct_default_supplier_deposit" :options="allAccounts" placeholder="Pilih akun..." :errorMessage="form.errors.acct_default_supplier_deposit" />

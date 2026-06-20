@@ -6,7 +6,7 @@ defineProps({
     title: { type: String, required: true },
     value: { type: [String, Number], required: true },
     // Mendukung Lucide Component
-    icon: { type: [String, Object, Function], required: true },
+    icon: { type: [Object, Function], required: true },
     color: { type: String, default: 'primary' },
     trendValue: { type: String, default: null },
     trendUp: { type: Boolean, default: true },
@@ -32,8 +32,7 @@ const formatCurrency = (val) => {
                     color === 'orange' ? 'bg-orange-50 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400' : '',
                     color === 'purple' ? 'bg-purple-50 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400' : '',
                 ]">
-                <component v-if="typeof icon === 'object' || typeof icon === 'function'" :is="icon" :size="24" :stroke-width="2" />
-                <span v-else class="material-symbols-rounded text-2xl">{{ icon }}</span>
+                <component :is="icon" :size="24" :stroke-width="2" />
             </div>
 
             <div v-if="trendValue" class="flex items-center px-2 py-1 rounded-lg text-[11px] font-bold"

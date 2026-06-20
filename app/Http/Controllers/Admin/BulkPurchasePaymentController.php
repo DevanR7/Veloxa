@@ -51,17 +51,17 @@ class BulkPurchasePaymentController extends Controller implements HasMiddleware
 
     public function index(Request $request): RedirectResponse
     {
-        return redirect('/admin/purchase-orders?tab=payments');
+        return redirect('/velx/purchase-orders?tab=payments');
     }
 
     public function show(BulkPurchasePayment $bulkPayment): RedirectResponse
     {
-        return redirect('/admin/purchase-orders?tab=payments');
+        return redirect('/velx/purchase-orders?tab=payments');
     }
 
     public function create(): RedirectResponse
     {
-        return redirect('/admin/purchase-orders?tab=payments');
+        return redirect('/velx/purchase-orders?tab=payments');
     }
 
     public function store(Request $request): RedirectResponse
@@ -505,7 +505,7 @@ class BulkPurchasePaymentController extends Controller implements HasMiddleware
                 return back()->with('success', 'Pembayaran berhasil dihapus dan jurnal dibersihkan.');
             }
 
-            return redirect('/admin/purchase-orders?tab=payments')
+            return redirect('/velx/purchase-orders?tab=payments')
                 ->with('success', 'Bulk pembayaran berhasil dihapus dan jurnal dibersihkan.');
 
         } catch (\Exception $e) {

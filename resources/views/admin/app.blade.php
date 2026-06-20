@@ -5,6 +5,9 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title inertia>{{ config('app.name', 'Trois Dinamika') }}</title>
 
+        <!-- Midtrans Snap.js -->
+        <script src="{{ config('midtrans.is_production') ? 'https://app.midtrans.com/snap/snap.js' : 'https://app.sandbox.midtrans.com/snap/snap.js' }}" data-client-key="{{ config('midtrans.client_key') }}"></script>
+
         @routes
         @vite(['resources/js/Admin/app.js', "resources/js/Admin/Pages/{$page['component']}.vue"])
         @inertiaHead

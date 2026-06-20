@@ -1,0 +1,229 @@
+<script setup>
+import { Link } from '@inertiajs/vue3';
+import { 
+    AlertTriangle, Lock, Package, BadgeAlert, FileEdit,
+    ClipboardList, RefreshCw, Layers, CircleCheckBig,
+    ChevronDown, ChevronUp, BellRing
+} from 'lucide-vue-next';
+
+const props = defineProps({
+    systemAlerts: Object,
+    pendingActions: Object,
+    lowStockProducts: Array,
+    canViewFinancials: Boolean,
+    canViewInventory: Boolean,
+    totalPendingCount: { type: Number, default: 0 },
+    isOpen: { type: Boolean, default: true },
+});
+
+const emit = defineEmits(['update:isOpen']);
+
+const toggle = () => emit('update:isOpen', !props.isOpen);
+</script>
+
+<template>
+    <div class="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden">
+
+        <!-- ================================================================
+             PANEL HEADER — Always Visible (Collapsible Trigger)
+        ================================================================ -->
+        <button
+            @click="toggle"
+            type="button"
+            class="w-full flex items-center justify-between px-5 py-3.5 hover:bg-gray-50/60 dark:hover:bg-zinc-800/40 transition-colors"
+        >
+            <div class="flex items-center gap-3">
+                <BellRing :size="16" class="text-slate-500 dark:text-zinc-400 shrink-0" />
+                <span class="font-bold text-gray-900 dark:text-gray-100 text-sm">Menunggu Tindakan</span>
+                <!-- Badge count -->
+                <span v-if="totalPendingCount > 0"
+                    class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-red-500 text-white text-[10px] font-black leading-none shrink-0">
+                    {{ totalPendingCount > 9 ? '9+' : totalPendingCount }}
+                </span>
+                <span v-else class="text-[10px] font-semibold text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-2 py-0.5 rounded-full border border-green-200 dark:border-green-900/30">
+                    Semua Beres
+                </span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-[9px] font-black uppercase tracking-widest bg-gray-100 dark:bg-zinc-800 text-gray-500 dark:text-gray-400 px-2 py-1 rounded hidden sm:block">
+                    Action Required
+                </span>
+                <ChevronDown v-if="!isOpen" :size="16" class="text-slate-400 dark:text-zinc-500 shrink-0" />
+                <ChevronUp v-else :size="16" class="text-slate-400 dark:text-zinc-500 shrink-0" />
+            </div>
+        </button>
+
+        <!-- ================================================================
+             PANEL BODY — Collapsible Content
+        ================================================================ -->
+        <Transition
+            enter-active-class="transition-all duration-200 ease-out overflow-hidden"
+            enter-from-class="max-h-0 opacity-0"
+            enter-to-class="max-h-[900px] opacity-100"
+            leave-active-class="transition-all duration-150 ease-in overflow-hidden"
+            leave-from-class="max-h-[900px] opacity-100"
+            leave-to-class="max-h-0 opacity-0"
+        >
+            <div v-if="isOpen" class="border-t border-gray-100 dark:border-zinc-800">
+
+                <!-- Empty State -->
+                <div v-if="totalPendingCount === 0" class="flex flex-col items-center justify-center py-10">
+                    <div class="w-14 h-14 rounded-full flex items-center justify-center mb-3 bg-green-50 dark:bg-green-900/20 border-2 border-dashed border-green-300 dark:border-green-800">
+                        <CircleCheckBig :size="24" class="text-green-500 dark:text-green-400" />
+                    </div>
+                    <p class="text-xs font-bold text-gray-600 dark:text-zinc-400">Semua tugas beres!</p>
+                    <p class="text-[11px] text-gray-400 dark:text-zinc-500 mt-0.5">Tidak ada tindakan yang tertunda.</p>
+                </div>
+
+                <!-- Alert Cards Grid -->
+                <div v-else class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 text-left">
+
+                    <!-- 1. Bank Reconciliation Warning -->
+                    <div v-if="canViewFinancials && systemAlerts.needs_recon"
+                        class="p-4 bg-yellow-50/60 dark:bg-yellow-950/10 border border-yellow-200 dark:border-yellow-900/30 rounded-xl flex items-start gap-3 hover:shadow-sm transition-all">
+                        <div class="w-8 h-8 rounded-lg bg-yellow-100 dark:bg-yellow-900/40 text-yellow-600 dark:text-yellow-400 flex items-center justify-center shrink-0">
+                            <AlertTriangle :size="16" />
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-xs font-bold text-yellow-900 dark:text-yellow-400 leading-tight">Rekonsiliasi Bank</p>
+                            <p class="text-[11px] text-yellow-700 dark:text-yellow-400/80 mt-1 leading-normal">
+                                <b>{{ systemAlerts.unreconciled_count }} transaksi</b> hingga {{ systemAlerts.prev_month_name }} belum direkonsiliasi.
+                            </p>
+                            <Link :href="route('admin.bank-reconciliations.index')" class="text-[11px] font-bold text-yellow-800 dark:text-yellow-500 mt-1.5 hover:underline inline-flex items-center gap-0.5">
+                                Selesaikan →
+                            </Link>
+                        </div>
+                    </div>
+
+                    <!-- 2. Closing Book Warning -->
+                    <div v-if="canViewFinancials && systemAlerts.needs_closing"
+                        class="p-4 bg-rose-50/60 dark:bg-rose-950/10 border border-rose-200 dark:border-rose-900/30 rounded-xl flex items-start gap-3 hover:shadow-sm transition-all">
+                        <div class="w-8 h-8 rounded-lg bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                            <Lock :size="16" />
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-xs font-bold text-rose-900 dark:text-rose-400 leading-tight">Tutup Buku Tertunda</p>
+                            <p class="text-[11px] text-rose-700 dark:text-rose-400/80 mt-1 leading-normal">
+                                Tahun buku <b>{{ systemAlerts.prev_year }}</b> belum dikunci.
+                            </p>
+                            <Link :href="route('admin.closing-book.index')" class="text-[11px] font-bold text-rose-800 dark:text-rose-400 mt-1.5 hover:underline inline-flex items-center gap-0.5">
+                                Proses Tutup Buku →
+                            </Link>
+                        </div>
+                    </div>
+
+                    <!-- 3. Low Stock Alert -->
+                    <div v-if="canViewInventory && lowStockProducts.length > 0"
+                        class="p-4 bg-red-50/60 dark:bg-red-950/10 border border-red-200 dark:border-red-900/30 rounded-xl flex items-start gap-3 hover:shadow-sm transition-all">
+                        <div class="w-8 h-8 rounded-lg bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                            <Package :size="16" />
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-xs font-bold text-red-900 dark:text-red-400 leading-tight">Stok Menipis</p>
+                            <p class="text-[11px] text-red-700 dark:text-red-400/80 mt-1 leading-normal">
+                                <b>{{ lowStockProducts.length }} produk</b> memiliki persediaan kritis (&lt; 15 unit).
+                            </p>
+                            <Link :href="route('admin.products.index')" class="text-[11px] font-bold text-red-800 dark:text-red-400 mt-1.5 hover:underline inline-flex items-center gap-0.5">
+                                Cek & Re-stock →
+                            </Link>
+                        </div>
+                    </div>
+
+                    <!-- 4. Pending Clearance -->
+                    <div v-if="pendingActions.pending_clearance_count > 0"
+                        class="p-4 bg-amber-50/60 dark:bg-amber-950/10 border border-amber-200 dark:border-amber-900/30 rounded-xl flex items-start gap-3 hover:shadow-sm transition-all">
+                        <div class="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                            <BadgeAlert :size="16" />
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-xs font-bold text-amber-900 dark:text-amber-400 leading-tight">Kliring Tertahan</p>
+                            <p class="text-[11px] text-amber-700 dark:text-amber-400/80 mt-1 leading-normal">
+                                <b>{{ pendingActions.pending_clearance_count }} transaksi</b> menunggu persetujuan kliring.
+                            </p>
+                            <Link :href="route('admin.payment-clearance.index')" class="text-[11px] font-bold text-amber-800 dark:text-amber-500 mt-1.5 hover:underline inline-flex items-center gap-0.5">
+                                Validasi →
+                            </Link>
+                        </div>
+                    </div>
+
+                    <!-- 5. SO Change Requests -->
+                    <div v-if="pendingActions.so_change_requests_pending > 0"
+                        class="p-4 bg-blue-50/60 dark:bg-blue-950/10 border border-blue-200 dark:border-blue-900/30 rounded-xl flex items-start gap-3 hover:shadow-sm transition-all">
+                        <div class="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                            <RefreshCw :size="16" />
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-xs font-bold text-blue-900 dark:text-blue-400 leading-tight">Perubahan SO</p>
+                            <p class="text-[11px] text-blue-700 dark:text-blue-400/80 mt-1 leading-normal">
+                                <b>{{ pendingActions.so_change_requests_pending }} permintaan</b> dari klien menunggu review.
+                            </p>
+                            <Link :href="route('admin.client-order-reviews.index')" class="text-[11px] font-bold text-blue-800 dark:text-blue-400 mt-1.5 hover:underline inline-flex items-center gap-0.5">
+                                Review & Setujui →
+                            </Link>
+                        </div>
+                    </div>
+
+                    <!-- 6. Pending Stock Transfers -->
+                    <div v-if="pendingActions.stock_transfers_pending > 0"
+                        class="p-4 bg-purple-50/60 dark:bg-purple-950/10 border border-purple-200 dark:border-purple-900/30 rounded-xl flex items-start gap-3 hover:shadow-sm transition-all">
+                        <div class="w-8 h-8 rounded-lg bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+                            <Layers :size="16" />
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-xs font-bold text-purple-900 dark:text-purple-400 leading-tight">Transfer Stok Pending</p>
+                            <p class="text-[11px] text-purple-700 dark:text-purple-400/80 mt-1 leading-normal">
+                                <b>{{ pendingActions.stock_transfers_pending }} transfer</b> antar cabang belum diterima.
+                            </p>
+                            <Link :href="route('admin.stock-transfers.index')" class="text-[11px] font-bold text-purple-800 dark:text-purple-400 mt-1.5 hover:underline inline-flex items-center gap-0.5">
+                                Konfirmasi →
+                            </Link>
+                        </div>
+                    </div>
+
+                    <!-- 7. Draft Stock Opnames -->
+                    <div v-if="pendingActions.stock_opnames_draft > 0"
+                        class="p-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl flex items-start gap-3 hover:shadow-sm transition-all">
+                        <div class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
+                            <ClipboardList :size="16" />
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-xs font-bold text-slate-800 dark:text-slate-200 leading-tight">Draft Opname Aktif</p>
+                            <p class="text-[11px] text-slate-600 dark:text-slate-400 mt-1 leading-normal">
+                                <b>{{ pendingActions.stock_opnames_draft }} berkas</b> opname berstatus draft.
+                            </p>
+                            <Link :href="route('admin.stock-opnames.index')" class="text-[11px] font-bold text-slate-700 dark:text-slate-300 mt-1.5 hover:underline inline-flex items-center gap-0.5">
+                                Selesaikan →
+                            </Link>
+                        </div>
+                    </div>
+
+                    <!-- 8. Draft Invoices / POs -->
+                    <div v-if="pendingActions.invoice_draft > 0 || pendingActions.po_draft > 0"
+                        class="p-4 bg-zinc-50 dark:bg-zinc-800/30 border border-zinc-200 dark:border-zinc-700/80 rounded-xl flex items-start gap-3 hover:shadow-sm transition-all">
+                        <div class="w-8 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 flex items-center justify-center shrink-0">
+                            <FileEdit :size="16" />
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-xs font-bold text-zinc-800 dark:text-zinc-300 leading-tight">Draft Transaksi</p>
+                            <p class="text-[11px] text-zinc-600 dark:text-zinc-400 mt-1 leading-normal">
+                                <span v-if="pendingActions.invoice_draft > 0"><b>{{ pendingActions.invoice_draft }} draft invoice</b></span>
+                                <span v-if="pendingActions.invoice_draft > 0 && pendingActions.po_draft > 0"> & </span>
+                                <span v-if="pendingActions.po_draft > 0"><b>{{ pendingActions.po_draft }} draft PO</b></span>
+                                belum diposting.
+                            </p>
+                            <div class="flex gap-2 mt-1.5">
+                                <Link v-if="pendingActions.invoice_draft > 0" :href="route('admin.invoices.index', { status: 'draft' })" class="text-[11px] font-bold text-zinc-700 dark:text-zinc-400 hover:underline">
+                                    Invoice →
+                                </Link>
+                                <Link v-if="pendingActions.po_draft > 0" :href="route('admin.purchase-orders.index', { status: 'draft' })" class="text-[11px] font-bold text-zinc-700 dark:text-zinc-400 hover:underline">
+                                    PO →
+                                </Link>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </Transition>
+    </div>
+</template>

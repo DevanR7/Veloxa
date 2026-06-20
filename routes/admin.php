@@ -56,6 +56,7 @@ use App\Http\Controllers\Admin\BulkPurchasePaymentController;
 use App\Http\Controllers\Admin\CompanyBankAccountController;
 use App\Http\Controllers\Admin\PaymentMethodController;
 use App\Http\Controllers\Admin\TaxController;
+use App\Http\Controllers\Admin\MidtransController;
 use App\Http\Controllers\Admin\InternalTransferController;
 
 // Import Accounting Controllers
@@ -226,12 +227,13 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/{invoice}/reject-approval', 'rejectApproval')->name('rejectApproval');
         
         Route::post('/{invoice}/refund', 'processRefund')->name('refund');
-        // ---> TAMBAHKAN BARIS INI <---
+        Route::patch('/{invoice}/update-delivery-status', 'updateDeliveryStatus')->name('update-delivery-status');
         Route::delete('/{invoice}/refunds/{encoded_journal_id}', 'cancelRefund')->name('cancel-refund');
         
         Route::post('/{invoice}/get-snap-token', 'getSnapToken')->name('get-snap-token');
         
         Route::post('/{invoice}/reset-token', 'resetToken')->name('reset-token');
+        Route::post('/{invoice}/sync-gateway', [MidtransController::class, 'syncGatewayStatus'])->name('sync-gateway');
     });
     Route::get('invoices/{invoice}/tab/{tab}', [InvoiceController::class, 'getTab'])->name('invoices.tab');
     Route::resource('invoices', InvoiceController::class)->except(['destroy']);
@@ -301,6 +303,8 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/invoice-payments/{payment}/reject', 'rejectInvoicePayment')->name('invoice-payments.reject');
         Route::post('/purchase/{purchaseOrderPayment}/approve', 'approvePurchasePayment')->name('purchase.approve');
         Route::post('/purchase/{purchaseOrderPayment}/reject', 'rejectPurchasePayment')->name('purchase.reject');
+        Route::post('/bulk-payments/{bulkInvoicePayment}/approve', 'approveBulkPayment')->name('bulk-payments.approve');
+        Route::post('/bulk-payments/{bulkInvoicePayment}/reject', 'rejectBulkPayment')->name('bulk-payments.reject');
     });
 
     // 2. Bulk Invoice Payment (Penerimaan Massal)
@@ -308,12 +312,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/', 'index')->name('index'); 
         Route::get('/create', 'create')->name('create');
         Route::post('/', 'store')->name('store');
-        Route::get('/pending', 'pending')->name('pending'); 
-        Route::get('/pending/{bulkInvoicePayment}', 'showPending')->name('showPending');
         Route::get('/{bulkInvoicePayment}', 'show')->name('show');
         Route::get('/{bulkInvoicePayment}/details-api', 'getDetailsApi')->name('details-api');
-        Route::post('/{bulkInvoicePayment}/approve', 'approve')->name('approve');
-        Route::post('/{bulkInvoicePayment}/reject', 'reject')->name('reject');
         Route::get('/get-unpaid-invoices/{client}', 'getUnpaidInvoicesApi')->name('get-unpaid-invoices'); 
         Route::delete('/{bulkInvoicePayment}', 'destroy')->name('destroy');
         Route::post('/generate-gateway', 'generateGatewayLink')->name('generate-gateway');
@@ -526,9 +526,9 @@ Route::middleware(['auth'])->group(function () {
         ]);
     })->name('api.purchase-orders.items');
 
-    /*// Fallback
+    // Fallback: URL tidak dikenal dalam area Admin → tampil halaman 404 Inertia (Vue)
     Route::fallback(function () {
-        return auth()->check() ? redirect()->route('admin.dashboard') : redirect()->route('admin.login');
-    });*/
+        return \Inertia\Inertia::render('Error/NotFound');
+    });
 
 });

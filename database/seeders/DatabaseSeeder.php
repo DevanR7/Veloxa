@@ -68,7 +68,7 @@ class DatabaseSeeder extends Seeder
             'purchase_returns', 'purchase_return_items', 
             'stock_opname_items', 
             'invoice_items', 'invoice_tax', 'invoice_additional_costs', 'invoice_adjustments',
-            'sales_return_items', 
+            'invoice_return_items', 
             'client_ledgers', 'supplier_ledgers', 
             'loan_payments', 'depreciations', 
             'order_items', 'order_change_request_items',
@@ -78,7 +78,7 @@ class DatabaseSeeder extends Seeder
             'manual_journals', 'audit_logs',
             'stock_opnames', 
             'purchase_order_adjustments', 
-            'payments', 'sales_returns', 
+            'payments', 'invoice_returns', 
             'expenses', 'loans', 
             'fixed_assets', 'equity_transactions', 'bank_reconciliations',
             'bulk_sales_payments', 'bulk_purchase_payments', 
@@ -96,7 +96,7 @@ class DatabaseSeeder extends Seeder
             'model_has_roles', 'model_has_permissions', 'role_has_permissions',
             'users', 'roles', 'permissions', 'settings', 'chart_of_accounts',
             'po_counters', 'invoice_counters', 'client_order_counters', 
-            'product_stocks', 'product_histories', 'purchase_return_counters', 'bulk_payment_counters'
+            'product_stocks', 'product_histories', 'purchase_return_counters', 'invoice_return_counters', 'bulk_payment_counters'
         ];
 
         foreach ($tables as $table) {

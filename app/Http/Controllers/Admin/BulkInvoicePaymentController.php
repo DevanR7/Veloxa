@@ -55,7 +55,7 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
 
     public function create(): RedirectResponse
     {
-        return redirect('/admin/invoices?tab=payments');
+        return redirect('/velx/invoices?tab=payments');
     }
 
     public function getUnpaidInvoicesApi(Client $client): JsonResponse
@@ -225,7 +225,7 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
             $bulkPayment = BulkInvoicePayment::create([
                 'branch_id' => Auth::user()->branch_id, // <--- [PERBAIKAN TEMUAN 2]
                 'client_id' => $validated['client_id'],
-                'payment_number' => BulkInvoicePayment::generateNumber(),
+                'payment_number' => BulkInvoicePayment::generateNumber($validated['payment_date']),
                 'processed_by_user_id' => Auth::id(),
                 'payment_date' => $validated['payment_date'],
                 'total_amount' => $danaDariInput, 
@@ -358,7 +358,7 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
                 ? 'Pembayaran massal berhasil disimpan dan dialokasikan.' 
                 : 'Pembayaran massal disimpan sebagai draft (Menunggu Verifikasi).';
                 
-            return redirect()->route('admin.bulk-invoice-payments.show', $bulkPayment->bulk_invoice_payment_id)
+            return redirect('/velx/invoices?tab=payments')
                 ->with('success', $msg);
 
         } catch (\Exception $e) {
@@ -632,12 +632,12 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
 
     public function index(Request $request): RedirectResponse
     {
-        return redirect('/admin/invoices?tab=payments');
+        return redirect('/velx/invoices?tab=payments');
     }
 
     public function show(BulkInvoicePayment $bulkInvoicePayment): RedirectResponse
     {
-        return redirect('/admin/invoices?tab=payments');
+        return redirect('/velx/invoices?tab=payments');
     }
 
     public function destroy(BulkInvoicePayment $bulkInvoicePayment): RedirectResponse
@@ -683,6 +683,39 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
                 }
             }
 
+            // Mencegah gap nomor jika yang dihapus adalah nomor terakhir
+            $paymentNumber = $bulkInvoicePayment->payment_number;
+            $parts = explode('/', $paymentNumber);
+            if (count($parts) === 6) {
+                $year = $parts[3];
+                $month = $parts[4];
+                $ym = $year . $month;
+                $seq = (int)$parts[5];
+                $branchId = $bulkInvoicePayment->branch_id;
+
+                $counter = DB::table('bulk_payment_counters')
+                    ->where('branch_id', $branchId)
+                    ->where('ym', $ym)
+                    ->where('type', 'invoice')
+                    ->first();
+
+                if ($counter && $counter->last_sequence == $seq) {
+                    if ($counter->last_sequence > 1) {
+                        DB::table('bulk_payment_counters')
+                            ->where('branch_id', $branchId)
+                            ->where('ym', $ym)
+                            ->where('type', 'invoice')
+                            ->decrement('last_sequence');
+                    } else {
+                        DB::table('bulk_payment_counters')
+                            ->where('branch_id', $branchId)
+                            ->where('ym', $ym)
+                            ->where('type', 'invoice')
+                            ->delete();
+                    }
+                }
+            }
+
             $bulkInvoicePayment->delete();
 
             DB::commit();
@@ -691,7 +724,7 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
                 return back()->with('success', 'Pembayaran massal berhasil dibatalkan. Jurnal dan deposit telah dibersihkan.');
             }
 
-            return redirect('/admin/invoices?tab=payments')
+            return redirect('/velx/invoices?tab=payments')
                 ->with('success', 'Pembayaran massal berhasil dibatalkan. Jurnal dan deposit telah dibersihkan.');
 
         } catch (\Exception $e) {
@@ -833,6 +866,74 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
         $bulkInvoicePayment->proof_of_payment_url = $bulkInvoicePayment->proof_of_payment_path 
             ? asset('storage/' . $bulkInvoicePayment->proof_of_payment_path) 
             : null;
+
+        // If the bulk payment is pending verification/pending and doesn't have actual payment records saved yet,
+        // we simulate the allocation to show the selected invoices and their allocated amounts in the details popup.
+        if (in_array($bulkInvoicePayment->status, ['pending_verification', 'pending']) && $bulkInvoicePayment->payments->isEmpty()) {
+            $details = $bulkInvoicePayment->details ?? [];
+            $invoiceIds = $details['invoice_ids'] ?? [];
+            
+            $invoices = Invoice::whereIn('invoice_id', $invoiceIds)
+                ->orderBy('invoice_id', 'asc')
+                ->get();
+                
+            $client = $bulkInvoicePayment->client;
+            
+            $danaDariInput = round((float) $bulkInvoicePayment->total_amount, 2);
+            $kreditAkanDigunakan = round((float) ($details['credit_amount_to_use'] ?? 0), 2);
+            
+            if ($client && $kreditAkanDigunakan > 0 && $client->balance < $kreditAkanDigunakan) {
+                $kreditAkanDigunakan = round($client->balance, 2);
+            }
+            
+            $sisaKredit = $kreditAkanDigunakan;
+            $sisaInput = $danaDariInput;
+            
+            $simulatedPayments = [];
+            
+            foreach ($invoices as $index => $invoice) {
+                if ($sisaKredit <= 0.01 && $sisaInput <= 0.01) break;
+                
+                $paid = $invoice->payments()->where('status', 'completed')->sum('amount');
+                $returns = $invoice->deductingReturns()->sum('total_amount');
+                
+                $invoice->load('adjustments');
+                $totalAdj = $invoice->adjustments
+                    ->where('is_calculation_adjustment', true)
+                    ->reduce(function ($carry, $adj) {
+                        return $carry + ($adj->type === 'debit_note' ? $adj->amount : -$adj->amount);
+                    }, 0);
+                    
+                $sisaTagihanInvoice = max(0, round(($invoice->total_amount + $totalAdj) - $paid - $returns, 2));
+                
+                if ($sisaTagihanInvoice <= 0.01) continue;
+                
+                $bayarDariKredit = min($sisaTagihanInvoice, $sisaKredit);
+                $bayarDariKredit = round($bayarDariKredit, 2);
+                $sisaTagihanInvoice = round($sisaTagihanInvoice - $bayarDariKredit, 2);
+                
+                $bayarDariInput = min($sisaTagihanInvoice, $sisaInput);
+                $bayarDariInput = round($bayarDariInput, 2);
+                
+                $jumlahBayar = round($bayarDariKredit + $bayarDariInput, 2);
+                
+                if ($jumlahBayar > 0.01) {
+                    $simulatedPayments[] = [
+                        'payment_id' => 'simulated-' . $index,
+                        'amount' => $jumlahBayar,
+                        'invoice' => [
+                            'invoice_id' => $invoice->invoice_id,
+                            'invoice_number' => $invoice->invoice_number,
+                        ]
+                    ];
+                    
+                    $sisaKredit = round($sisaKredit - $bayarDariKredit, 2);
+                    $sisaInput = round($sisaInput - $bayarDariInput, 2);
+                }
+            }
+            
+            $bulkInvoicePayment->setRelation('payments', collect($simulatedPayments));
+        }
 
         return response()->json($bulkInvoicePayment);
     }

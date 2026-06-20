@@ -5,7 +5,7 @@ import { useToast } from 'primevue/usetoast';
 import Toast from 'primevue/toast';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import LiveClock from '@/Components/UI/LiveClock.vue'; 
-import { Sun, Moon } from 'lucide-vue-next';
+import { Sun, Moon, CheckCircle2, XCircle, AlertTriangle, Info, X } from 'lucide-vue-next';
 
 const isDark = ref(false);
 
@@ -42,45 +42,10 @@ onMounted(() => {
     isDark.value ? document.documentElement.classList.add('dark') : document.documentElement.classList.remove('dark');
 });
 
-// Integrasi Notifikasi Toast Otomatis via Flash Message
-const page = usePage();
-const toast = useToast();
-
-watch(
-    () => page.props.flash,
-    (flash) => {
-        if (flash?.success) {
-            toast.add({
-                severity: 'success',
-                summary: 'Berhasil',
-                detail: flash.success,
-                life: 4000,
-            });
-        }
-        if (flash?.error) {
-            toast.add({
-                severity: 'error',
-                summary: 'Gagal',
-                detail: flash.error,
-                life: 5000,
-            });
-        }
-        if (flash?.message) {
-            toast.add({
-                severity: 'info',
-                summary: 'Info',
-                detail: flash.message,
-                life: 4000,
-            });
-        }
-    },
-    { deep: true, immediate: true }
-);
 </script>
 
 <template>
-    <!-- PrimeVue Toast Component -->
-    <Toast position="top-right" />
+
 
     <div class="h-[100dvh] w-full relative font-sans antialiased overflow-hidden transition-colors duration-300">
         

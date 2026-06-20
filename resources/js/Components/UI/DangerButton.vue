@@ -21,13 +21,11 @@ defineProps({
     >
         <template #icon v-if="icon && !isLoading">
             <component 
-                v-if="typeof icon === 'object' || typeof icon === 'function'" 
                 :is="icon" 
                 :size="18" 
                 :stroke-width="2" 
                 class="mr-2 shrink-0" 
             />
-            <span v-else class="material-symbols-rounded text-[18px] mr-2 leading-none">{{ icon }}</span>
         </template>
     </Button>
 </template>

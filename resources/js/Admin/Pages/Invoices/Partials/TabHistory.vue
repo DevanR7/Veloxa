@@ -117,10 +117,11 @@ const cancelSnapSession = () => {
                             <span class="font-bold text-lg text-gray-900 dark:text-white">{{ formatCurrency(item.amount) }}</span>
                             <span v-if="item.status === 'completed'" class="text-[9px] bg-green-100 text-green-700 border border-green-200 px-2 py-0.5 rounded font-bold uppercase dark:bg-green-900/30 dark:border-green-800 dark:text-green-400">Berhasil</span>
                             <span v-else-if="item.status === 'pending_verification'" class="text-[9px] bg-yellow-100 text-yellow-700 border border-yellow-200 px-2 py-0.5 rounded font-bold uppercase dark:bg-yellow-900/30 dark:border-yellow-800 dark:text-yellow-400">Menunggu Kliring</span>
+                            <span v-if="item.bulk_invoice_payment_id" class="text-[9px] bg-purple-100 text-purple-700 border border-purple-200 px-2 py-0.5 rounded font-bold uppercase dark:bg-purple-900/30 dark:border-purple-800 dark:text-purple-400">Bayar Massal</span>
                         </div>
                         <span class="text-xs text-gray-600 dark:text-gray-400 flex flex-wrap items-center gap-1.5">
                             <Clock :size="12" class="text-gray-400"/> {{ formatDate(item.payment_date) }} &bull; 
-                            Via: <strong class="text-gray-800 dark:text-gray-300">{{ item.payment_method?.name || 'Saldo Deposit' }}</strong>
+                            Via: <strong class="text-gray-800 dark:text-gray-300">{{ item.bulk_payment ? ('Kas/Bank (Bulk #' + item.bulk_payment.payment_number + ')') : (item.payment_method?.name || 'Saldo Deposit') }}</strong>
                             <template v-if="item.reference_number || item.transaction_id">
                                 &bull; Ref: <span class="font-mono text-gray-500">{{ item.reference_number || item.transaction_id }}</span>
                             </template>

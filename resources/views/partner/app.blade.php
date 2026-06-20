@@ -33,6 +33,9 @@
         });
     </script>
 
+    <!-- Midtrans Snap.js -->
+    <script src="{{ config('midtrans.is_production') ? 'https://app.midtrans.com/snap/snap.js' : 'https://app.sandbox.midtrans.com/snap/snap.js' }}" data-client-key="{{ config('midtrans.client_key') }}"></script>
+
     @vite(["resources/css/client/app.css", "resources/js/client/app.js"])
 </head>
 

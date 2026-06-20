@@ -22,7 +22,7 @@ class HandleInertiaRequests extends Middleware
      */
     public function rootView(Request $request)
     {
-        if ($request->is('admin') || $request->is('admin/*')) {
+        if ($request->is('velx') || $request->is('velx/*')) {
             return 'admin.app';
         }
 

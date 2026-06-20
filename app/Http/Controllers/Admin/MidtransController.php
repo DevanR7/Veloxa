@@ -64,6 +64,92 @@ class MidtransController extends Controller
         return response()->json(['message' => 'OK']);
     }
 
+    /**
+     * SINKRONISASI MANUAL: Aktif mengecek status transaksi ke Midtrans API.
+     * Dipanggil oleh admin dari UI ketika webhook gagal diterima (misal: di localhost).
+     */
+    public function syncGatewayStatus(Request $request, Invoice $invoice)
+    {
+        $orderId = $invoice->pending_snap_order_id ?? null;
+
+        if (!$orderId) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Tidak ada Order ID Gateway tersimpan. Silakan buat sesi pembayaran baru terlebih dahulu, lalu bayar, kemudian sinkronkan.'
+            ], 422);
+        }
+
+        try {
+            // Query status transaksi langsung ke Midtrans API menggunakan order_id
+            $status = \Midtrans\Transaction::status($orderId);
+
+            $transactionStatus = $status->transaction_status ?? null;
+            $transactionId     = $status->transaction_id ?? null;
+            $grossAmount       = (float) ($status->gross_amount ?? 0);
+            $paymentType       = $status->payment_type ?? null;
+
+            Log::info("Midtrans Sync Invoice #{$invoice->invoice_id}: order_id={$orderId}, status={$transactionStatus}");
+
+            if (in_array($transactionStatus, ['settlement', 'capture'])) {
+                // Cek apakah sudah pernah diproses
+                if (Payment::where('transaction_id', $transactionId)->exists()) {
+                    return response()->json([
+                        'status' => 'already_processed',
+                        'message' => 'Pembayaran ini sudah tercatat sebelumnya. Silakan refresh halaman.'
+                    ]);
+                }
+
+                // Buat objek notification palsu agar bisa dipakai handleSingleCallback
+                // Kita proses manual karena webhook tidak masuk
+                $fakeNotification = (object) [
+                    'order_id'          => $orderId,
+                    'transaction_id'    => $transactionId,
+                    'transaction_status'=> $transactionStatus,
+                    'gross_amount'      => $grossAmount,
+                    'payment_type'      => $paymentType,
+                    'status_code'       => $status->status_code ?? '200',
+                    'signature_key'     => '', // Tidak perlu validasi karena kita yang query
+                ];
+                $this->handleSingleCallback($fakeNotification);
+
+                return response()->json([
+                    'status'  => 'success',
+                    'message' => 'Pembayaran berhasil disinkronkan! Status invoice telah diperbarui.',
+                ]);
+
+            } elseif ($transactionStatus === 'pending') {
+                return response()->json([
+                    'status'  => 'pending',
+                    'message' => 'Pembayaran masih berstatus Pending di Midtrans. Silakan selesaikan pembayaran terlebih dahulu.'
+                ]);
+
+            } elseif (in_array($transactionStatus, ['expire', 'cancel', 'deny'])) {
+                $invoice->update(['pending_snap_token' => null, 'pending_snap_order_id' => null]);
+                return response()->json([
+                    'status'  => 'expired',
+                    'message' => "Transaksi berstatus '{$transactionStatus}'. Sesi pembayaran telah dibersihkan. Silakan buat pembayaran baru."
+                ]);
+
+            } else {
+                return response()->json([
+                    'status'  => 'unknown',
+                    'message' => "Status Midtrans: {$transactionStatus}. Tidak ada tindakan yang diperlukan."
+                ]);
+            }
+
+        } catch (Exception $e) {
+            // Midtrans melempar 404 jika transaksi tidak ditemukan
+            if (str_contains($e->getMessage(), '404') || str_contains($e->getMessage(), 'Transaction doesn')) {
+                return response()->json([
+                    'status'  => 'not_found',
+                    'message' => 'Transaksi tidak ditemukan di Midtrans. Kemungkinan belum ada pembayaran yang dilakukan untuk sesi ini.'
+                ], 404);
+            }
+            Log::error("Midtrans Sync Error Invoice #{$invoice->invoice_id}: " . $e->getMessage());
+            return response()->json(['status' => 'error', 'message' => 'Gagal menghubungi Midtrans: ' . $e->getMessage()], 500);
+        }
+    }
+
     private function handleSingleCallback($notification)
     {
         $accountingService = app(AccountingService::class);

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue';
+import { ref, watch, computed } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { useConfirm } from "primevue/useconfirm";
 import throttle from 'lodash/throttle';
@@ -13,6 +13,7 @@ import TableActionButton from '@/Components/UI/TableActionButton.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
+import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import Column from 'primevue/column';
 
 import { Wallet, Search, Plus, Archive, Edit, RefreshCw, XCircle, Users, ShieldCheck, CheckCircle2, Clock } from 'lucide-vue-next';
@@ -24,16 +25,29 @@ const props = defineProps({
 
 const confirm = useConfirm();
 const search = ref(props.filters.search || '');
-const isTrash = ref(props.filters.status === 'trash');
+
+const activeTab = ref(props.filters.status === 'trash' ? 'trash' : 'active');
+const isTrash = computed(() => activeTab.value === 'trash');
+
+const tabOptions = [
+    { label: 'Metode Aktif', value: 'active', icon: Wallet },
+    { label: 'Arsip / Nonaktif', value: 'trash', icon: Archive }
+];
+
+watch(activeTab, (newVal) => {
+    router.get(route('admin.payment-methods.index'), {
+        status: newVal === 'trash' ? 'trash' : null,
+        search: search.value
+    }, { preserveState: true });
+});
+
+watch(() => props.filters.status, (newStatus) => {
+    activeTab.value = newStatus === 'trash' ? 'trash' : 'active';
+});
 
 watch(search, throttle((value) => {
     router.get(route('admin.payment-methods.index'), { search: value, status: isTrash.value ? 'trash' : null }, { preserveState: true, replace: true });
 }, 300));
-
-const toggleTrash = () => {
-    isTrash.value = !isTrash.value;
-    router.get(route('admin.payment-methods.index'), { status: isTrash.value ? 'trash' : null }, { preserveState: true });
-};
 
 const onPageChange = (event) => {
     router.get(route('admin.payment-methods.index'), { page: event.page + 1, per_page: event.rows, search: search.value, status: isTrash.value ? 'trash' : null }, { preserveState: true, preserveScroll: true });
@@ -87,20 +101,21 @@ const getInputLabel = (config) => {
 
     <AuthenticatedLayout>
         <PageHeader title="Metode Pembayaran" subtitle="Kelola opsi pembayaran untuk klien dan kasir internal.">
-            <SecondaryButton v-if="!isTrash" :icon="Archive" label="Metode Nonaktif" @click="toggleTrash" />
-            <SecondaryButton v-else :icon="Wallet" label="Metode Aktif" @click="toggleTrash" />
             <Link :href="route('admin.payment-methods.create')" v-if="!isTrash">
                 <PrimaryButton :icon="Plus" label="Tambah Metode" />
             </Link>
         </PageHeader>
 
-        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-            <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col md:flex-row gap-4 items-center justify-between rounded-t-2xl">
-                <div class="w-full md:w-80">
-                    <TextInput v-model="search" :leftIcon="Search" placeholder="Cari nama metode pembayaran..." />
+        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-150 dark:border-gray-800">
+            <div class="p-4 border-b border-gray-150 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-t-2xl">
+                <div class="flex items-center gap-4">
+                    <TabSwitcher v-model="activeTab" :options="tabOptions" />
+                    <div class="text-xs text-gray-500 dark:text-gray-400 hidden lg:block font-medium">
+                        {{ paymentMethods.total || 0 }} metode ditemukan
+                    </div>
                 </div>
-                <div v-if="isTrash" class="text-sm font-semibold text-red-500 bg-red-50 dark:bg-red-900/30 px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-800 flex items-center gap-2">
-                    <Archive :size="16" /> Menampilkan Arsip
+                <div class="w-full sm:w-80 shrink-0">
+                    <TextInput v-model="search" :leftIcon="Search" placeholder="Cari nama metode pembayaran..." />
                 </div>
             </div>
 

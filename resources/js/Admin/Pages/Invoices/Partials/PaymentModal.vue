@@ -163,6 +163,7 @@ watch(() => form.use_credit, (useDeposit) => {
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
 
 const isProcessingGateway = ref(false);
+const isSyncingGateway = ref(false);
 
 const submit = async () => {
     const isBulk = props.isBulkMode || props.selectedInvoices.length > 1;
@@ -184,7 +185,14 @@ const submit = async () => {
             
             if (response.data.status === 'success' && response.data.token) {
                 window.snap.pay(response.data.token, {
-                    onSuccess: function(){ emit('update:show', false); emit('success'); },
+                    onSuccess: function(result){ 
+                        emit('update:show', false); 
+                        toast.add({ severity: 'info', summary: 'Memproses...', detail: 'Pembayaran diterima, menyinkronkan status...', life: 3000 });
+                        // Sinkronkan status ke backend setelah pembayaran sukses
+                        setTimeout(() => {
+                            syncGatewayStatus(props.selectedInvoices[0].invoice_id);
+                        }, 2000);
+                    },
                     onPending: function(){ emit('update:show', false); emit('success'); },
                     onError: function(){ toast.add({ severity: 'error', summary: 'Gagal', detail: 'Pembayaran gagal!', life: 4000 }); emit('update:show', false); emit('success'); },
                     onClose: function(){ emit('update:show', false); emit('success'); }
@@ -240,9 +248,30 @@ const submit = async () => {
     }
 };
 
+const syncGatewayStatus = async (invoiceId) => {
+    isSyncingGateway.value = true;
+    try {
+        const res = await axios.post(route('admin.invoices.sync-gateway', invoiceId));
+        if (res.data.status === 'success') {
+            toast.add({ severity: 'success', summary: 'Berhasil', detail: res.data.message, life: 5000 });
+            emit('success');
+        } else if (res.data.status === 'already_processed') {
+            toast.add({ severity: 'info', summary: 'Info', detail: res.data.message, life: 4000 });
+            emit('success');
+        } else {
+            toast.add({ severity: 'warn', summary: 'Perhatian', detail: res.data.message, life: 6000 });
+        }
+    } catch (err) {
+        toast.add({ severity: 'error', summary: 'Gagal Sinkronisasi', detail: err.response?.data?.message || 'Terjadi kesalahan saat menghubungi server.', life: 5000 });
+    } finally {
+        isSyncingGateway.value = false;
+    }
+};
+
 const close = () => {
     emit('update:show', false);
 };
+
 </script>
 
 <template>

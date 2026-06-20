@@ -39,6 +39,7 @@ import { useConfirm } from 'primevue/useconfirm';
 import ConfirmDialog from 'primevue/confirmdialog';
 import Toast from 'primevue/toast';
 import { useToast } from 'primevue/usetoast';
+import { CheckCircle2, XCircle, AlertTriangle, Info, X } from 'lucide-vue-next';
 
 import DataTable from '@/Components/UI/DataTable.vue';
 import Column from 'primevue/column';
@@ -394,8 +395,7 @@ const toggleTheme = () => {
 <template>
     <Head title="UI Playground" />
 
-    <ConfirmDialog />
-    <Toast position="top-right" />
+
 
     <div class="min-h-screen bg-white dark:bg-zinc-950 transition-colors duration-300 font-sans antialiased py-10 px-4 sm:px-6 lg:px-8 text-gray-900 dark:text-zinc-100">
         
