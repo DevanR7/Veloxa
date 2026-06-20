@@ -46,7 +46,8 @@ const props = defineProps({
     paymentMethods: Array,
     companyBankAccounts: Array,
     gatewayMethod: Object,
-    refunds: Array
+    refunds: Array,
+    cancelledPayments: Array
 });
 
 const confirm = useConfirm();
@@ -425,6 +426,7 @@ const tabs = computed(() => [
                         v-if="activeTab === 'history'" 
                         :invoice="invoice" 
                         :refunds="refunds"
+                        :cancelledPayments="cancelledPayments"
                         :sisaTagihan="sisaTagihan"
                         :isDraft="isDraft"
                         :isPendingApproval="isPendingApproval"

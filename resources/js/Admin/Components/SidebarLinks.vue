@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue';
+import { ref, watch, onMounted } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 
 // IMPORT SELURUH IKON YANG DIBUTUHKAN DARI LUCIDE
@@ -173,10 +173,29 @@ const menuGroups = [
 const getBadgeValue = (badgeName) => page.props.badges?.[badgeName] || 0;
 
 // =========================================================
-// PERBAIKAN: INISIALISASI INSTAN (SYNCHRONOUS)
-// Kita hitung menu mana yang terbuka SEBELUM variabel ref() dibuat.
+// PERBAIKAN & UTILITIES UNTUK SESSION STORAGE
+// Menyimpan menu yang sedang dibuka agar transisi menutup saat pindah halaman tetap halus
 // =========================================================
-const initialOpenMenus = {};
+const getSavedOpenMenus = () => {
+    try {
+        const saved = sessionStorage.getItem('admin-sidebar-open-menus');
+        return saved ? JSON.parse(saved) : {};
+    } catch (e) {
+        return {};
+    }
+};
+
+const saveOpenMenus = (menus) => {
+    try {
+        sessionStorage.setItem('admin-sidebar-open-menus', JSON.stringify(menus));
+    } catch (e) {
+        // ignore
+    }
+};
+
+const initialOpenMenus = getSavedOpenMenus();
+
+// Pastikan menu group yang aktif saat ini selalu terbuka
 menuGroups.forEach(group => {
     group.items.forEach(item => {
         if (item.children && checkActiveGroup(item.children)) {
@@ -191,6 +210,7 @@ const openMenus = ref(initialOpenMenus);
 const toggleMenu = (key) => {
     if (props.isCollapsed) return;
     openMenus.value[key] = !openMenus.value[key];
+    saveOpenMenus(openMenus.value);
 };
 
 watch(() => props.isCollapsed, (collapsed) => {
@@ -199,10 +219,33 @@ watch(() => props.isCollapsed, (collapsed) => {
     } else {
         menuGroups.forEach(group => {
             group.items.forEach(item => {
-                if (item.children && checkActiveGroup(item.children)) openMenus.value[item.key] = true;
+                if (item.children && checkActiveGroup(item.children)) {
+                    openMenus.value[item.key] = true;
+                }
             });
         });
     }
+    saveOpenMenus(openMenus.value);
+});
+
+onMounted(() => {
+    // Kita tunggu sedikit waktu setelah mount agar browser menggambar (paint) 
+    // tinggi awal (expanded) dari parent menu yang terbuka sebelumnya,
+    // lalu kita tutup menu yang tidak aktif sehingga memicu efek transisi CSS slide-up yang halus.
+    setTimeout(() => {
+        let updated = false;
+        menuGroups.forEach(group => {
+            group.items.forEach(item => {
+                if (item.children && openMenus.value[item.key] && !checkActiveGroup(item.children)) {
+                    openMenus.value[item.key] = false;
+                    updated = true;
+                }
+            });
+        });
+        if (updated) {
+            saveOpenMenus(openMenus.value);
+        }
+    }, 50);
 });
 </script>
 

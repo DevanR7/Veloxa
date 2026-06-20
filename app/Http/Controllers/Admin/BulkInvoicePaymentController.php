@@ -640,7 +640,7 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
         return redirect('/velx/invoices?tab=payments');
     }
 
-    public function destroy(BulkInvoicePayment $bulkInvoicePayment): RedirectResponse
+    public function destroy(Request $request, BulkInvoicePayment $bulkInvoicePayment): RedirectResponse
     {
         $journalGroupId = "BULK-" . $bulkInvoicePayment->bulk_invoice_payment_id;
         
@@ -659,6 +659,7 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
 
         DB::beginTransaction();
         try {
+            $cancelReason = $request->input('cancel_reason', 'Tidak ada alasan diberikan');
             
             $originalEntries = DB::table('general_ledgers')->where('journal_group_id', $journalGroupId)->get();
             if ($originalEntries->isNotEmpty()) {
@@ -679,6 +680,15 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
                 $payment->delete();
                 
                 if ($invoice) {
+                    \App\Models\AuditLog::create([
+                        'user_type'    => Auth::guard('web')->check() ? 'admin' : (Auth::guard('client')->check() ? 'client' : null),
+                        'user_id'      => Auth::id(),
+                        'action'       => 'deleted',
+                        'subject_type' => Invoice::class,
+                        'subject_id'   => $invoice->invoice_id,
+                        'description'  => "Menghapus pembayaran massal (Bulk #" . $bulkInvoicePayment->payment_number . "). Alasan: " . $cancelReason,
+                        'ip_address'   => request()->ip(),
+                    ]);
                     $invoice->updatePaymentStatus();
                 }
             }
@@ -830,15 +840,17 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
 
             $snapToken = \Midtrans\Snap::getSnapToken($params);
 
-            // Simpan token ke details agar bisa dilanjutkan jika user close popup
+            // Simpan token & order_id ke details agar bisa dilanjutkan & disinkronkan
             $details = $bulkPayment->details;
             $details['snap_token'] = $snapToken;
+            $details['snap_order_id'] = $customOrderId; // SIMPAN untuk keperluan sync
             $bulkPayment->update(['details' => $details]);
 
             return response()->json([
                 'status' => 'success',
-                'type' => 'snap_token',
-                'token' => $snapToken
+                'type'   => 'snap_token',
+                'token'  => $snapToken,
+                'bulk_payment_id' => $bulkPayment->bulk_invoice_payment_id, // kirim ke frontend
             ]);
 
         } catch (\Exception $e) {

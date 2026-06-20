@@ -1,13 +1,17 @@
 <script setup>
+import { ref } from 'vue';
 import { useConfirm } from "primevue/useconfirm";
 import { router } from '@inertiajs/vue3';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
+import Modal from '@/Components/UI/Modal.vue';
+import TextInput from '@/Components/Form/TextInput.vue';
 import { Banknote, Clock, Trash2, FileText, Undo2, Plus, AlertTriangle } from 'lucide-vue-next';
 
 const props = defineProps({
     invoice: Object,
     refunds: Array,
+    cancelledPayments: Array,
     sisaTagihan: Number,
     isDraft: Boolean,
     isPendingApproval: Boolean,
@@ -20,13 +24,25 @@ const confirm = useConfirm();
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
 const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
 
+const showCancelModal = ref(false);
+const cancelReason = ref('');
+const paymentIdToCancel = ref(null);
+
 const deletePayment = (paymentId) => {
-    confirm.require({
-        message: 'Hapus pembayaran ini? Jurnal akuntansi akan dibalikkan otomatis.',
-        header: 'Hapus Bukti Bayar',
-        icon: 'pi pi-trash',
-        acceptClass: 'p-button-danger',
-        accept: () => router.delete(route('admin.payments.destroy', paymentId))
+    paymentIdToCancel.value = paymentId;
+    cancelReason.value = '';
+    showCancelModal.value = true;
+};
+
+const executeDeletePayment = () => {
+    if (cancelReason.value.trim() === '') {
+        return;
+    }
+    router.delete(route('admin.payments.destroy', paymentIdToCancel.value), {
+        data: { cancel_reason: cancelReason.value.trim() },
+        onSuccess: () => {
+            showCancelModal.value = false;
+        }
     });
 };
 
@@ -127,6 +143,7 @@ const cancelSnapSession = () => {
                             </template>
                         </span>
                         <span class="text-[10px] text-gray-500 mt-1 italic leading-tight">Penerima: {{ item.received_by?.full_name || 'Gateway (Auto)' }}</span>
+                        <span v-if="item.notes" class="text-[10px] text-gray-500 mt-1 italic leading-tight">{{ item.notes }}</span>
                     </div>
                 </div>
                 <div class="flex items-center justify-end gap-2 sm:shrink-0 w-full sm:w-auto border-t sm:border-t-0 border-gray-200 dark:border-gray-700 pt-3 sm:pt-0 mt-2 sm:mt-0">
@@ -170,5 +187,33 @@ const cancelSnapSession = () => {
                 </div>
             </div>
         </div>
+
+        <!-- RIWAYAT PEMBATALAN PEMBAYARAN -->
+        <div v-if="cancelledPayments && cancelledPayments.length > 0" class="mt-6 pt-6 border-t border-gray-100 dark:border-gray-800">
+            <h5 class="text-sm font-bold text-gray-700 dark:text-gray-300 mb-3 flex items-center gap-1.5">
+                <AlertTriangle :size="16" class="text-red-500" /> Riwayat Pembatalan Pembayaran
+            </h5>
+            <div class="space-y-3">
+                <div v-for="log in cancelledPayments" :key="log.id" class="flex flex-col p-4 bg-red-50/30 dark:bg-red-900/10 rounded-xl border border-red-100 dark:border-red-900/30 shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-red-800 dark:text-red-400 uppercase tracking-wider">Dibatalkan Oleh: {{ log.user_name }}</span>
+                        <span class="text-[10px] text-gray-500 flex items-center gap-1"><Clock :size="10"/> {{ log.created_at }}</span>
+                    </div>
+                    <p class="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{{ log.description }}</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Modal Alasan Pembatalan -->
+        <Modal :show="showCancelModal" header="Alasan Pembatalan Pembayaran" maxWidth="md" @close="showCancelModal = false">
+            <div class="p-6">
+                <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">Silakan masukkan alasan pembatalan pembayaran ini untuk keperluan riwayat (tracing) sistem.</p>
+                <TextInput v-model="cancelReason" label="Alasan Pembatalan (Wajib)" autofocus required placeholder="Cth: Salah input nominal bank..." />
+                <div class="mt-6 flex justify-end gap-3">
+                    <SecondaryButton label="Batal" @click="showCancelModal = false" />
+                    <PrimaryButton label="Hapus Pembayaran" :icon="Trash2" severity="danger" class="!bg-red-600 hover:!bg-red-700 !border-red-600" @click="executeDeletePayment" />
+                </div>
+            </div>
+        </Modal>
     </div>
 </template>

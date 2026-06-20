@@ -406,12 +406,12 @@ class InvoicePaymentController extends Controller implements HasMiddleware
         }
     }
 
-    public function destroy(Payment $payment): RedirectResponse
+    public function destroy(Request $request, Payment $payment): RedirectResponse
     {
         if ($payment->bulk_invoice_payment_id) {
             $bulkPayment = \App\Models\BulkInvoicePayment::find($payment->bulk_invoice_payment_id);
             if ($bulkPayment) {
-                return app(BulkInvoicePaymentController::class)->destroy($bulkPayment);
+                return app(BulkInvoicePaymentController::class)->destroy($request, $bulkPayment);
             }
         }
         
@@ -439,6 +439,9 @@ class InvoicePaymentController extends Controller implements HasMiddleware
 
         DB::beginTransaction();
         try {
+            $cancelReason = $request->input('cancel_reason', 'Tidak ada alasan diberikan');
+            $paymentAmount = $payment->amount;
+
             ClientLedger::where('reference_type', Payment::class)
                         ->where('reference_id', $payment->payment_id)
                         ->delete();
@@ -450,6 +453,16 @@ class InvoicePaymentController extends Controller implements HasMiddleware
             $payment->delete();
             
             if ($invoice) {
+                \App\Models\AuditLog::create([
+                    'user_type'    => Auth::guard('web')->check() ? 'admin' : (Auth::guard('client')->check() ? 'client' : null),
+                    'user_id'      => Auth::id(),
+                    'action'       => 'deleted',
+                    'subject_type' => Invoice::class,
+                    'subject_id'   => $invoice->invoice_id,
+                    'description'  => "Menghapus pembayaran sebesar Rp " . number_format($paymentAmount, 0, ',', '.') . ". Alasan: " . $cancelReason,
+                    'ip_address'   => request()->ip(),
+                ]);
+
                 $invoice->updatePaymentStatus();
                 $this->revalidateAutoDeposits($invoice); 
                 $invoice->updatePaymentStatus(); 

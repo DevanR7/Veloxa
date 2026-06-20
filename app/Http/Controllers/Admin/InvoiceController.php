@@ -219,12 +219,28 @@ class InvoiceController extends Controller implements HasMiddleware
                 ];
             })->values();
 
+        $cancelledPayments = \App\Models\AuditLog::with('user')->where('subject_type', Invoice::class)
+            ->where('subject_id', $invoice->invoice_id)
+            ->where('action', 'deleted')
+            ->where('description', 'LIKE', 'Menghapus pembayaran%')
+            ->orderBy('created_at', 'desc')
+            ->get()
+            ->map(function ($log) {
+                return [
+                    'id' => $log->id,
+                    'created_at' => $log->created_at ? \Carbon\Carbon::parse($log->created_at)->format('Y-m-d H:i:s') : null,
+                    'description' => $log->description,
+                    'user_name' => $log->user ? ($log->user_type === 'client' ? $log->user->client_name : $log->user->full_name) : 'System',
+                ];
+            })->values();
+
         return Inertia::render('Invoices/Show', [
             'invoice' => $invoice,
             'paymentMethods' => $paymentMethods,
             'companyBankAccounts' => $companyBankAccounts,
             'gatewayMethod' => $gatewayMethod,
-            'refunds' => $refunds
+            'refunds' => $refunds,
+            'cancelledPayments' => $cancelledPayments
         ]);
     }
 

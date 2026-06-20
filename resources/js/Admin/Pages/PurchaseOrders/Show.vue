@@ -41,6 +41,7 @@ const props = defineProps({
     paymentMethods: Array,
     companyBankAccounts: Array,
     refunds: Array,
+    cancelledPayments: Array,
     vatInConfigured: Boolean,
 });
 
@@ -558,6 +559,7 @@ const tabOptions = computed(() => [
                         <TabPayments 
                             :purchaseOrder="purchaseOrder" 
                             :refunds="refunds" 
+                            :cancelledPayments="cancelledPayments"
                             :remainingBalance="remainingBalance" 
                             :isCompleted="isCompleted" 
                             :isCancelled="isCancelled"

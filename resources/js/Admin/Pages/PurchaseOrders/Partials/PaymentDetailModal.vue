@@ -7,6 +7,7 @@ import { useConfirm } from 'primevue/useconfirm';
 import Modal from '@/Components/UI/Modal.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
+import TextInput from '@/Components/Form/TextInput.vue';
 import { usePermissions } from '@/Admin/Composables/usePermissions';
 
 import { 
@@ -58,20 +59,25 @@ const close = () => {
     emit('update:show', false);
 };
 
-const cancelPayment = () => {
-    confirm.require({
-        message: 'Apakah Anda yakin ingin membatalkan/menghapus pembayaran massal ini? Aksi ini akan melakukan reversal jurnal akuntansi, memulihkan tagihan PO asal, dan mengurangi saldo deposit supplier (jika ada).',
-        header: 'Konfirmasi Pembatalan Pembayaran',
-        icon: 'pi pi-exclamation-triangle',
-        acceptClass: 'p-button-danger',
-        accept: () => {
-            router.delete(route('admin.bulk-purchase-payments.destroy', props.bulkPaymentId), {
-                preserveScroll: true,
-                onSuccess: () => {
-                    close();
-                    emit('deleted');
-                }
-            });
+const cancelReason = ref('');
+const isCancelModalOpen = ref(false);
+
+const openCancelModal = () => {
+    cancelReason.value = '';
+    isCancelModalOpen.value = true;
+};
+
+const executeCancelPayment = () => {
+    if (cancelReason.value.trim() === '') {
+        return;
+    }
+    router.delete(route('admin.bulk-purchase-payments.destroy', props.bulkPaymentId), {
+        data: { cancel_reason: cancelReason.value.trim() },
+        preserveScroll: true,
+        onSuccess: () => {
+            isCancelModalOpen.value = false;
+            close();
+            emit('deleted');
         }
     });
 };
@@ -209,9 +215,21 @@ const cancelPayment = () => {
                         label="Batalkan Pembayaran" 
                         :icon="Trash2" 
                         severity="danger" 
-                        @click="cancelPayment" 
+                        @click="openCancelModal" 
                     />
                 </div>
+            </div>
+        </div>
+    </Modal>
+
+    <!-- Modal Alasan Pembatalan (Tumpuk di atas modal utama) -->
+    <Modal :show="isCancelModalOpen" header="Alasan Pembatalan Pembayaran Massal" maxWidth="md" @close="isCancelModalOpen = false">
+        <div class="p-6">
+            <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">Aksi ini akan membatalkan seluruh pembayaran untuk semua faktur yang tergabung dalam Bulk ini. Silakan masukkan alasan pembatalan untuk riwayat sistem.</p>
+            <TextInput v-model="cancelReason" label="Alasan Pembatalan (Wajib)" autofocus required placeholder="Cth: Kesalahan input rekening bank sumber dana..." />
+            <div class="mt-6 flex justify-end gap-3">
+                <SecondaryButton label="Batal" @click="isCancelModalOpen = false" />
+                <PrimaryButton label="Hapus Bulk Pembayaran" :icon="Trash2" severity="danger" class="!bg-red-600 hover:!bg-red-700 !border-red-600" @click="executeCancelPayment" />
             </div>
         </div>
     </Modal>

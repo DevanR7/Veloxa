@@ -457,7 +457,7 @@ class BulkPurchasePaymentController extends Controller implements HasMiddleware
         return response()->json($bulkPayment);
     }
 
-    public function destroy(BulkPurchasePayment $bulkPayment): RedirectResponse
+    public function destroy(Request $request, BulkPurchasePayment $bulkPayment): RedirectResponse
     {
         $journalGroupId = "BLK-PO-" . $bulkPayment->bulk_purchase_payment_id;
         
@@ -476,6 +476,8 @@ class BulkPurchasePaymentController extends Controller implements HasMiddleware
 
         DB::beginTransaction();
         try {
+            $cancelReason = $request->input('cancel_reason', 'Tidak ada alasan diberikan');
+
             SupplierLedger::where('reference_type', BulkPurchasePayment::class)
                           ->where('reference_id', $bulkPayment->bulk_purchase_payment_id)
                           ->delete();
@@ -483,7 +485,18 @@ class BulkPurchasePaymentController extends Controller implements HasMiddleware
             foreach ($bulkPayment->payments as $payment) {
                 $po = $payment->purchaseOrder;
                 $payment->delete();
-                if ($po) $po->updatePaymentStatus();
+                if ($po) {
+                    \App\Models\AuditLog::create([
+                        'user_type'    => Auth::guard('web')->check() ? 'admin' : (Auth::guard('client')->check() ? 'client' : null),
+                        'user_id'      => Auth::id(),
+                        'action'       => 'deleted',
+                        'subject_type' => \App\Models\PurchaseOrder::class,
+                        'subject_id'   => $po->po_id,
+                        'description'  => "Menghapus pembayaran massal (Bulk #" . $bulkPayment->payment_number . "). Alasan: " . $cancelReason,
+                        'ip_address'   => request()->ip(),
+                    ]);
+                    $po->updatePaymentStatus();
+                }
             }
 
             $originalEntries = DB::table('general_ledgers')->where('journal_group_id', $journalGroupId)->get();

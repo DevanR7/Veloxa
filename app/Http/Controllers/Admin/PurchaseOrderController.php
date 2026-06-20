@@ -372,9 +372,24 @@ class PurchaseOrderController extends Controller implements HasMiddleware
                 ];
             })->values();
 
+        $cancelledPayments = \App\Models\AuditLog::with('user')->where('subject_type', PurchaseOrder::class)
+            ->where('subject_id', $purchaseOrder->po_id)
+            ->where('action', 'deleted')
+            ->where('description', 'LIKE', 'Menghapus pembayaran%')
+            ->orderBy('created_at', 'desc')
+            ->get()
+            ->map(function ($log) {
+                return [
+                    'id' => $log->id,
+                    'created_at' => $log->created_at ? \Carbon\Carbon::parse($log->created_at)->format('Y-m-d H:i:s') : null,
+                    'description' => $log->description,
+                    'user_name' => $log->user ? ($log->user_type === 'client' ? $log->user->client_name : $log->user->full_name) : 'System',
+                ];
+            })->values();
+
         $vatInConfigured = !is_null($this->accountingSettings->getVatInId());
 
-        return Inertia::render('PurchaseOrders/Show', compact('purchaseOrder', 'paymentMethods', 'companyBankAccounts', 'refunds', 'vatInConfigured'));
+        return Inertia::render('PurchaseOrders/Show', compact('purchaseOrder', 'paymentMethods', 'companyBankAccounts', 'refunds', 'cancelledPayments', 'vatInConfigured'));
     }
 
     public function processRefund(Request $request, PurchaseOrder $purchaseOrder): RedirectResponse

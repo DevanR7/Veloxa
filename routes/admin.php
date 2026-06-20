@@ -317,6 +317,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/get-unpaid-invoices/{client}', 'getUnpaidInvoicesApi')->name('get-unpaid-invoices'); 
         Route::delete('/{bulkInvoicePayment}', 'destroy')->name('destroy');
         Route::post('/generate-gateway', 'generateGatewayLink')->name('generate-gateway');
+        Route::post('/{bulkInvoicePayment}/sync-gateway', [MidtransController::class, 'syncBulkGatewayStatus'])->name('sync-gateway');
     });
 
     // 3. Bulk Purchase Payment (Pembayaran Massal ke Supplier)

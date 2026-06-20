@@ -1,14 +1,17 @@
 <script setup>
+import { ref } from 'vue';
 import { useConfirm } from "primevue/useconfirm";
 import { router } from '@inertiajs/vue3';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
-
-import { Banknote, Plus, Undo2, Clock, FileText, Trash2, RotateCcw } from 'lucide-vue-next';
+import Modal from '@/Components/UI/Modal.vue';
+import TextInput from '@/Components/Form/TextInput.vue';
+import { Banknote, Plus, Undo2, Clock, FileText, Trash2, RotateCcw, AlertTriangle } from 'lucide-vue-next';
 
 const props = defineProps({
     purchaseOrder: Object,
     refunds: Array,
+    cancelledPayments: Array,
     remainingBalance: Number,
     isCompleted: Boolean,
     isCancelled: Boolean,
@@ -20,13 +23,25 @@ const confirm = useConfirm();
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
 const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
 
+const showCancelModal = ref(false);
+const cancelReason = ref('');
+const paymentIdToCancel = ref(null);
+
 const deletePayment = (paymentId) => {
-    confirm.require({
-        message: 'Hapus riwayat pembayaran ini? Saldo hutang akan dikembalikan seperti semula dan jurnal kas akan di-reversal.',
-        header: 'Hapus Pembayaran',
-        icon: 'pi pi-trash',
-        acceptClass: 'p-button-danger',
-        accept: () => router.delete(route('admin.purchase-orders.payments.destroy', paymentId))
+    paymentIdToCancel.value = paymentId;
+    cancelReason.value = '';
+    showCancelModal.value = true;
+};
+
+const executeDeletePayment = () => {
+    if (cancelReason.value.trim() === '') {
+        return;
+    }
+    router.delete(route('admin.purchase-orders.payments.destroy', paymentIdToCancel.value), {
+        data: { cancel_reason: cancelReason.value.trim() },
+        onSuccess: () => {
+            showCancelModal.value = false;
+        }
     });
 };
 
@@ -135,5 +150,32 @@ const cancelRefund = (encodedJournalId) => {
                 </div>
             </div>
         </div>
+
+        <!-- RIWAYAT PEMBATALAN PEMBAYARAN -->
+        <div v-if="cancelledPayments && cancelledPayments.length > 0" class="mt-6 pt-6 border-t border-gray-100 dark:border-gray-800">
+            <h5 class="text-sm font-bold text-gray-700 dark:text-gray-300 mb-3 flex items-center gap-1.5">
+                <AlertTriangle :size="16" class="text-red-500" /> Riwayat Pembatalan Pembayaran
+            </h5>
+            <div class="space-y-3">
+                <div v-for="log in cancelledPayments" :key="log.id" class="flex flex-col p-4 bg-red-50/30 dark:bg-red-900/10 rounded-xl border border-red-100 dark:border-red-900/30 shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-red-800 dark:text-red-400 uppercase tracking-wider">Dibatalkan Oleh: {{ log.user_name }}</span>
+                        <span class="text-[10px] text-gray-500 flex items-center gap-1"><Clock :size="10"/> {{ log.created_at }}</span>
+                    </div>
+                    <p class="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{{ log.description }}</p>
+                </div>
+            </div>
+        </div>
+        <!-- Modal Alasan Pembatalan -->
+        <Modal :show="showCancelModal" header="Alasan Pembatalan Pembayaran" maxWidth="md" @close="showCancelModal = false">
+            <div class="p-6">
+                <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">Silakan masukkan alasan pembatalan pembayaran ini untuk keperluan riwayat (tracing) sistem.</p>
+                <TextInput v-model="cancelReason" label="Alasan Pembatalan (Wajib)" autofocus required placeholder="Cth: Salah input bank dari sisi kasir..." />
+                <div class="mt-6 flex justify-end gap-3">
+                    <SecondaryButton label="Batal" @click="showCancelModal = false" />
+                    <PrimaryButton label="Hapus Pembayaran" :icon="Trash2" severity="danger" class="!bg-red-600 hover:!bg-red-700 !border-red-600" @click="executeDeletePayment" />
+                </div>
+            </div>
+        </Modal>
     </div>
 </template>

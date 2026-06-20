@@ -168,34 +168,53 @@ const isSyncingGateway = ref(false);
 const submit = async () => {
     const isBulk = props.isBulkMode || props.selectedInvoices.length > 1;
 
-    // GATEWAY FLOW
+    // GATEWAY FLOW (SINGLE & BULK)
     if (isGateway.value) {
-        if (isBulk) {
-            toast.add({ severity: 'error', summary: 'Gagal', detail: 'Payment Gateway belum dikonfigurasi untuk Bulk Payment di panel admin. Silakan gunakan metode manual.', life: 5000 });
-            return;
-        }
-
         isProcessingGateway.value = true;
         try {
-            const response = await axios.post(route('admin.invoices.get-snap-token', props.selectedInvoices[0].invoice_id), {
-                use_credit: form.use_credit,
-                payment_method_id: form.payment_method_id,
-                custom_amount: form.amount 
-            });
-            
+            let response;
+
+            if (isBulk) {
+                // BULK GATEWAY: Panggil generate-gateway endpoint
+                response = await axios.post(route('admin.bulk-invoice-payments.generate-gateway'), {
+                    client_id: props.clientId,
+                    invoice_ids: props.selectedInvoices.map(i => i.invoice_id),
+                    payment_method_id: form.payment_method_id,
+                    use_credit: form.use_credit,
+                    custom_amount: form.amount,
+                });
+            } else {
+                // SINGLE GATEWAY: Panggil get-snap-token endpoint
+                response = await axios.post(route('admin.invoices.get-snap-token', props.selectedInvoices[0].invoice_id), {
+                    use_credit: form.use_credit,
+                    payment_method_id: form.payment_method_id,
+                    custom_amount: form.amount,
+                });
+            }
+
             if (response.data.status === 'success' && response.data.token) {
+                const bulkPaymentId = response.data.bulk_payment_id ?? null;
+                const invoiceId = !isBulk ? props.selectedInvoices[0].invoice_id : null;
+
                 window.snap.pay(response.data.token, {
-                    onSuccess: function(result){ 
-                        emit('update:show', false); 
+                    onSuccess: function(result) {
+                        emit('update:show', false);
                         toast.add({ severity: 'info', summary: 'Memproses...', detail: 'Pembayaran diterima, menyinkronkan status...', life: 3000 });
-                        // Sinkronkan status ke backend setelah pembayaran sukses
                         setTimeout(() => {
-                            syncGatewayStatus(props.selectedInvoices[0].invoice_id);
+                            if (isBulk && bulkPaymentId) {
+                                syncBulkGatewayStatus(bulkPaymentId);
+                            } else if (invoiceId) {
+                                syncGatewayStatus(invoiceId);
+                            }
                         }, 2000);
                     },
-                    onPending: function(){ emit('update:show', false); emit('success'); },
-                    onError: function(){ toast.add({ severity: 'error', summary: 'Gagal', detail: 'Pembayaran gagal!', life: 4000 }); emit('update:show', false); emit('success'); },
-                    onClose: function(){ emit('update:show', false); emit('success'); }
+                    onPending: function() { emit('update:show', false); emit('success'); },
+                    onError: function() {
+                        toast.add({ severity: 'error', summary: 'Gagal', detail: 'Pembayaran gagal!', life: 4000 });
+                        emit('update:show', false);
+                        emit('success');
+                    },
+                    onClose: function() { emit('update:show', false); emit('success'); }
                 });
             } else if (response.data.status === 'full_credit') {
                 toast.add({ severity: 'info', summary: 'Info', detail: response.data.message, life: 4000 });
@@ -263,6 +282,26 @@ const syncGatewayStatus = async (invoiceId) => {
         }
     } catch (err) {
         toast.add({ severity: 'error', summary: 'Gagal Sinkronisasi', detail: err.response?.data?.message || 'Terjadi kesalahan saat menghubungi server.', life: 5000 });
+    } finally {
+        isSyncingGateway.value = false;
+    }
+};
+
+const syncBulkGatewayStatus = async (bulkPaymentId) => {
+    isSyncingGateway.value = true;
+    try {
+        const res = await axios.post(route('admin.bulk-invoice-payments.sync-gateway', bulkPaymentId));
+        if (res.data.status === 'success') {
+            toast.add({ severity: 'success', summary: 'Berhasil', detail: res.data.message, life: 5000 });
+            emit('success');
+        } else if (res.data.status === 'already_processed') {
+            toast.add({ severity: 'info', summary: 'Info', detail: res.data.message, life: 4000 });
+            emit('success');
+        } else {
+            toast.add({ severity: 'warn', summary: 'Perhatian', detail: res.data.message, life: 6000 });
+        }
+    } catch (err) {
+        toast.add({ severity: 'error', summary: 'Gagal Sinkronisasi Bulk', detail: err.response?.data?.message || 'Terjadi kesalahan saat sinkronisasi bulk.', life: 5000 });
     } finally {
         isSyncingGateway.value = false;
     }

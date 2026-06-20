@@ -7,9 +7,9 @@ use Illuminate\Support\Facades\Mail;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Models\Invoice;
+use App\Models\BulkInvoicePayment;
 use App\Models\PaymentGatewayCallback;
 use App\Models\ClientLedger;
-use App\Models\BulkInvoicePayment;
 use App\Models\PaymentMethod;
 use App\Models\CompanyBankAccount;
 use Illuminate\Http\Request;
@@ -150,9 +150,100 @@ class MidtransController extends Controller
         }
     }
 
+    /**
+     * SINKRONISASI MANUAL untuk BULK PAYMENT: Aktif mengecek status transaksi ke Midtrans API.
+     */
+    public function syncBulkGatewayStatus(Request $request, BulkInvoicePayment $bulkInvoicePayment)
+    {
+        $details = $bulkInvoicePayment->details ?? [];
+        $orderId = $details['snap_order_id'] ?? null;
+
+        if (!$orderId) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Tidak ada Order ID Gateway tersimpan untuk bulk payment ini.'
+            ], 422);
+        }
+
+        if ($bulkInvoicePayment->status === 'completed') {
+            return response()->json([
+                'status'  => 'already_processed',
+                'message' => 'Bulk payment ini sudah berstatus lunas. Silakan refresh halaman.'
+            ]);
+        }
+
+        try {
+            $status = \Midtrans\Transaction::status($orderId);
+
+            $transactionStatus = $status->transaction_status ?? null;
+            $transactionId     = $status->transaction_id ?? null;
+            $grossAmount       = (float) ($status->gross_amount ?? 0);
+            $paymentType       = $status->payment_type ?? null;
+
+            Log::info("Midtrans Sync Bulk #{$bulkInvoicePayment->bulk_invoice_payment_id}: order_id={$orderId}, status={$transactionStatus}");
+
+            if (in_array($transactionStatus, ['settlement', 'capture'])) {
+                // Cek apakah sudah pernah diproses (cek di tabel payment_gateway_callbacks)
+                if (\App\Models\PaymentGatewayCallback::where('vendor_transaction_id', $transactionId)->exists()) {
+                    return response()->json([
+                        'status'  => 'already_processed',
+                        'message' => 'Pembayaran bulk ini sudah tercatat. Silakan refresh halaman.'
+                    ]);
+                }
+
+                $fakeNotification = (object) [
+                    'order_id'           => $orderId,
+                    'transaction_id'     => $transactionId,
+                    'transaction_status' => $transactionStatus,
+                    'gross_amount'       => $grossAmount,
+                    'payment_type'       => $paymentType,
+                    'status_code'        => $status->status_code ?? '200',
+                    'signature_key'      => '',
+                ];
+                $this->handleBulkCallback($fakeNotification);
+
+                return response()->json([
+                    'status'  => 'success',
+                    'message' => 'Pembayaran massal berhasil disinkronkan! Status invoice telah diperbarui.',
+                ]);
+
+            } elseif ($transactionStatus === 'pending') {
+                return response()->json([
+                    'status'  => 'pending',
+                    'message' => 'Pembayaran masih berstatus Pending. Silakan selesaikan pembayaran terlebih dahulu.'
+                ]);
+
+            } elseif (in_array($transactionStatus, ['expire', 'cancel', 'deny'])) {
+                // Hapus draft bulk payment yang gagal
+                $bulkInvoicePayment->delete();
+                return response()->json([
+                    'status'  => 'expired',
+                    'message' => "Transaksi berstatus '{$transactionStatus}'. Sesi pembayaran bulk telah dibersihkan."
+                ]);
+
+            } else {
+                return response()->json([
+                    'status'  => 'unknown',
+                    'message' => "Status Midtrans: {$transactionStatus}."
+                ]);
+            }
+
+        } catch (Exception $e) {
+            if (str_contains($e->getMessage(), '404') || str_contains($e->getMessage(), 'Transaction doesn')) {
+                return response()->json([
+                    'status'  => 'not_found',
+                    'message' => 'Transaksi tidak ditemukan di Midtrans. Belum ada pembayaran untuk sesi bulk ini.'
+                ], 404);
+            }
+            Log::error("Midtrans Sync Bulk Error #{$bulkInvoicePayment->bulk_invoice_payment_id}: " . $e->getMessage());
+            return response()->json(['status' => 'error', 'message' => 'Gagal menghubungi Midtrans: ' . $e->getMessage()], 500);
+        }
+    }
+
     private function handleSingleCallback($notification)
     {
         $accountingService = app(AccountingService::class);
+
         $accountingSettings = app(AccountingSettingService::class);
 
         $transactionStatus = $notification->transaction_status;

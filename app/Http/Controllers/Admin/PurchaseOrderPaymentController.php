@@ -43,12 +43,12 @@ class PurchaseOrderPaymentController extends Controller implements HasMiddleware
         $this->accountingSettings = $accountingSettingService;
     }
 
-    public function destroy(PurchaseOrderPayment $payment): \Illuminate\Http\RedirectResponse
+    public function destroy(Request $request, PurchaseOrderPayment $payment): \Illuminate\Http\RedirectResponse
     {
         if ($payment->bulk_purchase_payment_id) {
             $bulkPayment = \App\Models\BulkPurchasePayment::find($payment->bulk_purchase_payment_id);
             if ($bulkPayment) {
-                return app(BulkPurchasePaymentController::class)->destroy($bulkPayment);
+                return app(BulkPurchasePaymentController::class)->destroy($request, $bulkPayment);
             }
         }
 
@@ -77,6 +77,9 @@ class PurchaseOrderPaymentController extends Controller implements HasMiddleware
 
         DB::beginTransaction();
         try {
+            $cancelReason = $request->input('cancel_reason', 'Tidak ada alasan diberikan');
+            $paymentAmount = $payment->amount;
+
             SupplierLedger::where('reference_type', PurchaseOrderPayment::class)
                           ->where('reference_id', $payment->id)
                           ->delete();
@@ -119,6 +122,16 @@ class PurchaseOrderPaymentController extends Controller implements HasMiddleware
             $payment->delete();
 
             if ($purchaseOrder) {
+                \App\Models\AuditLog::create([
+                    'user_type'    => Auth::guard('web')->check() ? 'admin' : (Auth::guard('client')->check() ? 'client' : null),
+                    'user_id'      => Auth::id(),
+                    'action'       => 'deleted',
+                    'subject_type' => PurchaseOrder::class,
+                    'subject_id'   => $purchaseOrder->po_id,
+                    'description'  => "Menghapus pembayaran sebesar Rp " . number_format($paymentAmount, 0, ',', '.') . ". Alasan: " . $cancelReason,
+                    'ip_address'   => request()->ip(),
+                ]);
+
                 $purchaseOrder->updatePaymentStatus();
                 $this->revalidateAutoDeposits($purchaseOrder); 
                 $purchaseOrder->updatePaymentStatus(); 
