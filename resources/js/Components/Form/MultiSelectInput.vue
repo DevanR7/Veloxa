@@ -21,7 +21,7 @@ const autoId = useId();
 </script>
 
 <template>
-    <div class="flex flex-col gap-1.5 w-full text-left">
+    <div class="flex flex-col gap-1.5 w-full text-left" :class="$attrs.class">
         <label v-if="label" :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300">
             {{ label }} <span v-if="required" class="text-red-500">*</span>
         </label>
@@ -37,7 +37,7 @@ const autoId = useId();
             :maxSelectedLabels="maxSelectedLabels"
             :invalid="!!errorMessage"
             fluid
-            v-bind="$attrs"
+            v-bind="{ ...$attrs, class: undefined }"
         />
 
         <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">

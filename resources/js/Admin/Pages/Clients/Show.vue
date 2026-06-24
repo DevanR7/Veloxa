@@ -1,13 +1,17 @@
 <script setup>
 import { ref, onMounted, watch, computed } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
+import { useConfirm } from "primevue/useconfirm";
 import axios from 'axios';
+
+import { useToast } from 'primevue/usetoast';
 
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
 import CardWrapper from '@/Components/Card/CardWrapper.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
+import ActionMenu from '@/Components/UI/ActionMenu.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import DataTablePaginator from '@/Components/UI/DataTablePaginator.vue';
 
@@ -22,7 +26,7 @@ import ClientRefundModal from './Partials/ClientRefundModal.vue';
 import { 
     User, MapPin, Phone, Mail, 
     Wallet, CreditCard, Receipt, Activity,
-    ArrowRightLeft, FileText, Loader2, Edit, Undo2, Lock
+    ArrowRightLeft, FileText, Loader2, Edit, Undo2, Lock, Trash2, RotateCcw, Copy, ExternalLink
 } from 'lucide-vue-next';
 
 const props = defineProps({
@@ -35,6 +39,26 @@ const props = defineProps({
 
 const isRefundModalOpen = ref(false);
 
+const toast = useToast();
+
+const copyToClipboard = (text, type = 'Teks') => {
+    if (!text || text === 'Tidak ada email' || text === 'Tanpa PIC') return;
+    navigator.clipboard.writeText(text).then(() => {
+        toast.add({ severity: 'success', summary: 'Berhasil Disalin', detail: `${type} telah disalin ke clipboard.`, life: 3000 });
+    }).catch(() => {
+        toast.add({ severity: 'error', summary: 'Gagal', detail: 'Browser Anda tidak mendukung fitur copy.', life: 3000 });
+    });
+};
+
+const getWaLink = (phone) => {
+    if (!phone) return '#';
+    let clean = phone.replace(/\D/g, '');
+    if (clean.startsWith('0')) {
+        clean = '62' + clean.substring(1);
+    }
+    return `https://wa.me/${clean}`;
+};
+
 // Formatters
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
 
@@ -44,6 +68,46 @@ const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currenc
 const activeTab = ref('invoices');
 const tabData = ref({});
 const isLoadingTab = ref(false);
+const confirm = useConfirm();
+
+const actionMenuItems = computed(() => {
+    const items = [];
+    if (!props.client.deleted_at) {
+        items.push({
+            label: 'Edit Profil',
+            icon: Edit,
+            command: () => router.get(route('admin.clients.edit', props.client.client_id))
+        });
+        items.push({
+            label: 'Nonaktifkan Klien',
+            icon: Trash2,
+            class: 'text-red-600 dark:text-red-400',
+            command: () => disableClient()
+        });
+    } else {
+        items.push({
+            label: 'Pulihkan Klien',
+            icon: RotateCcw,
+            class: 'text-green-600 dark:text-green-400',
+            command: () => restoreClient()
+        });
+    }
+    return items;
+});
+
+const disableClient = () => {
+    confirm.require({
+        message: 'Apakah Anda yakin ingin menonaktifkan klien ini?',
+        header: 'Hapus Klien',
+        icon: 'pi pi-exclamation-triangle',
+        acceptClass: 'p-button-danger',
+        accept: () => router.delete(route('admin.clients.destroy', props.client.client_id))
+    });
+};
+
+const restoreClient = () => {
+    router.patch(route('admin.clients.restore', props.client.client_id));
+};
 
 const tabOptions = computed(() => [
     { label: 'Faktur (Invoices)', value: 'invoices', icon: Receipt },
@@ -120,8 +184,9 @@ const formatDate = (dateStr) => {
                     </div>
                     <img v-else :src="client.avatar_url" class="w-16 h-16 rounded-2xl border border-gray-200 shadow-sm object-cover shrink-0" @error="client.avatar_url = null" />
                     <div class="flex-1">
-                        <div class="flex flex-wrap items-center gap-2 mb-1">
+                        <div class="flex flex-wrap items-center gap-2 mb-1 group">
                             <h2 class="text-2xl font-black text-gray-900 dark:text-white uppercase tracking-tight">{{ client.client_name }}</h2>
+                            <button @click="copyToClipboard(client.client_name, 'Nama Klien')" class="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-blue-500 transition-opacity" title="Salin Nama Klien"><Copy :size="18" /></button>
                             <span class="text-xs px-2 py-0.5 rounded-full font-bold uppercase tracking-wider" :class="client.is_approved ? (client.is_locked ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' : 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400') : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'">
                                 {{ !client.is_approved ? 'Unapproved' : (client.is_locked ? 'Locked' : 'Active') }}
                             </span>
@@ -130,20 +195,28 @@ const formatDate = (dateStr) => {
                             <MapPin :size="14" class="text-gray-400"/> {{ client.address || 'Alamat fisik belum diatur.' }}
                         </p>
                     </div>
-                    <Link :href="route('admin.clients.edit', client.client_id)" class="shrink-0">
-                        <PrimaryButton :icon="Edit" label="Edit Profil" class="!bg-white !text-gray-700 !border-gray-200 hover:!bg-gray-50 dark:!bg-gray-800 dark:!text-gray-300 dark:!border-gray-700" />
-                    </Link>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <ActionMenu :items="actionMenuItems" label="Opsi" />
+                    </div>
                 </div>
                 
                 <div class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-gray-100 dark:divide-gray-800">
                     <div class="p-6 flex flex-col gap-2 hover:bg-gray-50/50 dark:hover:bg-gray-800/20 transition-colors duration-200">
                         <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1.5"><User :size="12" class="text-blue-500"/> Penanggung Jawab</span>
                         <div>
-                            <span class="font-extrabold text-gray-900 dark:text-gray-100 text-base block">{{ client.person_in_charge || 'Tanpa PIC' }}</span>
-                            <div v-if="client.phone_numbers && client.phone_numbers.length" class="flex flex-wrap gap-1 mt-1">
-                                <span v-for="(phone, index) in client.phone_numbers" :key="index" class="text-xs text-gray-600 dark:text-gray-400 font-semibold inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-850 font-mono shadow-xs">
-                                    <Phone :size="11" />{{ phone }}
-                                </span>
+                            <div class="group flex items-center gap-2">
+                                <span class="font-extrabold text-gray-900 dark:text-gray-100 text-base block">{{ client.person_in_charge || 'Tanpa PIC' }}</span>
+                                <button v-if="client.person_in_charge" @click="copyToClipboard(client.person_in_charge, 'Nama Penanggung Jawab')" class="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-blue-500 transition-opacity" title="Salin Nama PIC"><Copy :size="14" /></button>
+                            </div>
+                            <div v-if="client.phone_numbers && client.phone_numbers.length" class="flex flex-wrap gap-1.5 mt-1">
+                                <div v-for="(phone, index) in client.phone_numbers" :key="index" class="text-xs text-gray-600 dark:text-gray-400 font-semibold inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-850 font-mono shadow-xs border border-gray-200 dark:border-gray-700 transition-colors hover:bg-gray-200 dark:hover:bg-gray-800">
+                                    <Phone :size="11" class="text-gray-500" />
+                                    <span>{{ phone }}</span>
+                                    <div class="flex items-center gap-1.5 ml-1 border-l border-gray-300 dark:border-gray-600 pl-1.5">
+                                        <a :href="getWaLink(phone)" target="_blank" title="Chat via WhatsApp" class="text-green-500 hover:text-green-600"><ExternalLink :size="12" /></a>
+                                        <button @click="copyToClipboard(phone, 'Nomor Telepon')" class="text-blue-500 hover:text-blue-600" title="Salin Nomor"><Copy :size="12" /></button>
+                                    </div>
+                                </div>
                             </div>
                             <span v-else class="text-xs text-gray-600 dark:text-gray-400 font-semibold mt-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-850 font-mono shadow-xs"><Phone :size="11" />-</span>
                         </div>
@@ -151,7 +224,10 @@ const formatDate = (dateStr) => {
                     <div class="p-6 flex flex-col gap-2 hover:bg-gray-50/50 dark:hover:bg-gray-800/20 transition-colors duration-200">
                         <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1.5"><Mail :size="12" class="text-indigo-500"/> Email Portal</span>
                         <div>
-                            <span class="font-extrabold text-gray-900 dark:text-gray-100 text-base block truncate" :title="client.email">{{ client.email || 'Tidak ada email' }}</span>
+                            <div class="group flex items-start gap-2 justify-between">
+                                <span class="font-extrabold text-gray-900 dark:text-gray-100 text-base block break-all">{{ client.email || 'Tidak ada email' }}</span>
+                                <button v-if="client.email" @click="copyToClipboard(client.email, 'Email')" class="shrink-0 opacity-0 group-hover:opacity-100 text-gray-400 hover:text-blue-500 transition-opacity mt-1" title="Salin Email"><Copy :size="14" /></button>
+                            </div>
                             <span class="text-[10px] text-gray-500 font-medium block mt-1">Digunakan sebagai email login portal</span>
                         </div>
                     </div>

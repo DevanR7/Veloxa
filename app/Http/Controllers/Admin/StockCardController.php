@@ -11,6 +11,8 @@ use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Gate; // FIX: Pastikan ini ada!
+use Inertia\Inertia;
+use Inertia\Response;
 
 class StockCardController extends Controller implements HasMiddleware
 {
@@ -38,20 +40,21 @@ class StockCardController extends Controller implements HasMiddleware
         $branches = Branch::orderBy('name')->get();
 
         // Default tanggal: bulan ini
-        $startDate = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
-        $endDate = $request->input('end_date', Carbon::now()->endOfMonth()->toDateString());
+        $startDate = $request->input('start_date', \Carbon\Carbon::now()->startOfMonth()->toDateString());
+        $endDate = $request->input('end_date', \Carbon\Carbon::now()->endOfMonth()->toDateString());
+        $filterType = $request->input('type', 'all');
 
         if ($request->filled('product_id')) {
             $selectedProduct = Product::find($request->product_id);
 
             if ($selectedProduct) {
                 // 1. HITUNG SALDO AWAL (Opening Stock)
-                $openingStock = $this->calculateStockMovement($selectedProduct->product_id, '1970-01-01', Carbon::parse($startDate)->subDay()->toDateString(), $filterBranchId);
+                $openingStock = $this->calculateStockMovement($selectedProduct->product_id, '1970-01-01', \Carbon\Carbon::parse($startDate)->subDay()->toDateString(), $filterBranchId);
 
                 // 2. AMBIL TRANSAKSI PERIODE INI
                 $transactions = $this->getTransactions($selectedProduct->product_id, $startDate, $endDate, $filterBranchId);
                 
-                // 3. HITUNG RUNNING BALANCE
+                // 3. HITUNG RUNNING BALANCE & FILTER SESUAI PILIHAN
                 $currentBalance = $openingStock;
                 foreach ($transactions as $trx) {
                     $in = 0;
@@ -59,24 +62,30 @@ class StockCardController extends Controller implements HasMiddleware
 
                     switch ($trx->source) {
                         case 'purchase_order': // Beli = Masuk
-                            $in = $trx->qty;
+                            $in = $trx->quantity ?? $trx->qty;
                             break;
                         case 'invoice': // Jual = Keluar
-                            $out = $trx->qty;
+                            $out = $trx->quantity ?? $trx->qty;
                             break;
                         case 'invoice_return': // Retur Jual = Masuk Kembali
-                            $in = $trx->qty;
+                            $in = $trx->quantity ?? $trx->qty;
                             break;
                         case 'purchase_return': // Retur Beli = Keluar Kembali
-                            $out = $trx->qty;
+                            $out = $trx->quantity ?? $trx->qty;
                             break;
                         case 'stock_opname': // Opname = Selisih (Bisa + atau -)
-                            if ($trx->qty >= 0) $in = $trx->qty;
-                            else $out = abs($trx->qty);
+                            $val = $trx->quantity ?? $trx->qty;
+                            if ($val >= 0) $in = $val;
+                            else $out = abs($val);
                             break;
                     }
 
                     $currentBalance = $currentBalance + $in - $out;
+
+                    // Filter berdasarkan tipe transaksi
+                    if ($filterType && $filterType !== 'all' && $trx->source !== $filterType) {
+                        continue;
+                    }
 
                     $stockCardData[] = (object) [
                         'date' => $trx->date,
@@ -89,6 +98,14 @@ class StockCardController extends Controller implements HasMiddleware
                 }
                 $endingStock = $currentBalance;
             }
+        }
+
+        // HITUNG TOTAL FILTERED IN & OUT UNTUK STATS
+        $totalIn = 0;
+        $totalOut = 0;
+        foreach ($stockCardData as $row) {
+            $totalIn += $row->in;
+            $totalOut += $row->out;
         }
 
         // PRINT LOGIC
@@ -107,11 +124,24 @@ class StockCardController extends Controller implements HasMiddleware
             return $pdf->stream('Kartu_Stok_' . $selectedProduct->product_code . '.pdf');
         }
 
-        return view('admin.reports.stock-card.index', compact(
-            'products', 'selectedProduct', 'stockCardData', 
-            'openingStock', 'endingStock', 'startDate', 'endDate',
-            'branches', 'filterBranchId'
-        ));
+        return Inertia::render('Reports/StockCard/Index', [
+            'products' => $products,
+            'selectedProduct' => $selectedProduct,
+            'stockCardData' => $stockCardData,
+            'openingStock' => (float) $openingStock,
+            'endingStock' => (float) $endingStock,
+            'totalIn' => (float) $totalIn,
+            'totalOut' => (float) $totalOut,
+            'filters' => [
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+                'branch_id' => $filterBranchId,
+                'product_id' => $request->product_id,
+                'type' => $filterType
+            ],
+            'branches' => $branches,
+            'isGlobalUser' => $user->isGlobal()
+        ]);
     }
 
     private function getTransactions($productId, $start, $end, $branchId = null)

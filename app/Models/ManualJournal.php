@@ -11,10 +11,11 @@ use App\Models\User;
 use App\Models\ManualJournalEntry;
 use App\Traits\LogsActivity;
 use App\Traits\Tenantable;
+use App\Traits\HasDocumentNumbering;
 
 class ManualJournal extends Model
 {
-    use HasFactory, LogsActivity, Tenantable;
+    use HasFactory, LogsActivity, Tenantable, HasDocumentNumbering;
     protected $primaryKey = 'journal_id';
 
     protected $fillable = [
@@ -33,9 +34,21 @@ class ManualJournal extends Model
         'total_credit' => 'float',
     ];
 
+    protected $appends = ['is_cancelled'];
+
+    public function getIsCancelledAttribute(): bool
+    {
+        return str_contains($this->journal_number, '-CANC');
+    }
+
     public function entries(): HasMany
     {
         return $this->hasMany(ManualJournalEntry::class, 'journal_id', 'journal_id');
+    }
+
+    public function cancellationLog(): \Illuminate\Database\Eloquent\Relations\MorphOne
+    {
+        return $this->morphOne(DocumentCancellationLog::class, 'document');
     }
 
     public function user(): BelongsTo
@@ -43,27 +56,21 @@ class ManualJournal extends Model
         return $this->belongsTo(User::class, 'user_id', 'user_id');
     }
 
-    public static function generateJournalNumber(): string
-{
-    return DB::transaction(function () {
-        $yearMonth = now()->format('Ym');
-        $prefix = "JUM-";
+    public static function generateJournalNumber($date = null): string
+    {
+        $dateObj = $date ? \Carbon\Carbon::parse($date) : now();
+        $prefix = "JUM";
         
-        // Lock baris terakhir jurnal bulan ini
-        $latestJournal = DB::table('manual_journals')
-                             ->where('journal_number', 'like', $prefix . $yearMonth . '%')
-                             ->orderBy('journal_number', 'desc')
-                             ->lockForUpdate()
-                             ->first();
-                             
-        $nextSequence = 1;
-        if ($latestJournal) {
-            $lastSequence = (int) substr($latestJournal->journal_number, -4);
-            $nextSequence = $lastSequence + 1;
-        }
-        
-        $sequencePadded = str_pad($nextSequence, 4, '0', STR_PAD_LEFT);
-        return $prefix . $yearMonth . '-' . $sequencePadded;
-    });
-}
+        return self::generateGaplessNumber(
+            $dateObj,
+            $prefix,
+            'manual_journals',
+            'journal_number',
+            function($sequence) use ($prefix, $dateObj) {
+                $yearMonth = $dateObj->format('Ym');
+                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+                return "{$prefix}-{$yearMonth}-{$sequencePadded}";
+            }
+        );
+    }
 }

@@ -12,7 +12,8 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -45,7 +46,7 @@ class InvoiceReturnController extends Controller implements HasMiddleware
         $this->accountingSettings = $accountingSettingService;
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         Gate::authorize('viewAny', InvoiceReturn::class);
 
@@ -70,15 +71,29 @@ class InvoiceReturnController extends Controller implements HasMiddleware
             $query->whereDate('return_date', $request->return_date);
         }
 
+        if ($request->filled('client_id')) {
+            $query->where('client_id', $request->client_id);
+        }
+
+        if ($request->filled('return_handling_type')) {
+            $query->where('return_handling_type', $request->return_handling_type);
+        }
+
         $invoiceReturns = $query->latest('return_date')
                               ->latest('return_id')
                               ->paginate(15)
                               ->appends($request->query());
 
-        return view('admin.invoice_returns.index', compact('invoiceReturns'));
+        $clients = \App\Models\Client::orderBy('client_name')->get(['client_id', 'client_name']);
+
+        return Inertia::render('InvoiceReturns/Index', [
+            'invoiceReturns' => $invoiceReturns,
+            'clients' => $clients,
+            'filters' => $request->only(['search', 'return_date', 'client_id', 'return_handling_type'])
+        ]);
     }
 
-    public function create(): View
+    public function create(): Response
     {
         Gate::authorize('create', InvoiceReturn::class);
         
@@ -92,9 +107,11 @@ class InvoiceReturnController extends Controller implements HasMiddleware
             $query->where('branch_id', $user->branch_id);
         }
 
-        $invoices = $query->get();
+        $invoices = $query->with('client')->get();
             
-        return view('admin.invoice_returns.create', compact('invoices'));
+        return Inertia::render('InvoiceReturns/Create', [
+            'invoices' => $invoices
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -105,7 +122,7 @@ class InvoiceReturnController extends Controller implements HasMiddleware
             'invoice_id' => 'required|exists:invoices,invoice_id',
             'return_date' => 'required|date',
             'return_handling_type' => 'required|in:deduct_invoice,store_as_credit',
-            'notes' => 'nullable|string',
+            'notes' => 'required|string',
             'items' => 'required|array|min:1',
             'items.*.item_id' => 'required|exists:invoice_items,item_id',
             'items.*.quantity' => 'nullable|numeric|min:0', 
@@ -115,17 +132,19 @@ class InvoiceReturnController extends Controller implements HasMiddleware
             return back()->with('error', 'Gagal: Tanggal retur masuk periode tutup buku.')->withInput();
         }
 
-        $arAccountId = $this->accountingSettings->getAccountsReceivableId();
+        $arAccountId            = $this->accountingSettings->getAccountsReceivableId();
         $invoiceReturnAccountId = $this->accountingSettings->getInvoiceReturnId();
-        $inventoryAccountId = $this->accountingSettings->getInventoryId();
-        $cogsAccountId = $this->accountingSettings->getCogsId();
+        $inventoryAccountId     = $this->accountingSettings->getInventoryId();
+        $cogsAccountId          = $this->accountingSettings->getCogsId();
         $clientDepositAccountId = $this->accountingSettings->getClientDepositId();
+        $vatOutAccountId        = $this->accountingSettings->getVatOutId(); // Untuk koreksi PPN Keluaran
 
         $missingAccounts = [];
-        if (!$arAccountId) $missingAccounts[] = 'Hutang Dagang (AP)';
-        if (!$invoiceReturnAccountId) $missingAccounts[] = 'Retur Pembelian';
+        if (!$arAccountId) $missingAccounts[] = 'Piutang Usaha (AR)';
+        if (!$invoiceReturnAccountId) $missingAccounts[] = 'Retur Penjualan';
         if (!$inventoryAccountId) $missingAccounts[] = 'Persediaan';
-        if (!$clientDepositAccountId) $missingAccounts[] = 'Deposit Supplier';
+        if (!$clientDepositAccountId) $missingAccounts[] = 'Deposit Klien';
+        if (!$cogsAccountId) $missingAccounts[] = 'HPP (COGS)';
 
         if (!empty($missingAccounts)) {
             $msg = 'Gagal: Akun default berikut belum diatur di Pengaturan: ' . implode(', ', $missingAccounts);
@@ -148,7 +167,7 @@ class InvoiceReturnController extends Controller implements HasMiddleware
 
             $invoiceReturn = InvoiceReturn::create([
                 'branch_id' => $invoice->branch_id, // <--- PERBAIKAN TEMUAN 4 (SUNTIKAN BRANCH DARI INVOICE)
-                'return_number' => InvoiceReturn::generateReturnNumber(),
+                'return_number' => InvoiceReturn::generateReturnNumber($validated['return_date']),
                 'client_id' => $invoice->client_id,
                 'invoice_id' => $invoice->invoice_id,
                 'user_id' => Auth::id(),
@@ -230,16 +249,35 @@ class InvoiceReturnController extends Controller implements HasMiddleware
             ]);
 
             $journalGroupId = "SAL-RET-" . $invoiceReturn->return_number;
-            $description = "Retur Penjualan #" . $invoiceReturn->return_number . " (Inv #" . $invoice->invoice_number . ")";
+            $description    = "Retur Penjualan #" . $invoiceReturn->return_number . " (Inv #" . $invoice->invoice_number . ")";
+
+            // === Hitung proporsi PPN Keluaran yang harus dikoreksi (untuk invoice PKP) ===
+            $ppnRetur = 0;
+            $totalReturnNetto = $totalReturnValue; // Nilai retur sebelum PPN
+            if ($vatOutAccountId && $invoice->ppn > 0 && $invoice->total_amount > 0) {
+                $ppnRatio    = $invoice->ppn / $invoice->total_amount;
+                $ppnRetur    = round($totalReturnValue * $ppnRatio, 2);
+                // Nilai retur netto (tanpa PPN) untuk akun Retur Penjualan
+                $totalReturnNetto = round($totalReturnValue - $ppnRetur, 2);
+            }
 
             $debitEntries = [
-                [$invoiceReturnAccountId, $totalReturnValue, "Retur Penjualan Inv #" . $invoice->invoice_number],
-                [$inventoryAccountId, $totalHppValue, "Persediaan Masuk (Retur)"]
+                // Retur Penjualan dicatat sebesar NETTO (tanpa PPN) sesuai PSAK
+                [$invoiceReturnAccountId, $totalReturnNetto, "Retur Penjualan Inv #" . $invoice->invoice_number],
+                // HPP dikembalikan ke akun Persediaan
+                [$inventoryAccountId, $totalHppValue, "Persediaan Masuk (Retur)"],
             ];
-            
+
+            // Jika PKP — koreksi juga PPN Keluaran yang sudah diposting saat penjualan
+            if ($ppnRetur > 0.01 && $vatOutAccountId) {
+                $debitEntries[] = [$vatOutAccountId, $ppnRetur, "Koreksi PPN Keluaran atas Retur #" . $invoiceReturn->return_number];
+            }
+
             $creditEntries = [
+                // Piutang dikurangi sebesar TOTAL retur (termasuk PPN) karena tagihan ke klien berkurang
                 [$arAccountId, $totalReturnValue, "Potong Piutang Retur"],
-                [$cogsAccountId, $totalHppValue, "Reversal HPP Retur"]
+                // HPP dibalik dari akun COGS
+                [$cogsAccountId, $totalHppValue, "Reversal HPP Retur"],
             ];
 
             $this->accountingService->postJournal(
@@ -306,19 +344,34 @@ class InvoiceReturnController extends Controller implements HasMiddleware
         }
     }
 
-    public function show(InvoiceReturn $invoiceReturn): View
+    public function show(InvoiceReturn $invoiceReturn): Response
     {
         Gate::authorize('view', $invoiceReturn);
         $invoiceReturn->load(['client', 'invoice', 'user', 'items.product.unit', 'activities.user']);
-        return view('admin.invoice_returns.show', compact('invoiceReturn'));
+        
+        if ($invoiceReturn->status === 'cancelled') {
+            $invoiceReturn->load('cancellationLog.user');
+        }
+
+        return Inertia::render('InvoiceReturns/Show', [
+            'invoiceReturn' => $invoiceReturn
+        ]);
     }
 
-    public function destroy(InvoiceReturn $invoiceReturn): RedirectResponse
+    public function destroy(Request $request, InvoiceReturn $invoiceReturn): RedirectResponse
     {
         Gate::authorize('delete', $invoiceReturn);
 
+        if ($invoiceReturn->status === 'cancelled') {
+            return back()->with('error', 'Retur Penjualan ini sudah dibatalkan.');
+        }
+
+        $request->validate([
+            'cancel_reason' => 'required|string|max:1000'
+        ]);
+
         if ($invoiceReturn->invoice && $invoiceReturn->invoice->total_refunded > 0) {
-            return back()->with('error', 'GAGAL MENGHAPUS: Invoice ini sudah memiliki riwayat Pencairan Refund Tunai. Batalkan Refund di Detail Invoice terlebih dahulu!');
+            return back()->with('error', 'GAGAL MEMBATALKAN: Invoice ini sudah memiliki riwayat Pencairan Refund Tunai. Batalkan Refund di Detail Invoice terlebih dahulu!');
         }
 
         if ($invoiceReturn->return_handling_type === 'store_as_credit') {
@@ -329,7 +382,7 @@ class InvoiceReturnController extends Controller implements HasMiddleware
             if ($ledger && $ledger->status === 'available') {
                 $clientBalance = $invoiceReturn->client->balance;
                 if ($clientBalance < $invoiceReturn->total_amount) {
-                    return back()->with('error', 'GAGAL MENGHAPUS: Saldo deposit dari retur ini telah digunakan oleh Klien untuk membayar transaksi lain. Saldo Klien saat ini tidak mencukupi untuk ditarik kembali.');
+                    return back()->with('error', 'GAGAL MEMBATALKAN: Saldo deposit dari retur ini telah digunakan oleh Klien untuk membayar transaksi lain. Saldo Klien saat ini tidak mencukupi untuk ditarik kembali.');
                 }
             }
         }
@@ -341,14 +394,14 @@ class InvoiceReturnController extends Controller implements HasMiddleware
                 ->sum('amount');
 
             if ($systemDepositNet > 0.01 && $invoice->client->balance < $systemDepositNet) {
-                return back()->with('error', 'GAGAL MENGHAPUS: Retur ini telah memicu Deposit (Kelebihan Bayar) otomatis yang sudah dipakai oleh Klien. Saldo Klien saat ini tidak cukup untuk ditarik kembali.');
+                return back()->with('error', 'GAGAL MEMBATALKAN: Retur ini telah memicu Deposit (Kelebihan Bayar) otomatis yang sudah dipakai oleh Klien. Saldo Klien saat ini tidak cukup untuk ditarik kembali.');
             }
         }
 
         $journalGroupId = "SAL-RET-" . $invoiceReturn->return_number;
 
         if ($error = $this->checkTransactionLock($invoiceReturn->return_date, $journalGroupId)) {
-            return back()->with('error', "Gagal Hapus: " . $error);
+            return back()->with('error', "Gagal Batal: " . $error);
         }
 
         DB::beginTransaction();
@@ -387,11 +440,14 @@ class InvoiceReturnController extends Controller implements HasMiddleware
             $invoice = $invoiceReturn->invoice;
             $isDeductInvoice = $invoiceReturn->return_handling_type === 'deduct_invoice';
             
-            $invoiceReturn->delete();
+            // Tandai Batal
+            InvoiceReturn::cancelDocument($invoiceReturn, 'return_number', $request->cancel_reason);
+            $invoiceReturn->update(['status' => 'cancelled']);
 
             if ($invoice) {
                 if ($isDeductInvoice) {
                     $totalReturDipotong = $invoice->returns()
+                        ->where('status', '!=', 'cancelled')
                         ->where('return_handling_type', 'deduct_invoice')
                         ->sum('total_amount');
 
@@ -405,12 +461,35 @@ class InvoiceReturnController extends Controller implements HasMiddleware
 
             DB::commit();
             return redirect()->route('admin.invoice-returns.index')
-                ->with('success', 'Retur penjualan berhasil dibatalkan. Stok dikembalikan (dikurangi kembali).');
+                ->with('success', 'Retur penjualan berhasil dibatalkan (Void). Stok dikembalikan (dikurangi kembali).');
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Gagal hapus retur penjualan: ' . $e->getMessage());
+            Log::error('Gagal batal retur penjualan: ' . $e->getMessage());
             return back()->with('error', 'Gagal membatalkan: ' . $e->getMessage());
+        }
+    }
+
+    public function forceDestroy(InvoiceReturn $invoiceReturn): RedirectResponse
+    {
+        Gate::authorize('delete', $invoiceReturn);
+
+        if ($invoiceReturn->status !== 'cancelled') {
+            return back()->with('error', 'Hanya Retur Penjualan yang sudah Dibatalkan yang bisa dihapus permanen.');
+        }
+
+        DB::beginTransaction();
+        try {
+            InvoiceReturn::forceDestroyDocument($invoiceReturn, 'return_number');
+            $invoiceReturn->items()->delete();
+            $invoiceReturn->delete();
+
+            DB::commit();
+            return redirect()->route('admin.invoice-returns.index')
+                ->with('success', 'Retur Penjualan dihapus sepenuhnya dari Database.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal hapus permanen: ' . $e->getMessage());
         }
     }
 

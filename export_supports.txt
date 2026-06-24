@@ -30,7 +30,7 @@ use App\Models\PurchaseOrder;
 use App\Models\Supplier;
 use App\Models\Product;
 use App\Models\Invoice;
-use App\Models\SalesReturn;
+use App\Models\InvoiceReturn;
 use App\Models\PurchaseReturn;
 use App\Models\Announcement;
 use App\Models\OrderChangeRequest;
@@ -43,7 +43,7 @@ use App\Policies\PurchaseOrderPolicy;
 use App\Policies\SupplierPolicy;
 use App\Policies\ProductPolicy;
 use App\Policies\InvoicePolicy;
-use App\Policies\SalesReturnPolicy;
+use App\Policies\InvoiceReturnPolicy;
 use App\Policies\PurchaseReturnPolicy;
 use App\Policies\AnnouncementPolicy;
 
@@ -154,13 +154,15 @@ class AppServiceProvider extends ServiceProvider
             $pendingClearance = 0;
             try {
                 if (Schema::hasTable('payments') && Schema::hasTable('purchase_order_payments')) { 
-                    $pendingSales = Payment::when($branchId, fn($q) => $q->where('branch_id', $branchId))
-                                        ->whereIn('status', ['pending_clearance', 'pending_verification'])
-                                        ->count();
-                    $pendingPurch = PurchaseOrderPayment::when($branchId, fn($q) => $q->whereHas('purchaseOrder', fn($sq) => $sq->where('branch_id', $branchId)))
-                                        ->whereIn('status', ['pending_clearance', 'pending_verification'])
-                                        ->count();
-                    $pendingClearance = $pendingSales + $pendingPurch;
+                    if ($user->can('view-payment-clearance')) {
+                        $pendingInvoicePayments = Payment::when($branchId, fn($q) => $q->where('branch_id', $branchId))
+                            ->whereIn('status', ['pending_clearance', 'pending_verification'])
+                            ->count();
+                        $pendingPurch = PurchaseOrderPayment::when($branchId, fn($q) => $q->whereHas('purchaseOrder', fn($q2) => $q2->where('branch_id', $branchId)))
+                            ->whereIn('status', ['pending_clearance', 'pending_verification'])
+                            ->count();
+                        $pendingClearance = $pendingInvoicePayments + $pendingPurch;
+                    }
                 }
             } catch (\Exception $e) { }
 
@@ -169,10 +171,10 @@ class AppServiceProvider extends ServiceProvider
                 'badgePendingOrders' => $pendingOrdersCount,
                 'badgeClientReviews' => $pendingClientReviews,
                 'badgeChangeRequests' => $pendingChangeRequests,
-                'badgeTotalSalesGroup' => ($pendingOrdersCount + $pendingClientReviews + $pendingChangeRequests),
+                'badgeTotalClientOrderGroup' => ($pendingOrdersCount + $pendingClientReviews + $pendingChangeRequests),
                 
                 'badgeOverdueInvoices' => $overdueInvoices,
-                'badgeTotalTrxSalesGroup' => $overdueInvoices,
+                'badgeTotalInvoiceGroup' => $overdueInvoices,
 
                 'badgeDraftPOs' => $draftPOs,
                 'badgeTotalPurchasingGroup' => $draftPOs,
@@ -266,7 +268,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(\App\Models\Supplier::class, \App\Policies\SupplierPolicy::class);
         Gate::policy(\App\Models\Product::class, \App\Policies\ProductPolicy::class);
         Gate::policy(\App\Models\Invoice::class, \App\Policies\InvoicePolicy::class);
-        Gate::policy(\App\Models\SalesReturn::class, \App\Policies\SalesReturnPolicy::class);
+        Gate::policy(\App\Models\InvoiceReturn::class, \App\Policies\InvoiceReturnPolicy::class);
         Gate::policy(\App\Models\PurchaseReturn::class, \App\Policies\PurchaseReturnPolicy::class);
         Gate::policy(\App\Models\Announcement::class, \App\Policies\AnnouncementPolicy::class);
 
@@ -315,6 +317,166 @@ class AppServiceProvider extends ServiceProvider
         });
     }
 }
+
+
+================================================================
+File: app\Traits\HasDocumentNumbering.php
+================================================================
+<?php
+
+namespace App\Traits;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
+use App\Models\DocumentCancellationLog;
+use Illuminate\Database\Eloquent\Model;
+
+trait HasDocumentNumbering
+{
+    /**
+     * Cancel a document, mutate its number, and log the reason.
+     * 
+     * @param Model $model The document model instance.
+     * @param string $numberColumn The column storing the document number (e.g., 'invoice_number').
+     * @param string $reason The cancellation reason.
+     * @return bool
+     */
+    public static function cancelDocument(Model $model, string $numberColumn, string $reason): bool
+    {
+        return DB::transaction(function () use ($model, $numberColumn, $reason) {
+            $originalNumber = $model->{$numberColumn};
+            $timestamp = now()->timestamp;
+            $cancelledNumber = "{$originalNumber}-CANC-{$timestamp}";
+
+            // Create cancellation log
+            DocumentCancellationLog::create([
+                'branch_id' => $model->branch_id ?? (Auth::user()->branch_id ?? null),
+                'document_type' => get_class($model),
+                'document_id' => $model->getKey(),
+                'original_number' => $originalNumber,
+                'cancelled_number' => $cancelledNumber,
+                'cancelled_by' => Auth::id(),
+                'cancel_reason' => $reason,
+            ]);
+
+            // Update model
+            $model->{$numberColumn} = $cancelledNumber;
+            // Assuming the model might have a status column. We leave the status update to the controller if needed, or do it here.
+            return $model->save();
+        });
+    }
+
+    /**
+     * Physically delete a canceled document and its cancellation log.
+     * 
+     * @param Model $model The document model instance.
+     * @param string $numberColumn The column storing the document number.
+     * @return void
+     */
+    public static function forceDestroyDocument(Model $model, string $numberColumn): void
+    {
+        DB::transaction(function () use ($model) {
+            DocumentCancellationLog::where('document_type', get_class($model))
+                ->where('document_id', $model->getKey())
+                ->delete();
+        });
+    }
+
+    /**
+     * Universal Gap Finder for generating document numbers.
+     *
+     * @param \Carbon\Carbon $date The transaction date.
+     * @param string $prefix The base prefix (e.g., 'JUM').
+     * @param string $tableName The table to search in.
+     * @param string $columnName The column to search in.
+     * @param callable $formatClosure Closure that receives ($sequence) and returns the full formatted string.
+     * @param int|null $branchId Optional branch ID filter.
+     * @param string|null $counterGroup Optional group name for the counters table.
+     * @return string
+     */
+    public static function generateGaplessNumber(
+        \Carbon\Carbon $date,
+        string $prefix,
+        string $tableName,
+        string $columnName,
+        callable $formatClosure,
+        ?int $branchId = null,
+        ?string $counterGroup = null
+    ): string {
+        $yearMonth = $date->format('Ym');
+        
+        return DB::transaction(function() use ($date, $prefix, $tableName, $columnName, $formatClosure, $branchId, $counterGroup, $yearMonth) {
+            
+            // 1. Get all used numbers in the same month that do NOT have -CANC
+            // We use a LIKE pattern to filter. 
+            // The exact pattern depends on the format, but typically it starts with prefix or contains year/month.
+            // A safer way is to just fetch all that might match.
+            // Since format closures are custom, we assume the prefix and date are somewhere in the string.
+            
+            $query = DB::table($tableName)->where($columnName, 'NOT LIKE', '%-CANC%');
+            
+            if (!is_null($branchId)) {
+                // Not all tables have branch_id, but if provided, filter by it.
+                // We'll check if the column exists in the schema or just assume it does if branchId is passed.
+                if (\Illuminate\Support\Facades\Schema::hasColumn($tableName, 'branch_id')) {
+                    $query->where('branch_id', $branchId);
+                }
+            }
+
+            // We need a way to filter only this month's records.
+            // Instead of parsing strings, it's safer to just iterate and check uniqueness via the closure.
+            // We will use the 'Loop Self-Healing' approach like in PurchaseOrder:
+            
+            $isUnique = false;
+            $nextSeq = 1;
+            $documentNumber = '';
+            
+            while (!$isUnique) {
+                $documentNumber = $formatClosure($nextSeq);
+                
+                $exists = DB::table($tableName)->where($columnName, $documentNumber)->exists();
+                if (!$exists) {
+                    $isUnique = true; 
+                } else {
+                    $nextSeq++;
+                }
+            }
+            
+            // 3. Update counter table if counterGroup is provided
+            if ($counterGroup) {
+                // Try invoice_counters by default
+                $counter = DB::table('invoice_counters')
+                    ->where('branch_id', $branchId)
+                    ->where('ym', $yearMonth)
+                    ->where('counter_group', $counterGroup)
+                    ->lockForUpdate()
+                    ->first();
+                    
+                if ($counter) {
+                    if ($nextSeq > $counter->last_sequence) {
+                        DB::table('invoice_counters')->where('id', $counter->id)->update(['last_sequence' => $nextSeq, 'updated_at' => now()]);
+                    }
+                } else {
+                    try {
+                        DB::table('invoice_counters')->insert([
+                            'branch_id' => $branchId,
+                            'ym' => $yearMonth, 
+                            'counter_group' => $counterGroup, 
+                            'last_sequence' => $nextSeq, 
+                            'created_at' => now(), 
+                            'updated_at' => now()
+                        ]);
+                    } catch (\Exception $e) {
+                        // ignore race condition insert collision
+                    }
+                }
+            }
+
+            return $documentNumber;
+        });
+    }
+}
+
 
 ================================================================
 File: app\Traits\LogsActivity.php
@@ -371,6 +533,7 @@ trait LogsActivity
     }
 }
 
+
 ================================================================
 File: app\Traits\Tenantable.php
 ================================================================
@@ -414,6 +577,7 @@ trait Tenantable
         return $this->belongsTo(\App\Models\Branch::class, 'branch_id');
     }
 }
+
 
 ================================================================
 File: app\Traits\ValidatesAccountingPeriod.php
@@ -470,6 +634,7 @@ trait ValidatesAccountingPeriod
         return ManualJournal::where('description', 'LIKE', "Jurnal Penutup Tahun $year")->exists();
     }
 }
+
 
 ================================================================
 File: app\Http\Requests\ProfileUpdateRequest.php
@@ -564,8 +729,7 @@ class StoreInvoiceRequest extends FormRequest
             'use_custom_dpp_factor' => 'nullable|boolean',
             'custom_dpp_factor' => 'nullable|numeric|min:0',
             
-            'taxes' => 'nullable|array',
-            'taxes.*' => 'exists:taxes,id',
+            'tax_id' => 'nullable|exists:taxes,id',
             
             // Lainnya
             'delivery_status' => 'nullable|in:pending,processing,packing,shipping,delivered,returned',
@@ -593,6 +757,7 @@ class StoreInvoiceRequest extends FormRequest
         ];
     }
 }
+
 
 ================================================================
 File: app\Http\Requests\Admin\UpdateSettingRequest.php
@@ -635,7 +800,7 @@ class UpdateSettingRequest extends FormRequest
             'acct_default_inventory' => 'nullable|exists:chart_of_accounts,account_id',
             'acct_default_sales_revenue' => 'nullable|exists:chart_of_accounts,account_id',
             'acct_default_cogs' => 'nullable|exists:chart_of_accounts,account_id',
-            'acct_default_sales_return' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_invoice_return' => 'nullable|exists:chart_of_accounts,account_id',
             'acct_default_purchase_return' => 'nullable|exists:chart_of_accounts,account_id',
             'acct_default_supplier_deposit' => 'nullable|exists:chart_of_accounts,account_id',
             'acct_default_client_deposit' => 'nullable|exists:chart_of_accounts,account_id',
@@ -644,6 +809,7 @@ class UpdateSettingRequest extends FormRequest
             'acct_default_retained_earnings' => 'nullable|exists:chart_of_accounts,account_id',
             'acct_default_rounding_difference' => 'nullable|exists:chart_of_accounts,account_id',
             'acct_default_vat_in' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_vat_out' => 'nullable|exists:chart_of_accounts,account_id',
         ];
     }
 
@@ -655,6 +821,7 @@ class UpdateSettingRequest extends FormRequest
         ];
     }
 }
+
 
 ================================================================
 File: app\Http\Requests\Auth\LoginRequest.php
@@ -758,6 +925,7 @@ class LoginRequest extends FormRequest
     }
 }
 
+
 ================================================================
 File: app\Helpers\GlobalHelper.php
 ================================================================
@@ -845,6 +1013,7 @@ if (!function_exists('getStockRecord')) {
         return $stock;
     }
 }
+
 
 ================================================================
 File: app\Services\AccountingService.php
@@ -1019,6 +1188,7 @@ class AccountingService
     }
 }
 
+
 ================================================================
 File: app\Services\AccountingSettingService.php
 ================================================================
@@ -1077,9 +1247,9 @@ class AccountingSettingService
     /**
      * Mengambil ID Akun (COA) untuk Retur Penjualan / Potongan.
      */
-    public function getSalesReturnId(): ?int
+    public function getInvoiceReturnId(): ?int
     {
-        return (int) Setting::getValue('acct_default_sales_return');
+        return (int) Setting::getValue('acct_default_invoice_return');
     }
     
     /**
@@ -1145,6 +1315,7 @@ class AccountingSettingService
         return Setting::getValue('acct_default_vat_out') ? (int) Setting::getValue('acct_default_vat_out') : null;
     }
 }
+
 
 ================================================================
 File: app\Services\InvoiceCalculator.php
@@ -1288,6 +1459,7 @@ class PaymentGatewayFactory
     }
 }
 
+
 ================================================================
 File: app\Services\PurchaseOrderCalculator.php
 ================================================================
@@ -1397,6 +1569,7 @@ class PurchaseOrderCalculator
     }
 }
 
+
 ================================================================
 File: app\Services\Gateways\MidtransGateway.php
 ================================================================
@@ -1464,6 +1637,7 @@ class MidtransGateway implements PaymentGatewayInterface
     }
 }
 
+
 ================================================================
 File: app\Services\Gateways\XenditGateway.php
 ================================================================
@@ -1496,6 +1670,7 @@ class XenditGateway implements PaymentGatewayInterface
         // Logika verifikasi signature Xendit
     }
 }
+
 
 ================================================================
 File: app\Http\Middleware\CheckClientApprovedStatus.php
@@ -1542,6 +1717,7 @@ class CheckClientApprovedStatus
         return $next($request);
     }
 }
+
 
 ================================================================
 File: app\Http\Middleware\CheckClientLockStatus.php
@@ -1627,6 +1803,7 @@ class EnsureClientProfileIsComplete
     }
 }
 
+
 ================================================================
 File: app\Http\Middleware\HandleInertiaRequests.php
 ================================================================
@@ -1654,7 +1831,7 @@ class HandleInertiaRequests extends Middleware
      */
     public function rootView(Request $request)
     {
-        if ($request->is('admin') || $request->is('admin/*')) {
+        if ($request->is('velx') || $request->is('velx/*')) {
             return 'admin.app';
         }
 
@@ -1731,6 +1908,7 @@ class HandleInertiaRequests extends Middleware
     }
 }
 
+
 ================================================================
 File: app\Http\Middleware\SanitizeMoneyInput.php
 ================================================================
@@ -1794,5 +1972,6 @@ class SanitizeMoneyInput
         return $data;
     }
 }
+
 
 

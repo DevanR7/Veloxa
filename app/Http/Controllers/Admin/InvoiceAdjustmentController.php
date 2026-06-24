@@ -10,6 +10,9 @@ use App\Models\Tax;
 use App\Models\ClientLedger;
 use App\Models\InvoiceItem;
 use App\Models\InvoiceAdditionalCost;
+use App\Models\Client;
+use App\Models\User;
+use App\Services\InvoiceCalculator;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
@@ -17,8 +20,9 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Database\Eloquent\Model; 
-use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
+use Inertia\Inertia;
+use Inertia\Response;
 
 use App\Services\AccountingService;
 use App\Services\AccountingSettingService;
@@ -49,7 +53,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
         $this->accountingSettings = $accountingSettingService;
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $query = InvoiceAdjustment::with(['invoice.client', 'user']);
 
@@ -86,12 +90,24 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
             ->orderBy('order_date', 'desc')
             ->get();
 
-        return view('admin.invoice_adjustments.index', compact('adjustments', 'invoices', 'isCancelledTab'));
+        return Inertia::render('InvoiceAdjustments/Index', [
+            'adjustments' => $adjustments,
+            'invoices' => $invoices,
+            'isCancelledTab' => $isCancelledTab
+        ]);
     }
 
-    public function createManual(Invoice $invoice)
+    public function createManual(Invoice $invoice): Response|RedirectResponse
     {
-        return view('admin.invoice_adjustments.create_manual', compact('invoice'));
+        if ($invoice->status == 'cancelled') {
+             return redirect()->route('admin.invoices.show', $invoice->invoice_id)->with('error', 'Invoice yang sudah dibatalkan tidak dapat disesuaikan.');
+        }
+
+        $invoice->load('client');
+
+        return Inertia::render('InvoiceAdjustments/CreateManual', [
+            'invoice' => $invoice
+        ]);
     }
 
     public function storeManual(Request $request)
@@ -153,12 +169,25 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
         }
     }
 
-    public function createAuto(Invoice $invoice)
+    public function createAuto(Invoice $invoice): Response|RedirectResponse
     {
-        $invoice->load('items.product', 'taxes');
+        if ($invoice->status == 'cancelled') {
+             return redirect()->route('admin.invoices.show', $invoice->invoice_id)->with('error', 'Invoice batal tidak bisa diedit.');
+        }
+
+        $invoice->load('items.product', 'tax');
         $products = Product::where('is_active', true)->orderBy('product_name')->get();
         $taxes = Tax::where('is_active', true)->get();
-        return view('admin.invoice_adjustments.create_auto', compact('invoice', 'products', 'taxes'));
+        $clients = Client::orderBy('client_name')->get();
+        $salesUsers = User::getAvailableSales();
+
+        return Inertia::render('InvoiceAdjustments/CreateAuto', [
+            'invoice' => $invoice,
+            'products' => $products,
+            'taxes' => $taxes,
+            'clients' => $clients,
+            'salesUsers' => $salesUsers
+        ]);
     }
 
     public function storeAuto(Request $request, Invoice $invoice): \Illuminate\Http\RedirectResponse
@@ -173,16 +202,32 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
         }
         
         $validated = $request->validate([
+            'client_id' => 'required|exists:clients,client_id',
+            'user_id_sales' => 'nullable|exists:users,user_id',
+            'order_date' => 'required|date',
+            'due_date' => 'required|date',
+            'total_coly' => 'nullable|integer|min:0',
             'products' => 'required|array',
             'products.*.product_id' => 'required|exists:products,product_id',
             'products.*.quantity' => 'required|numeric|min:0', 
             'products.*.price_per_unit' => 'nullable|numeric',
+            'products.*.discounts' => 'nullable|array',
+            'products.*.discounts.*' => 'numeric|min:0|max:100',
             'discount_percentage' => 'nullable|numeric|min:0|max:100',
+            'apply_disc_fee' => 'nullable|boolean',
+            'disc_fee_percent' => 'nullable|numeric|min:0|max:100',
+            'disc_fee_amount' => 'nullable|numeric|min:0',
+            'apply_rounding_discount' => 'nullable|boolean',
+            'rounding_discount_amount' => 'nullable|numeric|min:0',
+            'use_custom_dpp_factor' => 'nullable|boolean',
+            'custom_dpp_factor' => 'nullable|numeric|min:0',
+            'tax_id' => 'nullable|exists:taxes,id',
             'taxes' => 'nullable|array',
             'additional_costs' => 'nullable|array',
             'additional_costs.*.description' => 'required_with:additional_costs|string',
             'additional_costs.*.amount' => 'required_with:additional_costs|numeric',
             'notes' => 'required|string|min:5',
+            'document_notes' => 'nullable|string|max:1000',
         ]);
 
         DB::beginTransaction();
@@ -190,10 +235,27 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
             $invoice->load('items');
             
             $oldHeaderSnapshot = [
+                'client_id' => $invoice->client_id,
+                'user_id_sales' => $invoice->user_id_sales,
+                'order_date' => $invoice->order_date,
+                'due_date' => $invoice->due_date,
+                'total_coly' => $invoice->total_coly,
                 'subtotal' => (float)$invoice->subtotal,
                 'discount_percentage' => (float)$invoice->discount_percentage,
                 'discount_amount' => (float)$invoice->discount_amount,
-                'total_amount' => (float)$invoice->total_amount
+                'apply_disc_fee' => $invoice->apply_disc_fee,
+                'disc_fee_percent' => (float)$invoice->disc_fee_percent,
+                'disc_fee_amount' => (float)$invoice->disc_fee_amount,
+                'apply_rounding_discount' => $invoice->apply_rounding_discount,
+                'rounding_discount_amount' => (float)$invoice->rounding_discount_amount,
+                'use_custom_dpp_factor' => $invoice->use_custom_dpp_factor,
+                'custom_dpp_factor' => (float)$invoice->custom_dpp_factor,
+                'taxable_amount' => (float)$invoice->taxable_amount,
+                'dpp' => (float)$invoice->dpp,
+                'ppn' => (float)$invoice->ppn,
+                'total_amount' => (float)$invoice->total_amount,
+                'tax_id' => $invoice->tax_id,
+                'notes' => $invoice->notes
             ];
 
             $oldItemsSnapshot = $invoice->items->map(function($item) {
@@ -221,6 +283,19 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
                 $baseSellingPrice = $stockRecord ? $stockRecord->selling_price : ($product->selling_price ?? 0);
                 $price = isset($newItem['price_per_unit']) ? (float)$newItem['price_per_unit'] : $baseSellingPrice;
 
+                // Hitung diskon bertingkat sequential
+                $itemFinalPrice = $price;
+                $discounts = [];
+                if (!empty($newItem['discounts']) && is_array($newItem['discounts'])) {
+                    foreach ($newItem['discounts'] as $disc) {
+                        $discVal = floatval($disc);
+                        if ($discVal > 0) {
+                            $itemFinalPrice *= (1 - $discVal / 100);
+                            $discounts[] = $discVal;
+                        }
+                    }
+                }
+
                 if ($invoice->status !== 'draft') {
                     $oldItem = $oldItemsMap->get($prodId);
                     $oldQty = $oldItem ? (float)$oldItem->quantity : 0;
@@ -243,30 +318,33 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
                 }
 
                 if ($newQty > 0) {
-                    $subtotalItem = $newQty * $price; 
-                    $subtotalProducts += $subtotalItem;
+                    $subtotalItem = round($newQty * $itemFinalPrice, 2);
+                    $subtotalProducts = round($subtotalProducts + $subtotalItem, 2);
                     
                     $itemsToCreate[] = [
                         'product_id' => $prodId,
                         'quantity' => $newQty,
                         'price_per_unit' => $price, 
                         'hpp' => $stockRecord ? $stockRecord->average_cost : 0, 
-                        'subtotal' => $subtotalItem
+                        'subtotal' => $subtotalItem,
+                        'discounts' => empty($discounts) ? null : $discounts
                     ];
                 }
             }
 
-            $discountRate = (float) ($validated['discount_percentage'] ?? 0);
-            $discountAmount = $subtotalProducts * ($discountRate / 100);
-            $subtotalAfterDiscount = $subtotalProducts - $discountAmount;
+            if ($invoice->client_id != $validated['client_id']) $changeLogs[] = "Pelanggan diubah";
+            if ($invoice->user_id_sales != ($validated['user_id_sales'] ?? null)) $changeLogs[] = "Sales diubah";
+            if (\Carbon\Carbon::parse($invoice->order_date)->format('Y-m-d') != \Carbon\Carbon::parse($validated['order_date'])->format('Y-m-d')) $changeLogs[] = "Tanggal Faktur diubah";
+            if ($invoice->notes != ($validated['document_notes'] ?? null)) $changeLogs[] = "Catatan Dokumen diubah";
 
-            $totalTaxAmount = 0;
-            if (!empty($validated['taxes'])) {
-                $taxes = Tax::whereIn('id', $validated['taxes'])->get();
-                foreach ($taxes as $tax) {
-                    $totalTaxAmount += $subtotalAfterDiscount * ($tax->rate / 100);
-                }
+            $applyDiscFee = $validated['apply_disc_fee'] ?? false;
+            $discFeePercent = $validated['disc_fee_percent'] ?? null;
+            if (!$applyDiscFee && !empty($validated['discount_percentage'])) {
+                $applyDiscFee = true;
+                $discFeePercent = $validated['discount_percentage'];
             }
+
+            $taxId = $validated['tax_id'] ?? (!empty($validated['taxes']) ? $validated['taxes'][0] : null);
 
             $totalAdditionalCosts = 0;
             if (!empty($validated['additional_costs'])) {
@@ -275,7 +353,22 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
                 }
             }
 
-            $newTotalAmount = $subtotalAfterDiscount + $totalTaxAmount + $totalAdditionalCosts;
+            $calcOptions = [
+                'subtotal' => $subtotalProducts,
+                'apply_disc_fee' => $applyDiscFee,
+                'disc_fee_percent' => $discFeePercent,
+                'disc_fee_amount' => $validated['disc_fee_amount'] ?? null,
+                'apply_rounding_discount' => $validated['apply_rounding_discount'] ?? false,
+                'rounding_discount_amount' => $validated['rounding_discount_amount'] ?? null,
+                'use_custom_dpp_factor' => $validated['use_custom_dpp_factor'] ?? false,
+                'custom_dpp_factor' => $validated['custom_dpp_factor'] ?? null,
+                'tax_ids' => $taxId ? [$taxId] : [],
+                'additional_costs_total' => $totalAdditionalCosts,
+            ];
+
+            $calcResult = InvoiceCalculator::calculate($calcOptions);
+
+            $newTotalAmount = $calcResult['grand_total'];
             $oldTotalAmount = $invoice->total_amount;
             $diffAmount = $oldTotalAmount - $newTotalAmount; 
 
@@ -297,17 +390,80 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
             }
 
             $invoice->update([
-                'subtotal' => $subtotalProducts,
-                'discount_percentage' => $discountRate,
-                'discount_amount' => $discountAmount,
-                'total_amount' => $newTotalAmount,
+                'client_id' => $validated['client_id'],
+                'user_id_sales' => $validated['user_id_sales'] ?? null,
+                'order_date' => $validated['order_date'],
+                'due_date' => $validated['due_date'],
+                'total_coly' => $validated['total_coly'] ?? 1,
+                'notes' => $validated['document_notes'] ?? null,
+                
+                'subtotal' => $calcResult['subtotal'],
+                'discount_percentage' => $request->input('discount_percentage', $calcResult['disc_fee_amount'] > 0 ? 1 : 0), 
+                'discount_amount' => $calcResult['disc_fee_amount'],
+                'apply_disc_fee' => $applyDiscFee,
+                'disc_fee_percent' => $discFeePercent,
+                'disc_fee_amount' => $calcResult['disc_fee_amount'],
+                'apply_rounding_discount' => $validated['apply_rounding_discount'] ?? false,
+                'rounding_discount_amount' => $calcResult['rounding_discount_amount'],
+                'use_custom_dpp_factor' => $validated['use_custom_dpp_factor'] ?? false,
+                'custom_dpp_factor' => $calcResult['dpp_factor'],
+                'taxable_amount' => $calcResult['taxable_base'],
+                'dpp' => $calcResult['dpp'],
+                'ppn' => $calcResult['ppn'],
+                'total_amount' => $calcResult['grand_total'],
+                'tax_id' => $taxId,
             ]);
-
-            if (!empty($validated['taxes'])) $invoice->taxes()->sync($validated['taxes']);
-            else $invoice->taxes()->detach();
 
             $adjustmentType = $diffAmount > 0 ? 'credit_note' : 'debit_note';
             
+            // --- GENERATE DIFF SUMMARY UNTUK AUDIT DETAIL ---
+            $diffSummary = [
+                'reason' => $validated['notes'],
+                'header' => [],
+                'items' => $changeLogs
+            ];
+
+            $compareFields = [
+                ['key_old' => 'subtotal', 'key_new' => 'subtotal', 'label' => 'Subtotal', 'type' => 'currency'],
+                ['key_old' => 'taxable_amount', 'key_new' => 'taxable_base', 'label' => 'Dasar Pengenaan Pajak (Taxable)', 'type' => 'currency'],
+                ['key_old' => 'dpp', 'key_new' => 'dpp', 'label' => 'DPP Aktif', 'type' => 'currency'],
+                ['key_old' => 'ppn', 'key_new' => 'ppn', 'label' => 'Nilai PPN', 'type' => 'currency'],
+                ['key_old' => 'total_amount', 'key_new' => 'grand_total', 'label' => 'Total Tagihan', 'type' => 'currency'],
+                ['key_old' => 'discount_amount', 'key_new' => 'disc_fee_amount', 'label' => 'Nominal Diskon/Fee', 'type' => 'currency'],
+                ['key_old' => 'rounding_discount_amount', 'key_new' => 'rounding_discount_amount', 'label' => 'Diskon Pembulatan', 'type' => 'currency'],
+            ];
+
+            foreach ($compareFields as $cf) {
+                $oldVal = round((float)($oldHeaderSnapshot[$cf['key_old']] ?? 0), 2);
+                $newVal = round((float)($calcResult[$cf['key_new']] ?? 0), 2);
+                if (abs($oldVal - $newVal) > 0.01) {
+                    $diffSummary['header'][] = [
+                        'label' => $cf['label'],
+                        'old' => $oldVal,
+                        'new' => $newVal,
+                        'type' => $cf['type']
+                    ];
+                }
+            }
+
+            if (($oldHeaderSnapshot['tax_id'] ?? null) != $taxId) {
+                $diffSummary['header'][] = [
+                    'label' => 'Status Pengenaan Pajak',
+                    'old' => ($oldHeaderSnapshot['tax_id'] ?? null) ? 'Kena Pajak' : 'Tanpa Pajak',
+                    'new' => $taxId ? 'Kena Pajak' : 'Tanpa Pajak',
+                    'type' => 'text'
+                ];
+            }
+
+            if (round((float)($oldHeaderSnapshot['custom_dpp_factor'] ?? 1), 4) != round((float)($calcResult['dpp_factor'] ?? 1), 4)) {
+                $diffSummary['header'][] = [
+                    'label' => 'Faktor Pengali DPP',
+                    'old' => $oldHeaderSnapshot['custom_dpp_factor'] ?? 1,
+                    'new' => $calcResult['dpp_factor'] ?? 1,
+                    'type' => 'text'
+                ];
+            }
+
             $adjustment = InvoiceAdjustment::create([
                 'invoice_id' => $invoice->invoice_id,
                 'user_id' => Auth::id(),
@@ -319,7 +475,8 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
                 'details' => [
                     'old_items_snapshot' => $oldItemsSnapshot, 
                     'old_header_snapshot' => $oldHeaderSnapshot, 
-                    'change_logs' => $changeLogs
+                    'change_logs' => $changeLogs,
+                    'diff_summary' => $diffSummary
                 ]
             ]);
 
@@ -394,12 +551,38 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
                 }
 
                 if ($oldHeaderSnapshot) {
-                    $invoice->update([
-                        'subtotal' => $oldHeaderSnapshot['subtotal'],
-                        'discount_percentage' => $oldHeaderSnapshot['discount_percentage'],
-                        'discount_amount' => $oldHeaderSnapshot['discount_amount'],
-                        'total_amount' => $oldHeaderSnapshot['total_amount']
-                    ]);
+                    $restoreFields = [
+                        'subtotal'                  => $oldHeaderSnapshot['subtotal'],
+                        'discount_percentage'       => $oldHeaderSnapshot['discount_percentage'],
+                        'discount_amount'           => $oldHeaderSnapshot['discount_amount'],
+                        'total_amount'              => $oldHeaderSnapshot['total_amount'],
+                        'notes'                     => $oldHeaderSnapshot['notes'] ?? null,
+                    ];
+
+                    // Pulihkan field pajak PKP jika ada di snapshot (snapshot baru mencakup semua field ini)
+                    if (isset($oldHeaderSnapshot['tax_id'])) {
+                        $restoreFields['tax_id']                   = $oldHeaderSnapshot['tax_id'];
+                        $restoreFields['taxable_amount']           = $oldHeaderSnapshot['taxable_amount'] ?? null;
+                        $restoreFields['dpp']                      = $oldHeaderSnapshot['dpp'] ?? null;
+                        $restoreFields['ppn']                      = $oldHeaderSnapshot['ppn'] ?? null;
+                        $restoreFields['apply_disc_fee']           = $oldHeaderSnapshot['apply_disc_fee'] ?? false;
+                        $restoreFields['disc_fee_percent']         = $oldHeaderSnapshot['disc_fee_percent'] ?? null;
+                        $restoreFields['disc_fee_amount']          = $oldHeaderSnapshot['disc_fee_amount'] ?? null;
+                        $restoreFields['apply_rounding_discount']  = $oldHeaderSnapshot['apply_rounding_discount'] ?? false;
+                        $restoreFields['rounding_discount_amount'] = $oldHeaderSnapshot['rounding_discount_amount'] ?? null;
+                        $restoreFields['use_custom_dpp_factor']    = $oldHeaderSnapshot['use_custom_dpp_factor'] ?? false;
+                        $restoreFields['custom_dpp_factor']        = $oldHeaderSnapshot['custom_dpp_factor'] ?? null;
+                    }
+
+                    if (isset($oldHeaderSnapshot['client_id'])) {
+                        $restoreFields['client_id']      = $oldHeaderSnapshot['client_id'];
+                        $restoreFields['user_id_sales']  = $oldHeaderSnapshot['user_id_sales'] ?? null;
+                        $restoreFields['order_date']     = $oldHeaderSnapshot['order_date'] ?? null;
+                        $restoreFields['due_date']       = $oldHeaderSnapshot['due_date'] ?? null;
+                        $restoreFields['total_coly']     = $oldHeaderSnapshot['total_coly'] ?? null;
+                    }
+
+                    $invoice->update($restoreFields);
                 }
             }
 
@@ -423,21 +606,43 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
 
     private function postAdjustmentJournal($adjustment, $invoice, $typeStr) 
     {
-        $arId = $this->accountingSettings->getAccountsReceivableId();
+        $arId  = $this->accountingSettings->getAccountsReceivableId();
         $retId = $this->accountingSettings->getInvoiceReturnId();
         $revId = $this->accountingSettings->getSalesRevenueId();
+        $vatOutId = $this->accountingSettings->getVatOutId();
 
         $journalGroupId = "INV-ADJ-" . $adjustment->adjustment_id;
-        $description = "$typeStr Adj Inv #" . $invoice->invoice_number;
+        $description    = "$typeStr Adj Inv #" . $invoice->invoice_number;
 
         $debitEntries = []; $creditEntries = [];
 
+        // === Hitung proporsi PPN dari selisih (untuk transaksi PKP) ===
+        $ppnAdj = 0;
+        $netAdj = $adjustment->amount;
+        if ($vatOutId && $invoice->ppn > 0 && $invoice->total_amount > 0) {
+            $ppnRatio = $invoice->ppn / $invoice->total_amount;
+            $ppnAdj   = round($adjustment->amount * $ppnRatio, 2);
+            $netAdj   = round($adjustment->amount - $ppnAdj, 2);
+        }
+
         if ($adjustment->type === 'credit_note') {
-            $debitEntries[] = [$retId, $adjustment->amount, $adjustment->reason];
+            // AR berkurang (Kredit) = seluruh selisih
             $creditEntries[] = [$arId, $adjustment->amount, "Potongan Piutang"];
+            // Retur Penjualan (Netto tanpa PPN)
+            $debitEntries[]  = [$retId, $netAdj, $adjustment->reason];
+            // PPN Keluaran dikurangi (Debit → kurangi kewajiban pajak)
+            if ($ppnAdj > 0.01 && $vatOutId) {
+                $debitEntries[] = [$vatOutId, $ppnAdj, "Koreksi PPN Keluaran atas Credit Note Inv #" . $invoice->invoice_number];
+            }
         } else {
-            $debitEntries[] = [$arId, $adjustment->amount, "Tambahan Piutang"];
-            $creditEntries[] = [$revId, $adjustment->amount, $adjustment->reason]; 
+            // AR bertambah (Debit) = seluruh selisih
+            $debitEntries[]   = [$arId, $adjustment->amount, "Tambahan Piutang"];
+            // Pendapatan Penjualan tambah (Netto tanpa PPN)
+            $creditEntries[]  = [$revId, $netAdj, $adjustment->reason];
+            // PPN Keluaran bertambah (Kredit → tambah kewajiban pajak)
+            if ($ppnAdj > 0.01 && $vatOutId) {
+                $creditEntries[] = [$vatOutId, $ppnAdj, "Tambahan PPN Keluaran atas Debit Note Inv #" . $invoice->invoice_number];
+            }
         }
 
         $this->accountingService->postJournal(

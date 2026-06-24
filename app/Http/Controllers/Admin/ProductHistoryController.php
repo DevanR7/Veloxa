@@ -9,8 +9,10 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
-use Illuminate\View\View;
 use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+use Carbon\Carbon;
 
 class ProductHistoryController extends Controller implements HasMiddleware
 {
@@ -21,17 +23,22 @@ class ProductHistoryController extends Controller implements HasMiddleware
         ];
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         Gate::authorize('view-reports');
 
         $products = Product::withTrashed()->orderBy('product_name')->get();
         $selectedProduct = null;
         $history = collect();
+        $totalIn = 0;
+        $totalOut = 0;
+        $totalTransactions = 0;
+        $latestActivity = null;
 
         $user = \Illuminate\Support\Facades\Auth::user();
         $filterBranchId = $user->isGlobal() ? $request->input('branch_id') : $user->branch_id;
         $branches = Branch::orderBy('name')->get();
+        $filterType = $request->input('type', 'all'); // 'all', 'purchase', 'sale', 'opname', 'return'
 
         if ($request->filled('product_id')) {
             $selectedProduct = Product::withTrashed()->find($request->product_id);
@@ -121,18 +128,57 @@ class ProductHistoryController extends Controller implements HasMiddleware
                         'purchase_returns.created_at'
                     );
 
-                // Gabungkan Semua
-                $history = $purchases
-                    ->unionAll($invoices)
-                    ->unionAll($opnames)
-                    ->unionAll($InvoiceReturns)
-                    ->unionAll($purchaseReturns)
-                    ->orderBy('date', 'asc')
-                    ->orderBy('created_at', 'asc')
-                    ->get();
+                // Gabungkan Sesuai Filter
+                $queries = [];
+                if ($filterType === 'all' || $filterType === 'purchase') {
+                    $queries[] = $purchases;
+                }
+                if ($filterType === 'all' || $filterType === 'sale') {
+                    $queries[] = $invoices;
+                }
+                if ($filterType === 'all' || $filterType === 'opname') {
+                    $queries[] = $opnames;
+                }
+                if ($filterType === 'all' || $filterType === 'return') {
+                    $queries[] = $InvoiceReturns;
+                    $queries[] = $purchaseReturns;
+                }
+
+                if (!empty($queries)) {
+                    $baseQuery = array_shift($queries);
+                    foreach ($queries as $q) {
+                        $baseQuery = $baseQuery->unionAll($q);
+                    }
+                    $history = $baseQuery->orderBy('date', 'asc')
+                        ->orderBy('created_at', 'asc')
+                        ->get();
+                }
+
+                // Hitung Statistik
+                foreach ($history as $row) {
+                    $totalIn += $row->qty_in;
+                    $totalOut += $row->qty_out;
+                }
+                $totalTransactions = $history->count();
+                $latestActivity = $history->isNotEmpty() ? $history->last()->date : null;
             }
         }
 
-        return view('admin.reports.product-history.index', compact('products', 'selectedProduct', 'history', 'branches', 'filterBranchId'));
+        return Inertia::render('Reports/ProductHistory/Index', [
+            'products' => $products,
+            'selectedProduct' => $selectedProduct,
+            'history' => $history,
+            'branches' => $branches,
+            'totalIn' => (float) $totalIn,
+            'totalOut' => (float) $totalOut,
+            'totalTransactions' => $totalTransactions,
+            'latestActivity' => $latestActivity ? \Carbon\Carbon::parse($latestActivity)->toDateString() : '-',
+            'filters' => [
+                'branch_id' => $filterBranchId,
+                'product_id' => $request->product_id,
+                'type' => $filterType
+            ],
+            'isGlobalUser' => $user->isGlobal()
+        ]);
     }
 }

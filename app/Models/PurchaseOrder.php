@@ -18,11 +18,12 @@ use App\Models\PurchaseOrderAdjustment;
 use App\Models\SupplierLedger;
 use App\Traits\LogsActivity;
 use App\Traits\Tenantable;
+use App\Traits\HasDocumentNumbering;
 use App\Models\Setting;
 
 class PurchaseOrder extends Model
 {
-    use HasFactory, LogsActivity, Tenantable;
+    use HasFactory, LogsActivity, Tenantable, HasDocumentNumbering;
     
     protected $primaryKey = 'po_id';
 
@@ -114,59 +115,18 @@ class PurchaseOrder extends Model
         $supplier = Supplier::find($supplierId);
         $supCode = ($supplier && !empty($supplier->supplier_code)) ? strtoupper($supplier->supplier_code) : "SUP-{$supplierId}";
 
-        return DB::transaction(function() use ($ym, $supplierId, $branchId, $branchCode, $prefixPO, $supCode, $year, $month) {
-            
-            $isUnique = false;
-            $poNumber = '';
-
-            // Loop Self-Healing (Mencari nomor terkecil yang tersedia / bolong)
-            $isUnique = false;
-            $nextSeq = 1;
-            $poNumber = '';
-            
-            while (!$isUnique) {
-                $seqFormatted = str_pad($nextSeq, 4, '0', STR_PAD_LEFT);
-                $poNumber = "{$prefixPO}/{$branchCode}/{$supCode}/{$year}/{$month}/{$seqFormatted}";
-
-                $exists = DB::table('purchase_orders')->where('po_number', $poNumber)->exists();
-                if (!$exists) {
-                    $isUnique = true; 
-                } else {
-                    $nextSeq++;
-                }
-            }
-            
-            // Catat sequence tertinggi yang pernah dicapai (hanya jika melebihi last_sequence)
-            $counter = DB::table('po_counters')
-                ->where('branch_id', $branchId)
-                ->where('ym', $ym)
-                ->where('supplier_id', $supplierId)
-                ->lockForUpdate()
-                ->first();
-
-            if (!$counter) {
-                try {
-                    DB::table('po_counters')->insert([
-                        'branch_id' => $branchId,
-                        'ym' => $ym,
-                        'supplier_id' => $supplierId,
-                        'last_sequence' => $nextSeq,
-                        'created_at' => now(),
-                        'updated_at' => now()
-                    ]);
-                } catch (\Exception $e) {
-                    // Ignore insert collision
-                }
-            } else {
-                if ($nextSeq > $counter->last_sequence) {
-                    DB::table('po_counters')
-                        ->where('id', $counter->id)
-                        ->update(['last_sequence' => $nextSeq, 'updated_at' => now()]);
-                }
-            }
-            
-            return $poNumber;
-        });
+        return self::generateGaplessNumber(
+            $date,
+            $prefixPO,
+            'purchase_orders',
+            'po_number',
+            function($sequence) use ($prefixPO, $branchCode, $supCode, $year, $month) {
+                $seqFormatted = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+                return "{$prefixPO}/{$branchCode}/{$supCode}/{$year}/{$month}/{$seqFormatted}";
+            },
+            $branchId,
+            (string)$supplierId // Gunakan string untuk counter group, di PO sebelumnya tidak pakai counterGroup tapi save ke tabel po_counters manual, oops!
+        );
     }
 
     public function requester(): BelongsTo
@@ -305,5 +265,15 @@ class PurchaseOrder extends Model
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class, 'branch_id');
+    }
+
+    public function cancellationLog()
+    {
+        return $this->morphOne(\App\Models\DocumentCancellationLog::class, 'document');
+    }
+
+    public function getIsCancelledAttribute()
+    {
+        return $this->status === 'cancelled';
     }
 }

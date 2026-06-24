@@ -10,7 +10,7 @@ use App\Traits\Tenantable;
 
 class StockOpname extends Model
 {
-    use HasFactory, LogsActivity, Tenantable;
+    use HasFactory, LogsActivity, Tenantable, \App\Traits\HasDocumentNumbering;
     protected $primaryKey = 'opname_id';
     protected $fillable = [
         'branch_id', 
@@ -27,29 +27,28 @@ class StockOpname extends Model
         return $this->belongsTo(User::class, 'user_id', 'user_id');
     }
 
-   public static function generateNumber()
+   public static function generateNumber($date = null)
     {
-        $ym = now()->format('Ym');
-        
+        $date = $date ? \Carbon\Carbon::parse($date) : now();
+        $year = $date->format('Y');
+        $month = $date->format('m');
         $user = \Illuminate\Support\Facades\Auth::user();
-        $branchId = $user ? $user->branch_id : null;
         $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
+        $branchId = $user ? $user->branch_id : null;
 
-        return DB::transaction(function() use ($ym, $branchId, $branchCode) {
-        
-            $last = DB::table('stock_opnames')
-                ->when($branchId, function ($query) use ($branchId) {
-                    return $query->where('branch_id', $branchId);
-                })
-                ->where('opname_number', 'like', "SO-{$branchCode}-{$ym}-%")
-                ->orderBy('opname_id', 'desc')
-                ->lockForUpdate()
-                ->first();
-
-            $seq = $last ? intval(substr($last->opname_number, -3)) + 1 : 1;
-
-            return "SO-{$branchCode}-{$ym}-" . str_pad($seq, 3, '0', STR_PAD_LEFT);
-        });
+        $prefix = "SO";
+        return self::generateGaplessNumber(
+            $date,
+            $prefix,
+            'stock_opnames',
+            'opname_number',
+            function($sequence) use ($prefix, $branchCode, $year, $month) {
+                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
+            },
+            $branchId,
+            'SO'
+        );
     }
 
     public function branch()

@@ -32,6 +32,8 @@ class FixedAsset extends Model
         'useful_life_months',
         'salvage_value',
         'current_book_value',
+        'is_migrated',
+        'accumulated_depreciation_at_migration',
     ];
 
     protected $casts = [
@@ -40,12 +42,18 @@ class FixedAsset extends Model
         'salvage_value' => 'float',
         'current_book_value' => 'float', 
         'useful_life_months' => 'integer', 
+        'is_migrated' => 'boolean',
+        'accumulated_depreciation_at_migration' => 'float',
     ];
 
     protected static function booted()
     {
         static::creating(function ($asset) {
-            $asset->current_book_value = $asset->purchase_cost;
+            if ($asset->is_migrated) {
+                $asset->current_book_value = max(0, $asset->purchase_cost - $asset->accumulated_depreciation_at_migration);
+            } else {
+                $asset->current_book_value = $asset->purchase_cost;
+            }
         });
     }
 

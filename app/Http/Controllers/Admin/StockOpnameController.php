@@ -228,8 +228,16 @@ class StockOpnameController extends Controller implements HasMiddleware
         return Inertia::render('StockOpnames/Show', compact('stockOpname'));
     }
 
-    public function destroy(StockOpname $stockOpname): RedirectResponse
+    public function destroy(Request $request, StockOpname $stockOpname): RedirectResponse
     {
+        if ($stockOpname->status === 'cancelled') {
+            return back()->with('error', 'Stock Opname ini sudah dibatalkan.');
+        }
+
+        $request->validate([
+            'cancel_reason' => 'required|string|max:1000'
+        ]);
+
         $journalGroupId = "SO-" . $stockOpname->opname_number;
         
         if ($error = $this->checkTransactionLock($stockOpname->opname_date, $journalGroupId)) {
@@ -258,15 +266,39 @@ class StockOpnameController extends Controller implements HasMiddleware
                 $this->accountingService->postJournal($journalGroupId . "-REV", now(), "Reversal Stock Opname #" . $stockOpname->opname_number, $debitEntries, $creditEntries, $stockOpname, Auth::id());
             }
 
-            $stockOpname->delete();
+            StockOpname::cancelDocument($stockOpname, 'opname_number', $request->cancel_reason);
+            $stockOpname->update(['status' => 'cancelled']);
 
             DB::commit();
-            return redirect()->route('admin.stock-opnames.index')->with('success', 'Stock Opname berhasil dibatalkan. Stok dikembalikan dan Jurnal direversal.');
+            return redirect()->route('admin.stock-opnames.index')->with('success', 'Stock Opname berhasil dibatalkan (Void). Stok dikembalikan dan Jurnal direversal.');
 
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Gagal hapus stock opname: ' . $e->getMessage());
             return back()->with('error', 'Gagal menghapus: ' . $e->getMessage());
+        }
+    }
+
+    public function forceDestroy(StockOpname $stockOpname): RedirectResponse
+    {
+        Gate::authorize('delete', $stockOpname);
+
+        if ($stockOpname->status !== 'cancelled') {
+            return back()->with('error', 'Hanya Stock Opname yang sudah Dibatalkan yang bisa dihapus permanen.');
+        }
+
+        DB::beginTransaction();
+        try {
+            StockOpname::forceDestroyDocument($stockOpname, 'opname_number');
+            $stockOpname->items()->delete();
+            $stockOpname->delete();
+
+            DB::commit();
+            return redirect()->route('admin.stock-opnames.index')
+                ->with('success', 'Stock Opname dihapus sepenuhnya dari Database.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal hapus permanen: ' . $e->getMessage());
         }
     }
 

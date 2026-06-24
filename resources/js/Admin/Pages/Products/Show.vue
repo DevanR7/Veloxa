@@ -50,6 +50,16 @@ const confirmArchive = () => {
     });
 };
 
+const confirmForceDelete = () => {
+    confirm.require({ 
+        message: 'Hapus permanen produk ini beserta gambarnya?', 
+        header: 'Hapus Permanen',
+        icon: 'pi pi-exclamation-triangle',
+        acceptClass: 'p-button-danger',
+        accept: () => router.delete(route('admin.products.forceDelete', props.product.product_id)) 
+    });
+};
+
 // Transformasi data aktivitas dari backend agar cocok dengan prop ActivityTimeline kita
 const formattedActivities = computed(() => {
     if (!props.activities || props.activities.length === 0) return [];
@@ -76,24 +86,39 @@ const formattedActivities = computed(() => {
 });
 
 const menuItems = computed(() => {
-    return [
-        {
+    const items = [];
+    if (!props.product.deleted_at) {
+        items.push({
             label: 'Edit Produk',
             icon: Edit,
             command: () => router.get(route('admin.products.edit', props.product.product_id))
-        },
-        {
+        });
+        items.push({
             label: props.product.is_active ? 'Nonaktifkan Produk' : 'Aktifkan Produk',
             icon: props.product.is_active ? Ban : CheckCircle,
             command: () => toggleStatus()
-        },
-        {
+        });
+        items.push({
             label: 'Arsipkan Produk',
             icon: Archive,
             class: 'text-red-600 dark:text-red-400',
             command: () => confirmArchive()
-        }
-    ];
+        });
+    } else {
+        items.push({
+            label: 'Pulihkan Produk',
+            icon: RotateCcw,
+            class: 'text-green-600 dark:text-green-400',
+            command: () => router.patch(route('admin.products.restore', props.product.product_id))
+        });
+        items.push({
+            label: 'Hapus Permanen',
+            icon: Trash2,
+            class: 'text-red-600 dark:text-red-400',
+            command: () => confirmForceDelete()
+        });
+    }
+    return items;
 });
 </script>
 

@@ -11,6 +11,7 @@ use App\Models\Product;
 class ClientOrderItem extends Model
 {
     use HasFactory;
+    protected $table = 'order_items';
     protected $primaryKey = 'item_id';
 
     protected $fillable = [

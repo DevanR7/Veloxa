@@ -17,6 +17,7 @@ File: resources\js\Components\ApplicationLogo.vue
 export default { inheritAttrs: false };
 </script>
 
+
 ================================================================
 File: resources\js\Components\Card\CardHeader.vue
 ================================================================
@@ -44,6 +45,7 @@ defineProps({
     </div>
 </template>
 
+
 ================================================================
 File: resources\js\Components\Card\CardSection.vue
 ================================================================
@@ -69,6 +71,7 @@ defineProps({
     </div>
 </template>
 
+
 ================================================================
 File: resources\js\Components\Card\CardWrapper.vue
 ================================================================
@@ -82,42 +85,226 @@ File: resources\js\Components\Card\CardWrapper.vue
     </div>
 </template>
 
+
 ================================================================
 File: resources\js\Components\Dashboard\ChartCard.vue
 ================================================================
 <script setup>
-import { computed } from 'vue';
+import { computed, ref, onMounted, onUnmounted, nextTick } from 'vue';
 
 const props = defineProps({
     title: { type: String, required: true },
-    option: { type: Object, required: true }, // ECharts HANYA butuh 1 object option
-    height: { type: String, default: '400px' }
+    subtitle: { type: String, default: null },
+    option: { type: Object, required: true },
+    height: { type: String, default: '400px' },
+    showToolbox: { type: Boolean, default: true },
+    showDataZoom: { type: Boolean, default: false },
 });
 
-// Deteksi Dark Mode dari class 'dark' di elemen HTML root
-const isDark = computed(() => document.documentElement.classList.contains('dark'));
+// -------------------------------------------------------
+// Reactive dark mode: watch the 'dark' class on <html>
+// -------------------------------------------------------
+const isDark = ref(document.documentElement.classList.contains('dark'));
+const chartRef = ref(null);
+const isExporting = ref(false);
+
+let observer = null;
+onMounted(() => {
+    observer = new MutationObserver(() => {
+        isDark.value = document.documentElement.classList.contains('dark');
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+});
+onUnmounted(() => observer?.disconnect());
+
+// -------------------------------------------------------
+// Helper: ensure grid.top is tall enough for toolbox icons
+// A minimum of 15% ensures toolbox (â‰ˆ22px) + title row doesn't overlap the grid.
+// -------------------------------------------------------
+const adjustGridTop = (g) => {
+    const currentTop = g.top;
+    if (currentTop === undefined || currentTop === null) {
+        return { ...g, top: 45 };
+    }
+    if (typeof currentTop === 'string' && currentTop.endsWith('%')) {
+        const val = parseFloat(currentTop);
+        if (!isNaN(val) && val < 15) return { ...g, top: '15%' };
+        return g;
+    }
+    const val = parseFloat(currentTop);
+    if (!isNaN(val) && val < 45) return { ...g, top: 45 };
+    return g;
+};
+
+const adjustTempGrid = (g) => {
+    const currentTop = g.top;
+    if (typeof currentTop === 'string' && currentTop.endsWith('%')) {
+        const val = parseFloat(currentTop);
+        return { ...g, top: `${Math.max(val, 20)}%` };
+    } else if (typeof currentTop === 'number') {
+        return { ...g, top: Math.max(currentTop, 80) };
+    } else if (typeof currentTop === 'string') {
+        const val = parseFloat(currentTop);
+        if (!isNaN(val)) {
+            return { ...g, top: Math.max(val, 80) };
+        }
+    }
+    return { ...g, top: '20%' };
+};
+
+// -------------------------------------------------------
+// Merge user option with toolbox + dataZoom injections
+// -------------------------------------------------------
+const mergedOption = computed(() => {
+    const base = { ...props.option };
+
+    // Inject temporary title if exporting, otherwise use user's title
+    const userTitle = props.option.title;
+    base.title = isExporting.value ? {
+        show: true,
+        text: props.title,
+        subtext: props.subtitle || '',
+        left: 'left',
+        top: 10,
+        textStyle: {
+            color: isDark.value ? '#94a3b8' : '#64748b',
+            fontFamily: 'sans-serif',
+            fontSize: 14,
+            fontWeight: 'bold'
+        },
+        subtextStyle: {
+            color: isDark.value ? '#71717a' : '#94a3b8',
+            fontFamily: 'sans-serif',
+            fontSize: 11
+        }
+    } : (userTitle || { show: false });
+
+    // â”€â”€ Toolbox â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    if (props.showToolbox) {
+        const userToolbox = props.option.toolbox || {};
+        base.toolbox = {
+            ...userToolbox,
+            right: 8,
+            top: 0,
+            feature: {
+                ...(userToolbox.feature || {}),
+                dataView: {
+                    show: true,
+                    readOnly: false,
+                    title: 'Lihat Data',
+                    lang: ['Data View', 'Tutup', 'Refresh'],
+                    buttonColor: '#475569',
+                    textColor: isDark.value ? '#e2e8f0' : '#1e293b',
+                    backgroundColor: isDark.value ? '#18181b' : '#ffffff',
+                },
+                magicType: {
+                    show: true,
+                    type: ['line', 'bar'],
+                    title: { line: 'Grafik Garis', bar: 'Grafik Batang' },
+                },
+                restore: { show: true, title: 'Reset' },
+                mySaveAsImage: {
+                    show: true,
+                    title: 'Unduh Gambar',
+                    icon: 'path://M4.7,22.9L29.3,45.5L54.7,23.4M4.6,43.6L4.6,58L53.8,58L53.8,43.6M29.2,45.1L29.2,0',
+                    onclick() {
+                        const chartInstance = chartRef.value;
+                        if (!chartInstance || isExporting.value) return;
+
+                        // Gunakan reactivity Vue agar judul benar-benar di-render dengan sempurna
+                        isExporting.value = true;
+
+                        nextTick(() => {
+                            setTimeout(() => {
+                                const url = chartInstance.getDataURL({
+                                    type: 'png',
+                                    pixelRatio: 2,
+                                    backgroundColor: isDark.value ? '#18181b' : '#ffffff',
+                                    excludeComponents: ['toolbox', 'dataZoom']
+                                });
+
+                                // Kembalikan state seperti semula
+                                isExporting.value = false;
+
+                                // Lakukan pengunduhan
+                                const $a = document.createElement('a');
+                                $a.download = (props.title || 'chart') + '.png';
+                                $a.target = '_blank';
+                                $a.href = url;
+                                const evt = new MouseEvent('click', {
+                                    view: document.defaultView,
+                                    bubbles: true,
+                                    cancelable: false
+                                });
+                                $a.dispatchEvent(evt);
+                            }, 250); // Jeda yang cukup untuk memastikan render frame canvas
+                        });
+                    }
+                },
+            },
+        };
+
+        // Adjust grid.top so toolbox icons never collide with the top grid line
+        if (base.grid) {
+            const adjustFn = isExporting.value ? adjustTempGrid : adjustGridTop;
+            if (Array.isArray(base.grid)) {
+                base.grid = base.grid.map(g => adjustFn(g));
+            } else {
+                base.grid = adjustFn(base.grid);
+            }
+        } else if (!(base.series || []).some(s => s.type === 'pie' || s.type === 'radar')) {
+            // Cartesian chart with no explicit grid â€” add a safe default
+            base.grid = isExporting.value ? { top: 80, containLabel: true } : { top: 45, containLabel: true };
+        }
+    }
+
+    // â”€â”€ DataZoom â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    if (props.showDataZoom) {
+        base.dataZoom = [
+            { type: 'slider', show: true, start: 0, end: 100, height: 28, bottom: 8 },
+            { type: 'inside' },
+            ...(Array.isArray(props.option.dataZoom) ? props.option.dataZoom : []),
+        ];
+        if (base.grid) {
+            if (Array.isArray(base.grid)) {
+                base.grid = base.grid.map(g => ({ ...g, bottom: g.bottom ?? '24%' }));
+            } else {
+                base.grid = { ...base.grid, bottom: base.grid.bottom ?? '24%' };
+            }
+        }
+    }
+
+    return base;
+});
 </script>
 
 <template>
-    <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 flex flex-col h-full w-full">
-        <div class="flex items-center justify-between mb-4">
-            <h3 class="font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2 text-base">
-                <span class="w-1.5 h-5 bg-primary-600 rounded-full"></span>
-                {{ title }}
-            </h3>
-            <slot name="actions" />
+    <div class="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 flex flex-col w-full overflow-hidden">
+        <!-- Card Header (HTML layer â€” always visible) -->
+        <div class="flex items-start justify-between px-5 pt-4 pb-3 border-b border-gray-100 dark:border-zinc-800 shrink-0">
+            <div>
+                <h3 class="font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2 text-sm leading-tight">
+                    <span class="w-1.5 h-4 bg-primary-600 rounded-full shrink-0"></span>
+                    {{ title }}
+                </h3>
+                <p v-if="subtitle" class="text-[11px] text-gray-400 dark:text-zinc-500 mt-0.5 ml-3.5">{{ subtitle }}</p>
+            </div>
+            <slot name="header-actions" />
         </div>
 
-        <div :style="{ height: height }" class="relative w-full">
-            <v-chart 
-                class="w-full h-full" 
-                :option="option" 
-                :theme="isDark ? 'dark' : 'light'" 
-                autoresize 
+        <!-- Chart Canvas -->
+        <div :style="{ height: height }" class="relative w-full p-2">
+            <v-chart
+                ref="chartRef"
+                class="w-full h-full"
+                :option="mergedOption"
+                :theme="isDark ? 'dark' : undefined"
+                autoresize
             />
         </div>
     </div>
 </template>
+
 
 ================================================================
 File: resources\js\Components\Dashboard\StatCard.vue
@@ -130,7 +317,7 @@ defineProps({
     title: { type: String, required: true },
     value: { type: [String, Number], required: true },
     // Mendukung Lucide Component
-    icon: { type: [String, Object, Function], required: true },
+    icon: { type: [Object, Function], required: true },
     color: { type: String, default: 'primary' },
     trendValue: { type: String, default: null },
     trendUp: { type: Boolean, default: true },
@@ -156,8 +343,7 @@ const formatCurrency = (val) => {
                     color === 'orange' ? 'bg-orange-50 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400' : '',
                     color === 'purple' ? 'bg-purple-50 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400' : '',
                 ]">
-                <component v-if="typeof icon === 'object' || typeof icon === 'function'" :is="icon" :size="24" :stroke-width="2" />
-                <span v-else class="material-symbols-rounded text-2xl">{{ icon }}</span>
+                <component :is="icon" :size="24" :stroke-width="2" />
             </div>
 
             <div v-if="trendValue" class="flex items-center px-2 py-1 rounded-lg text-[11px] font-bold"
@@ -177,27 +363,35 @@ const formatCurrency = (val) => {
     </div>
 </template>
 
+
 ================================================================
 File: resources\js\Components\Form\CheckboxInput.vue
 ================================================================
 <script setup>
-import { useId } from 'vue';
+import { useId, useAttrs, computed } from 'vue';
 import Checkbox from 'primevue/checkbox';
 import { AlertCircle } from 'lucide-vue-next';
 
 const model = defineModel();
 defineProps({
     label: { type: String, required: true },
+    labelClass: { type: String, default: 'text-sm' },
     errorMessage: { type: String, default: null },
     binary: { type: Boolean, default: true },
 });
 const autoId = useId();
+const attrs = useAttrs();
+
+const checkboxAttrs = computed(() => {
+    const { class: className, style, ...rest } = attrs;
+    return rest;
+});
 </script>
 <template>
-    <div class="flex flex-col gap-1 w-full text-left">
+    <div class="flex flex-col gap-1 w-full text-left" :class="$attrs.class" :style="$attrs.style">
         <div class="flex items-center gap-2">
-            <Checkbox v-model="model" :inputId="$attrs.id || autoId" :invalid="!!errorMessage" :binary="binary" v-bind="$attrs" />
-            <label :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer select-none">{{ label }}</label>
+            <Checkbox v-model="model" :inputId="$attrs.id || autoId" :invalid="!!errorMessage" :binary="binary" v-bind="checkboxAttrs" />
+            <label :for="$attrs.id || autoId" class="font-medium text-gray-700 dark:text-gray-300 cursor-pointer select-none" :class="labelClass">{{ label }}</label>
         </div>
         <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
             <AlertCircle :size="14" class="shrink-0" /> {{ errorMessage }}
@@ -205,6 +399,7 @@ const autoId = useId();
     </div>
 </template>
 <script> export default { inheritAttrs: false }; </script>
+
 
 ================================================================
 File: resources\js\Components\Form\CurrencyInput.vue
@@ -225,16 +420,20 @@ defineProps({
 const autoId = useId();
 </script>
 <template>
-    <div class="flex flex-col gap-1.5 w-full text-left">
+    <div class="flex flex-col gap-1.5 w-full text-left" :class="$attrs.class">
         <label v-if="label" :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300">
             {{ label }} <span v-if="required" class="text-red-500">*</span>
         </label>
-        <InputNumber v-model="model" :id="$attrs.id || autoId" :placeholder="placeholder" :invalid="!!errorMessage" :prefix="prefix" mode="decimal" :minFractionDigits="0" locale="id-ID" fluid v-bind="$attrs" />
+        <InputNumber v-model="model" :id="$attrs.id || autoId" :placeholder="placeholder" :invalid="!!errorMessage" :prefix="prefix" mode="decimal" :minFractionDigits="0" locale="id-ID" fluid v-bind="{ ...$attrs, class: undefined }" />
         <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
             <AlertCircle :size="14" class="shrink-0" /> {{ errorMessage }}
         </small>
     </div>
 </template>
+<script>
+export default { inheritAttrs: false };
+</script>
+
 
 ================================================================
 File: resources\js\Components\Form\DateInput.vue
@@ -256,17 +455,18 @@ defineProps({
 const autoId = useId();
 </script>
 <template>
-    <div class="flex flex-col gap-1.5 w-full text-left">
+    <div class="flex flex-col gap-1.5 w-full text-left" :class="$attrs.class">
         <label v-if="label" :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300">
             {{ label }} <span v-if="required" class="text-red-500">*</span>
         </label>
-        <DatePicker v-model="model" :id="$attrs.id || autoId" :placeholder="placeholder" :invalid="!!errorMessage" :showIcon="showIcon" iconDisplay="input" :dateFormat="dateFormat" fluid v-bind="$attrs" />
+        <DatePicker v-model="model" :id="$attrs.id || autoId" :placeholder="placeholder" :invalid="!!errorMessage" :showIcon="showIcon" iconDisplay="input" :dateFormat="dateFormat" fluid v-bind="{ ...$attrs, class: undefined }" />
         <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
             <AlertCircle :size="14" class="shrink-0" /> {{ errorMessage }}
         </small>
     </div>
 </template>
 <script> export default { inheritAttrs: false }; </script>
+
 
 ================================================================
 File: resources\js\Components\Form\FileInput.vue
@@ -354,6 +554,7 @@ export default { inheritAttrs: false };
     padding-bottom: 0.5rem !important;
 }
 </style>
+
 
 ================================================================
 File: resources\js\Components\Form\ImageCropperInput.vue
@@ -595,6 +796,7 @@ onUnmounted(() => {
 }
 </style>
 
+
 ================================================================
 File: resources\js\Components\Form\InputError.vue
 ================================================================
@@ -660,7 +862,7 @@ const autoId = useId();
 </script>
 
 <template>
-    <div class="flex flex-col gap-1.5 w-full text-left">
+    <div class="flex flex-col gap-1.5 w-full text-left" :class="$attrs.class">
         <label v-if="label" :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300">
             {{ label }} <span v-if="required" class="text-red-500">*</span>
         </label>
@@ -676,7 +878,7 @@ const autoId = useId();
             :maxSelectedLabels="maxSelectedLabels"
             :invalid="!!errorMessage"
             fluid
-            v-bind="$attrs"
+            v-bind="{ ...$attrs, class: undefined }"
         />
 
         <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
@@ -688,6 +890,7 @@ const autoId = useId();
 <script>
 export default { inheritAttrs: false };
 </script>
+
 
 ================================================================
 File: resources\js\Components\Form\SelectInput.vue
@@ -725,7 +928,7 @@ const onBeforeShow = () => {
 </script>
 
 <template>
-    <div class="flex flex-col gap-1.5 w-full text-left" ref="wrapperRef">
+    <div class="flex flex-col gap-1.5 w-full text-left" ref="wrapperRef" :class="$attrs.class">
         <label v-if="label" :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300">
             {{ label }} <span v-if="required" class="text-red-500">*</span>
         </label>
@@ -744,7 +947,7 @@ const onBeforeShow = () => {
             appendTo="body"
             panelClass="mobile-safe-select-panel !max-w-[var(--dynamic-select-width,95vw)] sm:!max-w-none text-sm whitespace-normal break-words"
             @before-show="onBeforeShow"
-            v-bind="$attrs"
+            v-bind="{ ...$attrs, class: undefined }"
         >
             <template #option="slotProps">
                 <div class="w-full text-sm leading-snug whitespace-normal break-words pr-2">
@@ -776,6 +979,11 @@ const onBeforeShow = () => {
 }
 </style>
 
+<script>
+export default { inheritAttrs: false };
+</script>
+
+
 ================================================================
 File: resources\js\Components\Form\TextareaInput.vue
 ================================================================
@@ -798,7 +1006,7 @@ const autoId = useId();
 </script>
 
 <template>
-    <div class="flex flex-col gap-1.5 w-full text-left">
+    <div class="flex flex-col gap-1.5 w-full text-left" :class="$attrs.class">
         <label v-if="label" :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300">
             {{ label }} <span v-if="required" class="text-red-500">*</span>
         </label>
@@ -812,7 +1020,7 @@ const autoId = useId();
             fluid
             autoResize
             class="w-full"
-            v-bind="$attrs"
+            v-bind="{ ...$attrs, class: undefined }"
         />
 
         <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
@@ -824,6 +1032,7 @@ const autoId = useId();
 <script>
 export default { inheritAttrs: false };
 </script>
+
 
 ================================================================
 File: resources\js\Components\Form\TextInput.vue
@@ -877,7 +1086,7 @@ const getIconComponent = (icon) => {
 </script>
 
 <template>
-    <div class="flex flex-col gap-1.5 w-full">
+    <div class="flex flex-col gap-1.5 w-full" :class="$attrs.class">
         <label v-if="label" :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300">
             {{ label }} <span v-if="required" class="text-red-500">*</span>
         </label>
@@ -895,7 +1104,7 @@ const getIconComponent = (icon) => {
                 v-model="model"
                 :invalid="!!errorMessage"
                 fluid
-                v-bind="$attrs" 
+                v-bind="{ ...$attrs, class: undefined }" 
                 :class="[ leftIcon ? '!pl-12' : '', (rightIcon || errorMessage) ? '!pr-12' : '' ]"
             />
             
@@ -917,7 +1126,7 @@ const getIconComponent = (icon) => {
             v-model="model"
             :invalid="!!errorMessage"
             fluid
-            v-bind="$attrs"
+            v-bind="{ ...$attrs, class: undefined }"
         />
 
         <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
@@ -928,6 +1137,7 @@ const getIconComponent = (icon) => {
 <script>
 export default { inheritAttrs: false };
 </script>
+
 
 ================================================================
 File: resources\js\Components\Navigation\NavLink.vue
@@ -1023,6 +1233,7 @@ const toggleMenu = (event) => menu.value.toggle(event);
     </div>
 </template>
 
+
 ================================================================
 File: resources\js\Components\UI\ActivityTimeline.vue
 ================================================================
@@ -1052,6 +1263,7 @@ defineProps({ events: { type: Array, required: true } });
     </div>
 </template>
 <style scoped> :deep(.p-timeline-event-connector) { @apply !bg-gray-200 dark:!bg-gray-800 !w-[2px]; } </style>
+
 
 ================================================================
 File: resources\js\Components\UI\BackButton.vue
@@ -1091,6 +1303,125 @@ const goBack = () => window.history.back();
     </Button>
 </template>
 
+
+================================================================
+File: resources\js\Components\UI\BulkSelectionBar.vue
+================================================================
+<script setup>
+import { CheckSquare, AlertCircle } from 'lucide-vue-next';
+import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
+
+const props = defineProps({
+    show: {
+        type: Boolean,
+        default: false
+    },
+    itemCount: {
+        type: Number,
+        default: 0
+    },
+    itemLabel: {
+        type: String,
+        default: 'Item Terpilih'
+    },
+    totalAmount: {
+        type: Number,
+        default: 0
+    },
+    errorMsg: {
+        type: String,
+        default: null
+    },
+    submitLabel: {
+        type: String,
+        default: 'Bayar Sekaligus'
+    },
+    submitIcon: {
+        type: [Object, Function, String],
+        default: null
+    },
+    canSubmit: {
+        type: Boolean,
+        default: true
+    }
+});
+
+const emit = defineEmits(['submit', 'clear']);
+
+const formatCurrency = (val) => {
+    return new Intl.NumberFormat('id-ID', { 
+        style: 'currency', 
+        currency: 'IDR', 
+        minimumFractionDigits: 0 
+    }).format(val || 0);
+};
+</script>
+
+<template>
+    <transition 
+        enter-active-class="transition ease-out duration-300 transform" 
+        enter-from-class="translate-y-full opacity-0" 
+        enter-to-class="translate-y-0 opacity-100" 
+        leave-active-class="transition ease-in duration-200 transform" 
+        leave-from-class="translate-y-0 opacity-100" 
+        leave-to-class="translate-y-full opacity-0"
+    >
+        <div v-if="show" class="fixed bottom-0 left-0 lg:left-64 right-0 z-50 p-4 md:p-6 pointer-events-none">
+            <div 
+                class="max-w-4xl mx-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-4 md:p-5 flex flex-col md:flex-row items-center justify-between gap-4 pointer-events-auto rounded-xl relative overflow-hidden transition-all duration-300 border-l-4"
+                :class="errorMsg ? 'border-l-rose-500 dark:border-l-rose-500' : 'border-l-slate-900 dark:border-l-slate-400'"
+            >
+                <!-- Left Section: Status & Details -->
+                <div class="flex items-center gap-4 relative z-10 w-full md:w-auto">
+                    <!-- Icon Container -->
+                    <div 
+                        class="w-12 h-12 rounded-lg flex items-center justify-center shrink-0 border transition-colors duration-300"
+                        :class="errorMsg 
+                            ? 'bg-rose-50 dark:bg-rose-950/20 text-rose-500 dark:text-rose-400 border-rose-200 dark:border-rose-900/30' 
+                            : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'"
+                    >
+                        <AlertCircle v-if="errorMsg" :size="24" />
+                        <CheckSquare v-else :size="24" />
+                    </div>
+
+                    <!-- Label & Value -->
+                    <div class="text-left">
+                        <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-0.5">
+                            {{ itemCount }} {{ itemLabel }}
+                        </p>
+                        <p v-if="errorMsg" class="text-sm font-semibold text-rose-600 dark:text-rose-400 leading-tight">
+                            {{ errorMsg }}
+                        </p>
+                        <p v-else class="text-xl font-extrabold font-mono text-slate-900 dark:text-white tracking-tight">
+                            {{ formatCurrency(totalAmount) }}
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Right Section: Actions -->
+                <div class="flex items-center gap-3 w-full md:w-auto relative z-10 justify-end">
+                    <button 
+                        @click="emit('clear')" 
+                        type="button"
+                        class="text-xs font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white uppercase px-4 py-2.5 transition-colors rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                        Batal
+                    </button>
+                    
+                    <PrimaryButton 
+                        @click="emit('submit')" 
+                        :disabled="!canSubmit"
+                        :label="submitLabel"
+                        :icon="submitIcon"
+                        class="flex-1 md:flex-none py-2.5 px-5 text-sm"
+                    />
+                </div>
+            </div>
+        </div>
+    </transition>
+</template>
+
+
 ================================================================
 File: resources\js\Components\UI\DangerButton.vue
 ================================================================
@@ -1117,16 +1448,15 @@ defineProps({
     >
         <template #icon v-if="icon && !isLoading">
             <component 
-                v-if="typeof icon === 'object' || typeof icon === 'function'" 
                 :is="icon" 
                 :size="18" 
                 :stroke-width="2" 
                 class="mr-2 shrink-0" 
             />
-            <span v-else class="material-symbols-rounded text-[18px] mr-2 leading-none">{{ icon }}</span>
         </template>
     </Button>
 </template>
+
 
 ================================================================
 File: resources\js\Components\UI\DataTable.vue
@@ -1159,6 +1489,7 @@ import { Inbox, Loader2 } from 'lucide-vue-next'; // Ikon kosong dan loading
     </div>
 </template>
 <script> export default { inheritAttrs: false }; </script>
+
 
 ================================================================
 File: resources\js\Components\UI\DataTablePaginator.vue
@@ -1210,6 +1541,7 @@ defineEmits(['page']);
         </div>
     </div>
 </template>
+
 
 ================================================================
 File: resources\js\Components\UI\Dropdown.vue
@@ -1325,6 +1657,282 @@ defineProps({
 
 
 ================================================================
+File: resources\js\Components\UI\GlobalToast.vue
+================================================================
+<script setup>
+import { watch, onMounted, onUnmounted } from 'vue';
+import { usePage, router } from '@inertiajs/vue3';
+import { useToast } from 'primevue/usetoast';
+import Toast from 'primevue/toast';
+import ConfirmDialog from 'primevue/confirmdialog';
+import { CheckCircle2, XCircle, AlertTriangle, Info, X } from 'lucide-vue-next';
+
+// Integrasi Notifikasi Toast Otomatis via Flash Message
+const page = usePage();
+const toast = useToast();
+
+// Variabel untuk melacak pesan agar tidak muncul ganda saat navigasi "Back" 
+// atau saat layout re-render. Karena diletakkan secara global,
+// toast tidak akan mati / terputus ketika pindah halaman.
+let lastFlashStr = '';
+let removeErrorListener = null;
+
+// Kita hapus listener router.on('start') yang mereset lastFlashStr = ''
+// Ini akan mencegah Inertia menampilkan ulang Toast lama saat user klik tombol Back browser,
+// karena flash messages dari history state akan sama persis dengan lastFlashStr.
+
+const showFlashMessages = () => {
+    const flash = page.props.flash;
+    if (!flash) return;
+
+    // Cek apakah pesan flash ini sama dengan sebelumnya
+    const currentFlashStr = JSON.stringify(flash);
+    if (currentFlashStr === lastFlashStr) return;
+    
+    // Simpan pesan saat ini agar tidak tereksekusi dua kali untuk string flash yg sama
+    lastFlashStr = currentFlashStr;
+
+    if (flash.success) {
+        toast.add({ severity: 'success', summary: 'Berhasil', detail: flash.success, life: 4000 });
+    }
+    if (flash.error) {
+        toast.add({ severity: 'error', summary: 'Gagal', detail: flash.error, life: 5000 });
+    }
+    if (flash.message) {
+        toast.add({ severity: 'info', summary: 'Info', detail: flash.message, life: 4000 });
+    }
+};
+
+onMounted(() => {
+    showFlashMessages();
+
+    // Listener untuk error validasi form dari backend (Inertia)
+    removeErrorListener = router.on('error', (errors) => {
+        if (errors && Object.keys(errors).length > 0) {
+            const firstError = Object.values(errors)[0];
+            toast.add({ 
+                severity: 'warn', 
+                summary: 'Peringatan Form', 
+                detail: firstError ? `${firstError} (Cek isian form bertanda merah)` : 'Silakan lengkapi data formulir yang bertanda merah.', 
+                life: 5000 
+            });
+        }
+    });
+
+    // Override native window.alert to use PrimeVue Toast globally
+    window.alert = (message) => {
+        toast.add({ severity: 'warn', summary: 'Peringatan', detail: message, life: 5000 });
+    };
+});
+
+onUnmounted(() => {
+    if (removeErrorListener) removeErrorListener();
+});
+
+watch(
+    () => page.props.flash,
+    () => {
+        showFlashMessages();
+    },
+    { deep: true }
+);
+
+// Reset lastFlashStr HANYA ketika sukses visit halaman baru TANPA pesan flash.
+// Sehingga jika nantinya user mensubmit form yang gagal dan menghasilkan pesan error yg sama persis, 
+// toast tetap bisa dimunculkan.
+router.on('success', (event) => {
+    // page.props.flash di event detail
+    const flash = event.detail.page.props.flash;
+    if (!flash || (!flash.success && !flash.error && !flash.message)) {
+        lastFlashStr = '';
+    }
+});
+</script>
+
+<template>
+    <Toast position="top-right" :pt="{ 
+        root: { class: '!top-4 !right-4 md:!top-6 md:!right-6 !z-[9999]' },
+        message: { class: '!bg-transparent !border-0 !shadow-none !p-0 !mb-3 overflow-visible' }
+    }">
+        <template #container="{ message, closeCallback }">
+            <div 
+                class="flex flex-col relative w-full max-w-sm rounded-xl border border-gray-200/80 dark:border-gray-800/80 bg-white dark:bg-slate-900 shadow-2xl p-4 overflow-hidden group transition-all duration-300 animate-fade-in"
+                :class="{
+                    'border-l-4 border-l-emerald-500': message.severity === 'success',
+                    'border-l-4 border-l-rose-500': message.severity === 'error',
+                    'border-l-4 border-l-amber-500': message.severity === 'warn',
+                    'border-l-4 border-l-blue-500': message.severity === 'info'
+                }"
+            >
+                <div class="flex items-start gap-3">
+                    <!-- Icon -->
+                    <div class="flex-shrink-0 mt-0.5">
+                        <CheckCircle2 v-if="message.severity === 'success'" class="w-5 h-5 text-emerald-500" />
+                        <XCircle v-else-if="message.severity === 'error'" class="w-5 h-5 text-rose-500" />
+                        <AlertTriangle v-else-if="message.severity === 'warn'" class="w-5 h-5 text-amber-500" />
+                        <Info v-else class="w-5 h-5 text-blue-500" />
+                    </div>
+
+                    <!-- Text -->
+                    <div class="flex-1 min-w-0 pr-2">
+                        <h4 class="text-sm font-semibold text-gray-900 dark:text-white leading-tight">
+                            {{ message.summary }}
+                        </h4>
+                        <p class="text-xs text-gray-600 dark:text-gray-300 mt-1 leading-relaxed break-words">
+                            {{ message.detail }}
+                        </p>
+                    </div>
+
+                    <!-- Close button -->
+                    <button 
+                        type="button" 
+                        class="flex-shrink-0 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800" 
+                        @click="closeCallback"
+                    >
+                        <X class="w-4 h-4" />
+                    </button>
+                </div>
+
+                <!-- Loading Bar / Timer -->
+                <div 
+                    class="absolute bottom-0 left-0 h-[3px] animate-toast-progress" 
+                    :class="{
+                        'bg-emerald-500': message.severity === 'success',
+                        'bg-rose-500': message.severity === 'error',
+                        'bg-amber-500': message.severity === 'warn',
+                        'bg-blue-500': message.severity === 'info'
+                    }"
+                    :style="{ animationDuration: (message.life || 3000) + 'ms' }"
+                ></div>
+            </div>
+        </template>
+    </Toast>
+    <ConfirmDialog :style="{ width: '30rem' }" :breakpoints="{ '640px': '92vw' }" />
+</template>
+
+
+================================================================
+File: resources\js\Components\UI\InvoiceStatusTracker.vue
+================================================================
+<script setup>
+import { computed } from 'vue';
+import { FileText, ShieldCheck, Receipt, CheckCircle2, XCircle, Check } from 'lucide-vue-next';
+
+const props = defineProps({
+    status: {
+        type: String,
+        required: true,
+        default: 'draft'
+    }
+});
+
+const isCancelled = computed(() => props.status === 'cancelled');
+
+const steps = computed(() => {
+    if (isCancelled.value) {
+        return [
+            { label: 'Draft', desc: 'Faktur Baru Dibuat', state: 'completed', icon: FileText },
+            { label: 'Dibatalkan', desc: 'Faktur Dibatalkan (Void)', state: 'rejected', icon: XCircle }
+        ];
+    }
+
+    // Step 1: Draft
+    const step1State = props.status !== 'draft' ? 'completed' : 'active';
+
+    // Step 2: Persetujuan / Approval
+    let step2State = 'pending';
+    if (props.status === 'pending_approval') {
+        step2State = 'active';
+    } else if (['unpaid', 'partially_paid', 'paid'].includes(props.status)) {
+        step2State = 'completed';
+    }
+
+    // Step 3: Faktur Terbit / Tagihan Aktif
+    let step3State = 'pending';
+    if (['unpaid', 'partially_paid'].includes(props.status)) {
+        step3State = 'active';
+    } else if (props.status === 'paid') {
+        step3State = 'completed';
+    }
+
+    // Step 4: Lunas
+    const step4State = props.status === 'paid' ? 'completed' : 'pending';
+
+    return [
+        { label: 'Draft', desc: 'Faktur Baru Dibuat', state: step1State, icon: FileText },
+        { label: 'Persetujuan', desc: 'Tinjauan & Approval', state: step2State, icon: ShieldCheck },
+        { label: 'Tagihan Aktif', desc: 'Siap Ditagihkan', state: step3State, icon: Receipt },
+        { label: 'Lunas', desc: 'Pembayaran Selesai', state: step4State, icon: CheckCircle2 }
+    ];
+});
+</script>
+
+<template>
+    <div class="w-full bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-5 shadow-sm">
+        <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-6 md:gap-4 select-none relative">
+            <div 
+                v-for="(step, idx) in steps" 
+                :key="idx" 
+                class="flex-1 flex flex-row md:flex-col items-center gap-4 md:gap-2.5 relative group"
+            >
+                <!-- Line Connector (Desktop) -->
+                <div 
+                    v-if="idx < steps.length - 1" 
+                    class="hidden md:block absolute top-6 left-[calc(50%+24px)] right-[calc(-50%+24px)] h-1 bg-gray-100 dark:bg-gray-800 rounded-full z-0 transition-colors duration-500"
+                >
+                    <div 
+                        class="h-full bg-gradient-to-r from-amber-500 via-green-500 to-blue-500 rounded-full transition-all duration-500"
+                        :class="{
+                            'w-full': step.state === 'completed',
+                            'w-1/2': step.state === 'active' && steps[idx+1].state === 'pending',
+                            'w-0': step.state === 'pending'
+                        }"
+                    ></div>
+                </div>
+
+                <!-- Step Circle -->
+                <div 
+                    class="w-12 h-12 rounded-full flex items-center justify-center shrink-0 border-2 z-10 transition-all duration-300 shadow-sm"
+                    :class="[
+                        step.state === 'completed' 
+                            ? 'bg-gradient-to-br from-green-400 to-emerald-600 border-emerald-500 text-white shadow-emerald-100 dark:shadow-none' 
+                            : step.state === 'active'
+                                ? 'bg-gradient-to-br from-blue-500 to-indigo-600 border-indigo-500 text-white shadow-indigo-100 dark:shadow-none ring-4 ring-indigo-50 dark:ring-indigo-950/40 animate-pulse'
+                                : step.state === 'rejected'
+                                    ? 'bg-gradient-to-br from-red-500 to-rose-600 border-rose-500 text-white shadow-red-100 dark:shadow-none'
+                                    : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-400 dark:text-gray-500'
+                    ]"
+                >
+                    <!-- Show Checkmark if Completed -->
+                    <Check v-if="step.state === 'completed'" :size="20" class="stroke-[3px]" />
+                    <component v-else :is="step.icon" :size="20" class="stroke-[2px]" />
+                </div>
+
+                <!-- Text Labels -->
+                <div class="flex flex-col text-left md:text-center">
+                    <span 
+                        class="font-bold text-sm transition-colors duration-300"
+                        :class="[
+                            step.state === 'completed' 
+                                ? 'text-emerald-600 dark:text-emerald-400' 
+                                : step.state === 'active'
+                                    ? 'text-indigo-600 dark:text-indigo-400'
+                                    : step.state === 'rejected'
+                                        ? 'text-red-600 dark:text-red-400'
+                                        : 'text-gray-500 dark:text-gray-400'
+                        ]"
+                    >
+                        {{ step.label }}
+                    </span>
+                    <span class="text-xs text-gray-400 dark:text-gray-500 mt-0.5 max-w-[150px] leading-tight">{{ step.desc }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</template>
+
+
+================================================================
 File: resources\js\Components\UI\LiveClock.vue
 ================================================================
 <script setup>
@@ -1376,10 +1984,12 @@ onUnmounted(() => {
     </div>
 </template>
 
+
 ================================================================
 File: resources\js\Components\UI\Modal.vue
 ================================================================
 <script setup>
+import { computed } from 'vue';
 import Dialog from 'primevue/dialog';
 
 const props = defineProps({
@@ -1408,6 +2018,19 @@ const emit = defineEmits(['close']);
 const handleClose = () => {
     emit('close');
 };
+
+const widthValue = computed(() => {
+    const maps = {
+        'sm': '28rem', // ~448px
+        'md': '32rem', // ~512px
+        'lg': '40rem', // ~640px
+        'xl': '48rem', // ~768px
+        '2xl': '56rem', // ~896px
+        '3xl': '64rem', // ~1024px
+        '4xl': '80rem', // ~1280px
+    };
+    return maps[props.maxWidth] || props.maxWidth;
+});
 </script>
 
 <template>
@@ -1415,7 +2038,7 @@ const handleClose = () => {
         :visible="show" 
         modal 
         :header="header" 
-        :style="{ width: maxWidth }" 
+        :style="{ width: widthValue }" 
         :breakpoints="{ '1199px': '75vw', '575px': '90vw' }"
         @update:visible="handleClose"
         :draggable="draggable" 
@@ -1427,6 +2050,7 @@ const handleClose = () => {
         </template>
     </Dialog>
 </template>
+
 
 ================================================================
 File: resources\js\Components\UI\PageHeader.vue
@@ -1446,12 +2070,13 @@ defineProps({
             <p v-if="subtitle" class="text-sm text-gray-500 dark:text-gray-400 mt-1">{{ subtitle }}</p>
         </div>
 
-        <div v-if="$slots.default" class="flex items-center gap-2 shrink-0">
+        <div v-if="$slots.default" class="flex items-center gap-2 shrink-0 mt-4 md:mt-0 w-full md:w-auto justify-end">
             <slot />
         </div>
         
     </div>
 </template>
+
 
 ================================================================
 File: resources\js\Components\UI\Pagination.vue
@@ -1500,6 +2125,7 @@ const getPageLabel = (label) => {
         </div>
     </div>
 </template>
+
 
 ================================================================
 File: resources\js\Components\UI\POStatusTracker.vue
@@ -1650,16 +2276,15 @@ defineProps({
     >
         <template #icon v-if="icon && !isLoading">
             <component 
-                v-if="typeof icon === 'object' || typeof icon === 'function'" 
                 :is="icon" 
                 :size="18" 
                 :stroke-width="2" 
                 class="mr-2 shrink-0" 
             />
-            <span v-else class="material-symbols-rounded text-[18px] mr-2 leading-none">{{ icon }}</span>
         </template>
     </Button>
 </template>
+
 
 ================================================================
 File: resources\js\Components\UI\ResponsiveTable.vue
@@ -1706,6 +2331,7 @@ defineProps({
         </div>
     </div>
 </template>
+
 
 ================================================================
 File: resources\js\Components\UI\ScannerModal.vue
@@ -1883,6 +2509,7 @@ onBeforeUnmount(() => {
 }
 </style>
 
+
 ================================================================
 File: resources\js\Components\UI\SecondaryButton.vue
 ================================================================
@@ -1909,16 +2536,15 @@ defineProps({
     >
         <template #icon v-if="icon && !isLoading">
             <component 
-                v-if="typeof icon === 'object' || typeof icon === 'function'" 
                 :is="icon" 
                 :size="18" 
                 :stroke-width="2" 
                 class="mr-2 shrink-0" 
             />
-            <span v-else class="material-symbols-rounded text-[18px] mr-2 leading-none">{{ icon }}</span>
         </template>
     </Button>
 </template>
+
 
 ================================================================
 File: resources\js\Components\UI\SOStatusTracker.vue
@@ -2068,6 +2694,7 @@ defineEmits(['click']);
     </component>
 </template>
 
+
 ================================================================
 File: resources\js\Components\UI\TabSwitcher.vue
 ================================================================
@@ -2094,13 +2721,13 @@ const selectOption = (value) => {
 </script>
 
 <template>
-    <div class="inline-flex items-center p-1 bg-gray-100 dark:bg-gray-900/50 rounded-lg shadow-inner w-fit border border-gray-200 dark:border-gray-800">
+    <div class="inline-flex items-center p-1 bg-gray-100 dark:bg-gray-900/50 rounded-lg shadow-inner w-full sm:w-fit overflow-x-auto hide-scrollbar border border-gray-200 dark:border-gray-800">
         <button
             v-for="option in options"
             :key="String(option.value)"
             @click="selectOption(option.value)"
             type="button"
-            class="flex items-center gap-2 px-4 py-1.5 text-sm font-semibold rounded-md transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+            class="flex items-center gap-2 px-4 py-1.5 text-sm font-semibold rounded-md transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-primary-500 whitespace-nowrap shrink-0"
             :class="[
                 modelValue === option.value
                     ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm ring-1 ring-gray-200 dark:ring-gray-700'
@@ -2110,6 +2737,121 @@ const selectOption = (value) => {
             <component v-if="option.icon" :is="option.icon" :size="16" />
             {{ option.label }}
         </button>
+    </div>
+</template>
+
+
+================================================================
+File: resources\js\Components\UI\TransferStatusTracker.vue
+================================================================
+<script setup>
+import { computed } from 'vue';
+import { FileEdit, Truck, CheckCircle2, XCircle, Check } from 'lucide-vue-next';
+
+const props = defineProps({
+    status: {
+        type: String,
+        required: true,
+        default: 'draft'
+    }
+});
+
+const isCancelled = computed(() => props.status === 'cancelled');
+
+const steps = computed(() => {
+    if (isCancelled.value) {
+        return [
+            { label: 'Draf', desc: 'Pembuatan Dokumen', state: 'completed', icon: FileEdit },
+            { label: 'Batal', desc: 'Dokumen Dibatalkan (Void)', state: 'cancelled', icon: XCircle }
+        ];
+    }
+
+    // Step 1: Draft
+    const step1State = props.status !== 'draft' ? 'completed' : 'active';
+    
+    // Step 2: In Transit
+    let step2State = 'pending';
+    if (props.status === 'in_transit') {
+        step2State = 'active';
+    } else if (props.status === 'completed') {
+        step2State = 'completed';
+    }
+
+    // Step 3: Completed
+    let step3State = 'pending';
+    if (props.status === 'completed') {
+        step3State = 'completed';
+    }
+
+    return [
+        { label: 'Draf', desc: 'Pembuatan Dokumen', state: step1State, icon: FileEdit },
+        { label: 'Dikirim', desc: 'Barang di Perjalanan', state: step2State, icon: Truck },
+        { label: 'Diterima', desc: 'Masuk Gudang Tujuan', state: step3State, icon: CheckCircle2 }
+    ];
+});
+</script>
+
+<template>
+    <div class="w-full bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-5 shadow-sm">
+        <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-6 md:gap-4 select-none relative">
+            <div 
+                v-for="(step, idx) in steps" 
+                :key="idx" 
+                class="flex-1 flex flex-row md:flex-col items-center gap-4 md:gap-2.5 relative group"
+            >
+                <!-- Line Connector (Desktop) -->
+                <div 
+                    v-if="idx < steps.length - 1" 
+                    class="hidden md:block absolute top-6 left-[calc(50%+24px)] right-[calc(-50%+24px)] h-1 bg-gray-100 dark:bg-gray-800 rounded-full z-0 transition-colors duration-500"
+                >
+                    <div 
+                        class="h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full transition-all duration-500"
+                        :class="{
+                            'w-full': step.state === 'completed',
+                            'w-1/2': step.state === 'active' && steps[idx+1].state === 'pending',
+                            'w-0': step.state === 'pending'
+                        }"
+                    ></div>
+                </div>
+
+                <!-- Step Circle -->
+                <div 
+                    class="w-12 h-12 rounded-full flex items-center justify-center shrink-0 border-2 z-10 transition-all duration-300 shadow-sm"
+                    :class="[
+                        step.state === 'completed' 
+                            ? 'bg-gradient-to-br from-green-400 to-emerald-600 border-emerald-500 text-white shadow-emerald-100 dark:shadow-none' 
+                            : step.state === 'active'
+                                ? 'bg-gradient-to-br from-blue-500 to-indigo-600 border-indigo-500 text-white shadow-indigo-100 dark:shadow-none ring-4 ring-indigo-50 dark:ring-indigo-950/40 animate-pulse'
+                                : step.state === 'cancelled'
+                                    ? 'bg-gradient-to-br from-red-500 to-rose-600 border-rose-500 text-white'
+                                    : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-400 dark:text-gray-500'
+                    ]"
+                >
+                    <!-- Show Checkmark if Completed -->
+                    <Check v-if="step.state === 'completed'" :size="20" class="stroke-[3px]" />
+                    <component v-else :is="step.icon" :size="20" class="stroke-[2px]" />
+                </div>
+
+                <!-- Text Labels -->
+                <div class="flex flex-col text-left md:text-center">
+                    <span 
+                        class="font-bold text-sm transition-colors duration-300"
+                        :class="[
+                            step.state === 'completed' 
+                                ? 'text-emerald-600 dark:text-emerald-400' 
+                                : step.state === 'active'
+                                    ? 'text-indigo-600 dark:text-indigo-400'
+                                    : step.state === 'cancelled'
+                                        ? 'text-red-600 dark:text-red-400'
+                                        : 'text-gray-500 dark:text-gray-400'
+                        ]"
+                    >
+                        {{ step.label }}
+                    </span>
+                    <span class="text-xs text-gray-400 dark:text-gray-500 mt-0.5 max-w-[150px] leading-tight">{{ step.desc }}</span>
+                </div>
+            </div>
+        </div>
     </div>
 </template>
 

@@ -1,7 +1,7 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3';
+import { ref, computed } from 'vue';
+import { Head, Link, useForm, router } from '@inertiajs/vue3';
 import { useConfirm } from "primevue/useconfirm";
-import { router } from '@inertiajs/vue3';
 
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
@@ -11,9 +11,12 @@ import CardSection from '@/Components/Card/CardSection.vue';
 import ResponsiveTable from '@/Components/UI/ResponsiveTable.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
+import Modal from '@/Components/UI/Modal.vue';
+import TextareaInput from '@/Components/Form/TextareaInput.vue';
+import ActionMenu from '@/Components/UI/ActionMenu.vue';
 import SOStatusTracker from '@/Components/UI/SOStatusTracker.vue';
 
-import { FileText, User, Calendar, Calculator, ShoppingBag, Ban, FileSignature, Contact, MapPin, CreditCard, CheckCircle2, AlertCircle } from 'lucide-vue-next';
+import { FileText, User, Calendar, Calculator, ShoppingBag, Ban, Edit, FileSignature, Contact, MapPin, CreditCard, CheckCircle2, AlertCircle, XCircle, Trash2 } from 'lucide-vue-next';
 
 const props = defineProps({
     order: Object
@@ -24,15 +27,61 @@ const confirm = useConfirm();
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
 const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
 
-const cancelOrder = () => {
-    confirm.require({
-        message: 'Apakah Anda benar-benar yakin ingin membatalkan Client Order ini? Status berkas akan dikunci menjadi rejected.',
-        header: 'Batalkan Berkas Pesanan',
-        icon: 'pi pi-exclamation-triangle',
-        acceptClass: 'p-button-danger',
-        accept: () => router.post(route('admin.client-orders.cancel', props.order.order_id))
+const isCancelled = computed(() => props.order.status === 'rejected');
+
+const cancelForm = useForm({
+    cancel_reason: ''
+});
+const isCancelModalVisible = ref(false);
+
+const openCancelModal = () => {
+    cancelForm.reset();
+    isCancelModalVisible.value = true;
+};
+
+const submitCancel = () => {
+    cancelForm.delete(route('admin.client-orders.cancel', props.order.order_id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            isCancelModalVisible.value = false;
+        }
     });
 };
+
+const forceDeleteOrder = () => {
+    confirm.require({
+        message: 'HAPUS PERMANEN Client Order ini? Data dan log pembatalannya akan dihapus secara fisik dari database. Tindakan ini tidak dapat dibatalkan.',
+        header: 'Force Delete Client Order',
+        icon: 'pi pi-exclamation-triangle',
+        acceptClass: 'p-button-danger',
+        accept: () => router.delete(route('admin.client-orders.forceDelete', props.order.order_id))
+    });
+};
+
+const actionMenuItems = computed(() => {
+    const items = [];
+    if (props.order.status === 'pending') {
+        items.push({
+            label: 'Ubah Order (Edit)',
+            icon: Edit,
+            command: () => router.get(route('admin.client-orders.edit', props.order.order_id))
+        });
+        items.push({
+            label: 'Batalkan Order',
+            icon: Ban,
+            class: 'text-red-600 dark:text-red-400',
+            command: openCancelModal
+        });
+    } else if (isCancelled.value) {
+        items.push({
+            label: 'Hapus Permanen',
+            icon: Trash2,
+            command: forceDeleteOrder,
+            class: 'text-red-600 dark:text-red-400 font-bold'
+        });
+    }
+    return items;
+});
 </script>
 
 <template>
@@ -40,14 +89,37 @@ const cancelOrder = () => {
 
     <AuthenticatedLayout>
         <PageHeader :title="`Client Order: ${order.order_number}`" subtitle="Dokumen persetujuan booking item pesanan pelanggan.">
-            <div class="flex gap-2">
-                <SecondaryButton v-if="order.status === 'pending'" :icon="Ban" label="Batalkan Order" @click="cancelOrder" class="!text-red-600 !border-red-200 hover:!bg-red-50" />
+            <div class="flex items-center gap-2">
+                <ActionMenu v-if="actionMenuItems.length > 0" :items="actionMenuItems" label="Opsi" />
                 <BackButton :href="route('admin.client-orders.index')" />
             </div>
         </PageHeader>
 
         <!-- STEPPER TRACKER: Alur Berkas Client Order (Sangat Premium & ERP Standard) -->
         <SOStatusTracker :status="order.status" class="mb-6" />
+
+        <div v-if="isCancelled" class="mb-6 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-4 rounded-xl flex flex-col md:flex-row items-start gap-4">
+            <div class="flex items-start gap-3 flex-1">
+                <XCircle class="text-red-500 shrink-0 mt-0.5" />
+                <div>
+                    <h4 class="font-bold text-red-800 dark:text-red-400">Client Order Dibatalkan</h4>
+                    <p class="text-xs text-red-700 dark:text-red-300 mt-0.5">Dokumen pemesanan ini telah divoid.</p>
+                    
+                    <div v-if="order.cancellation_log" class="mt-3 bg-white/60 dark:bg-gray-800/60 p-3 rounded border border-red-100 dark:border-red-900/50 text-sm">
+                        <div class="grid grid-cols-[100px_1fr] gap-1">
+                            <span class="text-red-800/70 dark:text-red-400/70 font-medium">Dibatalkan Oleh:</span>
+                            <span class="text-red-900 dark:text-red-300 font-bold">{{ order.cancellation_log.user?.full_name || 'Sistem' }}</span>
+                            
+                            <span class="text-red-800/70 dark:text-red-400/70 font-medium">Tanggal Batal:</span>
+                            <span class="text-red-900 dark:text-red-300">{{ new Date(order.cancellation_log.created_at).toLocaleString('id-ID') }}</span>
+                            
+                            <span class="text-red-800/70 dark:text-red-400/70 font-medium">Alasan:</span>
+                            <span class="text-red-900 dark:text-red-300 italic">"{{ order.cancellation_log.cancel_reason }}"</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
 
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
             
@@ -181,4 +253,41 @@ const cancelOrder = () => {
         </CardWrapper>
 
     </AuthenticatedLayout>
+
+    <Modal :show="isCancelModalVisible" @close="isCancelModalVisible = false" maxWidth="md">
+        <div class="p-6">
+            <div class="flex items-center gap-3 mb-4 text-red-600">
+                <Ban class="w-8 h-8" />
+                <h2 class="text-lg font-bold">Batalkan Client Order</h2>
+            </div>
+            
+            <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                Apakah Anda yakin ingin membatalkan pesanan ini? Dokumen akan dikunci menjadi <span class="font-bold text-red-500">Rejected (Void)</span>.
+            </p>
+
+            <form @submit.prevent="submitCancel">
+                <div class="mb-4">
+                    <TextareaInput 
+                        v-model="cancelForm.cancel_reason" 
+                        label="Alasan Pembatalan *" 
+                        placeholder="Contoh: Klien batal beli, stok tidak ada..." 
+                        :rows="3"
+                        :errorMessage="cancelForm.errors.cancel_reason"
+                        required
+                    />
+                </div>
+                
+                <div class="flex justify-end gap-3 mt-6">
+                    <SecondaryButton type="button" @click="isCancelModalVisible = false" label="Tutup" />
+                    <PrimaryButton 
+                        type="submit" 
+                        label="Konfirmasi Batal" 
+                        :icon="Ban"
+                        :isLoading="cancelForm.processing"
+                        class="!bg-red-600 hover:!bg-red-700 !border-red-600"
+                    />
+                </div>
+            </form>
+        </div>
+    </Modal>
 </template>

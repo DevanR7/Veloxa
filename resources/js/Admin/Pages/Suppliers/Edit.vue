@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
@@ -11,7 +12,7 @@ import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import * as Lucide from 'lucide-vue-next';
 import { 
     Store, CreditCard, Save, MapPin, 
-    Phone, User, Landmark, Receipt, Building2, ShieldCheck, Activity, Tag
+    Phone, User, Landmark, Receipt, Building2, ShieldCheck, Activity, Tag, Sparkles
 } from 'lucide-vue-next';
 
 const props = defineProps({
@@ -31,6 +32,42 @@ const form = useForm({
     bank_name: props.supplier.bank_name || '',
     account_number: props.supplier.account_number || '',
 });
+
+const codeSuggestions = computed(() => {
+    const name = form.supplier_name;
+    if (!name || typeof name !== 'string' || name.trim() === '') return [];
+    
+    let cleanName = name
+        .replace(/^(PT\.|PT|CV\.|CV|UD\.|UD|PD\.|PD|Toko|TB\.|TB|Koperasi|Fa\.|Fa)\s+/i, '')
+        .trim();
+    
+    if (!cleanName) return [];
+    
+    const words = cleanName.split(/\s+/).filter(w => w.length > 0);
+    
+    let initials = '';
+    if (words.length === 1) {
+        initials = words[0].slice(0, 3).toUpperCase();
+    } else {
+        initials = words.map(w => w[0]).join('').slice(0, 4).toUpperCase();
+    }
+    
+    if (!initials) initials = 'SUP';
+    
+    const cleanFirstWord = words[0] ? words[0].replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase() : 'SUP';
+    
+    const variations = [
+        `${initials}-01`,
+        `SUP-${initials}`,
+        `${cleanFirstWord}-01`
+    ];
+    
+    return [...new Set(variations)];
+});
+
+const selectSuggestedCode = (code) => {
+    form.supplier_code = code;
+};
 
 const submit = () => {
     form.put(route('admin.suppliers.update', props.supplier.supplier_id));
@@ -89,7 +126,27 @@ const removePhone = (index) => form.phone_numbers.splice(index, 1);
                                         :errorMessage="form.errors.supplier_code" 
                                         placeholder="Contoh: SUP-001"
                                     />
-                                    <p class="text-[10px] text-gray-500 mt-1 italic">Diubah hanya jika ada sinkronisasi dengan sistem/software lain.</p>
+                                    
+                                    <div v-if="form.supplier_name && codeSuggestions.length > 0" class="mt-2 text-xs transition-all duration-300 ease-out animate-fade-in">
+                                        <div class="flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400 font-semibold mb-1">
+                                            <Sparkles class="w-3.5 h-3.5 animate-pulse text-indigo-500" />
+                                            <span>Rekomendasi Kode AI:</span>
+                                        </div>
+                                        <div class="flex flex-wrap gap-1.5 mt-1">
+                                            <button
+                                                v-for="code in codeSuggestions"
+                                                :key="code"
+                                                @click.prevent="selectSuggestedCode(code)"
+                                                class="px-2.5 py-1 rounded-lg border text-xs font-semibold tracking-wider transition-all duration-200"
+                                                :class="form.supplier_code === code 
+                                                    ? 'bg-indigo-50 border-indigo-300 text-indigo-700 dark:bg-indigo-950/40 dark:border-indigo-800 dark:text-indigo-300 ring-2 ring-indigo-500/20 shadow-sm scale-105' 
+                                                    : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-600 dark:bg-gray-800/40 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-indigo-950/20 dark:hover:border-indigo-900 dark:hover:text-indigo-300'"
+                                            >
+                                                {{ code }}
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <p class="text-[10px] text-gray-500 mt-2 italic">Diubah hanya jika ada sinkronisasi dengan sistem/software lain.</p>
                                 </div>
 
                                 <div>

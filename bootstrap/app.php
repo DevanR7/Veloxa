@@ -58,8 +58,6 @@ return Application::configure(basePath: dirname(__DIR__))
             'ensure.client.profile.complete' => \App\Http\Middleware\EnsureClientProfileIsComplete::class,
 
             // Package External
-            'Excel' => \Maatwebsite\Excel\Facades\Excel::class,
-            'PDF' => \Barryvdh\DomPDF\Facade\Pdf::class,
             'sanitize.money' => \App\Http\Middleware\SanitizeMoneyInput::class,
         ]);
 

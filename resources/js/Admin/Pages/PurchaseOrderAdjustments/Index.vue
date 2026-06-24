@@ -14,30 +14,39 @@ import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
 import SelectInput from '@/Components/Form/SelectInput.vue';
+import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import Modal from '@/Components/UI/Modal.vue';
 import Column from 'primevue/column';
 
 import { 
     Search, Plus, Eye, Trash2, Settings2, 
-    FileText, Calculator, AlertTriangle 
+    FileText, Calculator, AlertTriangle, CheckCircle2, RotateCcw 
 } from 'lucide-vue-next';
 
 const props = defineProps({
     adjustments: Object,
     purchaseOrders: Array,
     filters: Object,
+    isCancelledTab: Boolean
 });
 
 const confirm = useConfirm();
 
 // State Filter
 const search = ref(props.filters.search || '');
+const activeTab = ref(props.isCancelledTab ? 'cancelled' : 'active');
 
-watch(search, throttle((newSearch) => {
+const tabOptions = [
+    { label: 'Penyesuaian Aktif', value: 'active', icon: CheckCircle2 },
+    { label: 'Dibatalkan / Undo', value: 'cancelled', icon: RotateCcw },
+];
+
+watch([search, activeTab], throttle(([newSearch, tab]) => {
     router.get(route('admin.purchase-order-adjustments.index'), { 
         search: newSearch,
         sort_by: props.filters.sort_by,
-        sort_dir: props.filters.sort_dir
+        sort_dir: props.filters.sort_dir,
+        status: tab === 'cancelled' ? 'cancelled' : 'active'
     }, { preserveState: true, replace: true });
 }, 300));
 
@@ -47,7 +56,8 @@ const onPageChange = (event) => {
         per_page: event.rows, 
         search: search.value,
         sort_by: props.filters.sort_by,
-        sort_dir: props.filters.sort_dir
+        sort_dir: props.filters.sort_dir,
+        status: activeTab.value === 'cancelled' ? 'cancelled' : 'active'
     }, { preserveState: true, preserveScroll: true });
 };
 
@@ -55,7 +65,8 @@ const onSort = (event) => {
     router.get(route('admin.purchase-order-adjustments.index'), {
         search: search.value,
         sort_by: event.sortField,
-        sort_dir: event.sortOrder === 1 ? 'asc' : 'desc'
+        sort_dir: event.sortOrder === 1 ? 'asc' : 'desc',
+        status: activeTab.value === 'cancelled' ? 'cancelled' : 'active'
     }, { preserveState: true, replace: true });
 };
 
@@ -106,8 +117,14 @@ const proceedToCreate = () => {
         </PageHeader>
 
         <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-            <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex items-center rounded-t-2xl">
-                <TextInput v-model="search" :leftIcon="Search" placeholder="Cari Alasan atau Nomor PO..." class="w-full md:w-1/3" />
+            <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col gap-4 rounded-t-2xl">
+                <div class="flex justify-between items-center">
+                    <TabSwitcher v-model="activeTab" :options="tabOptions" />
+                    <span class="text-xs text-gray-500 hidden sm:block">{{ adjustments.total }} nota ditemukan</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <TextInput v-model="search" :leftIcon="Search" placeholder="Cari Alasan atau Nomor PO..." class="lg:col-span-2" />
+                </div>
             </div>
 
             <ResponsiveTable :items="adjustments.data">
@@ -127,7 +144,7 @@ const proceedToCreate = () => {
                                 <div class="flex flex-col gap-1">
                                     <span class="font-bold text-gray-900 dark:text-white text-sm">{{ data.reason }}</span>
                                     <span class="text-xs text-gray-500">{{ formatDate(data.adjustment_date) }} &bull; Oleh: {{ data.user?.full_name }}</span>
-                                    <div v-if="data.is_calculation_adjustment" class="text-[9px] text-amber-600 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded font-bold mt-1 w-fit flex items-center gap-1 dark:bg-amber-900/30 dark:border-amber-800 dark:text-amber-400">
+                                    <div v-if="!data.is_calculation_adjustment" class="text-[9px] text-amber-600 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded font-bold mt-1 w-fit flex items-center gap-1 dark:bg-amber-900/30 dark:border-amber-800 dark:text-amber-400">
                                         <Settings2 :size="10" /> Revisi Sistem (Auto)
                                     </div>
                                 </div>
@@ -159,7 +176,7 @@ const proceedToCreate = () => {
                             </template>
                         </Column>
 
-                        <Column header="Aksi" :exportable="false" style="width: 5rem" alignFrozen="right" frozen>
+                        <Column v-if="!isCancelledTab" header="Aksi" :exportable="false" style="width: 5rem" alignFrozen="right" frozen>
                             <template #body="{ data }">
                                 <div class="flex items-center justify-end pr-2">
                                     <TableActionButton :icon="Trash2" @click="deleteAdjustment(data.adjustment_id)" title="Batal & Hapus" severity="danger" />
@@ -186,7 +203,7 @@ const proceedToCreate = () => {
                                 {{ item.type === 'debit_note' ? '+' : '-' }} {{ formatCurrency(item.amount) }}
                             </span>
                         </div>
-                        <div class="flex items-center justify-end pt-2 border-t border-gray-100 dark:border-gray-800">
+                        <div v-if="!isCancelledTab" class="flex items-center justify-end pt-2 border-t border-gray-100 dark:border-gray-800">
                             <TableActionButton :icon="Trash2" @click="deleteAdjustment(item.adjustment_id)" title="Batal & Hapus" severity="danger" />
                         </div>
                     </div>

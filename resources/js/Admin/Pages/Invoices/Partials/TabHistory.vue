@@ -6,7 +6,8 @@ import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import Modal from '@/Components/UI/Modal.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
-import { Banknote, Clock, Trash2, FileText, Undo2, Plus, AlertTriangle } from 'lucide-vue-next';
+import { Banknote, Clock, Trash2, FileText, Undo2, Plus, AlertTriangle, Eye } from 'lucide-vue-next';
+import PaymentDetailModal from '@/Admin/Pages/Shared/PaymentDetailModal.vue';
 
 const props = defineProps({
     invoice: Object,
@@ -27,6 +28,21 @@ const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-I
 const showCancelModal = ref(false);
 const cancelReason = ref('');
 const paymentIdToCancel = ref(null);
+
+const showDetailModal = ref(false);
+const selectedPayment = ref(null);
+
+const openPaymentDetail = (payment) => {
+    selectedPayment.value = payment;
+    showDetailModal.value = true;
+};
+
+const closePaymentDetail = () => {
+    showDetailModal.value = false;
+    setTimeout(() => {
+        selectedPayment.value = null;
+    }, 300);
+};
 
 const deletePayment = (paymentId) => {
     paymentIdToCancel.value = paymentId;
@@ -147,6 +163,9 @@ const cancelSnapSession = () => {
                     </div>
                 </div>
                 <div class="flex items-center justify-end gap-2 sm:shrink-0 w-full sm:w-auto border-t sm:border-t-0 border-gray-200 dark:border-gray-700 pt-3 sm:pt-0 mt-2 sm:mt-0">
+                    <button @click="openPaymentDetail(item)" class="flex-1 sm:flex-none p-2 text-emerald-600 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 dark:bg-emerald-900/30 dark:border-emerald-800 dark:hover:bg-emerald-900/50 transition-colors" title="Lihat Detail Pembayaran">
+                        <Eye :size="16" class="mx-auto" />
+                    </button>
                     <a v-if="item.proof_of_payment_path" :href="'/storage/' + item.proof_of_payment_path" target="_blank" class="flex-1 sm:flex-none text-center p-2 text-blue-600 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 dark:bg-blue-900/30 dark:border-blue-800 dark:hover:bg-blue-900/50 transition-colors" title="Lihat Bukti Transfer">
                         <FileText :size="16" class="mx-auto" />
                     </a>
@@ -215,5 +234,12 @@ const cancelSnapSession = () => {
                 </div>
             </div>
         </Modal>
+
+        <!-- Modal Detail Pembayaran -->
+        <PaymentDetailModal 
+            :show="showDetailModal" 
+            :payment="selectedPayment" 
+            @close="closePaymentDetail" 
+        />
     </div>
 </template>

@@ -132,7 +132,7 @@ class PurchaseReturnController extends Controller implements HasMiddleware
             'purchase_order_id' => 'required|exists:purchase_orders,po_id',
             'return_date' => 'required|date',
             'return_handling_type' => 'required|in:deduct_invoice,store_as_deposit',
-            'notes' => 'nullable|string',
+            'notes' => 'required|string',
             'items' => 'required|array|min:1',
             'items.*.item_id' => 'required|exists:purchase_order_items,item_id',
             'items.*.quantity' => 'nullable|numeric|min:0', 
@@ -175,7 +175,7 @@ class PurchaseReturnController extends Controller implements HasMiddleware
             $handlingType = $validated['return_handling_type'];
 
             $purchaseReturn = PurchaseReturn::create([
-                'return_number' => PurchaseReturn::generateReturnNumber(),
+                'return_number' => PurchaseReturn::generateReturnNumber($validated['return_date']),
                 'supplier_id' => $purchaseOrder->supplier_id,
                 'purchase_order_id' => $purchaseOrder->po_id,
                 'user_id' => Auth::id(),
@@ -334,17 +334,29 @@ class PurchaseReturnController extends Controller implements HasMiddleware
         Gate::authorize('view', $purchaseReturn);
         $purchaseReturn->load(['supplier', 'purchaseOrder', 'user', 'items.product.unit', 'activities.user']);
         
+        if ($purchaseReturn->status === 'cancelled') {
+            $purchaseReturn->load('cancellationLog.user');
+        }
+
         return Inertia::render('PurchaseReturns/Show', [
             'purchaseReturn' => $purchaseReturn
         ]);
     }
 
-    public function destroy(PurchaseReturn $purchaseReturn): RedirectResponse
+    public function destroy(Request $request, PurchaseReturn $purchaseReturn): RedirectResponse
     {
         Gate::authorize('delete', $purchaseReturn);
 
+        if ($purchaseReturn->status === 'cancelled') {
+            return back()->with('error', 'Retur Pembelian ini sudah dibatalkan.');
+        }
+
+        $request->validate([
+            'cancel_reason' => 'required|string|max:1000'
+        ]);
+
         if ($purchaseReturn->purchaseOrder && $purchaseReturn->purchaseOrder->total_refunded > 0) {
-            return back()->with('error', 'GAGAL MENGHAPUS: PO ini sudah memiliki riwayat Pencairan Refund Tunai. Batalkan Refund di Detail PO terlebih dahulu!');
+            return back()->with('error', 'GAGAL MEMBATALKAN: PO ini sudah memiliki riwayat Pencairan Refund Tunai. Batalkan Refund di Detail PO terlebih dahulu!');
         }
 
         if ($purchaseReturn->return_handling_type === 'store_as_deposit') {
@@ -355,7 +367,7 @@ class PurchaseReturnController extends Controller implements HasMiddleware
             if ($ledger && $ledger->status === 'available') {
                 $supplierBalance = $purchaseReturn->supplier->balance;
                 if ($supplierBalance < $purchaseReturn->total_amount) {
-                    return back()->with('error', 'GAGAL MENGHAPUS: Saldo deposit dari retur ini telah digunakan untuk transaksi lain. Saldo Supplier saat ini (Rp '.number_format($supplierBalance,0,',','.').') tidak mencukupi untuk ditarik kembali.');
+                    return back()->with('error', 'GAGAL MEMBATALKAN: Saldo deposit dari retur ini telah digunakan untuk transaksi lain. Saldo Supplier saat ini (Rp '.number_format($supplierBalance,0,',','.').') tidak mencukupi untuk ditarik kembali.');
                 }
             }
         }
@@ -367,14 +379,14 @@ class PurchaseReturnController extends Controller implements HasMiddleware
                 ->sum('amount');
 
             if ($systemDepositNet > 0.01 && $po->supplier->balance < $systemDepositNet) {
-                return back()->with('error', 'GAGAL MENGHAPUS: Retur ini telah memicu Deposit (Kelebihan Bayar) otomatis yang sudah terpakai. Saldo Supplier saat ini tidak cukup untuk ditarik kembali.');
+                return back()->with('error', 'GAGAL MEMBATALKAN: Retur ini telah memicu Deposit (Kelebihan Bayar) otomatis yang sudah terpakai. Saldo Supplier saat ini tidak cukup untuk ditarik kembali.');
             }
         }
 
         $journalGroupId = "PUR-RET-" . $purchaseReturn->return_id;
 
         if ($error = $this->checkTransactionLock($purchaseReturn->return_date, $journalGroupId)) {
-            return back()->with('error', "Gagal Hapus: " . $error);
+            return back()->with('error', "Gagal Batal: " . $error);
         }
 
         DB::beginTransaction();
@@ -419,26 +431,51 @@ class PurchaseReturnController extends Controller implements HasMiddleware
                 }
             }
 
-            $purchaseReturn->delete();
+            PurchaseReturn::cancelDocument($purchaseReturn, 'return_number', $request->cancel_reason);
+            $purchaseReturn->update(['status' => 'cancelled']);
 
             if ($purchaseOrder && $isDeductInvoice) {
                 $totalReturDipotong = $purchaseOrder->returns()
+                    ->where('status', '!=', 'cancelled')
                     ->where('return_handling_type', 'deduct_invoice')
                     ->sum('total_amount');
 
                 $purchaseOrder->update(['total_returned' => $totalReturDipotong]);
-                $this->handleOverpayment($purchaseOrder, null, 'dihapus');
+                $this->handleOverpayment($purchaseOrder, null, 'dibatalkan');
                 
                 $purchaseOrder->refresh();
                 $purchaseOrder->updatePaymentStatus();
             }
 
             DB::commit();
-            return redirect()->route('admin.purchase-returns.index')->with('success', 'Retur pembelian berhasil dibatalkan dan jurnal direversal.');
+            return redirect()->route('admin.purchase-returns.index')->with('success', 'Retur pembelian berhasil dibatalkan (Void) dan jurnal direversal.');
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Gagal membatalkan retur pembelian: ' . $e->getMessage());
             return back()->with('error', 'Gagal membatalkan retur: ' . $e->getMessage());
+        }
+    }
+
+    public function forceDestroy(PurchaseReturn $purchaseReturn): RedirectResponse
+    {
+        Gate::authorize('delete', $purchaseReturn);
+
+        if ($purchaseReturn->status !== 'cancelled') {
+            return back()->with('error', 'Hanya Retur Pembelian yang sudah Dibatalkan yang bisa dihapus permanen.');
+        }
+
+        DB::beginTransaction();
+        try {
+            PurchaseReturn::forceDestroyDocument($purchaseReturn, 'return_number');
+            $purchaseReturn->items()->delete();
+            $purchaseReturn->delete();
+
+            DB::commit();
+            return redirect()->route('admin.purchase-returns.index')
+                ->with('success', 'Retur Pembelian dihapus sepenuhnya dari Database.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal hapus permanen: ' . $e->getMessage());
         }
     }
 

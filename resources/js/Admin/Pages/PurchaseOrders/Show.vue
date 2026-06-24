@@ -27,6 +27,7 @@ import CurrencyInput from '@/Components/Form/CurrencyInput.vue';
 import DateInput from '@/Components/Form/DateInput.vue';
 import SelectInput from '@/Components/Form/SelectInput.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
+import TextareaInput from '@/Components/Form/TextareaInput.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 
 // Lucide Icons
@@ -106,13 +107,20 @@ const actionMenuItems = computed(() => {
         });
     }
 
-    // Batalkan PO (hanya jika tidak cancelled)
-    if (!isCancelled.value) {
+    // Hapus Permanen PO (hanya jika cancelled)
+    if (isCancelled.value) {
+        items.push({
+            label: 'Hapus Permanen',
+            icon: Trash2,
+            command: forceDeletePO,
+            class: 'text-red-600 dark:text-red-400 font-bold'
+        });
+    } else {
         items.push({
             label: 'Batalkan PO',
             icon: XCircle,
             class: 'text-red-600 dark:text-red-400',
-            command: () => cancelOrder()
+            command: openCancelModal
         });
     }
 
@@ -142,13 +150,32 @@ const receiveGoods = () => {
     });
 };
 
-const cancelOrder = () => {
+const cancelForm = useForm({
+    cancel_reason: ''
+});
+const isCancelModalVisible = ref(false);
+
+const openCancelModal = () => {
+    cancelForm.reset();
+    isCancelModalVisible.value = true;
+};
+
+const submitCancel = () => {
+    cancelForm.delete(route('admin.purchase-orders.destroy', props.purchaseOrder.po_id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            isCancelModalVisible.value = false;
+        }
+    });
+};
+
+const forceDeletePO = () => {
     confirm.require({
-        message: 'Batalkan Purchase Order ini? Jika barang sudah diterima, sistem akan menarik kembali stok dan membuat jurnal pembalik (Reversal).',
-        header: 'Batalkan Pesanan',
+        message: 'HAPUS PERMANEN PO ini? Data pesanan pembelian dan log pembatalannya akan dihapus secara fisik dari database. Tindakan ini tidak dapat dibatalkan.',
+        header: 'Force Delete PO',
         icon: 'pi pi-exclamation-triangle',
         acceptClass: 'p-button-danger',
-        accept: () => router.post(route('admin.purchase-orders.cancel', props.purchaseOrder.po_id))
+        accept: () => router.delete(route('admin.purchase-orders.forceDelete', props.purchaseOrder.po_id))
     });
 };
 
@@ -230,14 +257,66 @@ const tabOptions = computed(() => [
                 <PrimaryButton :icon="CheckCircle2" label="Terima Fisik Barang" @click="receiveGoods" class="!bg-green-600 hover:!bg-green-700 !border-green-600 w-full sm:w-auto justify-center" />
             </div>
 
-            <div v-if="isCancelled" class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-4 rounded-xl flex items-start gap-3">
-                <XCircle class="text-red-500 shrink-0 mt-0.5" />
-                <div>
-                    <h4 class="font-bold text-red-800 dark:text-red-400">Pesanan Dibatalkan</h4>
-                    <p class="text-xs text-red-700 dark:text-red-300 mt-0.5">Dokumen ini telah divoid. Jika sudah ada barang/jurnal yang masuk, sistem telah melakukan Reversal otomatis.</p>
+            <div v-if="isCancelled" class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-4 rounded-xl flex flex-col md:flex-row items-start gap-4">
+                <div class="flex items-start gap-3 flex-1">
+                    <XCircle class="text-red-500 shrink-0 mt-0.5" />
+                    <div>
+                        <h4 class="font-bold text-red-800 dark:text-red-400">Pesanan Dibatalkan</h4>
+                        <p class="text-xs text-red-700 dark:text-red-300 mt-0.5">Dokumen ini telah divoid. Jika sudah ada barang/jurnal yang masuk, sistem telah melakukan Reversal otomatis.</p>
+                        
+                        <div v-if="purchaseOrder.cancellation_log" class="mt-3 bg-white/60 dark:bg-gray-800/60 p-3 rounded border border-red-100 dark:border-red-900/50 text-sm">
+                            <div class="grid grid-cols-[100px_1fr] gap-1">
+                                <span class="text-red-800/70 dark:text-red-400/70 font-medium">Dibatalkan Oleh:</span>
+                                <span class="text-red-900 dark:text-red-300 font-bold">{{ purchaseOrder.cancellation_log.user?.full_name || 'Sistem' }}</span>
+                                
+                                <span class="text-red-800/70 dark:text-red-400/70 font-medium">Tanggal Batal:</span>
+                                <span class="text-red-900 dark:text-red-300">{{ new Date(purchaseOrder.cancellation_log.created_at).toLocaleString('id-ID') }}</span>
+                                
+                                <span class="text-red-800/70 dark:text-red-400/70 font-medium">Alasan:</span>
+                                <span class="text-red-900 dark:text-red-300 italic">"{{ purchaseOrder.cancellation_log.cancel_reason }}"</span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
+
+        <Modal :show="isCancelModalVisible" @close="isCancelModalVisible = false" maxWidth="md">
+            <div class="p-6">
+                <div class="flex items-center gap-3 mb-4 text-red-600">
+                    <XCircle class="w-8 h-8" />
+                    <h2 class="text-lg font-bold">Batalkan Purchase Order</h2>
+                </div>
+                
+                <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                    Tindakan ini akan melepaskan nomor seri dokumen untuk dapat digunakan kembali, menarik kembali stok jika sudah diterima, dan membalikkan (reverse) jurnal akuntansi terkait.
+                </p>
+
+                <form @submit.prevent="submitCancel">
+                    <div class="mb-4">
+                        <TextareaInput 
+                            v-model="cancelForm.cancel_reason" 
+                            label="Alasan Pembatalan *" 
+                            placeholder="Contoh: Batal pesan dari supplier, salah input data..." 
+                            :rows="3"
+                            :errorMessage="cancelForm.errors.cancel_reason"
+                            required
+                        />
+                    </div>
+                    
+                    <div class="flex justify-end gap-3 mt-6">
+                        <SecondaryButton type="button" @click="isCancelModalVisible = false" label="Tutup" />
+                        <PrimaryButton 
+                            type="submit" 
+                            label="Konfirmasi Batal" 
+                            :icon="XCircle"
+                            :isLoading="cancelForm.processing"
+                            class="!bg-red-600 hover:!bg-red-700 !border-red-600"
+                        />
+                    </div>
+                </form>
+            </div>
+        </Modal>
 
         <div class="flex flex-col gap-6 pb-20">
             

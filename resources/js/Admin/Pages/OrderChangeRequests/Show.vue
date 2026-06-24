@@ -10,6 +10,9 @@ import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 
 import { FileText, FileWarning, ArrowRightLeft, CheckCircle, XCircle, Package } from 'lucide-vue-next';
+import { useConfirm } from 'primevue/useconfirm';
+
+const confirmDialog = useConfirm();
 
 const props = defineProps({
     changeRequest: Object
@@ -28,11 +31,18 @@ const processRequest = (actionType) => {
     if (actionType === 'reject' && !form.admin_notes) {
         return alert("Mohon sertakan alasan/catatan untuk penolakan ajuan ini.");
     }
-    
-    if (confirm(`Apakah Anda yakin ingin melakukan ${actionType === 'approve' ? 'PERSETUJUAN' : 'PENOLAKAN'} untuk ajuan perubahan ini?`)) {
-        form.action = actionType;
-        form.post(route('admin.order-change-requests.process', props.changeRequest.request_id));
-    }
+    confirmDialog.require({
+        message: `Apakah Anda yakin ingin melakukan ${actionType === 'approve' ? 'PERSETUJUAN' : 'PENOLAKAN'} untuk ajuan perubahan ini?`,
+        header: 'Konfirmasi Tindakan',
+        icon: 'pi pi-info-circle',
+        acceptLabel: 'Ya, Lanjutkan',
+        rejectLabel: 'Batal',
+        acceptClass: actionType === 'approve' ? 'p-button-success' : 'p-button-danger',
+        accept: () => {
+            form.action = actionType;
+            form.post(route('admin.order-change-requests.process', props.changeRequest.request_id));
+        }
+    });
 };
 </script>
 

@@ -1,5 +1,5 @@
 <script setup>
-import { watch, onMounted } from 'vue';
+import { watch, onMounted, onUnmounted } from 'vue';
 import { usePage, router } from '@inertiajs/vue3';
 import { useToast } from 'primevue/usetoast';
 import Toast from 'primevue/toast';
@@ -14,6 +14,7 @@ const toast = useToast();
 // atau saat layout re-render. Karena diletakkan secara global,
 // toast tidak akan mati / terputus ketika pindah halaman.
 let lastFlashStr = '';
+let removeErrorListener = null;
 
 // Kita hapus listener router.on('start') yang mereset lastFlashStr = ''
 // Ini akan mencegah Inertia menampilkan ulang Toast lama saat user klik tombol Back browser,
@@ -43,6 +44,28 @@ const showFlashMessages = () => {
 
 onMounted(() => {
     showFlashMessages();
+
+    // Listener untuk error validasi form dari backend (Inertia)
+    removeErrorListener = router.on('error', (errors) => {
+        if (errors && Object.keys(errors).length > 0) {
+            const firstError = Object.values(errors)[0];
+            toast.add({ 
+                severity: 'warn', 
+                summary: 'Peringatan Form', 
+                detail: firstError ? `${firstError} (Cek isian form bertanda merah)` : 'Silakan lengkapi data formulir yang bertanda merah.', 
+                life: 5000 
+            });
+        }
+    });
+
+    // Override native window.alert to use PrimeVue Toast globally
+    window.alert = (message) => {
+        toast.add({ severity: 'warn', summary: 'Peringatan', detail: message, life: 5000 });
+    };
+});
+
+onUnmounted(() => {
+    if (removeErrorListener) removeErrorListener();
 });
 
 watch(

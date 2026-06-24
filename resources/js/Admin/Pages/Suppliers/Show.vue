@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, watch, computed } from 'vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { useConfirm } from "primevue/useconfirm";
 import axios from 'axios';
 
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
@@ -9,6 +10,7 @@ import CardWrapper from '@/Components/Card/CardWrapper.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
+import ActionMenu from '@/Components/UI/ActionMenu.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import DataTablePaginator from '@/Components/UI/DataTablePaginator.vue';
 
@@ -27,7 +29,7 @@ import {
     Store, MapPin, Phone, CreditCard, Landmark, 
     Wallet, Undo2, Loader2, ArrowRight, Lock, Receipt,
     User, ChevronLeft, ChevronRight, ShoppingCart, 
-    Package, BookOpen, RotateCcw, Settings2, AlertTriangle, Edit
+    Package, BookOpen, RotateCcw, Settings2, AlertTriangle, Edit, Trash2
 } from 'lucide-vue-next';
 
 const props = defineProps({
@@ -35,11 +37,50 @@ const props = defineProps({
     companyBankAccounts: Array
 });
 
-// State untuk Loading Data JSON
 const activeTab = ref('purchase_orders');
 const tabData = ref({});
 const isLoadingTab = ref(false);
 const isRefundModalOpen = ref(false);
+const confirm = useConfirm();
+
+const actionMenuItems = computed(() => {
+    const items = [];
+    if (!props.supplier.deleted_at) {
+        items.push({
+            label: 'Edit Profil',
+            icon: Edit,
+            command: () => router.get(route('admin.suppliers.edit', props.supplier.supplier_id))
+        });
+        items.push({
+            label: 'Nonaktifkan Supplier',
+            icon: Trash2,
+            class: 'text-red-600 dark:text-red-400',
+            command: () => disableSupplier()
+        });
+    } else {
+        items.push({
+            label: 'Pulihkan Supplier',
+            icon: RotateCcw,
+            class: 'text-green-600 dark:text-green-400',
+            command: () => restoreSupplier()
+        });
+    }
+    return items;
+});
+
+const disableSupplier = () => {
+    confirm.require({
+        message: 'Apakah Anda yakin ingin menonaktifkan supplier ini?',
+        header: 'Hapus Supplier',
+        icon: 'pi pi-exclamation-triangle',
+        acceptClass: 'p-button-danger',
+        accept: () => router.delete(route('admin.suppliers.destroy', props.supplier.supplier_id))
+    });
+};
+
+const restoreSupplier = () => {
+    router.patch(route('admin.suppliers.restore', props.supplier.supplier_id));
+};
 
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
 const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -104,9 +145,9 @@ const tabOptions = computed(() => [
                             <MapPin :size="14" class="text-gray-400"/> {{ supplier.address || 'Alamat fisik belum diatur.' }}
                         </p>
                     </div>
-                    <Link :href="route('admin.suppliers.edit', supplier.supplier_id)" class="shrink-0">
-                        <PrimaryButton :icon="Edit" label="Edit Profil" class="!bg-white !text-gray-700 !border-gray-200 hover:!bg-gray-50 dark:!bg-gray-800 dark:!text-gray-300 dark:!border-gray-700" />
-                    </Link>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <ActionMenu :items="actionMenuItems" label="Opsi" />
+                    </div>
                 </div>
                 
                 <div class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-gray-100 dark:divide-gray-800 flex-1">

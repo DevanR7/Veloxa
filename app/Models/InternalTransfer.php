@@ -12,7 +12,7 @@ use App\Traits\Tenantable;
 
 class InternalTransfer extends Model
 {
-    use HasFactory, LogsActivity, Tenantable;
+    use HasFactory, LogsActivity, Tenantable, \App\Traits\HasDocumentNumbering;
 
     protected $primaryKey = 'transfer_id';
 
@@ -25,7 +25,10 @@ class InternalTransfer extends Model
         'transfer_date',
         'reference_number',
         'notes',
+        'admin_fee_amount',
+        'admin_fee_account_id',
         'user_id',
+        'status',
     ];
 
     protected $casts = [
@@ -43,6 +46,11 @@ class InternalTransfer extends Model
         return $this->belongsTo(CompanyBankAccount::class, 'to_bank_account_id', 'company_bank_account_id');
     }
 
+    public function adminFeeAccount(): BelongsTo
+    {
+        return $this->belongsTo(ChartOfAccount::class, 'admin_fee_account_id', 'account_id');
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id', 'user_id');
@@ -53,56 +61,27 @@ class InternalTransfer extends Model
         return $this->belongsTo(Branch::class, 'branch_id');
     }
 
-    public static function generateNumber(): string
+    public static function generateNumber($date = null): string
     {
-        $ym = now()->format('Ym');
-        
+        $date = $date ? \Carbon\Carbon::parse($date) : now();
+        $year = $date->format('Y');
+        $month = $date->format('m');
         $user = Auth::user();
-        $branchId = $user ? $user->branch_id : null;
         $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
+        $branchId = $user ? $user->branch_id : null;
 
-        return DB::transaction(function() use ($ym, $branchId, $branchCode) {
-            // Gunakan tabel counter invoice (group khusus mutasi)
-            $counter = DB::table('invoice_counters')
-                ->where('branch_id', $branchId) // <--- PERBAIKAN TEMUAN 3
-                ->where('ym', $ym)
-                ->where('counter_group', 'MUTASI')
-                ->lockForUpdate()
-                ->first();
-            
-            $nextSeq = 1;
-            if ($counter) {
-                $nextSeq = $counter->last_sequence + 1;
-                DB::table('invoice_counters')
-                    ->where('id', $counter->id)
-                    ->update(['last_sequence' => $nextSeq, 'updated_at' => now()]);
-            } else {
-                try {
-                    DB::table('invoice_counters')->insert([
-                        'branch_id' => $branchId, // <--- PERBAIKAN TEMUAN 3
-                        'ym' => $ym, 
-                        'counter_group' => 'MUTASI', 
-                        'last_sequence' => $nextSeq,
-                        'created_at' => now(),
-                        'updated_at' => now()
-                    ]);
-                } catch (\Exception $e) {
-                    // Jika terjadi race condition, baca ulang dan update
-                    $counter = DB::table('invoice_counters')
-                        ->where('branch_id', $branchId)
-                        ->where('ym', $ym)
-                        ->where('counter_group', 'MUTASI')
-                        ->lockForUpdate()
-                        ->first();
-                    $nextSeq = $counter->last_sequence + 1;
-                    DB::table('invoice_counters')
-                        ->where('id', $counter->id)
-                        ->update(['last_sequence' => $nextSeq, 'updated_at' => now()]);
-                }
-            }
-
-            $seqFormatted = str_pad($nextSeq, 4, '0', STR_PAD_LEFT);
-            return "TRF/{$branchCode}/" . now()->format('Y/m') . "/{$seqFormatted}";
-        });
+        $prefix = "TRF";
+        return self::generateGaplessNumber(
+            $date,
+            $prefix,
+            'internal_transfers',
+            'transfer_number',
+            function($sequence) use ($prefix, $branchCode, $year, $month) {
+                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
+            },
+            $branchId,
+            'TRF'
+        );
     }
 }

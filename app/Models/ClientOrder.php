@@ -19,7 +19,7 @@ use App\Models\Setting;
 
 class ClientOrder extends Model
 {
-    use HasFactory, SoftDeletes, LogsActivity, Tenantable;
+    use HasFactory, SoftDeletes, LogsActivity, Tenantable, \App\Traits\HasDocumentNumbering;
     
     protected $table = 'orders';
     protected $primaryKey = 'order_id';
@@ -59,92 +59,38 @@ class ClientOrder extends Model
     public static function generateOrderNumber($salesUserId = null, $orderDate = null): string
     {
         $date = $orderDate ? \Carbon\Carbon::parse($orderDate) : now();
-        $ym = $date->format('Ym');
         $year = $date->format('Y');
         $month = $date->format('m');
         
-        // --- BACA KONFIGURASI DARI SETTINGS ---
         $prefixSO = strtoupper(Setting::getValue('prefix_so', 'SO'));
         $hqAlias = strtoupper(Setting::getValue('hq_code_alias', 'HQ'));
         
         $prefix = $salesUserId ? $prefixSO : "CO"; 
         
-        // --- MULTI-BRANCH LOGIC ---
         $user = \Illuminate\Support\Facades\Auth::user();
         $branchId = $user ? $user->branch_id : null;
         $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : $hqAlias;
 
-        return DB::transaction(function() use ($ym, $year, $month, $salesUserId, $prefix, $branchId, $branchCode) {
-            
-            $isUnique = false;
-            $orderNumber = '';
-            $nextSequence = 0;
-
-            // Loop Self-Healing: Mencari angka urutan terkecil yang unik (belum terpakai di database / tidak ada berkas aktif)
-            // Ini akan secara otomatis mendeteksi celah dan mengisi kekosongan nomor berkas
-            while (!$isUnique) {
-                $nextSequence++;
-                $sequencePadded = str_pad($nextSequence, 4, '0', STR_PAD_LEFT);
-                
-                // HASIL DINAMIS: {PREFIX}/{CABANG}/{TAHUN}/{BULAN}/{URUTAN}
-                $orderNumber = "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
-
-                // Tambahkan kode sales jika ada
-                if ($salesUserId) {
-                    $sales = User::find($salesUserId);
-                    if ($sales && $sales->sales_code) {
-                        $orderNumber .= '/' . strtoupper($sales->sales_code);
-                    }
-                }
-
-                // VALIDASI AKHIR: Pastikan nomor ini belum terpakai di berkas aktif (non soft-deleted dan tidak ditolak/rejected)
-                $exists = DB::table('orders')
-                    ->where('order_number', $orderNumber)
-                    ->whereNull('deleted_at')
-                    ->where('status', '!=', 'rejected')
-                    ->exists();
-                    
-                if (!$exists) {
-                    $isUnique = true; // Aman, keluar dari loop!
-                    
-                    // Update counter di tabel client_order_counters agar efisien
-                    $counter = DB::table('client_order_counters')
-                        ->where('branch_id', $branchId)
-                        ->where('ym', $ym)
-                        ->lockForUpdate()
-                        ->first();
-                        
-                    if ($counter) {
-                        DB::table('client_order_counters')
-                            ->where('id', $counter->id)
-                            ->update(['last_sequence' => $nextSequence, 'updated_at' => now()]);
-                    } else {
-                        try {
-                            DB::table('client_order_counters')->insert([
-                                'branch_id' => $branchId,
-                                'ym' => $ym,
-                                'last_sequence' => $nextSequence,
-                                'created_at' => now(),
-                                'updated_at' => now()
-                            ]);
-                        } catch (\Exception $e) {
-                            $existingCounter = DB::table('client_order_counters')
-                                ->where('branch_id', $branchId)
-                                ->where('ym', $ym)
-                                ->lockForUpdate()
-                                ->first();
-                            if ($existingCounter) {
-                                DB::table('client_order_counters')
-                                    ->where('id', $existingCounter->id)
-                                    ->update(['last_sequence' => $nextSequence, 'updated_at' => now()]);
-                            }
-                        }
-                    }
-                }
+        $salesCode = '';
+        if ($salesUserId) {
+            $sales = User::find($salesUserId);
+            if ($sales && $sales->sales_code) {
+                $salesCode = '/' . strtoupper($sales->sales_code);
             }
+        }
 
-            return $orderNumber;
-        });
+        return self::generateGaplessNumber(
+            date: $date,
+            prefix: $prefix,
+            tableName: 'orders',
+            columnName: 'order_number',
+            formatClosure: function ($sequence) use ($prefix, $branchCode, $year, $month, $salesCode) {
+                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}{$salesCode}";
+            },
+            branchId: $branchId,
+            counterGroup: 'orders'
+        );
     }
 
     public function client(): BelongsTo

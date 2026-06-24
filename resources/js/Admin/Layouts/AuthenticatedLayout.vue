@@ -7,6 +7,7 @@ import ConfirmDialog from 'primevue/confirmdialog';
 import { CheckCircle2, XCircle, AlertTriangle, Info, X } from 'lucide-vue-next';
 import Topbar from '../Components/Layout/Topbar.vue';
 import Sidebar from '../Components/AdminSidebar.vue';
+import HelpCenter from '../Components/UI/HelpCenter.vue';
 
 const isSidebarOpen = ref(false);
 const toggleSidebar = () => { isSidebarOpen.value = !isSidebarOpen.value; };
@@ -54,5 +55,6 @@ const toggleSidebarLock = () => {
         </div>
 
         <div v-if="isSidebarOpen" @click="isSidebarOpen = false" class="fixed inset-0 bg-gray-900/50 dark:bg-gray-900/80 z-40 lg:hidden backdrop-blur-sm transition-opacity"></div>
+        <HelpCenter />
     </div>
 </template>

@@ -59,6 +59,11 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
         $query = PurchaseOrderAdjustment::with(['purchaseOrder.supplier', 'user'])
                     ->where('reason', 'NOT LIKE', 'System: Pindah overpayment%');
 
+        $isCancelledTab = $request->get('status') === 'cancelled';
+        if ($isCancelledTab) {
+            $query->onlyTrashed();
+        }
+
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function($q) use ($search) {
@@ -103,7 +108,8 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
         return Inertia::render('PurchaseOrderAdjustments/Index', [
             'adjustments' => $adjustments,
             'purchaseOrders' => $purchaseOrders,
-            'filters' => $request->only(['search', 'sort_by', 'sort_dir'])
+            'filters' => $request->only(['search', 'sort_by', 'sort_dir']),
+            'isCancelledTab' => $isCancelledTab,
         ]);
     }
 
@@ -271,6 +277,7 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
             'custom_dpp_factor' => 'nullable|numeric|min:0',
             'tax_id' => 'nullable|exists:taxes,id',
             'notes' => 'required|string|min:5|max:1000',
+            'document_notes' => 'nullable|string|max:1000',
         ]);
 
         $apAccountId = $this->accountingSettings->getAccountsPayableId();
@@ -392,6 +399,88 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
             $adjustmentType = $diff > 0 ? 'credit_note' : 'debit_note';
             $adjustmentAmount = abs($diff);
 
+            $oldHeaderSnapshot = [
+                'subtotal' => (float)$purchaseOrder->subtotal,
+                'taxable_amount' => (float)$purchaseOrder->taxable_amount,
+                'dpp' => (float)$purchaseOrder->dpp,
+                'ppn' => (float)$purchaseOrder->ppn,
+                'total_amount' => (float)$purchaseOrder->total_amount,
+                'grand_total' => (float)$purchaseOrder->grand_total,
+                'disc_fee_amount' => (float)$purchaseOrder->disc_fee_amount,
+                'disc_fee_percent' => (float)$purchaseOrder->disc_fee_percent,
+                'apply_disc_fee' => $purchaseOrder->apply_disc_fee,
+                'apply_rounding_discount' => $purchaseOrder->apply_rounding_discount,
+                'rounding_discount_amount' => (float)$purchaseOrder->rounding_discount_amount,
+                'use_custom_dpp_factor' => $purchaseOrder->use_custom_dpp_factor,
+                'custom_dpp_factor' => (float)$purchaseOrder->custom_dpp_factor,
+                'tax_id' => $purchaseOrder->tax_id,
+                'order_date' => $purchaseOrder->order_date,
+                'due_date' => $purchaseOrder->due_date,
+                'supplier_invoice_number' => $purchaseOrder->supplier_invoice_number,
+                'requester_user_id' => $purchaseOrder->requester_user_id,
+                'po_number' => $purchaseOrder->po_number,
+                'notes' => $purchaseOrder->notes,
+            ];
+
+            // --- GENERATE DIFF SUMMARY UNTUK AUDIT DETAIL ---
+            // Kumpulkan daftar string perubahan item dari snapshot item
+            $changeLogs = [];
+            foreach ($newItemsSnapshot as $nis) {
+                if (!empty($nis['change_logs'])) {
+                    $changeLogs[] = $nis['product_name'] . ': ' . implode(', ', $nis['change_logs']);
+                }
+            }
+            if ($purchaseOrder->notes != ($validated['document_notes'] ?? null)) {
+                $changeLogs[] = "Catatan Dokumen diubah";
+            }
+
+            $diffSummary = [
+                'reason' => $validated['notes'],
+                'header' => [],
+                'items' => $changeLogs
+            ];
+
+            $compareFields = [
+                ['key_old' => 'subtotal', 'key_new' => 'subtotal', 'label' => 'Subtotal', 'type' => 'currency'],
+                ['key_old' => 'taxable_amount', 'key_new' => 'taxable_base', 'label' => 'Dasar Pengenaan Pajak (Taxable)', 'type' => 'currency'],
+                ['key_old' => 'dpp', 'key_new' => 'dpp', 'label' => 'DPP Aktif', 'type' => 'currency'],
+                ['key_old' => 'ppn', 'key_new' => 'ppn', 'label' => 'Nilai PPN', 'type' => 'currency'],
+                ['key_old' => 'grand_total', 'key_new' => 'grand_total', 'label' => 'Total Tagihan', 'type' => 'currency'],
+                ['key_old' => 'disc_fee_amount', 'key_new' => 'disc_fee_amount', 'label' => 'Nominal Diskon/Fee', 'type' => 'currency'],
+                ['key_old' => 'rounding_discount_amount', 'key_new' => 'rounding_discount_amount', 'label' => 'Diskon Pembulatan', 'type' => 'currency'],
+            ];
+
+            foreach ($compareFields as $cf) {
+                $oldVal = round((float)($oldHeaderSnapshot[$cf['key_old']] ?? 0), 2);
+                $newVal = round((float)($calc[$cf['key_new']] ?? 0), 2);
+                if (abs($oldVal - $newVal) > 0.01) {
+                    $diffSummary['header'][] = [
+                        'label' => $cf['label'],
+                        'old' => $oldVal,
+                        'new' => $newVal,
+                        'type' => $cf['type']
+                    ];
+                }
+            }
+
+            if (($oldHeaderSnapshot['tax_id'] ?? null) != $request->input('tax_id')) {
+                $diffSummary['header'][] = [
+                    'label' => 'Status Pengenaan Pajak',
+                    'old' => ($oldHeaderSnapshot['tax_id'] ?? null) ? 'Kena Pajak' : 'Tanpa Pajak',
+                    'new' => $request->input('tax_id') ? 'Kena Pajak' : 'Tanpa Pajak',
+                    'type' => 'text'
+                ];
+            }
+
+            if (round((float)($oldHeaderSnapshot['custom_dpp_factor'] ?? 1), 4) != round((float)($calc['dpp_factor'] ?? 1), 4)) {
+                $diffSummary['header'][] = [
+                    'label' => 'Faktor Pengali DPP',
+                    'old' => $oldHeaderSnapshot['custom_dpp_factor'] ?? 1,
+                    'new' => $calc['dpp_factor'] ?? 1,
+                    'type' => 'text'
+                ];
+            }
+
             $adjustment = PurchaseOrderAdjustment::create([
                 'purchase_order_id' => $purchaseOrder->po_id,
                 'user_id' => Auth::id(),
@@ -400,7 +489,13 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
                 'amount' => $adjustmentAmount,
                 'is_calculation_adjustment' => false,
                 'reason' => $validated['notes'],
-                'details' => ['items' => $newItemsSnapshot, 'calculation' => $calc, 'diff' => $diff]
+                'details' => [
+                    'items' => $newItemsSnapshot, 
+                    'calculation' => $calc, 
+                    'diff' => $diff,
+                    'old_header_snapshot' => $oldHeaderSnapshot,
+                    'diff_summary' => $diffSummary
+                ]
             ]);
             
             $oldDate = \Carbon\Carbon::parse($purchaseOrder->order_date);
@@ -418,6 +513,7 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
                 'order_date' => $validated['order_date'],
                 'due_date' => $validated['due_date'],
                 'requester_user_id' => $validated['requester_user_id'],
+                'notes' => $validated['document_notes'] ?? null,
                 'subtotal' => $calc['subtotal'],
                 'disc_fee_amount' => $calc['disc_fee_amount'],
                 'rounding_discount_amount' => $calc['rounding_discount_amount'],
@@ -578,8 +674,8 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
             return back()->with('error', "Gagal Hapus Penyesuaian: " . $error);
         }
 
-        if ($purchaseOrderAdjustment->is_calculation_adjustment) {
-            return back()->with('error', 'GAGAL MENGHAPUS: Penyesuaian otomatis yang dibuat oleh sistem tidak dapat dihapus secara manual.');
+        if ($purchaseOrderAdjustment->is_calculation_adjustment && str_contains($purchaseOrderAdjustment->reason, 'System: Pindah overpayment')) {
+            return back()->with('error', 'GAGAL MENGHAPUS: Ini adalah penyesuaian sistem otomatis (Deposit). Silakan hapus Nota Penyesuaian manual aslinya.');
         }
 
         $po = $purchaseOrderAdjustment->purchaseOrder;
@@ -647,14 +743,43 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
                     }
                 }
 
-                if ($type === 'debit_note') {
-                    $po->total_amount -= $amount;
-                    $po->grand_total -= $amount;
-                } elseif ($type === 'credit_note') {
-                    $po->total_amount += $amount;
-                    $po->grand_total += $amount;
+                // Menggunakan snapshot header lama untuk mengembalikan pajak, subtotal, dll dengan akurat
+                $oldHeaderSnapshot = $purchaseOrderAdjustment->details['old_header_snapshot'] ?? null;
+                
+                if ($oldHeaderSnapshot) {
+                    $po->update([
+                        'subtotal' => $oldHeaderSnapshot['subtotal'] ?? $po->subtotal,
+                        'taxable_amount' => $oldHeaderSnapshot['taxable_amount'] ?? $po->taxable_amount,
+                        'dpp' => $oldHeaderSnapshot['dpp'] ?? $po->dpp,
+                        'ppn' => $oldHeaderSnapshot['ppn'] ?? $po->ppn,
+                        'total_amount' => $oldHeaderSnapshot['total_amount'] ?? $po->total_amount,
+                        'grand_total' => $oldHeaderSnapshot['grand_total'] ?? $po->grand_total,
+                        'disc_fee_amount' => $oldHeaderSnapshot['disc_fee_amount'] ?? $po->disc_fee_amount,
+                        'disc_fee_percent' => $oldHeaderSnapshot['disc_fee_percent'] ?? $po->disc_fee_percent,
+                        'apply_disc_fee' => $oldHeaderSnapshot['apply_disc_fee'] ?? $po->apply_disc_fee,
+                        'apply_rounding_discount' => $oldHeaderSnapshot['apply_rounding_discount'] ?? $po->apply_rounding_discount,
+                        'rounding_discount_amount' => $oldHeaderSnapshot['rounding_discount_amount'] ?? $po->rounding_discount_amount,
+                        'use_custom_dpp_factor' => $oldHeaderSnapshot['use_custom_dpp_factor'] ?? $po->use_custom_dpp_factor,
+                        'custom_dpp_factor' => $oldHeaderSnapshot['custom_dpp_factor'] ?? $po->custom_dpp_factor,
+                        'tax_id' => $oldHeaderSnapshot['tax_id'] ?? $po->tax_id,
+                        'order_date' => $oldHeaderSnapshot['order_date'] ?? $po->order_date,
+                        'due_date' => $oldHeaderSnapshot['due_date'] ?? $po->due_date,
+                        'supplier_invoice_number' => $oldHeaderSnapshot['supplier_invoice_number'] ?? $po->supplier_invoice_number,
+                        'requester_user_id' => $oldHeaderSnapshot['requester_user_id'] ?? $po->requester_user_id,
+                        'po_number' => $oldHeaderSnapshot['po_number'] ?? $po->po_number,
+                        'notes' => $oldHeaderSnapshot['notes'] ?? $po->notes,
+                    ]);
+                } else {
+                    // Fallback jika tidak ada snapshot (adjustment lama)
+                    if ($type === 'debit_note') {
+                        $po->total_amount -= $amount;
+                        $po->grand_total -= $amount;
+                    } elseif ($type === 'credit_note') {
+                        $po->total_amount += $amount;
+                        $po->grand_total += $amount;
+                    }
+                    $po->save();
                 }
-                $po->save();
             }
 
             $purchaseOrderAdjustment->delete();

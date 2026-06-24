@@ -9,12 +9,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use App\Traits\LogsActivity;
 use App\Traits\Tenantable;
+use App\Traits\HasDocumentNumbering;
 use App\Models\Setting;
 use App\Models\InvoiceReturn;
 
 class Invoice extends Model
 {
-    use HasFactory, LogsActivity, Tenantable;
+    use HasFactory, LogsActivity, Tenantable, HasDocumentNumbering;
 
     protected $primaryKey = 'invoice_id';
 
@@ -43,8 +44,14 @@ class Invoice extends Model
     protected $appends = [
         'remaining_balance',
         'real_remaining_balance',
-        'available_overpayment'
+        'available_overpayment',
+        'is_cancelled'
     ];
+
+    public function getIsCancelledAttribute(): bool
+    {
+        return str_contains($this->invoice_number, '-CANC');
+    }
 
     // --- RELASI ---
     public function client(): BelongsTo { return $this->belongsTo(Client::class, 'client_id', 'client_id'); }
@@ -60,6 +67,11 @@ class Invoice extends Model
     public function adjustments(): HasMany { return $this->hasMany(InvoiceAdjustment::class, 'invoice_id', 'invoice_id'); }
     public function additionalCosts(): HasMany { return $this->hasMany(InvoiceAdditionalCost::class, 'invoice_id', 'invoice_id'); }
     public function branch(): BelongsTo { return $this->belongsTo(Branch::class, 'branch_id'); }
+    
+    public function cancellationLog(): \Illuminate\Database\Eloquent\Relations\MorphOne
+    {
+        return $this->morphOne(DocumentCancellationLog::class, 'document');
+    }
 
     // --- KALKULASI DELTA (SAMA SEPERTI SEBELUMNYA) ---
     public function getRemainingBalanceAttribute(): float {
@@ -149,61 +161,17 @@ class Invoice extends Model
         $branchId = $user ? $user->branch_id : null;
         $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : $hqAlias; 
 
-        return DB::transaction(function() use ($yearMonth, $counterGroup, $year, $month, $invoiceSuffix, $branchId, $branchCode, $prefix) {
-            
-            // 1. Cari semua nomor yang sudah terpakai di bulan & grup ini (Abaikan yang sudah di-CANC)
-            $pattern = "{$prefix}/{$branchCode}/{$year}/{$month}/%";
-            
-            $existingInvoices = DB::table('invoices')
-                ->where('branch_id', $branchId)
-                ->where('invoice_number', 'LIKE', $pattern)
-                ->where('invoice_number', 'NOT LIKE', '%-CANC%')
-                ->pluck('invoice_number');
-
-            $usedSequences = [];
-            $prefixString = "{$prefix}/{$branchCode}/{$year}/{$month}/";
-            foreach ($existingInvoices as $invNum) {
-                if (strpos($invNum, $prefixString) === 0) {
-                    $remainder = substr($invNum, strlen($prefixString));
-                    if (preg_match('/^(\d{4})/', $remainder, $matches)) {
-                        $usedSequences[] = (int) $matches[1];
-                    }
-                }
-            }
-            
-            // 2. GAP FINDER: Cari angka terkecil mulai dari 1 yang belum ada di $usedSequences
-            $nextSequence = 1;
-            while (in_array($nextSequence, $usedSequences)) {
-                $nextSequence++;
-            }
-
-            $sequencePadded = str_pad($nextSequence, 4, '0', STR_PAD_LEFT);
-            $invoiceNumber = "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}{$invoiceSuffix}";
-            
-            // 3. Update tabel counter hanya untuk formalitas pencatatan angka tertinggi
-            $counter = DB::table('invoice_counters')
-                ->where('branch_id', $branchId)
-                ->where('ym', $yearMonth)
-                ->where('counter_group', $counterGroup)
-                ->lockForUpdate()
-                ->first();
-                
-            if ($counter) {
-                if ($nextSequence > $counter->last_sequence) {
-                    DB::table('invoice_counters')->where('id', $counter->id)->update(['last_sequence' => $nextSequence, 'updated_at' => now()]);
-                }
-            } else {
-                DB::table('invoice_counters')->insert([
-                    'branch_id' => $branchId,
-                    'ym' => $yearMonth, 
-                    'counter_group' => $counterGroup, 
-                    'last_sequence' => $nextSequence, 
-                    'created_at' => now(), 
-                    'updated_at' => now()
-                ]);
-            }
-
-            return $invoiceNumber;
-        });
+        return self::generateGaplessNumber(
+            $date,
+            $prefix,
+            'invoices',
+            'invoice_number',
+            function($sequence) use ($prefix, $branchCode, $year, $month, $invoiceSuffix) {
+                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}{$invoiceSuffix}";
+            },
+            $branchId,
+            $counterGroup
+        );
     }
 }

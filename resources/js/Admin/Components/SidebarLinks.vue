@@ -11,7 +11,7 @@ import {
     PackageMinus, Wallet, ArrowDownToLine, ArrowUpFromLine, CheckCircle, 
     BadgeCheck, BookOpen, Network, Building2, NotebookPen, RefreshCcw, 
     WalletCards, LineChart, ShieldCheck, CreditCard, FileBarChart, 
-    BookCopy, CalendarClock, LockKeyhole, Settings, Building, Store, 
+    BookCopy, CalendarClock, LockKeyhole, Settings, Building, Store, Images,
     Ruler, Landmark, UsersRound, Shield, Megaphone, HardDriveDownload, 
     ChevronDown, FileOutput
 } from 'lucide-vue-next';
@@ -146,6 +146,7 @@ const menuGroups = [
                 label: 'Sistem Admin', icon: Settings, key: 'settings',
                 children: [
                     { label: 'Profil Perusahaan', icon: Building, route: 'admin.settings.index', permission: 'view-settings' },
+                    { label: 'Galeri Perusahaan', icon: Images, route: 'admin.company-gallery.index', permission: 'view-company-gallery' },
                     { label: 'Data Cabang', icon: Store, route: 'admin.branches.index', permission: 'view-branches' },
                     { label: 'Satuan Produk', icon: Ruler, route: 'admin.units.index', permission: 'view-units' },
                     { label: 'Pajak (Taxes)', icon: Receipt, route: 'admin.taxes.index', permission: 'view-taxes' },

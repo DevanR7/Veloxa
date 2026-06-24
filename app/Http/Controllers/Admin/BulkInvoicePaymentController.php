@@ -642,10 +642,18 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
 
     public function destroy(Request $request, BulkInvoicePayment $bulkInvoicePayment): RedirectResponse
     {
+        if ($bulkInvoicePayment->status === 'cancelled') {
+            return back()->with('error', 'Pembayaran massal ini sudah dibatalkan.');
+        }
+
+        $request->validate([
+            'cancel_reason' => 'required|string|max:1000'
+        ]);
+
         $journalGroupId = "BULK-" . $bulkInvoicePayment->bulk_invoice_payment_id;
         
         if ($error = $this->checkTransactionLock($bulkInvoicePayment->payment_date, $journalGroupId)) {
-            return back()->with('error', "Gagal Hapus: " . $error);
+            return back()->with('error', "Gagal Batal: " . $error);
         }
 
         $paymentDeposit = ClientLedger::where('reference_type', BulkInvoicePayment::class)
@@ -677,69 +685,61 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
 
             foreach ($bulkInvoicePayment->payments as $payment) {
                 $invoice = $payment->invoice;
-                $payment->delete();
+                // VOID invoice payment instead of deleting
+                $payment->update(['status' => 'cancelled']);
                 
                 if ($invoice) {
                     \App\Models\AuditLog::create([
                         'user_type'    => Auth::guard('web')->check() ? 'admin' : (Auth::guard('client')->check() ? 'client' : null),
                         'user_id'      => Auth::id(),
-                        'action'       => 'deleted',
+                        'action'       => 'cancelled',
                         'subject_type' => Invoice::class,
                         'subject_id'   => $invoice->invoice_id,
-                        'description'  => "Menghapus pembayaran massal (Bulk #" . $bulkInvoicePayment->payment_number . "). Alasan: " . $cancelReason,
+                        'description'  => "Membatalkan pembayaran massal (Bulk #" . $bulkInvoicePayment->payment_number . "). Alasan: " . $cancelReason,
                         'ip_address'   => request()->ip(),
                     ]);
                     $invoice->updatePaymentStatus();
                 }
             }
 
-            // Mencegah gap nomor jika yang dihapus adalah nomor terakhir
-            $paymentNumber = $bulkInvoicePayment->payment_number;
-            $parts = explode('/', $paymentNumber);
-            if (count($parts) === 6) {
-                $year = $parts[3];
-                $month = $parts[4];
-                $ym = $year . $month;
-                $seq = (int)$parts[5];
-                $branchId = $bulkInvoicePayment->branch_id;
-
-                $counter = DB::table('bulk_payment_counters')
-                    ->where('branch_id', $branchId)
-                    ->where('ym', $ym)
-                    ->where('type', 'invoice')
-                    ->first();
-
-                if ($counter && $counter->last_sequence == $seq) {
-                    if ($counter->last_sequence > 1) {
-                        DB::table('bulk_payment_counters')
-                            ->where('branch_id', $branchId)
-                            ->where('ym', $ym)
-                            ->where('type', 'invoice')
-                            ->decrement('last_sequence');
-                    } else {
-                        DB::table('bulk_payment_counters')
-                            ->where('branch_id', $branchId)
-                            ->where('ym', $ym)
-                            ->where('type', 'invoice')
-                            ->delete();
-                    }
-                }
-            }
-
-            $bulkInvoicePayment->delete();
+            BulkInvoicePayment::cancelDocument($bulkInvoicePayment, 'payment_number', $cancelReason);
+            $bulkInvoicePayment->update(['status' => 'cancelled']);
 
             DB::commit();
             $referer = request()->header('referer');
             if ($referer && (preg_match('/invoices\/\d+/', $referer) || preg_match('/invoices\?/', $referer))) {
-                return back()->with('success', 'Pembayaran massal berhasil dibatalkan. Jurnal dan deposit telah dibersihkan.');
+                return back()->with('success', 'Pembayaran massal berhasil dibatalkan (Void). Jurnal dan deposit telah direversal.');
             }
 
             return redirect('/velx/invoices?tab=payments')
-                ->with('success', 'Pembayaran massal berhasil dibatalkan. Jurnal dan deposit telah dibersihkan.');
+                ->with('success', 'Pembayaran massal berhasil dibatalkan (Void). Jurnal dan deposit telah direversal.');
 
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal membatalkan bulk: ' . $e->getMessage());
+        }
+    }
+
+    public function forceDestroy(BulkInvoicePayment $bulkInvoicePayment): RedirectResponse
+    {
+        Gate::authorize('delete', $bulkInvoicePayment);
+
+        if ($bulkInvoicePayment->status !== 'cancelled') {
+            return back()->with('error', 'Hanya pembayaran yang sudah Dibatalkan yang bisa dihapus permanen.');
+        }
+
+        DB::beginTransaction();
+        try {
+            BulkInvoicePayment::forceDestroyDocument($bulkInvoicePayment, 'payment_number');
+            $bulkInvoicePayment->payments()->delete();
+            $bulkInvoicePayment->delete();
+
+            DB::commit();
+            return redirect('/velx/invoices?tab=payments')
+                ->with('success', 'Pembayaran massal dihapus sepenuhnya dari Database.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal hapus permanen: ' . $e->getMessage());
         }
     }
 

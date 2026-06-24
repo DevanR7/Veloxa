@@ -12,7 +12,7 @@ use App\Traits\LogsActivity;
 
 class StockTransfer extends Model
 {
-    use HasFactory, LogsActivity;
+    use HasFactory, LogsActivity, \App\Traits\HasDocumentNumbering;
     protected $primaryKey = 'transfer_id';
 
     protected $fillable = [
@@ -57,55 +57,32 @@ class StockTransfer extends Model
         return $this->hasMany(StockTransferItem::class, 'transfer_id', 'transfer_id');
     }
 
-    public static function generateNumber(): string
+    public function cancellationLog(): \Illuminate\Database\Eloquent\Relations\MorphOne
     {
-        $ym = now()->format('Ym');
-        $user = Auth::user();
-        $branchId = $user ? $user->branch_id : null;
-        $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
+        return $this->morphOne(DocumentCancellationLog::class, 'document');
+    }
 
-        return DB::transaction(function() use ($ym, $branchId, $branchCode) {
-            // Meminjam tabel counter invoice group 'TRF-STOK'
-            $counter = DB::table('invoice_counters')
-                ->where('branch_id', $branchId) // <--- PERBAIKAN TEMUAN 3
-                ->where('ym', $ym)
-                ->where('counter_group', 'TRF-STOK')
-                ->lockForUpdate()
-                ->first();
-            
-            $nextSeq = 1;
-            if ($counter) {
-                $nextSeq = $counter->last_sequence + 1;
-                DB::table('invoice_counters')
-                    ->where('id', $counter->id)
-                    ->update(['last_sequence' => $nextSeq, 'updated_at' => now()]);
-            } else {
-                try {
-                    DB::table('invoice_counters')->insert([
-                        'branch_id' => $branchId, // <--- PERBAIKAN TEMUAN 3
-                        'ym' => $ym, 
-                        'counter_group' => 'TRF-STOK', 
-                        'last_sequence' => $nextSeq, 
-                        'created_at' => now(), 
-                        'updated_at' => now()
-                    ]);
-                } catch (\Exception $e) {
-                     // Jika terjadi race condition, baca ulang dan update
-                     $counter = DB::table('invoice_counters')
-                        ->where('branch_id', $branchId)
-                        ->where('ym', $ym)
-                        ->where('counter_group', 'TRF-STOK')
-                        ->lockForUpdate()
-                        ->first();
-                    $nextSeq = $counter->last_sequence + 1;
-                    DB::table('invoice_counters')
-                        ->where('id', $counter->id)
-                        ->update(['last_sequence' => $nextSeq, 'updated_at' => now()]);
-                }
-            }
-            
-            $seqFormatted = str_pad($nextSeq, 4, '0', STR_PAD_LEFT);
-            return "TF-STOK/{$branchCode}/" . now()->format('Y/m') . "/{$seqFormatted}";
-        });
+    public static function generateNumber($date = null): string
+    {
+        $date = $date ? \Carbon\Carbon::parse($date) : now();
+        $year = $date->format('Y');
+        $month = $date->format('m');
+        $user = Auth::user();
+        $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
+        $branchId = $user ? $user->branch_id : null;
+
+        $prefix = "TRF";
+        return self::generateGaplessNumber(
+            $date,
+            $prefix,
+            'stock_transfers',
+            'transfer_number',
+            function($sequence) use ($prefix, $branchCode, $year, $month) {
+                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
+            },
+            $branchId,
+            'TRF'
+        );
     }
 }

@@ -42,6 +42,7 @@ class AnnouncementController extends Controller
     }
 }
 
+
 ================================================================
 File: app\Http\Controllers\Client\ClientOnlineOrderController.php
 ================================================================
@@ -99,7 +100,7 @@ class ClientOnlineOrderController extends Controller
         return view('client.client_online_orders.index', compact('myOrders', 'uniqueDates'));
     }
 
-    public function show(ClientClientOrder $order): View|RedirectResponse
+    public function show(ClientOrder $order): View|RedirectResponse
     {
         if ($order->client_id !== Auth::guard('client')->id() || $order->order_source !== 'client') {
             return redirect()->route('client.client-orders.index')->with('error', 'Pesanan tidak ditemukan.');
@@ -222,6 +223,7 @@ class ClientOnlineOrderController extends Controller
     }
 }
 
+
 ================================================================
 File: app\Http\Controllers\Client\ClientPaymentController.php
 ================================================================
@@ -231,7 +233,7 @@ namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
-use App\Models\BulkSalesPayment;
+use App\Models\BulkInvoicePayment;
 use App\Models\ClientLedger;
 use App\Models\PaymentMethod;
 use App\Models\CompanyBankAccount;
@@ -420,9 +422,9 @@ class ClientPaymentController extends Controller
         DB::beginTransaction();
         try {
             // Buat Record Bulk Payment
-            $bulkPayment = BulkSalesPayment::create([
+            $bulkPayment = BulkInvoicePayment::create([
                 'client_id' => $client->client_id,
-                'payment_number' => BulkSalesPayment::generateNumber(),
+                'payment_number' => BulkInvoicePayment::generateNumber(),
                 'processed_by_user_id' => null, // Null karena dilakukan oleh Client sendiri
                 'payment_date' => now(),
                 'total_amount' => $grossAmount, 
@@ -434,7 +436,7 @@ class ClientPaymentController extends Controller
                 'payment_method_id' => $request->payment_method_id, 
             ]);
 
-            $uniqueOrderId = 'BULK-' . $bulkPayment->bulk_sales_payment_id . '-T' . time() . '-C' . $creditUsed;
+            $uniqueOrderId = 'BULK-' . $bulkPayment->bulk_invoice_payment_id . '-T' . time() . '-C' . $creditUsed;
 
             $params = [
                 'transaction_details' => [
@@ -448,7 +450,7 @@ class ClientPaymentController extends Controller
                 ],
                 'item_details' => [
                     [
-                        'id' => "BULK-" . $bulkPayment->bulk_sales_payment_id,
+                        'id' => "BULK-" . $bulkPayment->bulk_invoice_payment_id,
                         'price' => $grossAmount,
                         'quantity' => 1,
                         'name' => "Pembayaran Massal #" . $bulkPayment->payment_number . ($amountToProcess < $totalTagihan ? " (Cicilan)" : "")
@@ -540,7 +542,7 @@ class ClientPaymentController extends Controller
     {
         $client = Auth::guard('client')->user();
         
-        $query = BulkSalesPayment::where('client_id', $client->client_id)
+        $query = BulkInvoicePayment::where('client_id', $client->client_id)
             ->with(['paymentMethod'])
             ->orderBy('created_at', 'desc');
 
@@ -556,7 +558,7 @@ class ClientPaymentController extends Controller
     /**
      * Menampilkan detail spesifik satu Bulk Payment Klien
      */
-    public function bulkShow(BulkSalesPayment $bulkPayment): \Illuminate\View\View
+    public function bulkShow(BulkInvoicePayment $bulkPayment): \Illuminate\View\View
     {
         // Proteksi: Pastikan ini benar-benar milik klien yang sedang login
         if ($bulkPayment->client_id !== Auth::guard('client')->id()) {
@@ -572,6 +574,7 @@ class ClientPaymentController extends Controller
         return view('client.bulk_payments.show', compact('bulkPayment', 'invoices'));
     }
 }
+
 
 ================================================================
 File: app\Http\Controllers\Client\DashboardController.php
@@ -743,6 +746,7 @@ class DashboardController extends Controller
     }
 }
 
+
 ================================================================
 File: app\Http\Controllers\Client\InvoiceController.php
 ================================================================
@@ -755,7 +759,7 @@ use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\ClientLedger;
 use App\Models\PaymentMethod;
-use App\Models\BulkSalesPayment;
+use App\Models\BulkInvoicePayment;
 use App\Models\User;
 use App\Models\CompanyBankAccount;
 use Illuminate\Http\Request;
@@ -1000,9 +1004,9 @@ public function storeBulkProof(Request $request): RedirectResponse
             
             $status = $paymentMethod ? $paymentMethod->client_status_default : 'pending_verification';
 
-            BulkSalesPayment::create([
+            BulkInvoicePayment::create([
                 'client_id'             => $client->client_id,
-                'payment_number' => BulkSalesPayment::generateNumber(),
+                'payment_number' => BulkInvoicePayment::generateNumber(),
                 'processed_by_user_id'  => null,
                 'payment_date'          => now(),
                 'total_amount'          => $validated['payment_amount'], 
@@ -1033,6 +1037,7 @@ public function storeBulkProof(Request $request): RedirectResponse
         }
     }
 }
+
 
 ================================================================
 File: app\Http\Controllers\Client\OrderChangeRequestController.php
@@ -1168,6 +1173,7 @@ class OrderChangeRequestController extends Controller
     }
 }
 
+
 ================================================================
 File: app\Http\Controllers\Client\ProfileController.php
 ================================================================
@@ -1223,6 +1229,7 @@ class ProfileController extends Controller
         return redirect()->route('client.profile.edit')->with('success', 'Profil berhasil diperbarui.');
     }
 }
+
 
 ================================================================
 File: app\Http\Controllers\Client\SalesPlacedOrderController.php
@@ -1286,6 +1293,7 @@ class SalesPlacedOrderController extends Controller
         return view('client.client_orders.show', compact('order'));
     }
 }
+
 
 ================================================================
 File: app\Http\Controllers\Client\Auth\AuthenticatedSessionController.php
@@ -1371,6 +1379,7 @@ class AuthenticatedSessionController extends Controller
         return redirect()->route('client.login');
     }
 }
+
 
 ================================================================
 File: app\Http\Controllers\Client\Auth\ClientGoogleController.php
@@ -1516,6 +1525,7 @@ class ClientGoogleController extends Controller
     }
 }
 
+
 ================================================================
 File: app\Http\Controllers\Client\Auth\ForgotPasswordController.php
 ================================================================
@@ -1562,6 +1572,7 @@ class ForgotPasswordController extends Controller
                      ->withErrors(['email' => __($status)]);
     }
 }
+
 
 ================================================================
 File: app\Http\Controllers\Client\Auth\RegisteredClientController.php
@@ -1635,6 +1646,7 @@ class RegisteredClientController extends Controller
     }
 }
 
+
 ================================================================
 File: app\Http\Controllers\Client\Auth\ResetPasswordController.php
 ================================================================
@@ -1707,6 +1719,7 @@ class ResetPasswordController extends Controller
                      ->withErrors(['email' => __($status)]);
     }
 }
+
 
 ================================================================
 File: routes\client.php
@@ -1832,5 +1845,6 @@ Route::prefix('client')->name('client.')->group(function () {
     });*/
     
 });
+
 
 

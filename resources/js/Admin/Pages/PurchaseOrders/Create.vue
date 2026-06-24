@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
+import { useToast } from 'primevue/usetoast';
 import { useDraft } from '@/Composables/useDraft'; // <-- Import Composable Global
 
 // Layout & UI Components
@@ -37,6 +38,8 @@ const props = defineProps({
     users: Array,
     taxes: Array,
 });
+
+const toast = useToast();
 
 const form = useForm({
     supplier_id: null,
@@ -240,18 +243,18 @@ const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currenc
 const submit = () => {
     // Validasi Dasar
     if (!form.supplier_id) {
-        alert('Mohon pilih supplier terlebih dahulu.');
+        toast.add({ severity: 'warn', summary: 'Peringatan Validasi', detail: 'Mohon pilih supplier terlebih dahulu.', life: 4000 });
         return;
     }
     if (form.products.length === 0 || !form.products.some(p => p.product_id)) {
-        alert('Mohon tambahkan minimal 1 barang pada pesanan.');
+        toast.add({ severity: 'warn', summary: 'Peringatan Validasi', detail: 'Mohon tambahkan minimal 1 barang pada pesanan.', life: 4000 });
         return;
     }
     
     // Pastikan tidak ada quantity 0
     const invalidQty = form.products.some(p => parseFloat(p.quantity) <= 0);
     if (invalidQty) {
-        alert('Kuantitas barang tidak boleh 0.');
+        toast.add({ severity: 'warn', summary: 'Peringatan Validasi', detail: 'Kuantitas barang tidak boleh 0.', life: 4000 });
         return;
     }
 

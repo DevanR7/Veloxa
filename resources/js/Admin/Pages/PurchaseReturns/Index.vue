@@ -16,7 +16,11 @@ import SelectInput from '@/Components/Form/SelectInput.vue';
 import DateInput from '@/Components/Form/DateInput.vue';
 import Column from 'primevue/column';
 
-import { Search, Plus, Eye, Trash2, RotateCcw, Store, FileText } from 'lucide-vue-next';
+import { Search, Plus, Eye, Trash2, RotateCcw, Store, FileText, XCircle } from 'lucide-vue-next';
+import Modal from '@/Components/UI/Modal.vue';
+import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
+import TextareaInput from '@/Components/Form/TextareaInput.vue';
+import { useForm } from '@inertiajs/vue3';
 
 const props = defineProps({
     purchaseReturns: Object,
@@ -73,13 +77,26 @@ const onSort = (event) => {
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
 const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 
+const cancelForm = useForm({
+    cancel_reason: ''
+});
+const isCancelModalVisible = ref(false);
+const returnToCancel = ref(null);
+
 const deleteReturn = (id) => {
-    confirm.require({
-        message: 'Apakah Anda yakin ingin membatalkan retur ini? Stok barang akan dikembalikan ke dalam sistem dan jurnal akan direversal.',
-        header: 'Batal Retur Pembelian',
-        icon: 'pi pi-exclamation-triangle',
-        acceptClass: 'p-button-danger',
-        accept: () => router.delete(route('admin.purchase-returns.destroy', id))
+    returnToCancel.value = id;
+    cancelForm.reset();
+    isCancelModalVisible.value = true;
+};
+
+const submitCancel = () => {
+    if (!returnToCancel.value) return;
+    cancelForm.delete(route('admin.purchase-returns.destroy', returnToCancel.value), {
+        preserveScroll: true,
+        onSuccess: () => {
+            isCancelModalVisible.value = false;
+            returnToCancel.value = null;
+        }
     });
 };
 
@@ -188,5 +205,43 @@ const handlingOptions = [
 
             <DataTablePaginator :totalRecords="purchaseReturns.total" :rows="purchaseReturns.per_page" :first="(purchaseReturns.current_page - 1) * purchaseReturns.per_page" @page="onPageChange" />
         </div>
+
+        <Modal :show="isCancelModalVisible" @close="isCancelModalVisible = false" maxWidth="md">
+            <div class="p-6">
+                <div class="flex items-center gap-3 mb-4 text-red-600">
+                    <XCircle class="w-8 h-8" />
+                    <h2 class="text-lg font-bold">Batalkan Retur Pembelian</h2>
+                </div>
+                
+                <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                    Tindakan ini akan membatalkan retur, mengembalikan stok persediaan, dan membalikkan (reverse) jurnal akuntansi terkait.
+                </p>
+
+                <form @submit.prevent="submitCancel">
+                    <div class="mb-4">
+                        <TextareaInput 
+                            v-model="cancelForm.cancel_reason" 
+                            label="Alasan Pembatalan *" 
+                            placeholder="Contoh: Salah input kuantitas retur, membatalkan persetujuan..." 
+                            :rows="3"
+                            :errorMessage="cancelForm.errors.cancel_reason"
+                            required
+                        />
+                    </div>
+                    
+                    <div class="flex justify-end gap-3 mt-6">
+                        <SecondaryButton type="button" @click="isCancelModalVisible = false" label="Tutup" />
+                        <PrimaryButton 
+                            type="submit" 
+                            label="Konfirmasi Batal" 
+                            :icon="XCircle"
+                            :isLoading="cancelForm.processing"
+                            class="!bg-red-600 hover:!bg-red-700 !border-red-600"
+                        />
+                    </div>
+                </form>
+            </div>
+        </Modal>
+
     </AuthenticatedLayout>
 </template>

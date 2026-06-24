@@ -34,9 +34,11 @@ const props = defineProps({
 });
 
 import { useToast } from 'primevue/usetoast';
+import { useConfirm } from 'primevue/useconfirm';
 
 const { hasPermission } = usePermissions();
 const toast = useToast();
+const confirmDialog = useConfirm();
 
 const search = ref(props.filters.search || '');
 const start_date = ref(props.filters.start_date ? new Date(props.filters.start_date) : null);
@@ -157,9 +159,17 @@ const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currenc
 const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 
 const cancelInvoice = (id) => {
-    if (confirm('Apakah Anda yakin ingin membatalkan faktur ini? Stok akan dikembalikan dan jurnal dibalikkan.')) {
-        router.post(route('admin.invoices.cancel', id), {}, { preserveScroll: true });
-    }
+    confirmDialog.require({
+        message: 'Apakah Anda yakin ingin membatalkan faktur ini? Stok akan dikembalikan dan jurnal dibalikkan.',
+        header: 'Konfirmasi Pembatalan',
+        icon: 'pi pi-exclamation-triangle',
+        acceptLabel: 'Ya, Batalkan',
+        rejectLabel: 'Tidak',
+        acceptClass: 'p-button-danger',
+        accept: () => {
+            router.post(route('admin.invoices.cancel', id), {}, { preserveScroll: true });
+        }
+    });
 };
 
 const openPdf = (url) => window.open(url, '_blank');
@@ -177,7 +187,7 @@ const openPaymentDetail = (id) => {
     isDetailModalOpen.value = true;
 };
 
-const selectedClientId = computed(() => selectedInvoices.value.length > 0 ? selectedInvoices.value[0].client_id : null);
+const selectedClientId = computed(() => selectedInvoices.value.length > 0 ? selectedInvoices.value[0].client_id : '');
 const selectedClientBalance = computed(() => selectedInvoices.value.length > 0 ? (selectedInvoices.value[0].client?.balance || 0) : 0);
 const totalSelectedAmount = computed(() => selectedInvoices.value.reduce((sum, inv) => sum + Math.max(0, inv.total_amount - inv.amount_paid), 0));
 
@@ -374,6 +384,8 @@ const handlePaymentSuccess = () => {
                                     <span v-else-if="data.status === 'overdue'" class="text-[10px] bg-red-600 text-white px-2.5 py-1 rounded font-bold uppercase tracking-wider shadow-sm animate-pulse whitespace-nowrap">Jatuh Tempo</span>
                                     <span v-else class="text-[10px] bg-gray-800 text-gray-300 px-2.5 py-1 rounded font-bold uppercase tracking-wider line-through whitespace-nowrap">Batal</span>
                                     
+                                    <span v-if="data.returns && data.returns.length > 0" class="text-[9px] bg-orange-50 text-orange-600 px-2 py-0.5 rounded font-bold uppercase tracking-wider border border-orange-200 whitespace-nowrap">Ada Retur</span>
+
                                     <span v-if="data.status !== 'draft' && data.status !== 'pending_approval' && data.status !== 'cancelled' && data.delivery_status" class="text-[9px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded font-bold uppercase tracking-wider border border-indigo-200 whitespace-nowrap">{{ data.delivery_status }}</span>
                                 </div>
                             </template>
@@ -439,6 +451,9 @@ const handlePaymentSuccess = () => {
                         <div class="flex items-center gap-2">
                             <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded" :class="item.status === 'paid' ? 'bg-green-50 text-green-600' : (['draft', 'pending_approval'].includes(item.status) ? 'bg-gray-100 text-gray-600' : 'bg-red-50 text-red-600')">
                                 {{ item.status.replace('_', ' ') }}
+                            </span>
+                            <span v-if="item.returns && item.returns.length > 0" class="text-[8px] font-bold uppercase px-1.5 py-0.5 rounded bg-orange-50 text-orange-600 border border-orange-200">
+                                ADA RETUR
                             </span>
                             <span v-if="!['draft', 'pending_approval', 'cancelled'].includes(item.status) && item.delivery_status" class="text-[8px] font-bold uppercase px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600 border border-indigo-200">
                                 {{ item.delivery_status }}

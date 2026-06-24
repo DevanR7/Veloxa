@@ -1,4 +1,5 @@
 <script setup>
+import { ref, computed, watch } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
@@ -12,7 +13,7 @@ import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import * as Lucide from 'lucide-vue-next';
 import { 
     Store, CreditCard, Save, MapPin, 
-    Phone, User, Landmark, Receipt, Building2, ShieldCheck, Tag
+    Phone, User, Landmark, Receipt, Building2, ShieldCheck, Tag, Sparkles
 } from 'lucide-vue-next';
 
 const form = useForm({
@@ -25,6 +26,56 @@ const form = useForm({
     bank_name: '',
     account_number: '',
 });
+
+const isCodeManuallyEdited = ref(false);
+
+const codeSuggestions = computed(() => {
+    const name = form.supplier_name;
+    if (!name || typeof name !== 'string' || name.trim() === '') return [];
+    
+    let cleanName = name
+        .replace(/^(PT\.|PT|CV\.|CV|UD\.|UD|PD\.|PD|Toko|TB\.|TB|Koperasi|Fa\.|Fa)\s+/i, '')
+        .trim();
+    
+    if (!cleanName) return [];
+    
+    const words = cleanName.split(/\s+/).filter(w => w.length > 0);
+    
+    let initials = '';
+    if (words.length === 1) {
+        initials = words[0].slice(0, 3).toUpperCase();
+    } else {
+        initials = words.map(w => w[0]).join('').slice(0, 4).toUpperCase();
+    }
+    
+    if (!initials) initials = 'SUP';
+    
+    const cleanFirstWord = words[0] ? words[0].replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase() : 'SUP';
+    
+    const variations = [
+        `${initials}-01`,
+        `SUP-${initials}`,
+        `${cleanFirstWord}-01`
+    ];
+    
+    return [...new Set(variations)];
+});
+
+watch(() => form.supplier_name, (newName) => {
+    if (!isCodeManuallyEdited.value) {
+        const suggestions = codeSuggestions.value;
+        if (suggestions.length > 0) {
+            form.supplier_code = suggestions[0];
+        } else {
+            form.supplier_code = '';
+        }
+    }
+});
+
+const selectSuggestedCode = (code) => {
+    form.supplier_code = code;
+    isCodeManuallyEdited.value = true;
+};
 
 const submit = () => {
     form.post(route('admin.suppliers.store'));
@@ -77,7 +128,28 @@ const removePhone = (index) => form.phone_numbers.splice(index, 1);
                                         v-model="form.supplier_code" 
                                         :errorMessage="form.errors.supplier_code" 
                                         placeholder="Contoh: SUP-001 (Otomatis jika kosong)"
+                                        @input="isCodeManuallyEdited = true"
                                     />
+                                    
+                                    <div v-if="form.supplier_name && codeSuggestions.length > 0" class="mt-2 text-xs transition-all duration-300 ease-out animate-fade-in">
+                                        <div class="flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400 font-semibold mb-1">
+                                            <Sparkles class="w-3.5 h-3.5 animate-pulse text-indigo-500" />
+                                            <span>Rekomendasi Kode AI:</span>
+                                        </div>
+                                        <div class="flex flex-wrap gap-1.5 mt-1">
+                                            <button
+                                                v-for="code in codeSuggestions"
+                                                :key="code"
+                                                @click.prevent="selectSuggestedCode(code)"
+                                                class="px-2.5 py-1 rounded-lg border text-xs font-semibold tracking-wider transition-all duration-200"
+                                                :class="form.supplier_code === code 
+                                                    ? 'bg-indigo-50 border-indigo-300 text-indigo-700 dark:bg-indigo-950/40 dark:border-indigo-800 dark:text-indigo-300 ring-2 ring-indigo-500/20 shadow-sm scale-105' 
+                                                    : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-600 dark:bg-gray-800/40 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-indigo-950/20 dark:hover:border-indigo-900 dark:hover:text-indigo-300'"
+                                            >
+                                                {{ code }}
+                                            </button>
+                                        </div>
+                                    </div>
                                 </div>
 
                                 <div>

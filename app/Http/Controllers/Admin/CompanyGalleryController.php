@@ -5,12 +5,15 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\CompanyGallery;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Storage;
 use Intervention\Image\Laravel\Facades\Image;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+
+// IMPORT INERTIA
+use Inertia\Inertia;
+use Inertia\Response;
 
 class CompanyGalleryController extends Controller implements HasMiddleware
 {
@@ -25,11 +28,13 @@ class CompanyGalleryController extends Controller implements HasMiddleware
     /**
      * Menampilkan halaman galeri beserta form upload.
      */
-    // PERBAIKAN: Menambahkan (Request $request)
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $galleries = CompanyGallery::latest()->paginate(12)->appends($request->query());
-        return view('admin.company_galleries.index', compact('galleries'));
+        
+        return Inertia::render('CompanyGalleries/Index', [
+            'galleries' => $galleries
+        ]);
     }
 
     /**
@@ -49,7 +54,7 @@ class CompanyGalleryController extends Controller implements HasMiddleware
                 $filename = 'gallery/' . uniqid() . '.' . $image->getClientOriginalExtension();
                 
                 // Opsional: Perkecil resolusi agar server tidak penuh (Maksimal dimensi 1200px)
-                $img = Image::decode($image);
+                $img = Image::read($image); // Di Intervention v3 gunakan read() bukan decode()
                 $img->scaleDown(1200, 1200); 
                 
                 Storage::disk('public')->put($filename, (string) $img->encode());

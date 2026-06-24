@@ -345,9 +345,13 @@ class PurchaseOrderController extends Controller implements HasMiddleware
     {
         $purchaseOrder->load([
             'supplier', 'requester', 'items.product.unit', 'items.discounts',
-            'adjustments.user', 'returns.items.product.unit', 'payments.receivedBy', 'payments.paymentMethod', 'tax',
+            'adjustments.user', 'returns.items.product.unit', 'payments.receivedBy', 'payments.paymentMethod', 'payments.companyBankAccount', 'payments.bulkPurchasePayment', 'tax',
             'additionalCosts'
         ]);
+
+        if ($purchaseOrder->is_cancelled) {
+            $purchaseOrder->load('cancellationLog.user');
+        }
         
         $paymentMethods = PaymentMethod::where('is_active', true)
             ->where('is_available_for_admin', true) 
@@ -558,6 +562,9 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         try {
             $oldDate = \Carbon\Carbon::parse($purchaseOrder->order_date);
             $newDate = \Carbon\Carbon::parse($validated['order_date']);
+            
+            $oldSupplierId = $purchaseOrder->supplier_id;
+            $newSupplierId = $validated['supplier_id'];
 
             if ($newSupplierId != $oldSupplierId || $oldDate->format('Y-m') != $newDate->format('Y-m')) {
                 $newPoNumber = PurchaseOrder::generatePoNumber($newSupplierId, $validated['order_date']);
@@ -822,9 +829,13 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         }
     }
 
-    public function cancel(PurchaseOrder $purchaseOrder): RedirectResponse
+    public function destroy(Request $request, PurchaseOrder $purchaseOrder): RedirectResponse
     {
         Gate::authorize('cancel', $purchaseOrder);
+
+        $request->validate([
+            'cancel_reason' => 'required|string|max:1000'
+        ]);
 
         $journalGroupId = ($purchaseOrder->status === 'completed') ? "PO-" . $purchaseOrder->po_number : null;
         if ($error = $this->checkTransactionLock($purchaseOrder->order_date, $journalGroupId)) return back()->with('error', $error);
@@ -837,44 +848,57 @@ class PurchaseOrderController extends Controller implements HasMiddleware
 
         DB::beginTransaction();
         try {
-            // Bebaskan nomor PO agar bisa dipakai ulang oleh sistem
-            $oldPoNumber = $purchaseOrder->po_number;
-            $purchaseOrder->update([
-                'status' => 'cancelled',
-                'po_number' => $oldPoNumber . '-CANCELLED-' . time()
-            ]);
-
             if ($wasCompleted) {
-                $inventoryAccountId = $this->accountingSettings->getInventoryId();
-                $apAccountId = $this->accountingSettings->getAccountsPayableId();
-
-                if (!$inventoryAccountId || !$apAccountId) throw new \Exception("Akun default belum diatur.");
-
+                // Kembalikan Stok jika sudah diterima
                 foreach ($purchaseOrder->items as $item) {
                     $stockRecord = \App\Models\ProductStock::where('product_id', $item->product_id)->where('branch_id', $purchaseOrder->branch_id)->first();
                     if ($stockRecord) $stockRecord->decrement('stock_quantity', $item->quantity);
                 }
 
-                $journalGroupId = "PO-REVERSAL-" . $purchaseOrder->po_number;
-                $this->accountingService->postJournal(
-                    $journalGroupId,
-                    now()->format('Y-m-d'),
-                    "Reversal PO #".$purchaseOrder->po_number,
-                    [[$apAccountId, $purchaseOrder->grand_total]],
-                    [[$inventoryAccountId, $purchaseOrder->grand_total]],
-                    $purchaseOrder,
-                    Auth::id()
-                );
-
-                $this->reverseAndClearJournal("PO-" . $purchaseOrder->po_number);
+                // Hapus Jurnal Penerimaan Barang 
+                \App\Models\GeneralLedger::where('journal_group_id', "PO-" . $purchaseOrder->po_number)->delete();
             }
 
+            // Gunakan trait HasDocumentNumbering untuk membatalkan dan mencatat alasan
+            PurchaseOrder::cancelDocument($purchaseOrder, 'po_number', $request->cancel_reason);
+            $purchaseOrder->update(['status' => 'cancelled']);
+
             DB::commit();
-            return redirect()->route('admin.purchase-orders.index')->with('success', 'Pesanan Pembelian berhasil dibatalkan.');
+            return redirect()->route('admin.purchase-orders.index')->with('success', 'Pesanan Pembelian berhasil dibatalkan. Nomor pesanan dilepaskan dan tersedia kembali.');
 
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal membatalkan: ' . $e->getMessage());
+        }
+    }
+
+    public function forceDestroy(PurchaseOrder $purchaseOrder): RedirectResponse
+    {
+        // Hanya Draft atau yang sudah di-CANCEL yang bisa di Force Delete
+        if ($purchaseOrder->status !== 'draft' && !$purchaseOrder->is_cancelled) {
+            return back()->with('error', 'Hanya PO Draft atau yang sudah Dibatalkan yang bisa dihapus permanen.');
+        }
+
+        if ($error = $this->checkTransactionLock($purchaseOrder->order_date)) return back()->with('error', $error);
+        if ($purchaseOrder->payments()->exists() || $purchaseOrder->returns()->exists()) return back()->with('error', 'PO memiliki data pembayaran/retur yang masih terkait.');
+
+        DB::beginTransaction();
+        try {
+            PurchaseOrder::forceDestroyDocument($purchaseOrder);
+            
+            foreach ($purchaseOrder->items as $item) {
+                $item->discounts()->delete();
+                $item->delete();
+            }
+            $purchaseOrder->additionalCosts()->delete(); 
+            $purchaseOrder->adjustments()->delete();
+            $purchaseOrder->delete();
+            
+            DB::commit();
+            return redirect()->route('admin.purchase-orders.index')->with('success', 'PO dihapus sepenuhnya dari Database.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal hapus: ' . $e->getMessage());
         }
     }
 
@@ -918,30 +942,6 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         $request->validate(['supplier_invoice_number' => 'required|string|max:255']);
         $purchaseOrder->update(['supplier_invoice_number' => $request->supplier_invoice_number]);
         return back()->with('success', 'Nomor Faktur Supplier berhasil disimpan.');
-    }
-
-    public function destroy(PurchaseOrder $purchaseOrder): RedirectResponse
-    {
-        if ($purchaseOrder->status !== 'draft') return back()->with('error', 'Hanya PO DRAFT yang bisa dihapus.');
-        if ($error = $this->checkTransactionLock($purchaseOrder->order_date)) return back()->with('error', $error);
-        if ($purchaseOrder->payments()->exists() || $purchaseOrder->returns()->exists()) return back()->with('error', 'PO memiliki data pembayaran/retur.');
-
-        try {
-            DB::beginTransaction();
-            foreach ($purchaseOrder->items as $item) {
-                $item->discounts()->delete();
-                $item->delete();
-            }
-            $purchaseOrder->additionalCosts()->delete(); 
-            $purchaseOrder->adjustments()->delete();
-            $purchaseOrder->delete();
-            DB::commit();
-
-            return redirect()->route('admin.purchase-orders.index')->with('success', 'Draft PO dihapus sepenuhnya dari Database.');
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return back()->with('error', 'Gagal hapus: ' . $e->getMessage());
-        }
     }
 
     public function markAsOrdered(PurchaseOrder $purchaseOrder)

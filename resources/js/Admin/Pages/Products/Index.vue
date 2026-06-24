@@ -16,7 +16,7 @@ import TextInput from '@/Components/Form/TextInput.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import Column from 'primevue/column';
 
-import { Package, Search, Plus, Archive, Edit, RefreshCw, XCircle, Eye, Tag, MapPin } from 'lucide-vue-next';
+import { Package, Search, Plus, Archive, Edit, RotateCcw, Trash2, Eye, Tag, MapPin } from 'lucide-vue-next';
 
 const props = defineProps({ products: Object, filters: Object });
 
@@ -119,8 +119,8 @@ const restoreData = (id) => router.patch(route('admin.products.restore', id));
                                         <TableActionButton :icon="Archive" @click="confirmArchive(data.product_id)" title="Arsipkan" severity="warn" />
                                     </template>
                                     <template v-else>
-                                        <TableActionButton :icon="RefreshCw" @click="restoreData(data.product_id)" title="Pulihkan" severity="success" />
-                                        <TableActionButton :icon="XCircle" @click="confirmForceDelete(data.product_id)" title="Hapus Permanen" severity="danger" />
+                                        <TableActionButton :icon="RotateCcw" @click="restoreData(data.product_id)" title="Pulihkan" severity="success" />
+                                        <TableActionButton :icon="Trash2" @click="confirmForceDelete(data.product_id)" title="Hapus Permanen" severity="danger" />
                                     </template>
                                 </div>
                             </template>
@@ -161,8 +161,8 @@ const restoreData = (id) => router.patch(route('admin.products.restore', id));
                                 <SecondaryButton :icon="Archive" label="Arsipkan" @click="confirmArchive(data.product_id)" severity="warn" class="!text-xs" />
                             </template>
                             <template v-else>
-                                <SecondaryButton :icon="RefreshCw" label="Pulihkan" @click="restoreData(data.product_id)" class="!text-xs" severity="success" />
-                                <SecondaryButton :icon="XCircle" label="Hapus" @click="confirmForceDelete(data.product_id)" severity="danger" class="!text-xs" />
+                                <SecondaryButton :icon="RotateCcw" label="Pulihkan" @click="restoreData(data.product_id)" class="!text-xs" severity="success" />
+                                <SecondaryButton :icon="Trash2" label="Hapus" @click="confirmForceDelete(data.product_id)" severity="danger" class="!text-xs" />
                             </template>
                         </div>
                     </div>

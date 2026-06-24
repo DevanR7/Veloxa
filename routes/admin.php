@@ -192,7 +192,8 @@ Route::middleware(['auth'])->group(function () {
 
     // 1. Sales Orders (Input by Sales/Admin)
     Route::prefix('client-orders')->name('client-orders.')->controller(ClientOrderController::class)->group(function () {
-        Route::post('/{order}/cancel', 'cancel')->name('cancel');
+        Route::delete('/{order}/cancel', 'cancel')->name('cancel');
+        Route::delete('/{order}/force-delete', 'forceDestroy')->name('forceDelete');
         Route::get('/{order}/print', 'printOrder')->name('print');
     });
     Route::resource('client-orders', ClientOrderController::class)->parameters(['client-orders' => 'order'])->except(['destroy']);
@@ -217,7 +218,7 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('invoices')->name('invoices.')->controller(InvoiceController::class)->group(function(){
         Route::get('/create/from-order/{order}', 'createFromOrder')->name('createFromOrder');
         Route::patch('/{invoice}/update-coly', 'updateColy')->name('update-coly');
-        Route::post('/{invoice}/cancel', 'cancel')->name('cancel');
+
         Route::post('/{invoice}/confirm', 'confirm')->name('confirm');
         
         Route::get('/{invoice}/download', 'downloadPDF')->name('pdf'); 
@@ -234,9 +235,10 @@ Route::middleware(['auth'])->group(function () {
         
         Route::post('/{invoice}/reset-token', 'resetToken')->name('reset-token');
         Route::post('/{invoice}/sync-gateway', [MidtransController::class, 'syncGatewayStatus'])->name('sync-gateway');
+        Route::delete('/{invoice}/force-delete', 'forceDestroy')->name('forceDelete');
     });
     Route::get('invoices/{invoice}/tab/{tab}', [InvoiceController::class, 'getTab'])->name('invoices.tab');
-    Route::resource('invoices', InvoiceController::class)->except(['destroy']);
+    Route::resource('invoices', InvoiceController::class);
     
     // 5. Invoice Adjustments
     Route::prefix('invoice-adjustments')->name('invoice-adjustments.')->controller(InvoiceAdjustmentController::class)->group(function () {
@@ -249,6 +251,9 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // 6. Sales Returns
+    Route::prefix('invoice-returns')->name('invoice-returns.')->controller(InvoiceReturnController::class)->group(function(){
+        Route::delete('/{invoiceReturn}/force-delete', 'forceDestroy')->name('forceDelete');
+    });
     Route::resource('invoice-returns', InvoiceReturnController::class);
 
 
@@ -256,7 +261,7 @@ Route::middleware(['auth'])->group(function () {
 
     // 1. Purchase Orders
     Route::prefix('purchase-orders')->name('purchase-orders.')->controller(PurchaseOrderController::class)->group(function(){
-        Route::post('/{purchaseOrder}/cancel', 'cancel')->name('cancel');
+        Route::delete('/{purchaseOrder}/force-delete', 'forceDestroy')->name('forceDelete');
         Route::post('/{purchaseOrder}/receive', 'receive')->name('receive');
         Route::patch('/{purchaseOrder}/mark-ordered', 'markAsOrdered')->name('mark-ordered');
         Route::post('/{purchaseOrder}/mark-as-paid', 'markAsPaid')->name('markAsPaid');
@@ -275,14 +280,14 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('stock-transfers')->name('stock-transfers.')->controller(StockTransferController::class)->group(function () {
         Route::post('/{id}/send', 'send')->name('send');
         Route::post('/{id}/receive', 'receive')->name('receive');
-        Route::post('/{id}/cancel', 'cancel')->name('cancel');
+        Route::delete('/{id}/cancel', 'cancel')->name('cancel');
+        Route::delete('/{id}/force-delete', 'forceDestroy')->name('forceDelete');
     });
-    Route::resource('stock-transfers', StockTransferController::class)->except(['edit', 'update']);
+    Route::resource('stock-transfers', StockTransferController::class)->except(['destroy']);
     
     // 3. Purchase Adjustments
-    // 3. Purchase Adjustments
     Route::prefix('purchase-order-adjustments')->name('purchase-order-adjustments.')->controller(PurchaseOrderAdjustmentController::class)->group(function () {
-        Route::get('/', 'index')->name('index'); // <--- TAMBAHKAN INI
+        Route::get('/', 'index')->name('index');
         Route::get('/create-manual/{purchaseOrder}', 'createManual')->name('create.manual');
         Route::post('/store-manual', 'storeManual')->name('store.manual');
         Route::get('/create-auto/{purchaseOrder}', 'createAuto')->name('create.auto');
@@ -291,6 +296,9 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // 4. Purchase Returns
+    Route::prefix('purchase-returns')->name('purchase-returns.')->controller(PurchaseReturnController::class)->group(function(){
+        Route::delete('/{purchaseReturn}/force-delete', 'forceDestroy')->name('forceDelete');
+    });
     Route::resource('purchase-returns', PurchaseReturnController::class);
 
 
@@ -316,6 +324,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/{bulkInvoicePayment}/details-api', 'getDetailsApi')->name('details-api');
         Route::get('/get-unpaid-invoices/{client}', 'getUnpaidInvoicesApi')->name('get-unpaid-invoices'); 
         Route::delete('/{bulkInvoicePayment}', 'destroy')->name('destroy');
+        Route::delete('/{bulkInvoicePayment}/force-delete', 'forceDestroy')->name('forceDelete');
         Route::post('/generate-gateway', 'generateGatewayLink')->name('generate-gateway');
         Route::post('/{bulkInvoicePayment}/sync-gateway', [MidtransController::class, 'syncBulkGatewayStatus'])->name('sync-gateway');
     });
@@ -328,6 +337,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/{bulkPayment}', 'show')->name('show'); 
         Route::get('/{bulkPayment}/details-api', 'getDetailsApi')->name('details-api');
         Route::delete('/{bulkPayment}', 'destroy')->name('destroy'); 
+        Route::delete('/{bulkPayment}/force-delete', 'forceDestroy')->name('forceDelete');
     });
 
     // 4. Single Payments (Manual Input by Admin/Sales)
@@ -340,6 +350,14 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/invoices/{invoice}/generate-gateway', [InvoicePaymentController::class, 'generateGatewayLink'])->name('invoices.generate-gateway');
 
     // 5. Expenses (Pengeluaran Operasional)
+    Route::prefix('expenses')->name('expenses.')->controller(ExpenseController::class)->group(function() {
+        Route::post('/{expense}/request-approval', 'requestApproval')->name('requestApproval');
+        Route::post('/{expense}/reject-approval', 'rejectApproval')->name('rejectApproval');
+        Route::post('/{expense}/confirm', 'confirm')->name('confirm');
+        Route::delete('/{expense}/cancel', 'cancel')->name('cancel');
+        Route::delete('/{expense}/force-delete', 'forceDestroy')->name('forceDelete');
+        Route::get('/{expense}/pdf', 'exportPdf')->name('pdf');
+    });
     Route::resource('expenses', ExpenseController::class);
 
     // 6. Loans (Pinjaman)
@@ -350,7 +368,10 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('{payment}', 'destroy')->name('destroy');
     });
 
-    Route::resource('internal-transfers', InternalTransferController::class)->except(['show', 'edit', 'update']);
+    Route::prefix('internal-transfers')->name('internal-transfers.')->controller(InternalTransferController::class)->group(function() {
+        Route::delete('/{internalTransfer}/force-delete', 'forceDestroy')->name('forceDelete');
+    });
+    Route::resource('internal-transfers', InternalTransferController::class)->except(['edit', 'update']);
 
 
     // --- F. ACCOUNTING MODULE (AKUNTANSI) ---
@@ -359,6 +380,7 @@ Route::middleware(['auth'])->group(function () {
     Route::resource('chart-of-accounts', ChartOfAccountController::class)->except(['show']);
 
     // 2. Manual Journals
+    Route::delete('manual-journals/{manualJournal}/force-delete', [ManualJournalController::class, 'forceDestroy'])->name('manual-journals.forceDelete');
     Route::resource('manual-journals', ManualJournalController::class)->except(['show']);
     Route::get('manual-journals/{manualJournal}', [ManualJournalController::class, 'show'])->name('manual-journals.show');
 

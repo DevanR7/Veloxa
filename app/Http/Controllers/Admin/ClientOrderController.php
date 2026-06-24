@@ -161,7 +161,7 @@ class ClientOrderController extends Controller implements HasMiddleware
             if (Auth::user()->hasRole('sales')) {
                 $order->user_id_sales = Auth::id();
             } else {
-                $order->user_id_sales = $validated['sales_id'] ?? Auth::id();
+                $order->user_id_sales = $validated['sales_id'] ?? null;
             }
             $order->order_number = ClientOrder::generateOrderNumber($order->user_id_sales, $order->order_date);
             
@@ -178,7 +178,7 @@ class ClientOrderController extends Controller implements HasMiddleware
                 $subtotal = $itemData['quantity'] * $price;
                 $totalAmount += $subtotal;
 
-                OrderItem::create([
+                ClientOrderItem::create([
                     'order_id' => $order->order_id,
                     'product_id' => $itemData['product_id'],
                     'quantity' => $itemData['quantity'],
@@ -206,6 +206,10 @@ class ClientOrderController extends Controller implements HasMiddleware
     {
         Gate::authorize('view', $order);
         $order->load(['client', 'sales', 'items.product.unit']); 
+
+        if ($order->status === 'rejected') {
+            $order->load('cancellationLog.user');
+        }
 
         return Inertia::render('ClientOrders/Show', [
             'order' => $order
@@ -301,7 +305,7 @@ class ClientOrderController extends Controller implements HasMiddleware
                 $subtotal = $itemData['quantity'] * $price;
                 $totalAmount += $subtotal;
 
-                OrderItem::create([
+                ClientOrderItem::create([
                     'order_id' => $order->order_id,
                     'product_id' => $itemData['product_id'],
                     'quantity' => $itemData['quantity'],
@@ -324,7 +328,7 @@ class ClientOrderController extends Controller implements HasMiddleware
         }
     }
 
-    public function cancel(ClientOrder $order): RedirectResponse
+    public function cancel(Request $request, ClientOrder $order): RedirectResponse
     {
         Gate::authorize('update', $order);
         
@@ -332,9 +336,14 @@ class ClientOrderController extends Controller implements HasMiddleware
             return back()->with('error', 'Hanya pesanan dengan status Pending yang dapat dibatalkan.');
         }
 
+        $request->validate([
+            'cancel_reason' => 'required|string|max:1000'
+        ]);
+
         try {
             DB::beginTransaction();
 
+            ClientOrder::cancelDocument($order, 'order_number', $request->cancel_reason);
             $order->update([
                 'status' => 'rejected',
                 'notes'  => $order->notes . "\n[Sistem: Dibatalkan Manual oleh Admin pada " . now()->format('d-m-Y H:i') . "]"
@@ -342,11 +351,35 @@ class ClientOrderController extends Controller implements HasMiddleware
 
             DB::commit();
             return redirect()->route('admin.client-orders.show', $order->order_id)
-                ->with('success', 'Pesanan berhasil dibatalkan.');
+                ->with('success', 'Pesanan berhasil dibatalkan (Void).');
 
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal membatalkan pesanan: ' . $e->getMessage());
+        }
+    }
+
+    public function forceDestroy(ClientOrder $order): RedirectResponse
+    {
+        Gate::authorize('update', $order);
+
+        if ($order->status !== 'rejected') {
+            return back()->with('error', 'Hanya pesanan yang sudah Ditolak/Batal yang bisa dihapus permanen.');
+        }
+
+        DB::beginTransaction();
+        try {
+            ClientOrder::forceDestroyDocument($order, 'order_number');
+            $order->items()->delete();
+            $order->changeRequests()->delete();
+            $order->forceDelete();
+
+            DB::commit();
+            return redirect()->route('admin.client-orders.index')
+                ->with('success', 'Pesanan dihapus permanen dari database.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal hapus permanen: ' . $e->getMessage());
         }
     }
 }

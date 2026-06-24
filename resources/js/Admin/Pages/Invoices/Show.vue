@@ -47,7 +47,8 @@ const props = defineProps({
     companyBankAccounts: Array,
     gatewayMethod: Object,
     refunds: Array,
-    cancelledPayments: Array
+    cancelledPayments: Array,
+    creatorName: String
 });
 
 const confirm = useConfirm();
@@ -66,13 +67,32 @@ const isCancelled = computed(() => props.invoice.status === 'cancelled');
 const isPaid = computed(() => props.invoice.status === 'paid');
 const sisaTagihan = computed(() => Math.max(0, props.invoice.real_remaining_balance || 0));
 
-const cancelInvoice = () => {
+const cancelForm = useForm({
+    cancel_reason: ''
+});
+const isCancelModalVisible = ref(false);
+
+const openCancelModal = () => {
+    cancelForm.reset();
+    isCancelModalVisible.value = true;
+};
+
+const submitCancel = () => {
+    cancelForm.delete(route('admin.invoices.destroy', props.invoice.invoice_id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            isCancelModalVisible.value = false;
+        }
+    });
+};
+
+const forceDeleteInvoice = () => {
     confirm.require({
-        message: 'Anda yakin ingin membatalkan invoice ini? Stok akan dikembalikan dan jurnal pendapatan akan dibalikkan.',
-        header: 'Konfirmasi Pembatalan',
+        message: 'HAPUS PERMANEN Faktur ini? Data faktur dan log pembatalannya akan dihapus secara fisik dari database. Tindakan ini tidak dapat dibatalkan.',
+        header: 'Force Delete Faktur',
         icon: 'pi pi-exclamation-triangle',
         acceptClass: 'p-button-danger',
-        accept: () => router.post(route('admin.invoices.cancel', props.invoice.invoice_id))
+        accept: () => router.delete(route('admin.invoices.forceDelete', props.invoice.invoice_id))
     });
 };
 
@@ -96,11 +116,18 @@ const actionMenuItems = computed(() => {
             command: () => router.get(route('admin.invoices.edit', props.invoice.invoice_id))
         });
     }
-    if (!isCancelled.value) {
+    if (isCancelled.value) {
+        items.push({
+            label: 'Hapus Permanen',
+            icon: Trash2,
+            command: forceDeleteInvoice,
+            class: 'text-red-600 dark:text-red-400 font-bold'
+        });
+    } else {
         items.push({
             label: 'Batalkan Faktur',
             icon: XCircle,
-            command: cancelInvoice,
+            command: openCancelModal,
             class: 'text-red-600 dark:text-red-400'
         });
     }
@@ -215,19 +242,77 @@ const tabs = computed(() => [
                 </div>
             </div>
 
-            <div v-if="isCancelled" class="bg-red-50 border-l-4 border-red-500 p-4 rounded-r-xl flex items-start gap-3">
-                <XCircle class="text-red-600 shrink-0 mt-0.5" />
-                <div>
-                    <h4 class="font-bold text-red-800">Faktur Dibatalkan (Void)</h4>
-                    <p class="text-xs text-red-700 mt-0.5">Faktur ini telah dibatalkan. Stok barang telah dikembalikan ke gudang.</p>
+            <div v-if="isCancelled" class="bg-red-50 border-l-4 border-red-500 p-4 rounded-r-xl flex flex-col md:flex-row items-start gap-4">
+                <div class="flex items-start gap-3 flex-1">
+                    <XCircle class="text-red-600 shrink-0 mt-0.5" />
+                    <div>
+                        <h4 class="font-bold text-red-800">Faktur Dibatalkan (Void)</h4>
+                        <p class="text-xs text-red-700 mt-0.5">Faktur ini telah dibatalkan. Stok barang telah dikembalikan ke gudang.</p>
+                        
+                        <div v-if="invoice.cancellation_log" class="mt-3 bg-white/60 p-3 rounded border border-red-100 text-sm">
+                            <div class="grid grid-cols-[100px_1fr] gap-1">
+                                <span class="text-red-800/70 font-medium">Dibatalkan Oleh:</span>
+                                <span class="text-red-900 font-bold">{{ invoice.cancellation_log.user?.full_name || 'Sistem' }}</span>
+                                
+                                <span class="text-red-800/70 font-medium">Tanggal Batal:</span>
+                                <span class="text-red-900">{{ new Date(invoice.cancellation_log.created_at).toLocaleString('id-ID') }}</span>
+                                
+                                <span class="text-red-800/70 font-medium">Alasan:</span>
+                                <span class="text-red-900 italic">"{{ invoice.cancellation_log.cancel_reason }}"</span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
 
+        <Modal :show="isCancelModalVisible" @close="isCancelModalVisible = false" maxWidth="md">
+            <div class="p-6">
+                <div class="flex items-center gap-3 mb-4 text-red-600">
+                    <XCircle class="w-8 h-8" />
+                    <h2 class="text-lg font-bold">Batalkan Faktur</h2>
+                </div>
+                
+                <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                    Tindakan ini akan melepaskan nomor seri dokumen untuk dapat digunakan kembali, mengembalikan stok barang, dan membalikkan (reverse) jurnal akuntansi terkait.
+                </p>
+
+                <form @submit.prevent="submitCancel">
+                    <div class="mb-4">
+                        <TextareaInput 
+                            v-model="cancelForm.cancel_reason" 
+                            label="Alasan Pembatalan *" 
+                            placeholder="Contoh: Salah input data klien, dobel input..." 
+                            :rows="3"
+                            :errorMessage="cancelForm.errors.cancel_reason"
+                            required
+                        />
+                    </div>
+                    
+                    <div class="flex justify-end gap-3 mt-6">
+                        <SecondaryButton type="button" @click="isCancelModalVisible = false" label="Tutup" />
+                        <PrimaryButton 
+                            type="submit" 
+                            label="Konfirmasi Batal" 
+                            :icon="XCircle"
+                            :isLoading="cancelForm.processing"
+                            class="!bg-red-600 hover:!bg-red-700 !border-red-600"
+                        />
+                    </div>
+                </form>
+            </div>
+        </Modal>
+
         <CardWrapper class="mb-6 relative overflow-hidden">
-            <div v-if="isPaid" class="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-12 opacity-10 pointer-events-none select-none flex flex-col items-center justify-center">
+            <div v-if="isPaid && (!invoice.returns || invoice.returns.length === 0)" class="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-12 opacity-10 pointer-events-none select-none flex flex-col items-center justify-center">
                 <Stamp :size="200" class="text-green-600" />
                 <span class="text-6xl font-black text-green-600 tracking-widest mt-4">PAID</span>
+            </div>
+            <div v-else-if="invoice.returns && invoice.returns.length > 0" class="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-12 opacity-10 pointer-events-none select-none flex flex-col items-center justify-center">
+                <Stamp :size="200" :class="isPaid ? 'text-teal-600' : 'text-orange-600'" />
+                <span class="text-4xl sm:text-5xl font-black tracking-widest mt-4 text-center leading-tight" :class="isPaid ? 'text-teal-600' : 'text-orange-600'">
+                    {{ isPaid ? 'PAID & RETURNED' : 'RETURNED' }}
+                </span>
             </div>
             
             <div class="p-0">
@@ -267,7 +352,10 @@ const tabs = computed(() => [
                             <span class="text-gray-500">Jatuh Tempo:</span>
                             <span class="font-bold text-red-600 text-right">{{ formatDate(invoice.due_date) }}</span>
                             
-                            <span class="text-gray-500">Sales:</span>
+                            <span class="text-gray-500">Dibuat Oleh:</span>
+                            <span class="font-bold text-gray-900 dark:text-white text-right truncate">{{ creatorName || 'Sistem' }}</span>
+
+                            <span class="text-gray-500">Salesman:</span>
                             <span class="font-bold text-gray-900 dark:text-white text-right truncate">{{ invoice.sales?.full_name || 'Sistem' }}</span>
                             
                             <span class="text-gray-500">Pengiriman:</span>
@@ -366,22 +454,14 @@ const tabs = computed(() => [
                             <span class="font-bold">- {{ formatCurrency(invoice.rounding_discount_amount) }}</span>
                         </div>
                         
-                        <template v-if="invoice.tax_id">
-                            <div class="flex justify-between text-sm font-bold text-gray-900 dark:text-white pt-2 border-t border-gray-200 dark:border-gray-700">
-                                <span>Dasar Pengenaan Pajak (DPP)</span>
-                                <span>{{ formatCurrency(invoice.dpp) }}</span>
-                            </div>
-                            <div class="flex justify-between text-sm text-indigo-600 dark:text-indigo-400 mt-1">
-                                <span>PPN ({{ invoice.tax?.rate }}%)</span>
-                                <span class="font-bold">+ {{ formatCurrency(invoice.ppn) }}</span>
-                            </div>
-                        </template>
-                        <template v-else>
-                            <div class="flex justify-between text-sm font-bold text-gray-900 dark:text-white pt-2 border-t border-gray-200 dark:border-gray-700">
-                                <span>Nilai Bersih (Netto)</span>
-                                <span>{{ formatCurrency(invoice.taxable_amount) }}</span>
-                            </div>
-                        </template>
+                        <div class="flex justify-between gap-4 text-sm font-bold text-gray-900 dark:text-white pt-2 border-t border-gray-200 dark:border-gray-700">
+                            <span class="break-words">Dasar Pengenaan Pajak (DPP) / Netto</span>
+                            <span class="whitespace-nowrap text-right">{{ formatCurrency(invoice.dpp || invoice.taxable_amount) }}</span>
+                        </div>
+                        <div class="flex justify-between text-sm text-indigo-600 dark:text-indigo-400 mt-1">
+                            <span>PPN {{ invoice.tax?.rate ? '(' + invoice.tax.rate + '%)' : '(0%)' }}</span>
+                            <span class="font-bold">+ {{ formatCurrency(invoice.ppn || 0) }}</span>
+                        </div>
 
                         <div class="flex justify-between text-sm text-blue-600 dark:text-blue-400 mt-1">
                             <span>Total Biaya Tambahan</span>
@@ -434,8 +514,8 @@ const tabs = computed(() => [
                         @openPayment="isPaymentModalOpen = true"
                         @openRefund="isRefundModalOpen = true"
                     />
-                    <TabReturns v-else-if="activeTab === 'returns'" :tabData="invoice.returns" />
-                    <TabAdjustments v-else-if="activeTab === 'adjustments'" :tabData="invoice.adjustments" />
+                    <TabReturns v-else-if="activeTab === 'returns'" :invoice="invoice" :tabData="invoice.returns" />
+                    <TabAdjustments v-else-if="activeTab === 'adjustments'" :invoice="invoice" :tabData="invoice.adjustments" />
                 </div>
             </div>
         </CardWrapper>

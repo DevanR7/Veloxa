@@ -459,10 +459,18 @@ class BulkPurchasePaymentController extends Controller implements HasMiddleware
 
     public function destroy(Request $request, BulkPurchasePayment $bulkPayment): RedirectResponse
     {
+        if ($bulkPayment->status === 'cancelled') {
+            return back()->with('error', 'Pembayaran massal ini sudah dibatalkan.');
+        }
+
+        $request->validate([
+            'cancel_reason' => 'required|string|max:1000'
+        ]);
+
         $journalGroupId = "BLK-PO-" . $bulkPayment->bulk_purchase_payment_id;
         
         if ($error = $this->checkTransactionLock($bulkPayment->payment_date, $journalGroupId)) {
-            return back()->with('error', "Gagal Hapus: " . $error);
+            return back()->with('error', "Gagal Batal: " . $error);
         }
 
         $paymentDeposit = SupplierLedger::where('reference_type', BulkPurchasePayment::class)
@@ -484,15 +492,15 @@ class BulkPurchasePaymentController extends Controller implements HasMiddleware
 
             foreach ($bulkPayment->payments as $payment) {
                 $po = $payment->purchaseOrder;
-                $payment->delete();
+                $payment->update(['status' => 'cancelled']);
                 if ($po) {
                     \App\Models\AuditLog::create([
                         'user_type'    => Auth::guard('web')->check() ? 'admin' : (Auth::guard('client')->check() ? 'client' : null),
                         'user_id'      => Auth::id(),
-                        'action'       => 'deleted',
+                        'action'       => 'cancelled',
                         'subject_type' => \App\Models\PurchaseOrder::class,
                         'subject_id'   => $po->po_id,
-                        'description'  => "Menghapus pembayaran massal (Bulk #" . $bulkPayment->payment_number . "). Alasan: " . $cancelReason,
+                        'description'  => "Membatalkan pembayaran massal (Bulk #" . $bulkPayment->payment_number . "). Alasan: " . $cancelReason,
                         'ip_address'   => request()->ip(),
                     ]);
                     $po->updatePaymentStatus();
@@ -509,21 +517,45 @@ class BulkPurchasePaymentController extends Controller implements HasMiddleware
                 $this->accountingService->postJournal($journalGroupId . "-REV", now(), "Reversal Bulk Purchase #" . $bulkPayment->payment_number, $debitEntries, $creditEntries, $bulkPayment, Auth::id());
             }
             
-            $bulkPayment->delete();
+            BulkPurchasePayment::cancelDocument($bulkPayment, 'payment_number', $cancelReason);
+            $bulkPayment->update(['status' => 'cancelled']);
 
             DB::commit();
 
             $referer = request()->header('referer');
             if ($referer && preg_match('/purchase-orders\/\d+/', $referer)) {
-                return back()->with('success', 'Pembayaran berhasil dihapus dan jurnal dibersihkan.');
+                return back()->with('success', 'Pembayaran berhasil dibatalkan (Void) dan jurnal direversal.');
             }
 
             return redirect('/velx/purchase-orders?tab=payments')
-                ->with('success', 'Bulk pembayaran berhasil dihapus dan jurnal dibersihkan.');
+                ->with('success', 'Bulk pembayaran berhasil dibatalkan (Void) dan jurnal direversal.');
 
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal membatalkan bulk: ' . $e->getMessage());
+        }
+    }
+
+    public function forceDestroy(BulkPurchasePayment $bulkPayment): RedirectResponse
+    {
+        Gate::authorize('delete', $bulkPayment);
+
+        if ($bulkPayment->status !== 'cancelled') {
+            return back()->with('error', 'Hanya pembayaran yang sudah Dibatalkan yang bisa dihapus permanen.');
+        }
+
+        DB::beginTransaction();
+        try {
+            BulkPurchasePayment::forceDestroyDocument($bulkPayment, 'payment_number');
+            $bulkPayment->payments()->delete();
+            $bulkPayment->delete();
+
+            DB::commit();
+            return redirect('/velx/purchase-orders?tab=payments')
+                ->with('success', 'Pembayaran massal dihapus sepenuhnya dari Database.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal hapus permanen: ' . $e->getMessage());
         }
     }
 }

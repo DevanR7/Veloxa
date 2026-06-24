@@ -81,6 +81,23 @@ const executeCancelPayment = () => {
         }
     });
 };
+const executeForceDelete = () => {
+    confirm.require({
+        message: 'Anda yakin ingin MENGHAPUS PERMANEN transaksi ini? Semua data terkait (log, dll) akan hilang dan tidak dapat dipulihkan!',
+        header: 'Konfirmasi Hapus Permanen',
+        icon: 'pi pi-exclamation-triangle',
+        acceptClass: 'p-button-danger',
+        accept: () => {
+            router.delete(route('admin.bulk-purchase-payments.forceDelete', props.bulkPaymentId), {
+                preserveScroll: true,
+                onSuccess: () => {
+                    close();
+                    emit('deleted');
+                }
+            });
+        }
+    });
+};
 </script>
 
 <template>
@@ -97,7 +114,7 @@ const executeCancelPayment = () => {
                 <div class="absolute inset-0 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 z-0"></div>
                 <div class="relative z-10 flex flex-col">
                     <span class="text-xs text-slate-400 font-mono tracking-wider uppercase">Nomor Bukti Kas</span>
-                    <span class="text-xl font-black tracking-tight mt-0.5">{{ payment.payment_number }}</span>
+                    <span class="text-xl font-black tracking-tight mt-0.5" :class="{'line-through text-red-400': payment.status === 'cancelled'}">{{ payment.payment_number }}</span>
                 </div>
                 <div class="relative z-10 flex flex-col items-start sm:items-end">
                     <span class="text-xs text-slate-400 font-mono tracking-wider uppercase">Total Dana Keluar</span>
@@ -202,6 +219,10 @@ const executeCancelPayment = () => {
                         <span class="w-1.5 h-1.5 rounded-full bg-green-500"></span>
                         <span>Berhasil / Lunas</span>
                     </span>
+                    <span v-else-if="payment.status === 'cancelled'" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-red-50 text-red-600 border border-red-200 dark:bg-red-950/20 dark:text-red-400 dark:border-red-800 inline-flex items-center gap-1.5 shadow-sm">
+                        <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                        <span>Dibatalkan</span>
+                    </span>
                     <span v-else class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-50 text-amber-600 border border-amber-200 dark:bg-amber-950/20 dark:text-amber-400 dark:border-amber-800 inline-flex items-center gap-1.5 shadow-sm">
                         <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                         <span>Menunggu Kliring</span>
@@ -211,11 +232,18 @@ const executeCancelPayment = () => {
                     <SecondaryButton label="Tutup" @click="close" />
                     <!-- Hanya tampilkan tombol Hapus/Cancel jika memiliki wewenang delete-bulk-payments -->
                     <PrimaryButton 
-                        v-if="hasPermission('delete-bulk-payments')" 
+                        v-if="hasPermission('delete-bulk-payments') && payment.status !== 'cancelled'" 
                         label="Batalkan Pembayaran" 
                         :icon="Trash2" 
                         severity="danger" 
                         @click="openCancelModal" 
+                    />
+                    <PrimaryButton 
+                        v-if="hasPermission('delete-bulk-payments') && payment.status === 'cancelled'" 
+                        label="Hapus Permanen" 
+                        :icon="Trash2" 
+                        severity="danger" 
+                        @click="executeForceDelete" 
                     />
                 </div>
             </div>

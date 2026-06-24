@@ -6,23 +6,20 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use App\Models\ChartOfAccount;
+use App\Models\CostCenter;
 use App\Traits\LogsActivity;
 use App\Traits\Tenantable;
 
 class Expense extends Model
 {
-    use HasFactory, LogsActivity, Tenantable;
+    use HasFactory, LogsActivity, Tenantable, \App\Traits\HasDocumentNumbering;
     protected $primaryKey = 'expense_id';
 
     protected $fillable = [
-        'branch_id',
-        'expense_date',
-        'category',
-        'description',
-        'amount',
-        'user_id',
-        'chart_of_account_id',
-        'cash_bank_account_id',
+        'branch_id', 'expense_number', 'reference_number', 'status',
+        'expense_date', 'category', 'description', 'amount',
+        'user_id', 'chart_of_account_id', 'cash_bank_account_id',
+        'cost_center_id', 'attachment_path' // <-- DITAMBAHKAN
     ];
 
     protected $casts = [
@@ -30,23 +27,34 @@ class Expense extends Model
         'amount' => 'float',
     ];
 
-    public function user(): BelongsTo
+    public function user(): BelongsTo { return $this->belongsTo(User::class, 'user_id', 'user_id'); }
+    public function expenseAccount(): BelongsTo { return $this->belongsTo(ChartOfAccount::class, 'chart_of_account_id', 'account_id'); }
+    public function cashBankAccount(): BelongsTo { return $this->belongsTo(ChartOfAccount::class, 'cash_bank_account_id', 'account_id'); }
+    public function branch(): BelongsTo { return $this->belongsTo(Branch::class, 'branch_id'); }
+    public function costCenter(): BelongsTo { return $this->belongsTo(CostCenter::class, 'cost_center_id', 'id'); } // <-- DITAMBAHKAN
+
+    public function cancellationLog()
     {
-        return $this->belongsTo(User::class, 'user_id', 'user_id');
+        return $this->morphOne(\App\Models\DocumentCancellationLog::class, 'document');
     }
 
-    public function expenseAccount(): BelongsTo
+    public static function generateNumber($date = null): string
     {
-        return $this->belongsTo(ChartOfAccount::class, 'chart_of_account_id', 'account_id');
-    }
+        $date = $date ? \Carbon\Carbon::parse($date) : now();
+        $year = $date->format('Y');
+        $month = $date->format('m');
+        $user = auth()->user();
+        $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
+        $branchId = $user ? $user->branch_id : null;
 
-    public function cashBankAccount(): BelongsTo
-    {
-        return $this->belongsTo(ChartOfAccount::class, 'cash_bank_account_id', 'account_id');
-    }
-
-    public function branch(): BelongsTo
-    {
-        return $this->belongsTo(Branch::class, 'branch_id');
+        $prefix = "EXP";
+        return self::generateGaplessNumber(
+            $date, $prefix, 'expenses', 'expense_number',
+            function($sequence) use ($prefix, $branchCode, $year, $month) {
+                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
+            },
+            $branchId, 'EXP'
+        );
     }
 }

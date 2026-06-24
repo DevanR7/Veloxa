@@ -12,7 +12,7 @@ use App\Traits\Tenantable;
 
 class BulkInvoicePayment extends Model
 {
-    use HasFactory, LogsActivity, Tenantable;
+    use HasFactory, LogsActivity, Tenantable, \App\Traits\HasDocumentNumbering;
 
     protected $table = 'bulk_invoice_payments';
     protected $primaryKey = 'bulk_invoice_payment_id';
@@ -87,13 +87,13 @@ class BulkInvoicePayment extends Model
     }
 
     /**
-     * GENERATOR NOMOR OTOMATIS ANTI-BOCOR (ATOMIC INCREMENT)
+     * GENERATOR NOMOR OTOMATIS ANTI-BOCOR (GAPLESS)
      */
     public static function generateNumber(?string $paymentDate = null): string
     {
         $date = $paymentDate ? \Carbon\Carbon::parse($paymentDate) : now();
-        $ym = $date->format('Ym');
-        $type = 'invoice';
+        $year = $date->format('Y');
+        $month = $date->format('m');
 
         // Deteksi User secara spesifik (Bisa Admin/Web, Bisa Client)
         $user = null;
@@ -105,36 +105,17 @@ class BulkInvoicePayment extends Model
         $branchId = $user ? $user->branch_id : null;
         $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
 
-        return DB::transaction(function() use ($ym, $type, $branchId, $branchCode, $date) {
-            
-            // 1. Pastikan record counter ADA menggunakan updateOrInsert (Mencegah Error 1062)
-            DB::table('bulk_payment_counters')->updateOrInsert(
-                [
-                    'branch_id' => $branchId, 
-                    'ym' => $ym, 
-                    'type' => $type
-                ],
-                [
-                    'updated_at' => now()
-                ] 
-            );
-
-            // 2. Lakukan Increment langsung di database (Sangat Cepat & Pasti Berurutan)
-            DB::table('bulk_payment_counters')
-                ->where('branch_id', $branchId)
-                ->where('ym', $ym)
-                ->where('type', $type)
-                ->increment('last_sequence');
-
-            // 3. Ambil angka terakhir yang sudah berhasil ditambah
-            $counter = DB::table('bulk_payment_counters')
-                ->where('branch_id', $branchId)
-                ->where('ym', $ym)
-                ->where('type', $type)
-                ->first();
-
-            $seq = str_pad($counter->last_sequence, 4, '0', STR_PAD_LEFT);
-            return "BULK/{$branchCode}/SLS/" . $date->format('Y') . "/" . $date->format('m') . "/" . $seq;
-        });
+        return self::generateGaplessNumber(
+            date: $date,
+            prefix: "BULK/{$branchCode}/SLS",
+            tableName: 'bulk_invoice_payments',
+            columnName: 'payment_number',
+            formatClosure: function ($sequence) use ($branchCode, $year, $month) {
+                $seq = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+                return "BULK/{$branchCode}/SLS/{$year}/{$month}/{$seq}";
+            },
+            branchId: $branchId,
+            counterGroup: 'invoice'
+        );
     }
 }

@@ -1,5 +1,6 @@
 <script setup>
-import { Head, Link, router } from '@inertiajs/vue3';
+import { ref, computed } from 'vue';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { useConfirm } from "primevue/useconfirm";
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
@@ -7,10 +8,14 @@ import BackButton from '@/Components/UI/BackButton.vue';
 import CardWrapper from '@/Components/Card/CardWrapper.vue';
 import CardSection from '@/Components/Card/CardSection.vue';
 import ActionMenu from '@/Components/UI/ActionMenu.vue';
+import Modal from '@/Components/UI/Modal.vue';
+import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
+import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
+import TextareaInput from '@/Components/Form/TextareaInput.vue';
 
 import { 
     RotateCcw, Store, FileText, Calendar, 
-    Calculator, Trash2, Printer, CheckCircle2 
+    Calculator, Trash2, Printer, CheckCircle2, XCircle 
 } from 'lucide-vue-next';
 
 const props = defineProps({
@@ -22,20 +27,60 @@ const confirm = useConfirm();
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
 const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
 
-const deleteReturn = () => {
-    confirm.require({
-        message: 'Batal dan Hapus Surat Jalan Retur ini? Stok barang yang dikembalikan akan masuk kembali ke sistem dan hutang dikembalikan seperti semula.',
-        header: 'Hapus Dokumen Retur',
-        icon: 'pi pi-exclamation-triangle',
-        acceptClass: 'p-button-danger',
-        accept: () => router.delete(route('admin.purchase-returns.destroy', props.purchaseReturn.return_id))
+const isCancelled = computed(() => props.purchaseReturn.status === 'cancelled');
+
+const cancelForm = useForm({
+    cancel_reason: ''
+});
+const isCancelModalVisible = ref(false);
+
+const openCancelModal = () => {
+    cancelForm.reset();
+    isCancelModalVisible.value = true;
+};
+
+const submitCancel = () => {
+    cancelForm.delete(route('admin.purchase-returns.destroy', props.purchaseReturn.return_id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            isCancelModalVisible.value = false;
+        }
     });
 };
 
-const actionMenuItems = [
-    { label: 'Cetak Surat Jalan Retur', icon: Printer, command: () => alert('Fitur Cetak PDF sedang dibangun.') },
-    { label: 'Batal & Hapus', icon: Trash2, class: 'text-red-600 dark:text-red-400', command: () => deleteReturn() }
-];
+const forceDeleteReturn = () => {
+    confirm.require({
+        message: 'HAPUS PERMANEN Retur ini? Data retur dan log pembatalannya akan dihapus secara fisik dari database. Tindakan ini tidak dapat dibatalkan.',
+        header: 'Force Delete Retur Pembelian',
+        icon: 'pi pi-exclamation-triangle',
+        acceptClass: 'p-button-danger',
+        accept: () => router.delete(route('admin.purchase-returns.forceDelete', props.purchaseReturn.return_id))
+    });
+};
+
+const actionMenuItems = computed(() => {
+    const items = [
+        { label: 'Cetak Surat Jalan Retur', icon: Printer, command: () => alert('Fitur Cetak PDF sedang dibangun.') }
+    ];
+
+    if (isCancelled.value) {
+        items.push({
+            label: 'Hapus Permanen',
+            icon: Trash2,
+            command: forceDeleteReturn,
+            class: 'text-red-600 dark:text-red-400 font-bold'
+        });
+    } else {
+        items.push({
+            label: 'Batal & Hapus (Undo)',
+            icon: XCircle,
+            class: 'text-red-600 dark:text-red-400',
+            command: openCancelModal
+        });
+    }
+
+    return items;
+});
 </script>
 
 <template>
@@ -48,6 +93,29 @@ const actionMenuItems = [
                 <BackButton :href="route('admin.purchase-returns.index')" />
             </div>
         </PageHeader>
+
+        <div v-if="isCancelled" class="mb-6 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-4 rounded-xl flex flex-col md:flex-row items-start gap-4">
+            <div class="flex items-start gap-3 flex-1">
+                <XCircle class="text-red-500 shrink-0 mt-0.5" />
+                <div>
+                    <h4 class="font-bold text-red-800 dark:text-red-400">Retur Pembelian Dibatalkan</h4>
+                    <p class="text-xs text-red-700 dark:text-red-300 mt-0.5">Dokumen ini telah divoid. Stok barang telah dikembalikan dan jurnal terkait telah di-reverse otomatis.</p>
+                    
+                    <div v-if="purchaseReturn.cancellation_log" class="mt-3 bg-white/60 dark:bg-gray-800/60 p-3 rounded border border-red-100 dark:border-red-900/50 text-sm">
+                        <div class="grid grid-cols-[100px_1fr] gap-1">
+                            <span class="text-red-800/70 dark:text-red-400/70 font-medium">Dibatalkan Oleh:</span>
+                            <span class="text-red-900 dark:text-red-300 font-bold">{{ purchaseReturn.cancellation_log.user?.full_name || 'Sistem' }}</span>
+                            
+                            <span class="text-red-800/70 dark:text-red-400/70 font-medium">Tanggal Batal:</span>
+                            <span class="text-red-900 dark:text-red-300">{{ new Date(purchaseReturn.cancellation_log.created_at).toLocaleString('id-ID') }}</span>
+                            
+                            <span class="text-red-800/70 dark:text-red-400/70 font-medium">Alasan:</span>
+                            <span class="text-red-900 dark:text-red-300 italic">"{{ purchaseReturn.cancellation_log.cancel_reason }}"</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
             
@@ -148,6 +216,43 @@ const actionMenuItems = [
                 </div>
             </CardSection>
         </CardWrapper>
+
+        <Modal :show="isCancelModalVisible" @close="isCancelModalVisible = false" maxWidth="md">
+            <div class="p-6">
+                <div class="flex items-center gap-3 mb-4 text-red-600">
+                    <XCircle class="w-8 h-8" />
+                    <h2 class="text-lg font-bold">Batalkan Retur Pembelian</h2>
+                </div>
+                
+                <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                    Tindakan ini akan membatalkan retur, menarik kembali stok yang sudah ditambah/dikurangi, dan membalikkan (reverse) jurnal akuntansi terkait.
+                </p>
+
+                <form @submit.prevent="submitCancel">
+                    <div class="mb-4">
+                        <TextareaInput 
+                            v-model="cancelForm.cancel_reason" 
+                            label="Alasan Pembatalan *" 
+                            placeholder="Contoh: Salah input barang retur, batal dikembalikan..." 
+                            :rows="3"
+                            :errorMessage="cancelForm.errors.cancel_reason"
+                            required
+                        />
+                    </div>
+                    
+                    <div class="flex justify-end gap-3 mt-6">
+                        <SecondaryButton type="button" @click="isCancelModalVisible = false" label="Tutup" />
+                        <PrimaryButton 
+                            type="submit" 
+                            label="Konfirmasi Batal" 
+                            :icon="XCircle"
+                            :isLoading="cancelForm.processing"
+                            class="!bg-red-600 hover:!bg-red-700 !border-red-600"
+                        />
+                    </div>
+                </form>
+            </div>
+        </Modal>
 
     </AuthenticatedLayout>
 </template>

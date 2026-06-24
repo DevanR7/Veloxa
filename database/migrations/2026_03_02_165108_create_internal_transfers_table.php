@@ -25,6 +25,14 @@ return new class extends Migration
             $table->string('reference_number')->nullable();
             $table->text('notes')->nullable();
             
+            $table->decimal('admin_fee_amount', 20, 2)->default(0);
+            $table->foreignId('admin_fee_account_id')
+                  ->nullable()
+                  ->constrained('chart_of_accounts', 'account_id')
+                  ->restrictOnDelete();
+
+            $table->string('status', 30)->default('completed');
+            
             $table->foreignId('user_id')
                   ->nullable()
                   ->constrained('users', 'user_id')

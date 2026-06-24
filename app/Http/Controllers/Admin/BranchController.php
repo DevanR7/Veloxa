@@ -75,7 +75,7 @@ class BranchController extends Controller implements HasMiddleware
             'phone' => 'nullable|string|max:20',
         ]);
 
-        $validated['is_hq'] = $request->has('is_hq');
+        $validated['is_hq'] = $request->boolean('is_hq');
 
         DB::beginTransaction();
         try {
@@ -120,7 +120,7 @@ class BranchController extends Controller implements HasMiddleware
             'phone' => 'nullable|string|max:20',
         ]);
 
-        $validated['is_hq'] = $request->has('is_hq');
+        $validated['is_hq'] = $request->boolean('is_hq');
 
         DB::beginTransaction();
         try {

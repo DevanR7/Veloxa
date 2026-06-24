@@ -408,7 +408,7 @@ const submit = () => {
                                             :pt="{ label: { class: 'truncate whitespace-nowrap' } }" 
                                         />
                                         <div class="mt-2 pl-1">
-                                            <CheckboxInput v-model="item.update_master_price" label="Simpan Harga Jual Baru" class="!text-[10px]" />
+                                            <CheckboxInput v-model="item.update_master_price" label="Simpan Harga Jual Baru" labelClass="!text-[10px]" />
                                         </div>
                                     </td>
                                     <td class="px-3 py-3 bg-gray-50/30 dark:bg-gray-800/10 border-x border-gray-100 dark:border-gray-800">

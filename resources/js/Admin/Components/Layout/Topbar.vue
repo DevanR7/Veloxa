@@ -7,7 +7,7 @@ import LiveClock from '@/Components/UI/LiveClock.vue';
 import Popover from 'primevue/popover';
 
 import { 
-    Menu, Search, Loader2, X, Sun, Moon, Bell, Megaphone, BellOff, FileText
+    Menu, Search, Loader2, X, Sun, Moon, Bell, Megaphone, BellOff, FileText, HelpCircle
 } from 'lucide-vue-next';
 import * as Lucide from 'lucide-vue-next';
 
@@ -96,6 +96,10 @@ const formatDate = (dateString) => {
     });
 };
 
+const openAdminHelp = () => {
+    window.dispatchEvent(new Event('open-admin-help'));
+};
+
 onMounted(() => { initTheme(); });
 onUnmounted(() => { clearTimeout(searchTimeout); });
 </script>
@@ -153,6 +157,10 @@ onUnmounted(() => { clearTimeout(searchTimeout); });
                 <button @click="toggleNotif" type="button" class="relative group flex items-center justify-center w-10 h-10 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-blue-600 dark:text-gray-400 dark:hover:bg-gray-800 transition-colors">
                     <Bell :size="20" class="group-hover:animate-pulse" />
                     <span v-if="announcements.length > 0" class="absolute top-2.5 right-2.5 w-2 h-2 bg-red-500 rounded-full border-2 border-white dark:border-gray-900"></span>
+                </button>
+
+                <button @click="openAdminHelp" type="button" class="relative group flex items-center justify-center w-10 h-10 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-purple-600 dark:text-gray-400 dark:hover:bg-gray-800 transition-colors">
+                    <HelpCircle :size="20" class="group-hover:scale-110 transition-transform" />
                 </button>
 
                 <Popover ref="notifPopover" :pt="{ content: { class: '!p-0 w-80' } }">

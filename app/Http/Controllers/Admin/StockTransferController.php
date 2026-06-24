@@ -15,6 +15,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class StockTransferController extends Controller implements HasMiddleware
 {
@@ -23,6 +25,7 @@ class StockTransferController extends Controller implements HasMiddleware
         return [
             new Middleware('can:view-stock-transfers', only: ['index', 'show']),
             new Middleware('can:create-stock-transfers', only: ['create', 'store']),
+            new Middleware('can:update-stock-transfers', only: ['edit', 'update']),
             new Middleware('can:delete-stock-transfers', only: ['destroy']),
             new Middleware('can:process-stock-transfers', only: ['cancel']),
             new Middleware('can:process-stock-transfers', only: ['receive']),
@@ -33,10 +36,9 @@ class StockTransferController extends Controller implements HasMiddleware
     { 
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $user = Auth::user();
-        
         $query = StockTransfer::with(['originBranch', 'destinationBranch', 'creator']);
 
         if (!$user->isGlobal()) {
@@ -50,20 +52,31 @@ class StockTransferController extends Controller implements HasMiddleware
             $query->where('transfer_number', 'like', '%' . $request->search . '%');
         }
         
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
+        $tab = $request->input('tab', 'all');
+        match ($tab) {
+            'draft' => $query->where('status', 'draft'),
+            'in_transit' => $query->where('status', 'in_transit'),
+            'completed' => $query->where('status', 'completed'),
+            'cancelled' => $query->where('status', 'cancelled'),
+            default => null,
+        };
 
         $transfers = $query->latest('transfer_date')->latest('transfer_id')->paginate(15)->appends($request->query());
-        return view('admin.stock_transfers.index', compact('transfers'));
+        
+        return Inertia::render('StockTransfers/Index', [
+            'transfers' => $transfers,
+            'filters' => $request->only(['search', 'tab'])
+        ]);
     }
 
-    public function create(): View
+    public function create(): Response
     {
         $user = Auth::user();
-        $branches = Branch::orderBy('name')->get();
         
-        // FIX: MAPPING PRODUCT AGAR AMAN DIBACA ALPINE JS DI FRONTEND
+        // Pisahkan HQ dan cabang biasa agar tidak double di frontend
+        $hqBranch = Branch::where('is_hq', true)->first();
+        $branches = Branch::where('is_hq', false)->orderBy('name')->get();
+        
         $branchId = $user->isGlobal() ? null : $user->branch_id;
 
         $products = Product::with('unit')
@@ -71,7 +84,6 @@ class StockTransferController extends Controller implements HasMiddleware
             ->orderBy('product_name')
             ->get()
             ->map(function ($product) use ($branchId) {
-                // Ambil stok dari cabang user saat ini untuk preview di dropdown
                 $stockRecord = getStockRecord($product->product_id, false, $branchId);
                 $qty = $stockRecord ? $stockRecord->stock_quantity : 0;
                 
@@ -84,7 +96,13 @@ class StockTransferController extends Controller implements HasMiddleware
                 ];
             });
 
-        return view('admin.stock_transfers.create', compact('branches', 'products', 'user'));
+        return Inertia::render('StockTransfers/Create', [
+            'branches' => $branches,
+            'hqBranch' => $hqBranch ? ['id' => null, 'name' => $hqBranch->name . ' (Gudang Utama HQ)'] : ['id' => null, 'name' => 'Kantor Pusat (Gudang Utama HQ)'],
+            'products' => $products,
+            'isGlobalUser' => $user->isGlobal(),
+            'userBranchId' => $user->branch_id
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -110,7 +128,7 @@ class StockTransferController extends Controller implements HasMiddleware
         DB::beginTransaction();
         try {
             $transfer = StockTransfer::create([
-                'transfer_number' => StockTransfer::generateNumber(),
+                'transfer_number' => StockTransfer::generateNumber($validated['transfer_date']),
                 'origin_branch_id' => $validated['origin_branch_id'],
                 'destination_branch_id' => $validated['destination_branch_id'],
                 'created_by' => $user->user_id,
@@ -145,10 +163,141 @@ class StockTransferController extends Controller implements HasMiddleware
         }
     }
 
-    public function show($id): View
+    public function edit($id): Response
     {
-        $transfer = StockTransfer::with(['originBranch', 'destinationBranch', 'creator', 'receiver', 'items.product.unit'])->findOrFail($id);
-        return view('admin.stock_transfers.show', compact('transfer'));
+        $transfer = StockTransfer::with('items')->findOrFail($id);
+
+        if ($transfer->status !== 'draft') {
+            abort(403, 'Hanya dokumen Draf yang dapat diubah.');
+        }
+
+        $user = Auth::user();
+        
+        $hqBranch = Branch::where('is_hq', true)->first();
+        $branches = Branch::where('is_hq', false)->orderBy('name')->get();
+        
+        $branchId = $user->isGlobal() ? null : $user->branch_id;
+
+        $products = Product::with('unit')
+            ->where('is_active', true)
+            ->orderBy('product_name')
+            ->get()
+            ->map(function ($product) use ($branchId) {
+                $stockRecord = getStockRecord($product->product_id, false, $branchId);
+                $qty = $stockRecord ? $stockRecord->stock_quantity : 0;
+                
+                return [
+                    'id' => $product->product_id,
+                    'name' => $product->product_name,
+                    'code' => $product->product_code,
+                    'stock' => (float) $qty,
+                    'unit' => $product->unit->name ?? 'pcs',
+                ];
+            });
+
+        return Inertia::render('StockTransfers/Edit', [
+            'transfer' => $transfer,
+            'branches' => $branches,
+            'hqBranch' => $hqBranch ? ['id' => null, 'name' => $hqBranch->name . ' (Gudang Utama HQ)'] : ['id' => null, 'name' => 'Kantor Pusat (Gudang Utama HQ)'],
+            'products' => $products,
+            'isGlobalUser' => $user->isGlobal(),
+            'userBranchId' => $user->branch_id
+        ]);
+    }
+
+    public function update(Request $request, $id): RedirectResponse
+    {
+        $transfer = StockTransfer::findOrFail($id);
+
+        if ($transfer->status !== 'draft') {
+            return back()->with('error', 'Hanya dokumen Draf yang dapat diubah.');
+        }
+
+        $user = Auth::user();
+
+        $validated = $request->validate([
+            'transfer_date' => 'required|date',
+            'origin_branch_id' => 'nullable|exists:branches,id',
+            'destination_branch_id' => 'nullable|exists:branches,id|different:origin_branch_id',
+            'notes' => 'nullable|string',
+            'items' => 'required|array|min:1',
+            'items.*.product_id' => 'required|exists:products,product_id',
+            'items.*.quantity' => 'required|numeric|min:0.01',
+        ], [
+            'destination_branch_id.different' => 'Cabang tujuan tidak boleh sama dengan cabang asal.'
+        ]);
+
+        if (!$user->isGlobal()) {
+            $validated['origin_branch_id'] = $user->branch_id;
+        }
+
+        DB::beginTransaction();
+        try {
+            $newDate = \Carbon\Carbon::parse($validated['transfer_date']);
+            $oldDate = \Carbon\Carbon::parse($transfer->transfer_date);
+            
+            $updateData = [
+                'origin_branch_id' => $validated['origin_branch_id'],
+                'destination_branch_id' => $validated['destination_branch_id'],
+                'transfer_date' => $validated['transfer_date'],
+                'notes' => $validated['notes']
+            ];
+
+            if ($newDate->format('Ym') !== $oldDate->format('Ym')) {
+                $updateData['transfer_number'] = StockTransfer::generateNumber($validated['transfer_date']);
+            }
+
+            $transfer->update($updateData);
+
+            // Hapus items lama
+            $transfer->items()->delete();
+
+            $itemsToInsert = [];
+            foreach ($validated['items'] as $item) {
+                $stockRecord = getStockRecord($item['product_id'], false, $transfer->origin_branch_id);
+                $cost = $stockRecord ? $stockRecord->average_cost : 0;
+
+                $itemsToInsert[] = [
+                    'transfer_id' => $transfer->transfer_id,
+                    'product_id' => $item['product_id'],
+                    'quantity' => $item['quantity'],
+                    'cost_per_unit' => $cost,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ];
+            }
+
+            StockTransferItem::insert($itemsToInsert);
+
+            DB::commit();
+            return redirect()->route('admin.stock-transfers.show', $transfer->transfer_id)->with('success', 'Draft Mutasi Stok berhasil diperbarui.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal memperbarui mutasi: ' . $e->getMessage())->withInput();
+        }
+    }
+
+    public function show($id): Response
+    {
+        $transfer = StockTransfer::findOrFail($id);
+        
+        $transfer->load([
+            'originBranch', 
+            'destinationBranch', 
+            'creator', 
+            'receiver', 
+            'items.product.unit',
+            'activities.user'
+        ]);
+        
+        if ($transfer->status === 'cancelled') {
+            // Relasi cancellationLog aslinya menggunakan trait HasDocumentNumbering
+            $transfer->load('cancellationLog.user');
+        }
+
+        return Inertia::render('StockTransfers/Show', [
+            'transfer' => $transfer
+        ]);
     }
 
     public function send($id): RedirectResponse
@@ -249,13 +398,17 @@ class StockTransferController extends Controller implements HasMiddleware
         }
     }
 
-    public function cancel($id): RedirectResponse
+    public function cancel(Request $request, $id): RedirectResponse
     {
         $transfer = StockTransfer::with('items')->findOrFail($id);
 
         if ($transfer->status === 'completed' || $transfer->status === 'cancelled') {
             return back()->with('error', 'Mutasi ini tidak bisa dibatalkan.');
         }
+
+        $request->validate([
+            'cancel_reason' => 'required|string|max:1000'
+        ]);
 
         DB::beginTransaction();
         try {
@@ -269,10 +422,11 @@ class StockTransferController extends Controller implements HasMiddleware
                 }
             }
 
+            StockTransfer::cancelDocument($transfer, 'transfer_number', $request->cancel_reason);
             $transfer->update(['status' => 'cancelled']);
 
             DB::commit();
-            return back()->with('success', 'Mutasi berhasil dibatalkan.');
+            return back()->with('success', 'Mutasi berhasil dibatalkan (Void).');
 
         } catch (\Exception $e) {
             DB::rollBack();
@@ -280,16 +434,26 @@ class StockTransferController extends Controller implements HasMiddleware
         }
     }
 
-    public function destroy($id): RedirectResponse
+    public function forceDestroy($id): RedirectResponse
     {
         $transfer = StockTransfer::findOrFail($id);
 
-        if (!in_array($transfer->status, ['draft', 'cancelled'])) {
-            return back()->with('error', 'Hanya mutasi Draft atau Batal yang bisa dihapus.');
+        if ($transfer->status !== 'cancelled') {
+            return back()->with('error', 'Hanya mutasi yang sudah Dibatalkan yang bisa dihapus permanen.');
         }
 
-        $transfer->delete(); 
-        
-        return redirect()->route('admin.stock-transfers.index')->with('success', 'Data mutasi berhasil dihapus.');
+        DB::beginTransaction();
+        try {
+            StockTransfer::forceDestroyDocument($transfer, 'transfer_number');
+            $transfer->items()->delete();
+            $transfer->delete();
+
+            DB::commit();
+            return redirect()->route('admin.stock-transfers.index')
+                ->with('success', 'Data mutasi dihapus permanen dari Database.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal hapus permanen: ' . $e->getMessage());
+        }
     }
 }

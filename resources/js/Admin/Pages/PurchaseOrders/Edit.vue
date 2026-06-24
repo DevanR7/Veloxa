@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
+import { useToast } from 'primevue/usetoast';
 
 // Layout & UI Components
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
@@ -37,6 +38,8 @@ const props = defineProps({
     users: Array,
     taxes: Array,
 });
+
+const toast = useToast();
 
 // Helper: Konversi Desimal ke Pecahan untuk DPP Custom
 const decimalToFraction = (decimalValue) => {
@@ -261,17 +264,17 @@ const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currenc
 const submit = () => {
     // Validasi Dasar
     if (!form.supplier_id) {
-        alert('Mohon pilih supplier terlebih dahulu.');
+        toast.add({ severity: 'warn', summary: 'Peringatan Validasi', detail: 'Mohon pilih supplier terlebih dahulu.', life: 4000 });
         return;
     }
     if (form.products.length === 0 || !form.products.some(p => p.product_id)) {
-        alert('Mohon tambahkan minimal 1 barang pada pesanan.');
+        toast.add({ severity: 'warn', summary: 'Peringatan Validasi', detail: 'Mohon tambahkan minimal 1 barang pada pesanan.', life: 4000 });
         return;
     }
     
     const invalidQty = form.products.some(p => parseFloat(p.quantity) <= 0);
     if (invalidQty) {
-        alert('Kuantitas barang tidak boleh 0.');
+        toast.add({ severity: 'warn', summary: 'Peringatan Validasi', detail: 'Kuantitas barang tidak boleh 0.', life: 4000 });
         return;
     }
 

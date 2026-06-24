@@ -23,6 +23,7 @@ return new class extends Migration
                 ->default('deduct_invoice');
             $table->text('notes')->nullable();
             $table->decimal('total_amount', 20, 2);
+            $table->string('status')->default('completed');
             $table->timestamps();
         });
     }

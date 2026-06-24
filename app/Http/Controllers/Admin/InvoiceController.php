@@ -176,7 +176,7 @@ class InvoiceController extends Controller implements HasMiddleware
 
         switch ($tab) {
             case 'history':
-                $data = $invoice->payments()->with(['receivedBy', 'paymentMethod', 'bulkPayment'])->latest('payment_date')->get();
+                $data = $invoice->payments()->with(['receivedBy', 'paymentMethod', 'bulkPayment', 'companyBankAccount'])->latest('payment_date')->get();
                 return response()->json($data);
             case 'returns':
                 $data = $invoice->returns()->with('items.product')->latest('return_date')->get();
@@ -194,10 +194,14 @@ class InvoiceController extends Controller implements HasMiddleware
         Gate::authorize('view', $invoice);
         
         $invoice->load([
-            'client', 'sales', 'payments.receivedBy', 'payments.paymentMethod', 'payments.bulkPayment',
+            'client', 'sales', 'payments.receivedBy', 'payments.paymentMethod', 'payments.bulkPayment', 'payments.companyBankAccount',
             'items.product' => fn($query) => $query->withTrashed(),
             'tax', 'adjustments', 'returns', 'additionalCosts'
         ]);
+
+        if ($invoice->is_cancelled) {
+            $invoice->load('cancellationLog.user');
+        }
 
         $paymentMethods = PaymentMethod::where('is_active', true)->orderBy('name')->get();
         $companyBankAccounts = CompanyBankAccount::getAvailableBanks()->where('show_in_invoice', true)->load('branch');
@@ -234,13 +238,22 @@ class InvoiceController extends Controller implements HasMiddleware
                 ];
             })->values();
 
+        $creatorLog = \App\Models\AuditLog::with('user')
+            ->where('subject_type', Invoice::class)
+            ->where('subject_id', $invoice->invoice_id)
+            ->where('action', 'created')
+            ->first();
+            
+        $creatorName = $creatorLog && $creatorLog->user ? $creatorLog->user->full_name : 'Sistem';
+
         return Inertia::render('Invoices/Show', [
             'invoice' => $invoice,
             'paymentMethods' => $paymentMethods,
             'companyBankAccounts' => $companyBankAccounts,
             'gatewayMethod' => $gatewayMethod,
             'refunds' => $refunds,
-            'cancelledPayments' => $cancelledPayments
+            'cancelledPayments' => $cancelledPayments,
+            'creatorName' => $creatorName
         ]);
     }
 
@@ -368,12 +381,12 @@ class InvoiceController extends Controller implements HasMiddleware
 
             $calcResult = \App\Services\InvoiceCalculator::calculate($calcOptions);
 
-            $salesUserId = $request->input('user_id_sales') ?: null;
+            $salesUserId = $validated['user_id_sales'] ?? null;
             $orderSource = 'sales';
             
             if ($originOrder) {
                 $orderSource = $originOrder->order_source;
-                if (empty($salesUserId) && $originOrder->user_id_sales) {
+                if (!array_key_exists('user_id_sales', $validated) && $originOrder->user_id_sales) {
                     $salesUserId = $originOrder->user_id_sales;
                 }
             }
@@ -501,10 +514,21 @@ class InvoiceController extends Controller implements HasMiddleware
             $newSalesId = $validated['user_id_sales'] ?? null;
             $oldSalesId = $invoice->user_id_sales;
 
-            if ($newSalesId != $oldSalesId) {
-                // Berganti grup counter, harus request antrean nomor baru dari database!
+            $oldOrderDate = \Carbon\Carbon::parse($invoice->order_date);
+            $newOrderDate = \Carbon\Carbon::parse($validated['order_date']);
+
+            $oldHasTax = !empty($invoice->tax_id);
+            $newHasTax = !empty($validated['tax_id']);
+
+            if ($newSalesId != $oldSalesId || $oldOrderDate->format('Ym') != $newOrderDate->format('Ym') || $oldHasTax != $newHasTax) {
+                // Berganti grup counter, bulan, atau pajak, harus request antrean nomor baru dari database!
                 $orderSource = str_contains($invoice->invoice_number, '/OL') ? 'client' : 'sales';
-                $newInvoiceNumber = Invoice::generateInvoiceNumber($newSalesId, $orderSource);
+                $newInvoiceNumber = Invoice::generateInvoiceNumber($validated['order_date'], $newSalesId, $orderSource, $newHasTax);
+                
+                // Tambahkan -CANC- ke nomor lama supaya bisa di-reuse oleh Gap Finder
+                DB::table('invoices')->where('invoice_id', $invoice->invoice_id)->update([
+                    'invoice_number' => $invoice->invoice_number . '-CANC-' . substr(uniqid(), -4)
+                ]);
             } else {
                 $newInvoiceNumber = $invoice->invoice_number;
             }
@@ -836,9 +860,13 @@ class InvoiceController extends Controller implements HasMiddleware
         }
     }
 
-    public function cancel(Invoice $invoice): RedirectResponse
+    public function destroy(Request $request, Invoice $invoice): RedirectResponse
     {
         Gate::authorize('cancel', $invoice);
+
+        $validated = $request->validate([
+            'cancel_reason' => 'required|string|max:1000'
+        ]);
 
         $journalGroupId = "INV-" . $invoice->invoice_number;
         if ($error = $this->checkTransactionLock($invoice->order_date, $journalGroupId)) {
@@ -859,18 +887,6 @@ class InvoiceController extends Controller implements HasMiddleware
              return back()->with('error', 'Invoice sudah dibatalkan sebelumnya.');
         }
 
-        $arAccountId = $this->accountingSettings->getAccountsReceivableId();
-        $salesRevenueAccountId = $this->accountingSettings->getSalesRevenueId();
-        $cogsAccountId = $this->accountingSettings->getCogsId();
-        $inventoryAccountId = $this->accountingSettings->getInventoryId();
-        $vatOutAccountId = $this->accountingSettings->getVatOutId();
-
-        if (!in_array($invoice->status, ['draft', 'pending_approval'])) {
-            if (!$arAccountId || !$salesRevenueAccountId || !$cogsAccountId || !$inventoryAccountId) {
-                return back()->with('error', 'Gagal: Akun default belum diatur sepenuhnya di Pengaturan.');
-            }
-        }
-
         try {
             DB::beginTransaction();
 
@@ -883,76 +899,64 @@ class InvoiceController extends Controller implements HasMiddleware
             }
 
             if (!in_array($invoice->status, ['draft', 'pending_approval'])) {
-                $invoice->load('items');
-                $totalHppReversal = 0;
+                // Delete the journals completely instead of reversing, so it's clean and doesn't clutter.
+                // Reversal adds clutter and prevents reusing the invoice number easily without deleting reversal GLs.
+                // Wait, in previous implementation, we deleted GLs for ManualJournal. We should delete GLs here too.
+                DB::table('general_ledgers')->where('journal_group_id', $journalGroupId)->delete();
 
+                $invoice->load('items');
                 foreach ($invoice->items as $item) {
                     $stockRecord = getStockRecord($item->product_id, true, $invoice->branch_id);
                     if ($stockRecord) {
                         $stockRecord->increment('stock_quantity', $item->quantity);
                     }
-
-                    $hppSnapshot = $item->hpp ?? 0;
-                    $totalHppReversal += round($item->quantity * $hppSnapshot, 2);
                 }
-
-                $totalAdditionalCosts = $invoice->additionalCosts()->sum('amount');
-                $totalTaxJournal = $invoice->ppn ?? 0;
-                $revenueFromProducts = round($invoice->total_amount - $totalAdditionalCosts - $totalTaxJournal, 2);
-
-                $journalGroupId = "INV-REV-" . $invoice->invoice_number;
-                $description = "Reversal/Pembatalan Invoice #" . $invoice->invoice_number;
-
-                $debitEntries = [
-                    [$salesRevenueAccountId, $revenueFromProducts, "Reversal Pendapatan Inv#" . $invoice->invoice_number],
-                    [$inventoryAccountId, $totalHppReversal, "Reversal HPP (Stok Kembali)"]
-                ];
-                
-                if ($totalAdditionalCosts > 0) {
-                    $debitEntries[] = [$salesRevenueAccountId, $totalAdditionalCosts, "Reversal Pendapatan Biaya Tambahan"];
-                }
-                
-                if ($totalTaxJournal > 0) {
-                    if (!$vatOutAccountId) {
-                        throw new \Exception("Gagal: Akun PPN Keluaran belum diatur di Pengaturan Akuntansi.");
-                    }
-                    $debitEntries[] = [$vatOutAccountId, $totalTaxJournal, "Reversal Pajak Keluaran (PPN)"];
-                }
-
-                $creditEntries = [
-                    [$arAccountId, $invoice->total_amount, "Reversal Piutang Inv#" . $invoice->invoice_number],
-                    [$cogsAccountId, $totalHppReversal, "Reversal HPP Inv#" . $invoice->invoice_number]
-                ];
-
-                $this->accountingService->postJournal(
-                    $journalGroupId,
-                    now(),
-                    $description,
-                    $debitEntries,
-                    $creditEntries,
-                    $invoice,
-                    Auth::id()
-                );
             }
 
+            // Batalkan dokumen dengan mengubah nomornya menjadi suffix -CANC
+            $invoice->cancelDocument($invoice, 'invoice_number', $validated['cancel_reason']);
             $invoice->update([
                 'status' => 'cancelled',
-                'invoice_number' => $invoice->invoice_number . '-CANC-' . time(), 
-                'notes' => $invoice->notes . "\n[Dibatalkan pada " . now()->format('d-m-Y H:i') . " oleh " . Auth::user()->full_name . "]"
+                'notes' => trim($invoice->notes . "\n[Dibatalkan pada " . now()->format('d-m-Y H:i') . " oleh " . Auth::user()->full_name . "]")
             ]);
 
             DB::commit();
 
-            $msg = ($invoice->status === 'draft')
-                ? 'Invoice draft berhasil dibatalkan.'
-                : 'Invoice berhasil dibatalkan. Stok dikembalikan dan Jurnal Pembalik dibuat.';
-
-            return redirect()->route('admin.invoices.index')->with('success', $msg);
+            return redirect()->route('admin.invoices.index')->with('success', 'Invoice berhasil dibatalkan. Nomor dilepaskan dan tersedia kembali.');
 
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error("Gagal batalkan invoice #{$invoice->invoice_number}: " . $e->getMessage());
             return back()->with('error', 'Gagal membatalkan: ' . $e->getMessage());
+        }
+    }
+
+    public function forceDestroy(Invoice $invoice): RedirectResponse
+    {
+        Gate::authorize('cancel', $invoice); // Atau permission khusus jika ada
+
+        if ($invoice->status !== 'cancelled' || !str_contains($invoice->invoice_number, '-CANC')) {
+            return back()->with('error', "Hanya invoice berstatus Batal (Canceled) yang dapat dihapus permanen.");
+        }
+
+        DB::beginTransaction();
+        try {
+            // Hapus log pembatalan
+            \App\Models\DocumentCancellationLog::where('document_type', Invoice::class)
+                ->where('document_id', $invoice->invoice_id)
+                ->delete();
+
+            // Hapus items
+            $invoice->items()->delete();
+            $invoice->additionalCosts()->delete();
+            $invoice->delete();
+            
+            DB::commit();
+            return redirect()->route('admin.invoices.index')->with('success', 'Sampah invoice berhasil dihapus permanen.');
+        
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal menghapus permanen: ' . $e->getMessage());
         }
     }
 

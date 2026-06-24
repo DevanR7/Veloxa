@@ -13,6 +13,7 @@ return new class extends Migration {
 
             $table->string('invoice_number', 50)->unique();
             $table->foreignId('client_id')->constrained('clients', 'client_id');
+            $table->foreignId('tax_id')->nullable()->constrained('taxes')->nullOnDelete();
             $table->foreignId('user_id_sales')->nullable()->constrained('users', 'user_id')->onDelete('set null');
             $table->date('order_date')->index();
             $table->date('due_date');
@@ -45,6 +46,7 @@ return new class extends Migration {
             $table->enum('status', ['draft','pending_approval','unpaid', 'partially_paid', 'paid', 'overdue', 'cancelled'])->default('draft')->index();
             $table->enum('delivery_status', ['pending', 'processing', 'packing', 'shipping', 'delivered', 'returned'])->default('pending')->index();
             $table->string('pending_snap_token')->nullable();
+            $table->string('pending_snap_order_id')->nullable();
             $table->timestamp('pending_snap_expires_at')->nullable();
             $table->text('notes')->nullable();
             $table->string('payment_link')->nullable();

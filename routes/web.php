@@ -30,4 +30,9 @@ Route::get('/', [FrontController::class, 'index'])->name('home');
 Route::get('/tentang-kami', [FrontController::class, 'about'])->name('about');
 Route::get('/katalog', [FrontController::class, 'catalog'])->name('catalog');
 
+Route::get('/setup-storage', function () {
+    \Illuminate\Support\Facades\Artisan::call('storage:link');
+    return 'Terowongan Storage Berhasil Dibuat!';
+});
+
 require __DIR__.'/auth.php';

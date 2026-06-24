@@ -10,11 +10,13 @@ use App\Traits\ValidatesAccountingPeriod;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
-use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class InternalTransferController extends Controller implements HasMiddleware
 {
@@ -37,7 +39,7 @@ class InternalTransferController extends Controller implements HasMiddleware
     }
 
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $query = InternalTransfer::with(['fromAccount', 'toAccount', 'user'])->latest('transfer_date')->latest('transfer_id');
 
@@ -48,13 +50,37 @@ class InternalTransferController extends Controller implements HasMiddleware
 
         $transfers = $query->paginate(15)->appends($request->query());
 
-        return view('admin.internal_transfers.index', compact('transfers'));
+        return Inertia::render('InternalTransfers/Index', [
+            'transfers' => $transfers,
+            'filters' => $request->only('search')
+        ]);
     }
 
-    public function create(): View
+    public function create(): Response
     {
         $bankAccounts = CompanyBankAccount::getAvailableBanks();
-        return view('admin.internal_transfers.create', compact('bankAccounts'));
+        
+        $expenseAccounts = \App\Models\ChartOfAccount::where('account_type', 'Beban')->where('is_active', true)->get()->map(function($acc) {
+            return [
+                'value' => $acc->account_id,
+                'label' => "[$acc->account_number] $acc->account_name"
+            ];
+        });
+        
+        return Inertia::render('InternalTransfers/Create', [
+            'bankAccounts' => collect($bankAccounts)->values(),
+            'expenseAccounts' => collect($expenseAccounts)->values()
+        ]);
+    }
+
+    public function show(InternalTransfer $internalTransfer): Response
+    {
+        $internalTransfer->load(['fromAccount', 'toAccount', 'user', 'adminFeeAccount', 'branch']);
+        // If there's a cancellation_log relationship in HasDocumentNumbering, you can load it here.
+        // Assuming cancellation_log exists via morphOne or similar if implemented.
+        return Inertia::render('InternalTransfers/Show', [
+            'transfer' => $internalTransfer
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -64,6 +90,8 @@ class InternalTransferController extends Controller implements HasMiddleware
             'amount' => 'required|numeric|min:1',
             'from_bank_account_id' => 'required|exists:company_bank_accounts,company_bank_account_id',
             'to_bank_account_id' => 'required|exists:company_bank_accounts,company_bank_account_id|different:from_bank_account_id',
+            'admin_fee_amount' => 'nullable|numeric|min:0',
+            'admin_fee_account_id' => 'nullable|exists:chart_of_accounts,account_id',
             'reference_number' => 'nullable|string|max:150',
             'notes' => 'nullable|string|max:1000',
         ], [
@@ -83,11 +111,20 @@ class InternalTransferController extends Controller implements HasMiddleware
                 throw new \Exception('Salah satu atau kedua rekening bank tidak memiliki relasi Akun Akuntansi (COA).');
             }
 
+            $adminFeeAmount = $validated['admin_fee_amount'] ?? 0;
+            $adminFeeAccountId = $validated['admin_fee_account_id'] ?? null;
+
+            if ($adminFeeAmount > 0 && !$adminFeeAccountId) {
+                throw new \Exception('Akun Biaya Admin Bank wajib diisi jika nominal admin fee lebih dari 0.');
+            }
+
             $transfer = InternalTransfer::create([
-                'transfer_number' => InternalTransfer::generateNumber(),
+                'transfer_number' => InternalTransfer::generateNumber($validated['transfer_date']),
                 'from_bank_account_id' => $fromBank->company_bank_account_id,
                 'to_bank_account_id' => $toBank->company_bank_account_id,
                 'amount' => $validated['amount'],
+                'admin_fee_amount' => $adminFeeAmount,
+                'admin_fee_account_id' => $adminFeeAccountId,
                 'transfer_date' => $validated['transfer_date'],
                 'reference_number' => $validated['reference_number'],
                 'notes' => $validated['notes'],
@@ -103,9 +140,14 @@ class InternalTransferController extends Controller implements HasMiddleware
                 [$toBank->chart_of_account_id, $transfer->amount, "Terima Mutasi dari " . $fromBank->bank_name]
             ];
             
+            if ($adminFeeAmount > 0 && $adminFeeAccountId) {
+                $debitEntries[] = [$adminFeeAccountId, $adminFeeAmount, "Biaya Admin Transfer " . $fromBank->bank_name . " -> " . $toBank->bank_name];
+            }
+            
             // Kredit: Bank Asal (Berkurang)
+            $totalKredit = $transfer->amount + $adminFeeAmount;
             $creditEntries = [
-                [$fromBank->chart_of_account_id, $transfer->amount, "Kirim Mutasi ke " . $toBank->bank_name]
+                [$fromBank->chart_of_account_id, $totalKredit, "Kirim Mutasi ke " . $toBank->bank_name . ($adminFeeAmount > 0 ? " + Biaya Admin" : "")]
             ];
 
             $this->accountingService->postJournal(
@@ -128,8 +170,16 @@ class InternalTransferController extends Controller implements HasMiddleware
         }
     }
 
-    public function destroy(InternalTransfer $internalTransfer): RedirectResponse
+    public function destroy(Request $request, InternalTransfer $internalTransfer): RedirectResponse
     {
+        if ($internalTransfer->status === 'cancelled') {
+            return back()->with('error', 'Mutasi ini sudah dibatalkan.');
+        }
+
+        $request->validate([
+            'cancel_reason' => 'required|string|max:1000'
+        ]);
+
         $journalGroupId = "MUTASI-" . $internalTransfer->transfer_id;
         
         if ($error = $this->checkTransactionLock($internalTransfer->transfer_date, $journalGroupId)) {
@@ -142,15 +192,38 @@ class InternalTransferController extends Controller implements HasMiddleware
             $description = "Reversal Mutasi Kas/Bank #" . $internalTransfer->transfer_number;
             $this->reverseAndClearJournal($journalGroupId, $description, $internalTransfer);
 
-            $internalTransfer->delete();
+            InternalTransfer::cancelDocument($internalTransfer, 'transfer_number', $request->cancel_reason);
+            $internalTransfer->update(['status' => 'cancelled']);
 
             DB::commit();
-            return redirect()->route('admin.internal-transfers.index')->with('success', 'Mutasi dibatalkan dan jurnal direversal.');
+            return redirect()->route('admin.internal-transfers.index')->with('success', 'Mutasi dibatalkan (Void) dan jurnal direversal.');
 
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Delete Transfer Error: ' . $e->getMessage());
-            return back()->with('error', 'Gagal menghapus mutasi: ' . $e->getMessage());
+            return back()->with('error', 'Gagal membatalkan mutasi: ' . $e->getMessage());
+        }
+    }
+
+    public function forceDestroy(InternalTransfer $internalTransfer): RedirectResponse
+    {
+        Gate::authorize('delete', $internalTransfer);
+
+        if ($internalTransfer->status !== 'cancelled') {
+            return back()->with('error', 'Hanya mutasi yang sudah Dibatalkan yang bisa dihapus permanen.');
+        }
+
+        DB::beginTransaction();
+        try {
+            InternalTransfer::forceDestroyDocument($internalTransfer, 'transfer_number');
+            $internalTransfer->delete();
+
+            DB::commit();
+            return redirect()->route('admin.internal-transfers.index')
+                ->with('success', 'Mutasi dihapus sepenuhnya dari Database.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal hapus permanen: ' . $e->getMessage());
         }
     }
 

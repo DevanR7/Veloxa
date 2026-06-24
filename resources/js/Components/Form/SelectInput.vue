@@ -31,7 +31,7 @@ const onBeforeShow = () => {
 </script>
 
 <template>
-    <div class="flex flex-col gap-1.5 w-full text-left" ref="wrapperRef">
+    <div class="flex flex-col gap-1.5 w-full text-left" ref="wrapperRef" :class="$attrs.class">
         <label v-if="label" :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300">
             {{ label }} <span v-if="required" class="text-red-500">*</span>
         </label>
@@ -50,7 +50,7 @@ const onBeforeShow = () => {
             appendTo="body"
             panelClass="mobile-safe-select-panel !max-w-[var(--dynamic-select-width,95vw)] sm:!max-w-none text-sm whitespace-normal break-words"
             @before-show="onBeforeShow"
-            v-bind="$attrs"
+            v-bind="{ ...$attrs, class: undefined }"
         >
             <template #option="slotProps">
                 <div class="w-full text-sm leading-snug whitespace-normal break-words pr-2">
@@ -81,3 +81,7 @@ const onBeforeShow = () => {
     align-items: flex-start !important; /* Agar teks panjang sejajar di atas */
 }
 </style>
+
+<script>
+export default { inheritAttrs: false };
+</script>

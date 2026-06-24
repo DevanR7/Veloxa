@@ -64,6 +64,7 @@ const decimalToFraction = (decimalValue) => {
 };
 
 const form = useForm({
+    supplier_id: props.purchaseOrder.supplier_id,
     supplier_invoice_number: props.purchaseOrder.supplier_invoice_number || '',
     order_date: new Date(props.purchaseOrder.order_date),
     due_date: props.purchaseOrder.due_date ? new Date(props.purchaseOrder.due_date) : null,
@@ -90,6 +91,7 @@ const form = useForm({
     use_custom_dpp_factor: props.purchaseOrder.use_custom_dpp_factor === 1 || props.purchaseOrder.use_custom_dpp_factor === true,
     custom_dpp_factor: props.purchaseOrder.custom_dpp_factor ? parseFloat(props.purchaseOrder.custom_dpp_factor) : (11/12),
     tax_id: props.purchaseOrder.tax_id,
+    document_notes: props.purchaseOrder.notes || '',
 });
 
 // Mesin Pemecah Pecahan DPP
@@ -117,6 +119,10 @@ watch(customDppFactorStr, (val) => {
 const selectedSupplier = computed(() => {
     return props.purchaseOrder.supplier; // Supplier dikunci pada mode revisi
 });
+
+const supplierOptions = computed(() =>
+    props.suppliers.map(s => ({ label: s.supplier_name, value: s.supplier_id }))
+);
 
 const productOptions = computed(() =>
     props.products.map(p => ({ label: `[${p.product_code || '-'}] ${p.product_name}`, value: p.product_id }))
@@ -290,7 +296,8 @@ const confirmSubmit = () => {
 
             <CardWrapper>
                 <CardSection title="Informasi Dokumen & Revisi" :icon="FileText">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
+                        <SelectInput v-model="form.supplier_id" :options="supplierOptions" label="Vendor (Terkunci)" required disabled />
                         <TextInput v-model="form.supplier_invoice_number" label="No. Faktur / Nota Vendor" placeholder="Cth: E5703" :errorMessage="form.errors.supplier_invoice_number" />
                         <DateInput v-model="form.order_date" label="Tanggal Pesan *" required :errorMessage="form.errors.order_date" />
                         <DateInput v-model="form.due_date" label="Jatuh Tempo" :errorMessage="form.errors.due_date" />
@@ -511,6 +518,17 @@ const confirmSubmit = () => {
                                     <TableActionButton :icon="MinusCircle" severity="danger" @click="removeAdditionalCost(cIdx)" class="mt-0.5 shrink-0" />
                                 </div>
                             </div>
+                        </CardSection>
+                    </CardWrapper>
+
+                    <CardWrapper>
+                        <CardSection title="Catatan Dokumen PO (Dicetak di PDF)" :icon="FileText">
+                            <TextareaInput 
+                                v-model="form.document_notes" 
+                                placeholder="Masukkan catatan atau keterangan tambahan untuk dicetak pada dokumen Purchase Order..." 
+                                :rows="3" 
+                                :errorMessage="form.errors.document_notes" 
+                            />
                         </CardSection>
                     </CardWrapper>
 

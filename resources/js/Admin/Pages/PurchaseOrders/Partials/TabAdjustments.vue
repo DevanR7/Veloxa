@@ -4,7 +4,8 @@ import { router } from '@inertiajs/vue3';
 import { useConfirm } from "primevue/useconfirm";
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
-import { Plus, Settings2, ChevronDown, ChevronUp, Package, Truck, RotateCcw, Lock, Calculator } from 'lucide-vue-next';
+import { Plus, Settings2, ChevronDown, ChevronUp, Package, Truck, RotateCcw, Lock, Calculator, FileSearch } from 'lucide-vue-next';
+import AdjustmentDetailModal from '@/Admin/Pages/Shared/AdjustmentDetailModal.vue';
 
 const props = defineProps({
     purchaseOrder: Object,
@@ -42,6 +43,21 @@ const confirmRollbackAdjustment = (adj) => {
         }
     });
 };
+
+const showDetailModal = ref(false);
+const selectedAdjustment = ref(null);
+
+const openDetailModal = (item) => {
+    selectedAdjustment.value = item;
+    showDetailModal.value = true;
+};
+
+const closeDetailModal = () => {
+    showDetailModal.value = false;
+    setTimeout(() => {
+        selectedAdjustment.value = null;
+    }, 300);
+};
 </script>
 
 <template>
@@ -76,7 +92,8 @@ const confirmRollbackAdjustment = (adj) => {
                         <th class="px-4 py-3 border-b dark:border-gray-700">Tipe</th>
                         <th class="px-4 py-3 border-b dark:border-gray-700">Alasan / Keterangan</th>
                         <th class="px-4 py-3 border-b dark:border-gray-700 text-right">Nominal</th>
-                        <th class="px-4 py-3 border-b dark:border-gray-700 w-16 text-center">Aksi</th>
+                        <th class="px-4 py-3 border-b dark:border-gray-700 w-16 text-center">Audit</th>
+                        <th class="px-4 py-3 border-b dark:border-gray-700 w-16 text-center">Reversal</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100 dark:divide-gray-800 bg-white dark:bg-gray-900">
@@ -103,33 +120,42 @@ const confirmRollbackAdjustment = (adj) => {
                             </td>
                             <td class="px-4 py-3">
                                 <div class="font-semibold text-gray-900 dark:text-white">{{ adj.reason }}</div>
-                                <div v-if="adj.is_calculation_adjustment" class="text-[9px] text-amber-600 bg-amber-50 dark:bg-amber-900/20 px-1.5 py-0.5 rounded w-fit font-mono mt-1 font-bold flex items-center gap-1">
+                                <div v-if="!adj.is_calculation_adjustment" class="text-[9px] text-amber-600 bg-amber-50 dark:bg-amber-900/20 px-1.5 py-0.5 rounded w-fit font-mono mt-1 font-bold flex items-center gap-1">
                                     <Settings2 :size="10"/> Otomatis Sistem
                                 </div>
                             </td>
-                            <td class="px-4 py-3 text-right font-bold" :class="adj.type === 'debit_note' ? 'text-blue-600 dark:text-blue-400' : 'text-red-600 dark:text-red-400'">
+                            <td class="px-4 py-3 text-right font-bold" :class="adj.type === 'debit_note' ? 'text-blue-600 dark:text-blue-400' : 'text-red-650 dark:text-red-400'">
                                 {{ adj.type === 'debit_note' ? '+' : '-' }} {{ formatCurrency(adj.amount) }}
                             </td>
                             <td class="px-4 py-3 text-center">
                                 <button 
-                                    v-if="!adj.is_calculation_adjustment && !isCancelled" 
+                                    v-if="!adj.is_calculation_adjustment"
+                                    @click="openDetailModal(adj)"
+                                    type="button"
+                                    class="inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-600 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-1 rounded transition-colors dark:bg-emerald-900/30 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-900/50 w-20 justify-center"
+                                    title="Lihat Detail Audit & Pajak"
+                                >
+                                    <FileSearch :size="12" /> Audit
+                                </button>
+                                <span v-else class="text-xs text-gray-400 italic">-</span>
+                            </td>
+                            <td class="px-4 py-3 text-center">
+                                <button 
+                                    v-if="!isCancelled && !adj.reason?.includes('System: Pindah overpayment')" 
                                     @click="confirmRollbackAdjustment(adj)" 
                                     type="button" 
-                                    class="inline-flex items-center gap-1.5 text-[10px] font-bold text-red-600 hover:text-red-800 bg-red-50 hover:bg-red-100 border border-red-200 px-2 py-1 rounded transition-colors dark:bg-red-900/30 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/50"
+                                    class="inline-flex items-center gap-1.5 text-[10px] font-bold text-red-600 hover:text-red-800 bg-red-50 hover:bg-red-100 border border-red-200 px-2 py-1 rounded transition-colors dark:bg-red-900/30 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/50 w-20 justify-center"
                                     title="Batalkan Koreksi & Reversal Jurnal"
                                 >
                                     <RotateCcw :size="12" /> Reversal
                                 </button>
-                                <span v-else-if="adj.is_calculation_adjustment" class="text-[10px] font-bold text-gray-400 bg-gray-50 border border-gray-200 px-2 py-1 rounded dark:bg-gray-800 dark:border-gray-700 flex items-center justify-center gap-1 w-fit mx-auto cursor-not-allowed" title="Penyesuaian sistem dikunci dan tidak dapat diubah manual">
-                                    <Lock :size="10" /> Sistem
-                                </span>
-                                <span v-else class="text-xs text-gray-400 italic">Batal</span>
+                                <span v-else class="text-xs text-gray-400 italic font-mono">-</span>
                             </td>
                         </tr>
  
                         <!-- Collapsible Detail Section for Adjustment Items -->
                         <tr v-if="expandedAdjustments[adj.adjustment_id]" class="bg-gray-50/40 dark:bg-gray-800/10">
-                            <td colspan="5" class="px-6 py-4 border-b dark:border-gray-800">
+                            <td colspan="6" class="px-6 py-4 border-b dark:border-gray-800">
                                 <div class="bg-white dark:bg-gray-950 rounded-xl border border-gray-100 dark:border-gray-850 p-4 shadow-sm space-y-4 whitespace-normal">
                                     
                                     <!-- SUMMARY GRID -->
@@ -201,5 +227,11 @@ const confirmRollbackAdjustment = (adj) => {
             <Calculator :size="48" class="mx-auto mb-3 opacity-20" />
             <p>Belum ada data penyesuaian (adjustment) untuk PO ini.</p>
         </div>
+
+        <AdjustmentDetailModal 
+            :show="showDetailModal" 
+            :adjustment="selectedAdjustment" 
+            @close="closeDetailModal" 
+        />
     </div>
 </template>

@@ -16,7 +16,7 @@ use App\Traits\Tenantable;
 
 class InvoiceReturn extends Model
 {
-    use HasFactory, LogsActivity, Tenantable;
+    use HasFactory, LogsActivity, Tenantable, \App\Traits\HasDocumentNumbering;
     protected $primaryKey = 'return_id';
 
     protected $fillable = [ 
@@ -38,42 +38,31 @@ class InvoiceReturn extends Model
         'total_hpp_amount' => 'float',
     ];
 
-    public static function generateReturnNumber(): string
+    public static function generateReturnNumber($date = null): string
     {
-        $year = now()->format('Y');
-        $month = now()->format('m');
+        $date = $date ? \Carbon\Carbon::parse($date) : now();
+        $year = $date->format('Y');
+        $month = $date->format('m');
 
         // --- MULTI-BRANCH LOGIC ---
         $user = \Illuminate\Support\Facades\Auth::user();
-        $branchId = $user ? $user->branch_id : null;
         $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
+        $branchId = $user ? $user->branch_id : null;
 
-        return DB::transaction(function() use ($year, $month, $branchId, $branchCode) {
-            
-            // Cerdas: Cari nomor retur terakhir di bulan dan cabang ini langsung dari tabel asli
-            $lastRecord = DB::table('invoice_returns')
-                ->where('branch_id', $branchId)
-                ->whereYear('return_date', $year)
-                ->whereMonth('return_date', $month)
-                ->orderBy('return_id', 'desc')
-                ->lockForUpdate()
-                ->first();
-
-            $nextSequence = 1;
-            
-            // Jika sudah ada data sebelumnya, pecah string untuk ambil angka urutannya
-            if ($lastRecord && $lastRecord->return_number) {
-                // Contoh: SR/HQ/2026/03/0001 -> Dipecah jadi array berdasarkan garis miring '/'
-                $parts = explode('/', $lastRecord->return_number);
-                $lastSeq = (int) end($parts); // Ambil bagian paling belakang (0001)
-                $nextSequence = $lastSeq + 1;
-            }
-
-            // Format jadi 4 digit: 0001, 0002, dst.
-            $sequencePadded = str_pad($nextSequence, 4, '0', STR_PAD_LEFT);
-            
-            return "SR/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
-        });
+        $prefix = "SR";
+        
+        return self::generateGaplessNumber(
+            $date,
+            $prefix,
+            'invoice_returns',
+            'return_number',
+            function($sequence) use ($prefix, $branchCode, $year, $month) {
+                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
+            },
+            $branchId,
+            'SR'
+        );
     }
 
     public function invoice(): BelongsTo

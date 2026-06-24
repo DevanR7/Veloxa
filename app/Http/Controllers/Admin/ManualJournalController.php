@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
+use Inertia\Inertia;
+use Inertia\Response;
 
 /**
  * ====================================================================================
@@ -37,7 +39,6 @@ class ManualJournalController extends Controller implements HasMiddleware
         ];
     }
 
-    use ValidatesAccountingPeriod; 
     protected AccountingService $accountingService;
 
     public function __construct(AccountingService $accountingService)
@@ -45,9 +46,16 @@ class ManualJournalController extends Controller implements HasMiddleware
         $this->accountingService = $accountingService;
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
+        $status = $request->input('status', 'active');
         $query = ManualJournal::with('user')->orderBy('entry_date', 'desc');
+
+        if ($status === 'cancelled') {
+            $query->where('journal_number', 'like', '%-CANC%');
+        } else {
+            $query->where('journal_number', 'not like', '%-CANC%');
+        }
 
         if ($request->filled('search')) {
             $query->where(function($q) use ($request) {
@@ -57,16 +65,35 @@ class ManualJournalController extends Controller implements HasMiddleware
         }
 
         $manualJournals = $query->paginate(20)->appends($request->query());
-        return view('admin.manual_journals.index', compact('manualJournals'));
+
+        // Attach is_locked status dynamically to each record
+        $manualJournals->getCollection()->transform(function ($journal) {
+            $isClosed = $this->isDateClosed($journal->entry_date);
+            $isReconciled = \App\Models\GeneralLedger::where('journal_group_id', $journal->journal_number)
+                ->whereNotNull('bank_reconciliation_id')
+                ->exists();
+            $isSystemClosing = str_contains($journal->description, 'Jurnal Penutup Tahun');
+
+            $journal->is_locked = $isClosed || $isReconciled || $isSystemClosing;
+            return $journal;
+        });
+
+        return Inertia::render('ManualJournals/Index', [
+            'manualJournals' => $manualJournals,
+            'filters' => $request->only(['search']),
+            'isCancelledTab' => $status === 'cancelled'
+        ]);
     }
 
-    public function create(): View
+    public function create(): Response
     {
         $accounts = ChartOfAccount::where('is_active', true)
             ->orderBy('account_number')
             ->get();
                         
-        return view('admin.manual_journals.create', compact('accounts'));
+        return Inertia::render('ManualJournals/Create', [
+            'accounts' => $accounts
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -111,7 +138,7 @@ class ManualJournalController extends Controller implements HasMiddleware
         DB::beginTransaction();
         try {
             $manualJournal = ManualJournal::create([
-                'journal_number' => ManualJournal::generateJournalNumber(),
+                'journal_number' => ManualJournal::generateJournalNumber($validated['entry_date']),
                 'entry_date' => $validated['entry_date'],
                 'description' => $validated['description'],
                 'total_debit' => $totalDebit,
@@ -151,17 +178,58 @@ class ManualJournalController extends Controller implements HasMiddleware
         }
     }
 
-    public function show(ManualJournal $manualJournal): View
+    public function show(ManualJournal $manualJournal): Response
     {
         $manualJournal->load('entries.account', 'user');
-        return view('admin.manual_journals.show', compact('manualJournal'));
+        
+        if ($manualJournal->is_cancelled) {
+            $manualJournal->load('cancellationLog.user');
+        }
+
+        $isClosed = $this->isDateClosed($manualJournal->entry_date);
+        $isReconciled = \App\Models\GeneralLedger::where('journal_group_id', $manualJournal->journal_number)
+            ->whereNotNull('bank_reconciliation_id')
+            ->exists();
+        $isSystemClosing = str_contains($manualJournal->description, 'Jurnal Penutup Tahun');
+
+        $manualJournal->is_locked = $isClosed || $isReconciled || $isSystemClosing;
+        $manualJournal->lock_reason = $isClosed 
+            ? "Tahun buku sudah ditutup." 
+            : ($isReconciled 
+                ? "Transaksi sudah direkonsiliasi dengan bank." 
+                : ($isSystemClosing 
+                    ? "Jurnal penutup otomatis sistem." 
+                    : null));
+
+        return Inertia::render('ManualJournals/Show', [
+            'manualJournal' => $manualJournal
+        ]);
     }
 
-    public function edit(ManualJournal $manualJournal): View
+    public function edit(ManualJournal $manualJournal): Response
     {
         $manualJournal->load('entries');
         $accounts = ChartOfAccount::where('is_active', true)->orderBy('account_number')->get();
-        return view('admin.manual_journals.edit', compact('manualJournal', 'accounts'));
+
+        $isClosed = $this->isDateClosed($manualJournal->entry_date);
+        $isReconciled = \App\Models\GeneralLedger::where('journal_group_id', $manualJournal->journal_number)
+            ->whereNotNull('bank_reconciliation_id')
+            ->exists();
+        $isSystemClosing = str_contains($manualJournal->description, 'Jurnal Penutup Tahun');
+
+        $manualJournal->is_locked = $isClosed || $isReconciled || $isSystemClosing;
+        $manualJournal->lock_reason = $isClosed 
+            ? "Tahun buku sudah ditutup." 
+            : ($isReconciled 
+                ? "Transaksi sudah direkonsiliasi dengan bank." 
+                : ($isSystemClosing 
+                    ? "Jurnal penutup otomatis sistem." 
+                    : null));
+
+        return Inertia::render('ManualJournals/Edit', [
+            'manualJournal' => $manualJournal,
+            'accounts' => $accounts
+        ]);
     }
 
     public function update(Request $request, ManualJournal $manualJournal): RedirectResponse
@@ -244,51 +312,58 @@ class ManualJournalController extends Controller implements HasMiddleware
         }
     }
 
-    public function destroy(ManualJournal $manualJournal): RedirectResponse
+    public function destroy(Request $request, ManualJournal $manualJournal): RedirectResponse
     {
+        $validated = $request->validate([
+            'cancel_reason' => 'required|string|max:1000'
+        ]);
+
         if ($error = $this->checkTransactionLock($manualJournal->entry_date, $manualJournal->journal_number, $manualJournal->description)) {
-            return back()->with('error', "Gagal Hapus: " . $error);
+            return back()->with('error', "Gagal Batal: " . $error);
         }
 
         DB::beginTransaction();
         try {
-            $journalGroupId = $manualJournal->journal_number; // ID grup di GL untuk jurnal manual adalah journal_number-nya
+            $journalGroupId = $manualJournal->journal_number;
             
-            // 1. Ambil data GL yang lama
-            $originalEntries = DB::table('general_ledgers')->where('journal_group_id', $journalGroupId)->get();
+            // 1. Hapus data GL agar jurnal benar-benar bersih dan nomor bisa dipakai transaksi lain
+            DB::table('general_ledgers')->where('journal_group_id', $journalGroupId)->delete();
             
-            if ($originalEntries->isNotEmpty()) {
-                $debitEntries = []; 
-                $creditEntries = [];
-                
-                // 2. Balikkan posisinya (Debit jadi Kredit, Kredit jadi Debit)
-                foreach ($originalEntries as $entry) {
-                    if ($entry->debit > 0) $creditEntries[] = [$entry->chart_of_account_id, $entry->debit, "Reversal: " . $entry->description];
-                    if ($entry->credit > 0) $debitEntries[] = [$entry->chart_of_account_id, $entry->credit, "Reversal: " . $entry->description];
-                }
-                
-                // 3. Posting Jurnal Pembalik
-                $this->accountingService->postJournal(
-                    $journalGroupId . "-REV", 
-                    now(), 
-                    "Pembatalan Jurnal Manual #" . $manualJournal->journal_number, 
-                    $debitEntries, 
-                    $creditEntries, 
-                    $manualJournal,
-                    Auth::id()
-                );
-            }
+            // 2. Batalkan dokumen dengan mengubah nomornya menjadi suffix -CANC
+            $manualJournal->cancelDocument($manualJournal, 'journal_number', $validated['cancel_reason']);
+            
+            DB::commit();
+            return redirect()->route('admin.manual-journals.index')->with('success', 'Jurnal Manual berhasil dibatalkan. Nomor jurnal dilepaskan dan tersedia kembali.');
+        
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal membatalkan: ' . $e->getMessage());
+        }
+    }
+
+    public function forceDestroy(ManualJournal $manualJournal): RedirectResponse
+    {
+        if (!str_contains($manualJournal->journal_number, '-CANC')) {
+            return back()->with('error', "Hanya jurnal berstatus Batal (Canceled) yang dapat dihapus permanen.");
+        }
+
+        DB::beginTransaction();
+        try {
+            // Hapus log pembatalan
+            \App\Models\DocumentCancellationLog::where('document_type', ManualJournal::class)
+                ->where('document_id', $manualJournal->journal_id)
+                ->delete();
 
             // Hapus detail entries dan header-nya
             $manualJournal->entries()->delete();
             $manualJournal->delete();
             
             DB::commit();
-            return redirect()->route('admin.manual-journals.index')->with('success', 'Jurnal Manual berhasil dibatalkan dan direversal.');
+            return redirect()->route('admin.manual-journals.index')->with('success', 'Sampah jurnal berhasil dihapus permanen.');
         
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Gagal menghapus: ' . $e->getMessage());
+            return back()->with('error', 'Gagal menghapus permanen: ' . $e->getMessage());
         }
     }
 }

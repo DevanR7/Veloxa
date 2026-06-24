@@ -24,6 +24,7 @@ return new class extends Migration
             $table->text('notes')->nullable();
             $table->decimal('total_amount', 20, 2);
             $table->decimal('total_hpp_amount', 20, 2)->default(0);
+            $table->string('status')->default('completed');
             $table->timestamps();
         });
     }
