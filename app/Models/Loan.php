@@ -9,14 +9,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Models\ChartOfAccount;
 use App\Traits\LogsActivity;
 use App\Traits\Tenantable;
+use App\Traits\HasDocumentNumbering; // Import Trait
 
 class Loan extends Model
 {
-    use HasFactory, LogsActivity, Tenantable;
+    // Tambahkan HasDocumentNumbering
+    use HasFactory, LogsActivity, Tenantable, HasDocumentNumbering; 
+    
     protected $primaryKey = 'loan_id';
 
     protected $fillable = [
         'branch_id',
+        'loan_number', // Masukkan ke fillable
         'lender_name',
         'reference_number',
         'description',
@@ -35,28 +39,49 @@ class Loan extends Model
         'remaining_balance' => 'float',
     ];
 
-    public function user(): BelongsTo
+    public function user(): BelongsTo { return $this->belongsTo(User::class, 'user_id', 'user_id'); }
+    public function payments(): HasMany { return $this->hasMany(LoanPayment::class, 'loan_id', 'loan_id')->latest('payment_date'); }
+    public function loanAccount(): BelongsTo { return $this->belongsTo(ChartOfAccount::class, 'loan_account_id', 'account_id'); }
+    public function cashBankAccount(): BelongsTo { return $this->belongsTo(ChartOfAccount::class, 'cash_bank_account_id', 'account_id'); }
+    public function branch(): BelongsTo { return $this->belongsTo(Branch::class, 'branch_id'); }
+
+    // Relasi ke tabel log pembatalan
+    public function cancellationLog()
     {
-        return $this->belongsTo(User::class, 'user_id', 'user_id');
+        return $this->morphOne(\App\Models\DocumentCancellationLog::class, 'document');
     }
 
-    public function payments(): HasMany
+    // Fungsi Generate Nomor Dokumen Berdasarkan Tanggal Input
+    public static function generateNumber($date = null): string
     {
-        return $this->hasMany(LoanPayment::class, 'loan_id', 'loan_id')->latest('payment_date');
-    }
+        // Amankan parsing tanggal. Jika input gagal dibaca, kembalikan ke now() agar sistem tidak error.
+        try {
+            $parsedDate = $date ? \Carbon\Carbon::parse($date) : now();
+        } catch (\Exception $e) {
+            $parsedDate = now();
+        }
 
-    public function loanAccount(): BelongsTo
-    {
-        return $this->belongsTo(ChartOfAccount::class, 'loan_account_id', 'account_id');
-    }
-    
-    public function cashBankAccount(): BelongsTo
-    {
-        return $this->belongsTo(ChartOfAccount::class, 'cash_bank_account_id', 'account_id');
-    }
+        $year = $parsedDate->format('Y');
+        $month = $parsedDate->format('m');
+        
+        $user = auth()->user();
+        $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
+        $branchId = $user ? $user->branch_id : null;
 
-    public function branch(): BelongsTo
-    {
-        return $this->belongsTo(Branch::class, 'branch_id');
+        $prefix = "LOAN";
+        
+        return self::generateGaplessNumber(
+            $parsedDate, 
+            $prefix, 
+            'loans', 
+            'loan_number',
+            function($sequence) use ($prefix, $branchCode, $year, $month) {
+                // Membentuk format: LOAN/HQ/2025/05/0001
+                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
+            },
+            $branchId, 
+            'LOAN'
+        );
     }
 }

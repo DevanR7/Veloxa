@@ -363,8 +363,10 @@ Route::middleware(['auth'])->group(function () {
 
     // 6. Loans (Pinjaman)
     Route::resource('loans', LoanController::class);
+    Route::delete('/loans/{loan}/cancel', [LoanController::class, 'cancel'])->name('loans.cancel');
+    Route::delete('/loans/{loan}/force-delete', [LoanController::class, 'forceDelete'])->name('loans.forceDelete');
+    
     Route::prefix('loans/{loan}/payments')->name('loan-payments.')->controller(LoanPaymentController::class)->group(function () {
-        Route::get('create', 'create')->name('create');
         Route::post('/', 'store')->name('store');
         Route::delete('{payment}', 'destroy')->name('destroy');
     });

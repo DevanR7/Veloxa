@@ -4,58 +4,78 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Loan;
+use App\Models\ChartOfAccount;
+use App\Services\AccountingService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\View\View;
-use Illuminate\Http\RedirectResponse;
-use App\Models\ChartOfAccount;
-use App\Services\AccountingService;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Http\RedirectResponse;
+use Inertia\Inertia;
+use Inertia\Response;
 use App\Traits\ValidatesAccountingPeriod;
 
 class LoanController extends Controller implements HasMiddleware
 {   
+    use ValidatesAccountingPeriod;
+    protected $accountingService;
+
     public static function middleware(): array
     {
         return [
             new Middleware('can:view-loans', only: ['index', 'show']),
             new Middleware('can:create-loans', only: ['create', 'store']),
             new Middleware('can:edit-loans', only: ['edit', 'update']),
-            new Middleware('can:delete-loans', only: ['destroy', 'restore', 'forceDelete']),
+            // Tambahkan hak akses untuk operasi pembatalan & hapus permanen
+            new Middleware('can:delete-loans', only: ['destroy', 'cancel', 'forceDelete']),
         ];
     }
-    
-    use ValidatesAccountingPeriod;
-    protected $accountingService;
 
     public function __construct(AccountingService $accountingService)
     {
-        
         $this->accountingService = $accountingService;
     }
 
-
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
-        // Gate::authorize('viewAny', Loan::class);
-        
         $query = Loan::with(['loanAccount', 'cashBankAccount']);
         
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
+        // Filtering untuk Pencarian & Pagination di Sisi Inertia Vue
+        if ($request->filled('search')) {
+            $query->where(function($q) use ($request) {
+                $q->where('loan_number', 'like', '%' . $request->search . '%')
+                  ->orWhere('lender_name', 'like', '%' . $request->search . '%')
+                  ->orWhere('reference_number', 'like', '%' . $request->search . '%');
+            });
+        }
+        
+        if ($request->filled('start_date')) {
+            $query->whereDate('loan_date', '>=', $request->start_date);
+        }
+        
+        if ($request->filled('end_date')) {
+            $query->whereDate('loan_date', '<=', $request->end_date);
         }
 
-        $loans = $query->latest('loan_date')->paginate(15)->appends($request->query());
-        return view('admin.loans.index', compact('loans'));
+        if ($request->filled('tab') && $request->tab !== 'all') {
+            $query->where('status', $request->tab);
+        }
+
+        $loans = $query->latest('loan_date')->paginate(15)->withQueryString();
+        
+        // Hitung total hutang aktif untuk Dashboard/Header Card
+        $totalActiveLoans = Loan::where('status', 'active')->sum('remaining_balance');
+
+        return Inertia::render('Loans/Index', [
+            'loans' => $loans,
+            'totalActiveLoans' => (float) $totalActiveLoans,
+            'filters' => $request->only(['search', 'start_date', 'end_date', 'tab'])
+        ]);
     }
 
-    public function create(): View
+    public function create(): Response
     {
-        // Gate::authorize('create', Loan::class);
-
         $loanAccounts = ChartOfAccount::where('account_type', 'Liabilitas')
                                 ->where('is_active', true)
                                 ->orderBy('account_number')
@@ -66,13 +86,14 @@ class LoanController extends Controller implements HasMiddleware
                                 ->orderBy('account_number')
                                 ->get();
 
-        return view('admin.loans.create', compact('loanAccounts', 'cashAccounts'));
+        return Inertia::render('Loans/Create', [
+            'loanAccounts' => $loanAccounts,
+            'cashAccounts' => $cashAccounts
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        // Gate::authorize('create', Loan::class);
-
         $validated = $request->validate([
             'lender_name' => 'required|string|max:255',
             'reference_number' => 'nullable|string|max:255',
@@ -85,13 +106,14 @@ class LoanController extends Controller implements HasMiddleware
         
         DB::beginTransaction();
         try {
+            // Generate nomor dokumen mengikuti tanggal yang diinput user
+            $loanNumber = Loan::generateNumber($validated['loan_date']);
+
             $loan = Loan::create([
-                // Pastikan branch_id terisi sesuai dengan cabang user yang login. 
-                // Jika superadmin (HQ), nilainya akan null, yang mana valid untuk data pusat.
                 'branch_id' => Auth::user()->branch_id, 
-                
+                'loan_number' => $loanNumber,
                 'lender_name' => $validated['lender_name'],
-                'reference_number' => $validated['reference_number'] ?? null, // Fix Reference Number
+                'reference_number' => $validated['reference_number'] ?? null,
                 'loan_date' => $validated['loan_date'],
                 'principal_amount' => $validated['principal_amount'],
                 'remaining_balance' => $validated['principal_amount'], 
@@ -103,47 +125,38 @@ class LoanController extends Controller implements HasMiddleware
             ]);
 
             $journalGroupId = "LOAN-" . $loan->loan_id;
-            $description = "Penerimaan Pinjaman dari " . $loan->lender_name;
+            $description = "Penerimaan Pinjaman [$loanNumber]: " . $loan->lender_name;
 
-            $debitEntries = [
-                [$validated['cash_bank_account_id'], $validated['principal_amount']]
-            ];
-            $creditEntries = [
-                [$validated['loan_account_id'], $validated['principal_amount']]
-            ];
+            $debitEntries = [[$validated['cash_bank_account_id'], $validated['principal_amount']]];
+            $creditEntries = [[$validated['loan_account_id'], $validated['principal_amount']]];
 
-            $this->accountingService->postJournal(
-                $journalGroupId,
-                $validated['loan_date'],
-                $description,
-                $debitEntries,
-                $creditEntries,
-                $loan,
-                Auth::id()
-            );
+            $this->accountingService->postJournal($journalGroupId, $validated['loan_date'], $description, $debitEntries, $creditEntries, $loan, Auth::id());
 
             DB::commit();
-            return redirect()->route('admin.loans.index')->with('success', 'Data pinjaman baru berhasil disimpan dan dijurnal.');
-            
+            return redirect()->route('admin.loans.index')->with('success', "Dokumen $loanNumber berhasil disimpan dan dijurnal.");
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal menyimpan data: ' . $e->getMessage())->withInput();
         }
     }
 
-    public function show(Loan $loan): View
+    public function show(Loan $loan): Response
     {
-        // Gate::authorize('view', $loan);
-
-        $loan->load(['payments.user', 'payments.cashBankAccount', 'payments.interestExpenseAccount']); 
+        $loan->load(['payments.user', 'payments.cashBankAccount', 'payments.interestExpenseAccount', 'loanAccount', 'cashBankAccount']); 
         
-        return view('admin.loans.show', compact('loan'));
+        // TAMBAHKAN INI UNTUK MODAL PEMBAYARAN
+        $expenseAccounts = ChartOfAccount::where('account_type', 'Beban')->where('is_active', true)->get();
+        $cashAccounts = ChartOfAccount::where('account_type', 'Aset')->where('is_active', true)->get();
+
+        return Inertia::render('Loans/Show', [
+            'loan' => $loan,
+            'expenseAccounts' => $expenseAccounts,
+            'cashAccounts' => $cashAccounts
+        ]);
     }
 
-    public function edit(Loan $loan): View
+    public function edit(Loan $loan): Response
     {
-        // Gate::authorize('update', $loan);
-        
         $loanAccounts = ChartOfAccount::where('account_type', 'Liabilitas')
                                 ->where('is_active', true)
                                 ->orderBy('account_number')
@@ -153,7 +166,11 @@ class LoanController extends Controller implements HasMiddleware
                                 ->orderBy('account_number')
                                 ->get();
 
-        return view('admin.loans.edit', compact('loan', 'loanAccounts', 'cashAccounts'));
+        return Inertia::render('Loans/Edit', [
+            'loan' => $loan,
+            'loanAccounts' => $loanAccounts,
+            'cashAccounts' => $cashAccounts
+        ]);
     }
 
     public function update(Request $request, Loan $loan): RedirectResponse
@@ -162,8 +179,6 @@ class LoanController extends Controller implements HasMiddleware
         if ($error = $this->checkTransactionLock($loan->loan_date, $journalGroupId)) {
             return back()->with('error', "Gagal Update: " . $error);
         }
-
-        // Gate::authorize('update', $loan);
         
         if ($loan->payments()->exists()) {
             return back()->with('error', 'Pinjaman ini tidak bisa diedit karena sudah memiliki riwayat pembayaran.');
@@ -183,7 +198,7 @@ class LoanController extends Controller implements HasMiddleware
         try {
             $loan->update([
                 'lender_name' => $validated['lender_name'],
-                'reference_number' => $validated['reference_number'] ?? null, // Fix Reference Number
+                'reference_number' => $validated['reference_number'] ?? null,
                 'loan_date' => $validated['loan_date'],
                 'principal_amount' => $validated['principal_amount'],
                 'remaining_balance' => $validated['principal_amount'],
@@ -192,29 +207,14 @@ class LoanController extends Controller implements HasMiddleware
                 'cash_bank_account_id' => $validated['cash_bank_account_id'],
             ]);
 
-            $journalGroupId = "LOAN-" . $loan->loan_id;
-            $description = "Penerimaan Pinjaman (Update): " . $loan->lender_name;
+            $description = "Penerimaan Pinjaman (Update) [" . $loan->loan_number . "]: " . $loan->lender_name;
+            $debitEntries = [[$validated['cash_bank_account_id'], $validated['principal_amount']]];
+            $creditEntries = [[$validated['loan_account_id'], $validated['principal_amount']]];
 
-            $debitEntries = [
-                [$validated['cash_bank_account_id'], $validated['principal_amount']]
-            ];
-            $creditEntries = [
-                [$validated['loan_account_id'], $validated['principal_amount']]
-            ];
-
-            $this->accountingService->postJournal(
-                $journalGroupId,
-                $validated['loan_date'],
-                $description,
-                $debitEntries,
-                $creditEntries,
-                $loan,
-                Auth::id() 
-            );
+            $this->accountingService->postJournal($journalGroupId, $validated['loan_date'], $description, $debitEntries, $creditEntries, $loan, Auth::id());
 
             DB::commit();
             return redirect()->route('admin.loans.index')->with('success', 'Data pinjaman berhasil diupdate.');
-        
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal mengupdate data: ' . $e->getMessage())->withInput();
@@ -222,45 +222,64 @@ class LoanController extends Controller implements HasMiddleware
     }
 
     public function destroy(Loan $loan): RedirectResponse
-    {   
+    {
+        // Standar destroy dari route::resource kita arahkan langsung ke forceDelete
+        return $this->forceDelete($loan);
+    }
+
+    public function cancel(Request $request, Loan $loan): RedirectResponse
+    {
+        $request->validate(['cancel_reason' => 'required|string']);
+
         $journalGroupId = "LOAN-" . $loan->loan_id;
         if ($error = $this->checkTransactionLock($loan->loan_date, $journalGroupId)) {
-            return back()->with('error', "Gagal Hapus: " . $error);
+            return back()->with('error', "Gagal Batal: " . $error);
         }
-        
-        // Gate::authorize('delete', $loan);
         
         if ($loan->payments()->exists()) {
-            return back()->with('error', 'Pinjaman ini tidak bisa dihapus karena sudah memiliki riwayat pembayaran.');
+            return back()->with('error', 'Pinjaman ini tidak bisa dibatalkan karena sudah memiliki riwayat pembayaran.');
         }
-        
+
         DB::beginTransaction();
         try {
-            $journalGroupId = "LOAN-REVERSAL-" . $loan->loan_id;
-            $description = "Reversal Penerimaan Pinjaman: " . $loan->lender_name;
+            // Balikkan Jurnal (Reversal)
+            $journalGroupIdReversal = "LOAN-REVERSAL-" . $loan->loan_id;
+            $description = "Void Pinjaman [" . $loan->loan_number . "]: " . $loan->lender_name;
 
-            $debitEntries = [
-                [$loan->loan_account_id, $loan->principal_amount]
-            ];
-            $creditEntries = [
-                [$loan->cash_bank_account_id, $loan->principal_amount]
-            ];
+            $debitEntries = [[$loan->loan_account_id, $loan->principal_amount]];
+            $creditEntries = [[$loan->cash_bank_account_id, $loan->principal_amount]];
             
-            $this->accountingService->postJournal(
-                $journalGroupId,
-                now(), 
-                $description,
-                $debitEntries,
-                $creditEntries,
-                $loan,
-                Auth::id()
-            );
+            $this->accountingService->postJournal($journalGroupIdReversal, now(), $description, $debitEntries, $creditEntries, $loan, Auth::id());
 
+            // Rename nomor dokumen (Trait)
+            Loan::cancelDocument($loan, 'loan_number', $request->cancel_reason);
+
+            // Update status dan nol-kan saldo
+            $loan->update([
+                'status' => 'cancelled',
+                'remaining_balance' => 0
+            ]);
+
+            DB::commit();
+            return redirect()->route('admin.loans.index')->with('success', 'Dokumen berhasil di-void. Jurnal dibalikkan dan nomor urut dibebaskan.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal membatalkan dokumen: ' . $e->getMessage());
+        }
+    }
+
+    public function forceDelete(Loan $loan): RedirectResponse
+    {
+        DB::beginTransaction();
+        try {
+            // Hapus physical document cancellation log terlebih dahulu (Trait)
+            Loan::forceDestroyDocument($loan, 'loan_number');
+            
+            // Hapus record utamanya
             $loan->delete();
             
             DB::commit();
-            return redirect()->route('admin.loans.index')->with('success', 'Data pinjaman berhasil dihapus.');
-            
+            return redirect()->route('admin.loans.index')->with('success', 'Data pinjaman beserta log-nya berhasil dihapus permanen.');
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal menghapus data: ' . $e->getMessage());

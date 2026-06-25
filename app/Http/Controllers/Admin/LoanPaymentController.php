@@ -10,39 +10,26 @@ use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
-use App\Models\ChartOfAccount;
 use App\Services\AccountingService;
 use App\Traits\ValidatesAccountingPeriod;
 
 class LoanPaymentController extends Controller implements HasMiddleware
 {    
+    use ValidatesAccountingPeriod;
+    protected $accountingService;
+
     public static function middleware(): array
     {
         return [
-            new Middleware('can:view-loans', only: ['index', 'show']),
-            new Middleware('can:create-loans', only: ['create', 'store']),
-            new Middleware('can:edit-loans', only: ['edit', 'update']),
-            new Middleware('can:delete-loans', only: ['destroy', 'restore', 'forceDelete']),
+            new Middleware('can:create-loans', only: ['store']),
+            new Middleware('can:delete-loans', only: ['destroy']),
         ];
     }
-    
-    use ValidatesAccountingPeriod;
-    protected $accountingService;
 
     public function __construct(AccountingService $accountingService)
     {
         $this->accountingService = $accountingService;
-    }
-
-
-    public function create(Loan $loan): View
-    {
-        $expenseAccounts = ChartOfAccount::where('account_type', 'Beban')->where('is_active', true)->get();
-        $cashAccounts = ChartOfAccount::where('account_type', 'Aset')->where('is_active', true)->get();
-
-        return view('admin.loan_payments.create', compact('loan', 'expenseAccounts', 'cashAccounts'));
     }
 
     public function store(Request $request, Loan $loan): RedirectResponse
@@ -56,19 +43,18 @@ class LoanPaymentController extends Controller implements HasMiddleware
             'cash_bank_account_id' => 'required|exists:chart_of_accounts,account_id',
         ]);
 
-        // Proteksi Periode Akuntansi
         if ($this->isDateClosed($request->payment_date)) {
-            return back()->with('error', 'Gagal: Tanggal pembayaran masuk periode tutup buku.')->withInput();
+            return back()->with('error', 'Gagal: Tanggal pembayaran masuk periode tutup buku.');
         }
         
         $totalPaid = $validated['principal_paid'] + $validated['interest_paid'];
         $sisaPokok = $loan->remaining_balance;
         
         if ($validated['principal_paid'] > $sisaPokok) {
-            return back()->with('error', 'Pembayaran pokok (Rp '.number_format($validated['principal_paid']).') melebihi sisa utang (Rp '.number_format($sisaPokok).').')->withInput();
+            return back()->with('error', 'Pembayaran pokok melebihi sisa utang.');
         }
         if ($totalPaid <= 0) {
-             return back()->with('error', 'Total pembayaran (Pokok + Bunga) harus lebih dari 0.')->withInput();
+             return back()->with('error', 'Total pembayaran (Pokok + Bunga) harus lebih dari 0.');
         }
         
         try {
@@ -92,17 +78,15 @@ class LoanPaymentController extends Controller implements HasMiddleware
 
             $debitEntries = [];
             $debitEntries[] = [$loan->loan_account_id, $validated['principal_paid']];
-            
             if ($validated['interest_paid'] > 0) {
                 $debitEntries[] = [$validated['interest_expense_account_id'], $validated['interest_paid']];
             }
-            
             $creditEntries = [[$validated['cash_bank_account_id'], $totalPaid]];
 
             $this->accountingService->postJournal(
                 "LOANPAY-" . $payment->payment_id,
                 $validated['payment_date'],
-                "Bayar Cicilan Pinjaman: " . ($loan->lender_name),
+                "Bayar Cicilan Pinjaman: " . $loan->lender_name,
                 $debitEntries,
                 $creditEntries,
                 $payment,
@@ -110,7 +94,7 @@ class LoanPaymentController extends Controller implements HasMiddleware
             );
 
             DB::commit();
-            return redirect()->route('admin.loans.show', $loan)->with('success', 'Pembayaran cicilan berhasil dicatat.');
+            return back()->with('success', 'Pembayaran cicilan berhasil dicatat dan dijurnal.');
             
         } catch (\Exception $e) {
             DB::rollBack();
@@ -122,17 +106,15 @@ class LoanPaymentController extends Controller implements HasMiddleware
     {    
         $journalGroupId = "LOANPAY-" . $payment->payment_id;
         
-        // FIX: Tambahkan pengecekan lock periode sebelum hapus
         if ($error = $this->checkTransactionLock($payment->payment_date, $journalGroupId)) {
             return back()->with('error', "Gagal Hapus Pembayaran: " . $error);
         }
         
         try {
             DB::beginTransaction();
-            $principalToRestore = $payment->principal_paid;
             
             $loan->update([
-                'remaining_balance' => $loan->remaining_balance + $principalToRestore,
+                'remaining_balance' => $loan->remaining_balance + $payment->principal_paid,
                 'status' => 'active'
             ]);
             
@@ -153,7 +135,7 @@ class LoanPaymentController extends Controller implements HasMiddleware
             $payment->delete();
             
             DB::commit();
-            return redirect()->route('admin.loans.show', $loan)->with('success', 'Data pembayaran berhasil dihapus (Rollback).');
+            return back()->with('success', 'Data pembayaran berhasil dihapus (Jurnal di-rollback).');
         
         } catch (\Exception $e) {
             DB::rollBack();

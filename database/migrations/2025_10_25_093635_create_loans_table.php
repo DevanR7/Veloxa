@@ -10,37 +10,26 @@ return new class extends Migration
     {
         Schema::create('loans', function (Blueprint $table) {
             $table->id('loan_id');
-            $table->string('lender_name');
             $table->foreignId('branch_id')->nullable()->constrained('branches')->restrictOnDelete();
             
-            // Kolom Reference Number tetap kita pertahankan
+            // Kolom Penomoran Dokumen
+            $table->string('loan_number')->unique();
             $table->string('reference_number')->nullable();
             
+            $table->string('lender_name');
             $table->text('description')->nullable();
             $table->date('loan_date');
             $table->decimal('principal_amount', 20, 2);
             $table->decimal('remaining_balance', 20, 2);
-            $table->enum('status', ['active', 'paid_off'])->default('active');
             
-            $table->foreignId('user_id')
-                ->nullable()
-                ->constrained('users', 'user_id')
-                ->nullOnDelete();
-                
-            $table->foreignId('loan_account_id')
-                ->nullable()
-                ->constrained('chart_of_accounts', 'account_id')
-                ->nullOnDelete();
-                
-            $table->foreignId('cash_bank_account_id')
-                ->nullable()
-                ->constrained('chart_of_accounts', 'account_id')
-                ->nullOnDelete();
+            // Tambahkan status 'cancelled'
+            $table->enum('status', ['active', 'paid_off', 'cancelled'])->default('active');
+            
+            $table->foreignId('user_id')->nullable()->constrained('users', 'user_id')->nullOnDelete();
+            $table->foreignId('loan_account_id')->nullable()->constrained('chart_of_accounts', 'account_id')->nullOnDelete();
+            $table->foreignId('cash_bank_account_id')->nullable()->constrained('chart_of_accounts', 'account_id')->nullOnDelete();
                 
             $table->timestamps();
-
-            // Keterangan: branch_id dihapus dari sini karena akan disuntikkan
-            // secara otomatis oleh file migrasi 2026_03_02_054714...
         });
     }
 
