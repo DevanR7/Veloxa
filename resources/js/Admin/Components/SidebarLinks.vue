@@ -140,7 +140,7 @@ const menuGroups = [
     },
     {
         section: 'Konfigurasi',
-        permission: ['view-settings', 'view-company-gallery', 'view-branches', 'view-units', 'view-taxes', 'view-bank-accounts', 'view-payment-methods', 'view-announcements', 'view-users', 'view-roles'],
+        permission: ['view-settings', 'view-company-gallery', 'view-branches', 'view-units', 'view-taxes', 'view-bank-accounts', 'view-payment-methods', 'view-announcements', 'view-users', 'view-roles', 'view-expenses'],
         items: [
             {
                 label: 'Sistem Admin', icon: Settings, key: 'settings',
@@ -151,6 +151,7 @@ const menuGroups = [
                     { label: 'Satuan Produk', icon: Ruler, route: 'admin.units.index', permission: 'view-units' },
                     { label: 'Pajak (Taxes)', icon: Receipt, route: 'admin.taxes.index', permission: 'view-taxes' },
                     { isHeader: true, label: 'Keuangan Internal' },
+                    { label: 'Pusat Biaya (Cost Center)', icon: Network, route: 'admin.cost-centers.index', permission: 'view-expenses' },
                     { label: 'Rekening Bank', icon: Landmark, route: 'admin.company-bank-accounts.index', permission: 'view-bank-accounts' },
                     { label: 'Metode Bayar', icon: CreditCard, route: 'admin.payment-methods.index', permission: 'view-payment-methods' },
                     { isHeader: true, label: 'Akses & Utilitas' },

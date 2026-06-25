@@ -10,6 +10,7 @@ return new class extends Migration
     {
         Schema::create('equity_transactions', function (Blueprint $table) {
             $table->id('transaction_id');
+            $table->string('transaction_number', 50)->unique();
             $table->date('transaction_date');
             $table->enum('type', ['investment', 'drawing']); 
             $table->text('description'); 

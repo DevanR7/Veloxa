@@ -11,20 +11,14 @@ use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 use App\Traits\ValidatesAccountingPeriod;
+use Inertia\Inertia;
+use Inertia\Response;
 
-/**
- * ====================================================================================
- * KONTROLER REKONSILIASI BANK
- * Digunakan untuk mencocokkan saldo kas/bank di sistem dengan rekening koran asli. 
- * Memastikan semua transaksi bank sudah tercatat dan benar nilainya.
- * ====================================================================================
- */
 class BankReconciliationController extends Controller implements HasMiddleware
 {
-    use ValidatesAccountingPeriod; // Mencegah rekonsiliasi pada periode yang sudah tutup buku
+    use ValidatesAccountingPeriod;
 
     public static function middleware(): array
     {
@@ -36,14 +30,11 @@ class BankReconciliationController extends Controller implements HasMiddleware
         ];
     }
 
-    // PERBAIKAN: Tambahkan Request $request di dalam kurung
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
-        // FIX: Ubah 'account.branch' menjadi 'companyBankAccount.branch'
         $query = BankReconciliation::with(['account', 'companyBankAccount.branch', 'user'])
             ->orderBy('statement_date', 'desc');
 
-        // FIX: ISOLASI DATA CABANG
         $user = Auth::user();
         if (!$user->isGlobal()) {
             $query->whereHas('companyBankAccount', function($q) use ($user) {
@@ -53,22 +44,22 @@ class BankReconciliationController extends Controller implements HasMiddleware
 
         $reconciliations = $query->paginate(15)->appends($request->query());
 
-        return view('admin.bank_reconciliations.index', compact('reconciliations'));
+        return Inertia::render('BankReconciliations/Index', [
+            'reconciliations' => $reconciliations
+        ]);
     }
 
-    public function create(): View
+    public function create(): Response
     {
         $bankAccounts = CompanyBankAccount::getAvailableBanks();    
-        return view('admin.bank_reconciliations.create', compact('bankAccounts'));
+        return Inertia::render('BankReconciliations/Create', [
+            'bankAccounts' => $bankAccounts
+        ]);
     }
 
-    /**
-     * [STORE]
-     * Menyimpan data rekonsiliasi bank.
-     * Alur: Validasi -> Simpan Header -> Update Status 'Reconciled' pada baris Jurnal terkait.
-     */
     public function store(Request $request): RedirectResponse
     {
+        // 1. VALIDASI DAHULU
         $validated = $request->validate([
             'company_bank_account_id' => 'required|exists:company_bank_accounts,company_bank_account_id',
             'statement_date' => 'required|date',
@@ -79,6 +70,9 @@ class BankReconciliationController extends Controller implements HasMiddleware
             return back()->with('error', 'Gagal: Tanggal Statement berada di periode tahun buku yang sudah ditutup.')->withInput();
         }
 
+        // 2. GENERATE NOMOR SETELAH VALIDASI BERHASIL (Mencegah Fatal Error)
+        $reconciliationNumber = BankReconciliation::generateNumber($validated['statement_date']);
+
         $bankAccount = CompanyBankAccount::find($validated['company_bank_account_id']);
         $chartOfAccountId = $bankAccount->chart_of_account_id;
         
@@ -87,8 +81,8 @@ class BankReconciliationController extends Controller implements HasMiddleware
             ->first();
             
         if ($existing) {
-            return redirect()->route('admin.bank-reconciliations.show', $existing)
-                ->with('info', 'Anda memiliki draft rekonsiliasi yang belum selesai. Melanjutkan draft tersebut.');
+            return redirect()->route('admin.bank-reconciliations.show', $existing->reconciliation_id)
+                ->with('info', 'Anda memiliki draf rekonsiliasi yang belum selesai. Melanjutkan draf tersebut.');
         }
 
         $closingBalance = GeneralLedger::where('chart_of_account_id', $chartOfAccountId)
@@ -96,6 +90,8 @@ class BankReconciliationController extends Controller implements HasMiddleware
             ->sum(DB::raw('debit - credit'));
 
         $reconciliation = BankReconciliation::create([
+            'branch_id' => Auth::user()->branch_id,
+            'reconciliation_number' => $reconciliationNumber,
             'chart_of_account_id' => $chartOfAccountId,
             'company_bank_account_id' => $validated['company_bank_account_id'],
             'statement_date' => $validated['statement_date'],
@@ -106,17 +102,17 @@ class BankReconciliationController extends Controller implements HasMiddleware
             'user_id' => Auth::id(),
         ]);
 
-        return redirect()->route('admin.bank-reconciliations.show', $reconciliation);
+        return redirect()->route('admin.bank-reconciliations.show', $reconciliation->reconciliation_id)
+                         ->with('success', 'Kertas kerja rekonsiliasi berhasil dibuat.');
     }
 
-    public function show(BankReconciliation $bankReconciliation): View
+    public function show(BankReconciliation $bankReconciliation): Response
     {
-        // FIX: Ubah relasi dari account ke companyBankAccount
         $bankReconciliation->load(['account', 'companyBankAccount.branch']);
         $accountId = $bankReconciliation->chart_of_account_id;
         $statementDate = $bankReconciliation->statement_date;
 
-        // FIX: LIVE RECALCULATE CLOSING BALANCE
+        // Auto-recalculate closing balance
         $actualClosingBalance = GeneralLedger::where('chart_of_account_id', $accountId)
             ->where('entry_date', '<=', $statementDate)
             ->sum(DB::raw('debit - credit'));
@@ -144,24 +140,21 @@ class BankReconciliationController extends Controller implements HasMiddleware
         $currentClearedBalance = $closingBalance - $totalUnreconciledNet;
         $difference = $statementBalance - $currentClearedBalance;
 
-        if(abs($bankReconciliation->difference - $difference) > 0.01) {
+        if (abs($bankReconciliation->difference - $difference) > 0.01) {
             $bankReconciliation->update(['difference' => $difference]);
         }
 
         $calcOpeningBalance = $currentClearedBalance - $totalClearedNet;
-        
-        $cleared_deposits = $clearedEntries->where('debit', '>', 0);
-        $cleared_payments = $clearedEntries->where('credit', '>', 0);
-        $unreconciled_deposits = $unreconciledEntries->where('debit', '>', 0);
-        $unreconciled_payments = $unreconciledEntries->where('credit', '>', 0);
 
-        return view('admin.bank_reconciliations.show', compact(
-            'bankReconciliation',
-            'cleared_deposits', 'cleared_payments',
-            'unreconciled_deposits', 'unreconciled_payments',
-            'closingBalance', 'statementBalance', 'difference',
-            'calcOpeningBalance'
-        ));
+        return Inertia::render('BankReconciliations/Show', [
+            'bankReconciliation' => $bankReconciliation,
+            'clearedEntries' => $clearedEntries,
+            'unreconciledEntries' => $unreconciledEntries,
+            'closingBalance' => $closingBalance,
+            'statementBalance' => $statementBalance,
+            'difference' => $difference,
+            'calcOpeningBalance' => $calcOpeningBalance
+        ]);
     }
 
     public function update(Request $request, BankReconciliation $bankReconciliation): RedirectResponse
@@ -178,16 +171,17 @@ class BankReconciliationController extends Controller implements HasMiddleware
 
         DB::beginTransaction();
         try {
+            // Kosongkan semua yang terkait rekonsiliasi ini dulu
             GeneralLedger::where('bank_reconciliation_id', $reconciliationId)
                 ->update(['bank_reconciliation_id' => null]);
             
+            // Setel ulang yang dicentang
             if (!empty($clearedEntryIds)) {
                 GeneralLedger::whereIn('ledger_id', $clearedEntryIds)
                     ->where('chart_of_account_id', $accountId) 
                     ->update(['bank_reconciliation_id' => $reconciliationId]);
             }
 
-            // FIX: LIVE RECALCULATE CLOSING BALANCE SAAT UPDATE
             $actualClosingBalance = GeneralLedger::where('chart_of_account_id', $accountId)
                 ->where('entry_date', '<=', $bankReconciliation->statement_date)
                 ->sum(DB::raw('debit - credit'));
@@ -214,18 +208,17 @@ class BankReconciliationController extends Controller implements HasMiddleware
                 }
 
                 $bankReconciliation->update(['status' => 'reconciled']);
-
                 DB::commit();
                 return redirect()->route('admin.bank-reconciliations.index')
-                    ->with('success', 'Rekonsiliasi Selesai! Saldo sistem telah sinkron dengan Rekening Koran.');
+                    ->with('success', 'Rekonsiliasi Selesai! Saldo sistem telah sinkron penuh dengan Rekening Koran.');
             }
             
             DB::commit();
-            return back()->with('success', 'Draft tersimpan. Anda bisa melanjutkannya nanti.');
+            return back()->with('success', 'Draf Kertas Kerja tersimpan. Anda bisa melanjutkannya nanti.');
 
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Error: ' . $e->getMessage());
+            return back()->with('error', 'Gagal memproses: ' . $e->getMessage());
         }
     }
 
@@ -242,11 +235,11 @@ class BankReconciliationController extends Controller implements HasMiddleware
         });
 
         return redirect()->route('admin.bank-reconciliations.index')
-            ->with('success', 'Draft rekonsiliasi berhasil dibatalkan dan dihapus.');
+            ->with('success', 'Draf rekonsiliasi berhasil dibatalkan dan dihapus.');
     }
 
     public function edit(BankReconciliation $bankReconciliation)
     {
-        return redirect()->route('admin.bank-reconciliations.show', $bankReconciliation);
+        return redirect()->route('admin.bank-reconciliations.show', $bankReconciliation->reconciliation_id);
     }
 }

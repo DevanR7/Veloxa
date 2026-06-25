@@ -29,10 +29,19 @@ return new class extends Migration
             $table->text('description')->nullable();
             $table->timestamps();
         });
+
+        // LEBURAN: Menyuntikkan FK ke tabel taxes (karena taxes dibuat lebih dulu dari COA)
+        Schema::table('taxes', function (Blueprint $table) {
+            $table->foreignId('chart_of_account_id')->nullable()->constrained('chart_of_accounts', 'account_id')->nullOnDelete();
+        });
     }
     
     public function down(): void
     {
+        Schema::table('taxes', function (Blueprint $table) {
+            $table->dropForeign(['chart_of_account_id']);
+            $table->dropColumn('chart_of_account_id');
+        });
         Schema::dropIfExists('chart_of_accounts');
     }
 };

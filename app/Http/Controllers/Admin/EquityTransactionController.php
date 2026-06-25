@@ -8,13 +8,13 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 use App\Models\ChartOfAccount;
 use App\Services\AccountingService;
 use Illuminate\Support\Facades\DB;
 use App\Traits\ValidatesAccountingPeriod;
-use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class EquityTransactionController extends Controller implements HasMiddleware
 {   
@@ -36,8 +36,7 @@ class EquityTransactionController extends Controller implements HasMiddleware
         $this->accountingService = $accountingService;
     }
 
-
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $query = EquityTransaction::with(['user', 'equityAccount', 'cashBankAccount']);
 
@@ -53,6 +52,7 @@ class EquityTransactionController extends Controller implements HasMiddleware
 
         $transactions = $query->latest('transaction_date')->paginate(15)->appends($request->query());
 
+        // Kalkulasi Summary
         $queryTotals = clone $query; 
         $totalInvestment = $queryTotals->where('type', 'investment')->sum('amount');
         
@@ -60,15 +60,16 @@ class EquityTransactionController extends Controller implements HasMiddleware
         $totalDrawing = $queryTotals->where('type', 'drawing')->sum('amount');
         $netModal = $totalInvestment - $totalDrawing;
 
-        return view('admin.equity_transactions.index', compact(
-            'transactions', 
-            'totalInvestment', 
-            'totalDrawing', 
-            'netModal'
-        ));
+        return Inertia::render('EquityTransactions/Index', [
+            'transactions' => $transactions,
+            'totalInvestment' => $totalInvestment,
+            'totalDrawing' => $totalDrawing,
+            'netModal' => $netModal,
+            'filters' => $request->only('start_date', 'end_date', 'type')
+        ]);
     }
 
-    public function create(): View
+    public function create(): Response
     {
         $equityAccounts = ChartOfAccount::where('account_type', 'Ekuitas')
                                 ->where('is_active', true)
@@ -80,7 +81,10 @@ class EquityTransactionController extends Controller implements HasMiddleware
                                 ->orderBy('account_number')
                                 ->get();
 
-        return view('admin.equity_transactions.create', compact('equityAccounts', 'cashAccounts'));
+        return Inertia::render('EquityTransactions/Create', [
+            'equityAccounts' => $equityAccounts,
+            'cashAccounts' => $cashAccounts
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -94,12 +98,18 @@ class EquityTransactionController extends Controller implements HasMiddleware
         ]);
 
         $equityAccount = ChartOfAccount::find($validated['equity_account_id']);
+        // Tipe ditentukan otomatis berdasarkan saldo normal akun ekuitas
         $type = ($equityAccount->normal_balance == 'Kredit') ? 'investment' : 'drawing';
 
         DB::beginTransaction();
         try {
+
+            // GENERATE NOMOR BERDASARKAN TANGGAL INPUTAN
+            $transactionNumber = EquityTransaction::generateNumber($validated['transaction_date']);
+
             $transaction = EquityTransaction::create([
-                'branch_id' => Auth::user()->branch_id, // <--- PERBAIKAN TEMUAN 3 (SUNTIKKAN CABANG EKSPLISIT)
+                'branch_id' => Auth::user()->branch_id, 
+                'transaction_number' => $transactionNumber,
                 'transaction_date' => $validated['transaction_date'],
                 'amount' => $validated['amount'],
                 'description' => $validated['description'],
@@ -109,7 +119,8 @@ class EquityTransactionController extends Controller implements HasMiddleware
                 'type' => $type,
             ]);
 
-            $journalGroupId = "EQ-" . $transaction->transaction_id;
+            // ID Jurnal menggunakan Nomor Transaksi
+            $journalGroupId = $transactionNumber;
             $description = "Modal: " . $transaction->description;
             $debitEntries = [];
             $creditEntries = [];
@@ -141,7 +152,7 @@ class EquityTransactionController extends Controller implements HasMiddleware
         }
     }
 
-    public function edit(EquityTransaction $equityTransaction): View
+    public function edit(EquityTransaction $equityTransaction): Response
     {
         $equityAccounts = ChartOfAccount::where('account_type', 'Ekuitas')
                                 ->where('is_active', true)
@@ -152,14 +163,18 @@ class EquityTransactionController extends Controller implements HasMiddleware
                                 ->orderBy('account_number')
                                 ->get();
         
-        $transaction = $equityTransaction; 
-        
-        return view('admin.equity_transactions.edit', compact('transaction', 'equityAccounts', 'cashAccounts'));
+        return Inertia::render('EquityTransactions/Edit', [
+            'transaction' => $equityTransaction,
+            'equityAccounts' => $equityAccounts,
+            'cashAccounts' => $cashAccounts
+        ]);
     }
 
     public function update(Request $request, EquityTransaction $equityTransaction): RedirectResponse
     {   
-        $journalGroupId = "EQ-" . $equityTransaction->transaction_id;
+        // FIX: Gunakan transaction_number untuk mengunci jurnal
+        $journalGroupId = $equityTransaction->transaction_number;
+
         if ($error = $this->checkTransactionLock($equityTransaction->transaction_date, $journalGroupId)) {
             return back()->with('error', "Gagal Update: " . $error);
         }
@@ -190,7 +205,6 @@ class EquityTransactionController extends Controller implements HasMiddleware
                 'type' => $type,
             ]);
 
-            $journalGroupId = "EQ-" . $equityTransaction->transaction_id;
             $description = "Modal (Update): " . $equityTransaction->description;
             $debitEntries = [];
             $creditEntries = [];
@@ -224,14 +238,15 @@ class EquityTransactionController extends Controller implements HasMiddleware
 
     public function destroy(EquityTransaction $equityTransaction): RedirectResponse
     {   
-        $journalGroupId = "EQ-" . $equityTransaction->transaction_id;
+        // FIX: Gunakan transaction_number
+        $journalGroupId = $equityTransaction->transaction_number;
+
         if ($error = $this->checkTransactionLock($equityTransaction->transaction_date, $journalGroupId)) {
             return back()->with('error', "Gagal Hapus: " . $error);
         }
         
         DB::beginTransaction();
         try {
-            // FIX: Gunakan Reversal, JANGAN hapus baris jurnal fisik demi Audit Trail
             $originalEntries = DB::table('general_ledgers')->where('journal_group_id', $journalGroupId)->get();
             if ($originalEntries->isNotEmpty()) {
                 $debitEntries = []; $creditEntries = [];
@@ -243,7 +258,7 @@ class EquityTransactionController extends Controller implements HasMiddleware
                 $this->accountingService->postJournal(
                     $journalGroupId . "-REV", 
                     now(), 
-                    "Reversal Transaksi Modal #" . $equityTransaction->transaction_id, 
+                    "Reversal Transaksi Modal #" . $equityTransaction->transaction_number, 
                     $debitEntries, 
                     $creditEntries, 
                     $equityTransaction, 

@@ -6,19 +6,23 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use App\Models\ChartOfAccount;
+use App\Models\User;
 use App\Traits\LogsActivity;
+use App\Traits\HasDocumentNumbering;
 
 class EquityTransaction extends Model
 {
-    use HasFactory, LogsActivity;
+    use HasFactory, LogsActivity, HasDocumentNumbering;
     protected $primaryKey = 'transaction_id';
 
     protected $fillable = [
-        'transaction_date',
+        'branch_id', 
+        'transaction_number',
+        'transaction_date', 
         'type', 
         'description',
-        'amount',
-        'user_id',
+        'amount', 
+        'user_id', 
         'equity_account_id', 
         'cash_bank_account_id',
     ];
@@ -41,5 +45,25 @@ class EquityTransaction extends Model
     public function cashBankAccount(): BelongsTo
     {
         return $this->belongsTo(ChartOfAccount::class, 'cash_bank_account_id', 'account_id');
+    }
+
+    public static function generateNumber($date = null): string
+    {
+        $dateObj = $date ? \Carbon\Carbon::parse($date) : now();
+        $year = $dateObj->format('Y');
+        $month = $dateObj->format('m');
+        $user = auth()->user();
+        $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
+        $branchId = $user ? $user->branch_id : null;
+
+        $prefix = "EQ";
+        return self::generateGaplessNumber(
+            $dateObj, $prefix, 'equity_transactions', 'transaction_number',
+            function($sequence) use ($prefix, $branchCode, $year, $month) {
+                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
+            },
+            $branchId, 'EQ'
+        );
     }
 }

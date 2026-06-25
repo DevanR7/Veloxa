@@ -104,8 +104,7 @@ class ExpenseController extends Controller implements HasMiddleware
             'cash_bank_account_id' => 'required|exists:chart_of_accounts,account_id',
             'cost_center_id' => 'nullable|exists:cost_centers,id',
             'reference_number' => 'nullable|string|max:255',
-            // File diganti dari mimes biasa ke image karena kita pakai Cropper
-            'attachment' => 'nullable|file|mimes:jpeg,png,jpg,webp|max:5120', 
+            'attachment' => 'nullable|file|mimes:jpeg,png,jpg,webp,pdf|max:5120', 
         ]);
 
         if ($this->isDateClosed($validated['expense_date'])) {
@@ -123,8 +122,10 @@ class ExpenseController extends Controller implements HasMiddleware
 
             $expenseNumber = Expense::generateNumber($validated['expense_date']);
             
-            // CEK HAK AKSES BYPASS APPROVAL (Jika Global Admin, langsung Lunas)
-            $isBypass = Auth::user()->isGlobal() || Auth::user()->can('edit-expenses');
+            // LOGIKA BARU: Cek wewenang DAN cek tombol mana yang ditekan ('posting' atau 'draft')
+            $action = $request->input('submit_action', 'draft');
+            $isBypass = (Auth::user()->isGlobal() || Auth::user()->can('edit-expenses')) && $action === 'posting';
+            
             $status = $isBypass ? 'completed' : 'draft';
 
             $expense = Expense::create([
@@ -140,10 +141,10 @@ class ExpenseController extends Controller implements HasMiddleware
                 'cost_center_id' => $validated['cost_center_id'] ?? null,
                 'attachment_path' => $attachmentPath,
                 'category' => $expenseAccount->account_name, 
-                'status' => $status // <-- STATUS DINAMIS
+                'status' => $status
             ]);
 
-            // JIKA BYPASS, LANGSUNG POSTING JURNAL
+            // Jika tombol 'Posting Langsung' ditekan, eksekusi pemotongan kas
             if ($isBypass) {
                 $journalGroupId = "EXP-" . $expense->expense_id;
                 $description = "Beban/Pengeluaran Kas #" . $expenseNumber;
@@ -158,7 +159,7 @@ class ExpenseController extends Controller implements HasMiddleware
             }
 
             DB::commit();
-            $msg = $isBypass ? 'Pengeluaran berhasil disimpan dan Kas terpotong.' : 'Draf pengeluaran berhasil dibuat. Silakan ajukan persetujuan.';
+            $msg = $isBypass ? 'Pengeluaran berhasil disetujui dan Kas terpotong.' : 'Draf pengeluaran berhasil dibuat. Silakan periksa kembali sebelum diposting.';
             return redirect()->route('admin.expenses.show', $expense->expense_id)->with('success', $msg);
 
         } catch (\Exception $e) {

@@ -6,24 +6,27 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Models\User;
 use App\Traits\LogsActivity;
-use App\Traits\Tenantable; // Tambahkan Trait ini
+use App\Traits\Tenantable;
+use App\Traits\HasDocumentNumbering;
 
 class BankReconciliation extends Model
 {
-    use HasFactory, LogsActivity, Tenantable; // Aktifkan Tenantable
+    use HasFactory, LogsActivity, Tenantable, HasDocumentNumbering;
 
     protected $primaryKey = 'reconciliation_id';
 
     protected $fillable = [
-        'branch_id', // Tambahkan ke Fillable
-        'chart_of_account_id',
+        'branch_id', 
+        'reconciliation_number',
+        'chart_of_account_id', 
         'company_bank_account_id',
-        'statement_date',
-        'statement_balance',
+        'statement_date', 
+        'statement_balance', 
         'closing_balance',
-        'difference',
-        'status',
+        'difference', 
+        'status', 
         'user_id',
     ];
 
@@ -33,6 +36,26 @@ class BankReconciliation extends Model
         'closing_balance' => 'float',
         'difference' => 'float',
     ];
+
+    public static function generateNumber($date = null): string
+    {
+        $dateObj = $date ? \Carbon\Carbon::parse($date) : now();
+        $year = $dateObj->format('Y');
+        $month = $dateObj->format('m');
+        $user = auth()->user();
+        $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
+        $branchId = $user ? $user->branch_id : null;
+
+        $prefix = "REC";
+        return self::generateGaplessNumber(
+            $dateObj, $prefix, 'bank_reconciliations', 'reconciliation_number',
+            function($sequence) use ($prefix, $branchCode, $year, $month) {
+                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
+            },
+            $branchId, 'REC'
+        );
+    }
 
     public function branch(): BelongsTo
     {

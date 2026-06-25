@@ -41,6 +41,7 @@ class DatabaseSeeder extends Seeder
                 ClientSeeder::class,
                 ProductSeeder::class,     
                 CategorySeeder::class,
+                CostCenterSeeder::class,
                 
                 // D. Data Transaksi Awal (Opsional - untuk demo)
                 // PurchaseOrderSeeder::class,      

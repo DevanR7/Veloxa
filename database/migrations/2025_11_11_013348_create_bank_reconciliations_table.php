@@ -10,6 +10,7 @@ return new class extends Migration
     {
         Schema::create('bank_reconciliations', function (Blueprint $table) {
             $table->id('reconciliation_id');
+            $table->string('reconciliation_number', 50)->unique();
             $table->foreignId('chart_of_account_id')
                 ->constrained('chart_of_accounts', 'account_id');
             $table->foreignId('company_bank_account_id')
