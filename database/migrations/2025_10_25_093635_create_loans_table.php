@@ -22,9 +22,7 @@ return new class extends Migration
             $table->decimal('principal_amount', 20, 2);
             $table->decimal('remaining_balance', 20, 2);
             
-            // Tambahkan status 'cancelled'
-            $table->enum('status', ['active', 'paid_off', 'cancelled'])->default('active');
-            
+            $table->enum('status', ['draft', 'active', 'paid_off', 'cancelled'])->default('draft');
             $table->foreignId('user_id')->nullable()->constrained('users', 'user_id')->nullOnDelete();
             $table->foreignId('loan_account_id')->nullable()->constrained('chart_of_accounts', 'account_id')->nullOnDelete();
             $table->foreignId('cash_bank_account_id')->nullable()->constrained('chart_of_accounts', 'account_id')->nullOnDelete();

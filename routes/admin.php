@@ -362,7 +362,9 @@ Route::middleware(['auth'])->group(function () {
     Route::resource('expenses', ExpenseController::class);
 
     // 6. Loans (Pinjaman)
+    // 6. Loans (Pinjaman)
     Route::resource('loans', LoanController::class);
+    Route::post('/loans/{loan}/activate', [LoanController::class, 'activate'])->name('loans.activate'); // <-- TAMBAH INI
     Route::delete('/loans/{loan}/cancel', [LoanController::class, 'cancel'])->name('loans.cancel');
     Route::delete('/loans/{loan}/force-delete', [LoanController::class, 'forceDelete'])->name('loans.forceDelete');
     

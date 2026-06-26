@@ -19,7 +19,7 @@ import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import Modal from '@/Components/UI/Modal.vue';
 import Column from 'primevue/column';
 
-import { Search, Plus, FileEdit, Trash2, Landmark, CalendarDays, Eye, CheckCircle2, Clock, XCircle } from 'lucide-vue-next';
+import { Search, Plus, FileEdit, Trash2, Landmark, CalendarDays, Eye, CheckCircle2, Clock, XCircle, FilePlus, CheckCircle } from 'lucide-vue-next';
 
 const props = defineProps({ 
     loans: Object, 
@@ -34,6 +34,7 @@ const end_date = ref(props.filters?.end_date ? new Date(props.filters.end_date) 
 const activeTab = ref(props.filters?.tab || 'active');
 
 const tabOptions = [
+    { label: 'Draft', value: 'draft', icon: FilePlus },
     { label: 'Pinjaman Aktif', value: 'active', icon: Clock },
     { label: 'Lunas', value: 'paid_off', icon: CheckCircle2 },
     { label: 'Dibatalkan (Void)', value: 'cancelled', icon: XCircle },
@@ -53,7 +54,20 @@ watch([search, start_date, end_date, activeTab], throttle(([s, sd, ed, tab]) => 
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
 const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 
-// Modal Cancel State
+// --- MODAL & FUNGSI AKSI ---
+
+// 1. Aktivasi Dokumen Draft
+const activateLoan = (id) => {
+    confirm.require({
+        message: 'Posting jurnal akuntansi untuk pinjaman ini? Saldo Kas dan Hutang akan bertambah sesuai nominal.',
+        header: 'Aktifkan Pinjaman',
+        icon: 'pi pi-check-circle',
+        acceptClass: 'p-button-primary',
+        accept: () => router.post(route('admin.loans.activate', id))
+    });
+};
+
+// 2. Void Dokumen
 const showCancelModal = ref(false);
 const selectedLoan = ref(null);
 const cancelForm = useForm({ cancel_reason: '' });
@@ -70,6 +84,7 @@ const submitCancel = () => {
     });
 };
 
+// 3. Hapus Permanen (Hanya untuk dokumen Cancelled)
 const forceDestroy = (id) => {
     confirm.require({
         message: 'Hapus data pinjaman ini secara permanen dari database? Nomor urut dokumen akan dibebaskan sepenuhnya.',
@@ -104,12 +119,29 @@ const forceDestroy = (id) => {
         </div>
 
         <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-            <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col xl:flex-row gap-4 rounded-t-2xl items-center justify-between">
-                <TabSwitcher v-model="activeTab" :options="tabOptions" />
-                <div class="flex flex-col sm:flex-row gap-2 w-full xl:w-auto">
-                    <TextInput v-model="search" :leftIcon="Search" placeholder="Cari nomor/kreditur..." class="w-full sm:w-64" />
-                    <DateInput v-model="start_date" placeholder="Dari Tanggal" class="w-full sm:w-36" />
-                    <DateInput v-model="end_date" placeholder="Sampai Tanggal" class="w-full sm:w-36" />
+            
+            <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col gap-4 rounded-t-2xl">
+                <div class="w-full overflow-x-auto pb-1">
+                    <TabSwitcher v-model="activeTab" :options="tabOptions" />
+                </div>
+                
+                <div class="flex flex-col sm:flex-row gap-3 w-full">
+                    <TextInput 
+                        v-model="search" 
+                        :leftIcon="Search" 
+                        placeholder="Cari nomor dokumen, kreditur, atau referensi..." 
+                        class="w-full sm:flex-1 lg:max-w-md" 
+                    />
+                    <DateInput 
+                        v-model="start_date" 
+                        placeholder="Dari Tanggal" 
+                        class="w-full sm:w-44" 
+                    />
+                    <DateInput 
+                        v-model="end_date" 
+                        placeholder="Sampai Tanggal" 
+                        class="w-full sm:w-44" 
+                    />
                 </div>
             </div>
 
@@ -138,9 +170,10 @@ const forceDestroy = (id) => {
 
                         <Column header="Status" align="center">
                             <template #body="{ data }">
-                                <span v-if="data.status === 'active'" class="text-[10px] bg-amber-50 text-amber-600 px-2 py-1 rounded font-bold uppercase border border-amber-200">Aktif</span>
+                                <span v-if="data.status === 'draft'" class="text-[10px] bg-gray-100 text-gray-600 px-2 py-1 rounded font-bold uppercase border border-gray-200">Draft</span>
+                                <span v-else-if="data.status === 'active'" class="text-[10px] bg-amber-50 text-amber-600 px-2 py-1 rounded font-bold uppercase border border-amber-200">Aktif</span>
                                 <span v-else-if="data.status === 'paid_off'" class="text-[10px] bg-green-50 text-green-600 px-2 py-1 rounded font-bold uppercase border border-green-200">Lunas</span>
-                                <span v-else class="text-[10px] bg-red-50 text-red-600 px-2 py-1 rounded font-bold uppercase border border-red-200">Dibatalkan</span>
+                                <span v-else class="text-[10px] bg-red-50 text-red-600 px-2 py-1 rounded font-bold uppercase border border-red-200">Void</span>
                             </template>
                         </Column>
 
@@ -156,17 +189,27 @@ const forceDestroy = (id) => {
                             </template>
                         </Column>
 
-                        <Column header="Aksi" style="width: 5rem" alignFrozen="right" frozen>
+                        <Column header="Aksi" style="width: 8.5rem" alignFrozen="right" frozen>
                             <template #body="{ data }">
                                 <div class="flex items-center justify-end pr-2 gap-1.5">
+                                    
                                     <TableActionButton :icon="Eye" :href="route('admin.loans.show', data.loan_id)" title="Detail Pinjaman" severity="info" />
                                     
+                                    <template v-if="data.status === 'draft'">
+                                        <TableActionButton :icon="CheckCircle" title="Posting Jurnal & Aktifkan" severity="success" @click="activateLoan(data.loan_id)" />
+                                        <TableActionButton :icon="FileEdit" :href="route('admin.loans.edit', data.loan_id)" title="Edit Dokumen" severity="secondary" />
+                                        <TableActionButton :icon="XCircle" severity="warning" title="Batalkan (Void) Draft" @click="openCancelModal(data)" />
+                                    </template>
+
                                     <template v-if="data.status === 'active' || data.status === 'paid_off'">
                                         <TableActionButton :icon="FileEdit" :href="route('admin.loans.edit', data.loan_id)" title="Edit Pinjaman" severity="secondary" />
-                                        <TableActionButton :icon="XCircle" severity="warning" title="Void Dokumen" @click="openCancelModal(data)" />
+                                        <TableActionButton :icon="XCircle" severity="warning" title="Batalkan (Void) Dokumen" @click="openCancelModal(data)" />
                                     </template>
                                     
-                                    <TableActionButton v-if="data.status === 'cancelled'" :icon="Trash2" severity="danger" title="Hapus Permanen" @click="forceDestroy(data.loan_id)" />
+                                    <template v-if="data.status === 'cancelled'">
+                                        <TableActionButton :icon="Trash2" severity="danger" title="Hapus Permanen" @click="forceDestroy(data.loan_id)" />
+                                    </template>
+
                                 </div>
                             </template>
                         </Column>
@@ -177,11 +220,11 @@ const forceDestroy = (id) => {
             <DataTablePaginator :totalRecords="loans.total" :rows="loans.per_page" :first="(loans.current_page - 1) * loans.per_page" @page="(e) => router.get(route('admin.loans.index', { page: e.page + 1, ...route().params }), {}, { preserveState: true, preserveScroll: true })" />
         </div>
 
-        <Modal :show="showCancelModal" header="Batalkan Dokumen Pinjaman" maxWidth="md" @close="showCancelModal = false">
+        <Modal :show="showCancelModal" header="Batalkan Dokumen Pinjaman (Void)" maxWidth="md" @close="showCancelModal = false">
             <form @submit.prevent="submitCancel" class="p-2">
                 <div class="mb-4 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl text-sm">
                     <p class="font-bold text-amber-800 dark:text-amber-400 mb-1">Perhatian!</p>
-                    <p class="text-amber-700 dark:text-amber-500 text-xs">Jurnal akuntansi akan dibalikkan secara otomatis. Nomor dokumen <span class="font-mono font-bold">{{ selectedLoan?.loan_number }}</span> akan di-rename menjadi 'CANC' dan nomor aslinya akan dibebaskan untuk dokumen baru.</p>
+                    <p class="text-amber-700 dark:text-amber-500 text-xs">Jurnal akuntansi akan dibalikkan secara otomatis <span class="font-bold underline">(jika dokumen sudah aktif)</span>. Nomor dokumen <span class="font-mono font-bold">{{ selectedLoan?.loan_number }}</span> akan di-rename menjadi 'CANC' dan nomor aslinya akan dibebaskan untuk dokumen baru.</p>
                 </div>
                 <TextareaInput v-model="cancelForm.cancel_reason" label="Alasan Pembatalan *" required placeholder="Cth: Salah input nilai / Batal transaksi..." :rows="3" :errorMessage="cancelForm.errors.cancel_reason" />
                 <div class="mt-6 flex justify-end gap-3">
