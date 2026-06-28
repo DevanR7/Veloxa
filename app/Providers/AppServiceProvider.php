@@ -268,6 +268,19 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(\App\Models\InvoiceReturn::class, \App\Policies\InvoiceReturnPolicy::class);
         Gate::policy(\App\Models\PurchaseReturn::class, \App\Policies\PurchaseReturnPolicy::class);
         Gate::policy(\App\Models\Announcement::class, \App\Policies\AnnouncementPolicy::class);
+        Gate::policy(\App\Models\Expense::class, \App\Policies\ExpensePolicy::class);
+        Gate::policy(\App\Models\EquityTransaction::class, \App\Policies\EquityTransactionPolicy::class);
+        Gate::policy(\App\Models\Loan::class, \App\Policies\LoanPolicy::class);
+        Gate::policy(\App\Models\FixedAsset::class, \App\Policies\FixedAssetPolicy::class);
+        Gate::policy(\App\Models\ManualJournal::class, \App\Policies\ManualJournalPolicy::class);
+        Gate::policy(\App\Models\BankReconciliation::class, \App\Policies\BankReconciliationPolicy::class);
+        Gate::policy(\App\Models\InternalTransfer::class, \App\Policies\InternalTransferPolicy::class);
+        Gate::policy(\App\Models\StockTransfer::class, \App\Policies\StockTransferPolicy::class);
+        Gate::policy(\App\Models\ChartOfAccount::class, \App\Policies\ChartOfAccountPolicy::class);
+        Gate::policy(\App\Models\Budget::class, \App\Policies\BudgetPolicy::class);
+        Gate::policy(\App\Models\CostCenter::class, \App\Policies\CostCenterPolicy::class);
+        Gate::policy(\App\Models\RecurringJournal::class, \App\Policies\RecurringJournalPolicy::class);
+        Gate::policy(\App\Models\Currency::class, \App\Policies\CurrencyPolicy::class);
 
         // Superadmin Bypass 
         Gate::before(function ($user, $ability) {

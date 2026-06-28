@@ -6,7 +6,8 @@ import {
     ShoppingBag, PackageMinus, ClipboardCheck, ArrowRightLeft, CheckCircle, 
     WalletCards, RefreshCcw, CreditCard, LineChart, Network, NotebookPen, 
     Building2, ShieldCheck, LockKeyhole, FileBarChart, Settings, Store, 
-    Landmark, Shield, Megaphone, HardDriveDownload, ChevronLeft
+    Landmark, Shield, Megaphone, HardDriveDownload, ChevronLeft, Banknote,
+    CalendarClock, Clock, UserCheck
 } from 'lucide-vue-next';
 
 // IMPORT INDIVIDUAL MODULAR HELP COMPONENTS
@@ -41,6 +42,14 @@ import BankMethodsHelp from './HelpPartials/BankMethodsHelp.vue';
 import RbacHelp from './HelpPartials/RbacHelp.vue';
 import AnnouncementsHelp from './HelpPartials/AnnouncementsHelp.vue';
 import MigrationHelp from './HelpPartials/MigrationHelp.vue';
+import CostCentersHelp from './HelpPartials/CostCentersHelp.vue';
+import BudgetsHelp from './HelpPartials/BudgetsHelp.vue';
+import RecurringJournalsHelp from './HelpPartials/RecurringJournalsHelp.vue';
+import CurrenciesHelp from './HelpPartials/CurrenciesHelp.vue';
+import PresenceSchedulesHelp from './HelpPartials/PresenceSchedulesHelp.vue';
+import PresenceSessionsHelp from './HelpPartials/PresenceSessionsHelp.vue';
+import PresenceLogsHelp from './HelpPartials/PresenceLogsHelp.vue';
+import MyPresenceHelp from './HelpPartials/MyPresenceHelp.vue';
 
 const helpComponents = {
     dashboard: DashboardHelp,
@@ -73,7 +82,15 @@ const helpComponents = {
     bank_methods: BankMethodsHelp,
     rbac: RbacHelp,
     announcements: AnnouncementsHelp,
-    migration: MigrationHelp
+    migration: MigrationHelp,
+    cost_centers: CostCentersHelp,
+    budgets: BudgetsHelp,
+    recurring_journals: RecurringJournalsHelp,
+    currencies: CurrenciesHelp,
+    presence_schedules: PresenceSchedulesHelp,
+    presence_sessions: PresenceSessionsHelp,
+    presence_logs: PresenceLogsHelp,
+    my_presence: MyPresenceHelp
 };
 
 const isOpen = ref(false);
@@ -151,6 +168,15 @@ const modules = [
         category: 'Transaksi Jual',
         icon: SlidersHorizontal,
         routes: ['admin.invoice-adjustments.*'],
+        color: 'text-indigo-600 dark:text-indigo-400',
+        bg: 'bg-indigo-100 dark:bg-indigo-900/30'
+    },
+    {
+        key: 'cost_centers',
+        title: 'Pusat Biaya (Cost Centers)',
+        category: 'Konfigurasi',
+        icon: Network,
+        routes: ['admin.cost-centers.*'],
         color: 'text-indigo-600 dark:text-indigo-400',
         bg: 'bg-indigo-100 dark:bg-indigo-900/30'
     },
@@ -254,6 +280,24 @@ const modules = [
         bg: 'bg-green-100 dark:bg-green-900/30'
     },
     {
+        key: 'budgets',
+        title: 'Anggaran (Budgets)',
+        category: 'Akuntansi',
+        icon: LineChart,
+        routes: ['admin.budgets.*'],
+        color: 'text-blue-600 dark:text-blue-400',
+        bg: 'bg-blue-100 dark:bg-blue-900/30'
+    },
+    {
+        key: 'recurring_journals',
+        title: 'Jurnal Berulang (Recurring Journals)',
+        category: 'Akuntansi',
+        icon: NotebookPen,
+        routes: ['admin.recurring-journals.*'],
+        color: 'text-purple-600 dark:text-purple-400',
+        bg: 'bg-purple-100 dark:bg-purple-900/30'
+    },
+    {
         key: 'chart_of_accounts',
         title: 'Bagan Akun (Chart of Accounts)',
         category: 'Akuntansi',
@@ -335,6 +379,15 @@ const modules = [
         bg: 'bg-teal-100 dark:bg-teal-900/30'
     },
     {
+        key: 'currencies',
+        title: 'Mata Uang & Kurs (Currencies)',
+        category: 'Konfigurasi',
+        icon: Banknote,
+        routes: ['admin.currencies.*'],
+        color: 'text-emerald-600 dark:text-emerald-400',
+        bg: 'bg-emerald-100 dark:bg-emerald-900/30'
+    },
+    {
         key: 'rbac',
         title: 'Otoritas & Keamanan RBAC',
         category: 'Konfigurasi',
@@ -360,6 +413,42 @@ const modules = [
         routes: ['admin.migration.*', 'admin.data-migration.*'],
         color: 'text-blue-600 dark:text-blue-400',
         bg: 'bg-blue-100 dark:bg-blue-900/30'
+    },
+    {
+        key: 'presence_schedules',
+        title: 'Jadwal Presensi',
+        category: 'Kehadiran',
+        icon: CalendarClock,
+        routes: ['admin.presence-schedules.*'],
+        color: 'text-blue-600 dark:text-blue-400',
+        bg: 'bg-blue-100 dark:bg-blue-900/30'
+    },
+    {
+        key: 'presence_sessions',
+        title: 'Sesi Presensi',
+        category: 'Kehadiran',
+        icon: Clock,
+        routes: ['admin.presence-sessions.*'],
+        color: 'text-purple-600 dark:text-purple-400',
+        bg: 'bg-purple-100 dark:bg-purple-900/30'
+    },
+    {
+        key: 'presence_logs',
+        title: 'Data Presensi (Logs)',
+        category: 'Kehadiran',
+        icon: ClipboardCheck,
+        routes: ['admin.presence-logs.*'],
+        color: 'text-emerald-600 dark:text-emerald-400',
+        bg: 'bg-emerald-100 dark:bg-emerald-900/30'
+    },
+    {
+        key: 'my_presence',
+        title: 'Presensi Saya',
+        category: 'Kehadiran',
+        icon: UserCheck,
+        routes: ['admin.my-presence.*'],
+        color: 'text-teal-600 dark:text-teal-400',
+        bg: 'bg-teal-100 dark:bg-teal-900/30'
     }
 ];
 
@@ -510,7 +599,7 @@ onUnmounted(() => {
                                         <!-- Category Filters Tabs (Pills style with flex-wrap to avoid cutoff/clipping issues) -->
                                         <div class="px-5 py-3.5 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 flex flex-wrap gap-1.5 shrink-0">
                                             <button 
-                                                v-for="cat in ['Semua', 'Utama', 'Inventori', 'Sales', 'Relasi', 'Transaksi Jual', 'Pembelian', 'Pembayaran', 'Akuntansi', 'Konfigurasi', 'Utilities']" 
+                                                v-for="cat in ['Semua', 'Utama', 'Kehadiran', 'Inventori', 'Sales', 'Relasi', 'Transaksi Jual', 'Pembelian', 'Pembayaran', 'Akuntansi', 'Konfigurasi', 'Utilities']" 
                                                 :key="cat"
                                                 @click="activeCategoryFilter = cat"
                                                 type="button"

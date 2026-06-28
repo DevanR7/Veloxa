@@ -25,10 +25,11 @@ class StockTransferController extends Controller implements HasMiddleware
         return [
             new Middleware('can:view-stock-transfers', only: ['index', 'show']),
             new Middleware('can:create-stock-transfers', only: ['create', 'store']),
-            new Middleware('can:update-stock-transfers', only: ['edit', 'update']),
+            new Middleware('can:edit-stock-transfers', only: ['edit', 'update']),
             new Middleware('can:delete-stock-transfers', only: ['destroy']),
             new Middleware('can:process-stock-transfers', only: ['cancel']),
             new Middleware('can:process-stock-transfers', only: ['receive']),
+            new Middleware('stock.freeze', only: ['store', 'edit', 'update', 'destroy', 'cancel', 'receive']),
         ];
     }
 

@@ -36,8 +36,9 @@ const form = useForm({
     cash_bank_account_id: props.fixedAsset.cash_bank_account_id,
     accumulated_depreciation_account_id: props.fixedAsset.accumulated_depreciation_account_id,
     depreciation_expense_account_id: props.fixedAsset.depreciation_expense_account_id,
-    is_migrated: !!props.fixedAsset.is_migrated,
-    accumulated_depreciation_at_migration: parseFloat(props.fixedAsset.accumulated_depreciation_at_migration) || 0,
+    is_migrated: Boolean(props.fixedAsset.is_migrated),
+    accumulated_depreciation_at_migration: props.fixedAsset.accumulated_depreciation_at_migration || 0,
+    action: props.fixedAsset.status === 'draft' ? 'draft' : 'active'
 });
 
 const methodOptions = [
@@ -55,10 +56,8 @@ const formattedCashAccounts = computed(() => mapAccounts(props.cashAccounts));
 const formattedContraAccounts = computed(() => mapAccounts(props.contraAssetAccounts));
 const formattedExpenseAccounts = computed(() => mapAccounts(props.expenseAccounts));
 
-const submit = () => {
-    if (form.salvage_value >= form.purchase_cost) {
-        return alert('Nilai Sisa (Salvage Value) harus lebih kecil dari Harga Beli!');
-    }
+const submit = (actionType) => {
+    form.action = actionType;
 
     const parseDate = (dObj) => {
         if (!dObj) return null;
@@ -81,7 +80,7 @@ const submit = () => {
             <BackButton :href="route('admin.fixed-assets.index')" />
         </PageHeader>
 
-        <form @submit.prevent="submit" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <form @submit.prevent="submit('active')" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             
             <div class="lg:col-span-7 space-y-6">
                 <CardWrapper>
@@ -154,8 +153,11 @@ const submit = () => {
                     </CardSection>
                 </CardWrapper>
 
-                <div class="flex justify-end pt-2">
-                    <PrimaryButton type="submit" :icon="Save" label="Perbarui Data Aset" :isLoading="form.processing" class="w-full justify-center py-3 !bg-indigo-600 hover:!bg-indigo-700 !border-indigo-600 shadow-md" />
+                <div class="flex flex-col sm:flex-row justify-end gap-3 pt-4">
+                    <button type="button" @click="submit('draft')" :disabled="form.processing" class="w-full sm:w-auto px-6 py-3 rounded-lg font-bold text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 shadow-sm transition-all focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        Simpan Draft
+                    </button>
+                    <PrimaryButton type="submit" :icon="Save" label="Perbarui & Aktifkan" :isLoading="form.processing" class="w-full sm:w-auto justify-center py-3 !bg-indigo-600 hover:!bg-indigo-700 !border-indigo-600 shadow-md" />
                 </div>
             </div>
             

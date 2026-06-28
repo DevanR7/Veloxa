@@ -15,6 +15,7 @@ return new class extends Migration {
             $table->text('description')->nullable();
             $table->string('image_path')->nullable();
             $table->boolean('is_active')->default(true); 
+            $table->decimal('reorder_point', 10, 2)->default(0);
             $table->foreignId('unit_id')->nullable()->constrained('units', 'unit_id');
             $table->softDeletes();
             $table->timestamps();

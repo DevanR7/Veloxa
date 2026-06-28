@@ -198,13 +198,20 @@ const menuItems = computed(() => {
                                     <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">HPP Aktual</p>
                                     <p class="text-lg font-bold text-blue-600 dark:text-blue-400">{{ formatCurrency(product.average_cost) }}</p>
                                 </div>
-                                <div class="p-4 rounded-xl border shadow-sm" :class="product.stock_quantity <= 5 ? 'bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800' : 'bg-gray-50 border-gray-100 dark:bg-gray-800/50 dark:border-gray-700'">
-                                    <p class="text-[10px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1" :class="product.stock_quantity <= 5 ? 'text-red-600 dark:text-red-400' : 'text-gray-400'">
+                                <div class="p-4 rounded-xl border shadow-sm" :class="product.stock_quantity <= (product.reorder_point ?? 5) ? 'bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800' : 'bg-gray-50 border-gray-100 dark:bg-gray-800/50 dark:border-gray-700'">
+                                    <p class="text-[10px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1" :class="product.stock_quantity <= (product.reorder_point ?? 5) ? 'text-red-600 dark:text-red-400' : 'text-gray-400'">
                                         Stok Fisik
-                                        <span v-if="product.stock_quantity <= 5" class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
+                                        <span v-if="product.stock_quantity <= (product.reorder_point ?? 5)" class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
                                     </p>
-                                    <p class="text-lg font-black" :class="product.stock_quantity <= 5 ? 'text-red-700 dark:text-red-400' : 'text-gray-900 dark:text-white'">
+                                    <p class="text-lg font-black" :class="product.stock_quantity <= (product.reorder_point ?? 5) ? 'text-red-700 dark:text-red-400' : 'text-gray-900 dark:text-white'">
                                         {{ product.stock_quantity }} <span class="text-xs font-medium opacity-70">{{ product.unit?.name }}</span>
+                                    </p>
+                                    <p v-if="product.stock_quantity <= (product.reorder_point ?? 5)" class="text-[10px] text-red-500 dark:text-red-400 mt-1 font-semibold">⚠ Di bawah Reorder Point</p>
+                                </div>
+                                <div class="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-700">
+                                    <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Reorder Point (Min. Stok)</p>
+                                    <p class="text-lg font-black text-gray-900 dark:text-white">
+                                        {{ product.reorder_point ?? 0 }} <span class="text-xs font-medium opacity-70">{{ product.unit?.name }}</span>
                                     </p>
                                 </div>
                             </div>

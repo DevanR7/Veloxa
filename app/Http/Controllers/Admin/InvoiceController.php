@@ -50,6 +50,7 @@ class InvoiceController extends Controller implements HasMiddleware
             new Middleware('can:edit-invoices', only: ['edit', 'update', 'updateColy', 'confirm', 'requestApproval', 'rejectApproval']),
             new Middleware('can:cancel-invoices', only: ['cancel']),
             new Middleware('can:edit-invoices', only: ['processRefund', 'cancelRefund']),
+            new Middleware('stock.freeze', only: ['store', 'update', 'confirm', 'cancel', 'processRefund', 'cancelRefund']),
         ];
     }
 
@@ -265,12 +266,14 @@ class InvoiceController extends Controller implements HasMiddleware
         $products = Product::where('is_active', true)->orderBy('product_name')->get()->each->append(['selling_price']);
         $taxes = Tax::where('is_active', true)->get();
         $salesUsers = User::getAvailableSales();
+        $currencies = \App\Models\Currency::where('is_active', true)->get();
         
         return Inertia::render('Invoices/Create', [
             'clients' => $clients,
             'products' => $products,
             'taxes' => $taxes,
             'salesUsers' => $salesUsers,
+            'currencies' => $currencies,
             'order' => null
         ]);
     }
@@ -421,6 +424,8 @@ class InvoiceController extends Controller implements HasMiddleware
                 'user_id_sales' => $salesUserId,
                 'amount_paid' => 0,
                 'notes' => $validated['notes'] ?? null,
+                'currency_code' => $validated['currency_code'] ?? 'IDR',
+                'exchange_rate' => $validated['exchange_rate'] ?? 1.0,
             ]);
 
             // Pivot table has been removed in favor of single tax_id
@@ -455,17 +460,19 @@ class InvoiceController extends Controller implements HasMiddleware
         }
 
         $invoice->load(['items.product', 'tax', 'additionalCosts']);
-        $clients = Client::all();
+        $clients = Client::orderBy('client_name')->get();
         $products = Product::where('is_active', true)->orderBy('product_name')->get()->each->append(['selling_price']);
         $taxes = Tax::where('is_active', true)->get();
         $salesUsers = User::getAvailableSales();
+        $currencies = \App\Models\Currency::where('is_active', true)->get();
 
         return Inertia::render('Invoices/Edit', [
             'invoice' => $invoice,
             'clients' => $clients,
             'products' => $products,
             'taxes' => $taxes,
-            'salesUsers' => $salesUsers
+            'salesUsers' => $salesUsers,
+            'currencies' => $currencies
         ]);
     }
 
@@ -497,6 +504,8 @@ class InvoiceController extends Controller implements HasMiddleware
             'additional_costs.*.description' => 'required_with:additional_costs|string|max:255',
             'additional_costs.*.amount' => 'required_with:additional_costs|numeric|min:0',
             'discount_percentage' => 'nullable|numeric|min:0|max:100',
+            'currency_code' => 'nullable|string|exists:currencies,code',
+            'exchange_rate' => 'nullable|numeric|min:0.000001',
             'tax_id' => 'nullable|exists:taxes,id',
             'notes' => 'nullable|string',
         ]);
@@ -675,6 +684,8 @@ class InvoiceController extends Controller implements HasMiddleware
                 'delivery_status' => $validated['delivery_status'] ?? $invoice->delivery_status ?? 'pending',
                 'status' => $newStatus,
                 'notes' => $validated['notes'] ?? null,
+                'currency_code' => $validated['currency_code'] ?? $invoice->currency_code,
+                'exchange_rate' => $validated['exchange_rate'] ?? $invoice->exchange_rate,
             ]);
 
             // taxes()->sync has been removed as we use single tax_id
@@ -788,6 +799,7 @@ class InvoiceController extends Controller implements HasMiddleware
         $cogsAccountId = $this->accountingSettings->getCogsId();
         $inventoryAccountId = $this->accountingSettings->getInventoryId();
         $vatOutAccountId = $this->accountingSettings->getVatOutId();
+        $otherIncomeAccountId = $this->accountingSettings->getOtherIncomeId();
         if (!$arAccountId || !$salesRevenueAccountId || !$cogsAccountId || !$inventoryAccountId) {
             return back()->with('error', 'Gagal: Akun default (Piutang, Pendapatan, HPP, Persediaan) belum diatur.');
         }
@@ -823,22 +835,33 @@ class InvoiceController extends Controller implements HasMiddleware
             $totalAdditionalCosts = $invoice->additionalCosts()->sum('amount');
             $totalTaxJournal = $invoice->ppn ?? 0;
             $revenueFromProducts = round($invoice->total_amount - $totalAdditionalCosts - $totalTaxJournal, 2);
+            
+            // CONVERT TO BASE CURRENCY
+            $exchangeRate = $invoice->exchange_rate ?: 1.0;
+            $baseTotalAmount = round($invoice->total_amount * $exchangeRate, 2);
+            $baseAdditionalCosts = round($totalAdditionalCosts * $exchangeRate, 2);
+            $baseTax = round($totalTaxJournal * $exchangeRate, 2);
+            $baseRevenue = round($revenueFromProducts * $exchangeRate, 2);
+
             $debitEntries = [
-                [$arAccountId, $invoice->total_amount, "Piutang atas " . $invoice->client->client_name],
+                [$arAccountId, $baseTotalAmount, "Piutang atas " . $invoice->client->client_name . ($invoice->currency_code !== 'IDR' ? " (Curr: {$invoice->currency_code})" : "")],
                 [$cogsAccountId, $totalHpp, "HPP Invoice #" . $invoice->invoice_number]
             ];
             $creditEntries = [
-                [$salesRevenueAccountId, $revenueFromProducts, "Pendapatan Penjualan"],
+                [$salesRevenueAccountId, $baseRevenue, "Pendapatan Penjualan"],
                 [$inventoryAccountId, $totalHpp, "Pengurangan Stok (COGS)"]
             ];
             if ($totalAdditionalCosts > 0) {
-                 $creditEntries[] = [$salesRevenueAccountId, $totalAdditionalCosts, "Pendapatan Biaya Tambahan"];
+                 if (!$otherIncomeAccountId) {
+                     throw new \Exception("Gagal: Akun Pendapatan Lain-lain (untuk biaya tambahan) belum diatur di Pengaturan Akuntansi.");
+                 }
+                 $creditEntries[] = [$otherIncomeAccountId, $baseAdditionalCosts, "Pendapatan Biaya Tambahan"];
             }
             if ($totalTaxJournal > 0) {
                  if (!$vatOutAccountId) {
                      throw new \Exception("Gagal: Akun PPN Keluaran belum diatur di Pengaturan Akuntansi.");
                  }
-                 $creditEntries[] = [$vatOutAccountId, $totalTaxJournal, "Hutang Pajak Keluaran (PPN)"];
+                 $creditEntries[] = [$vatOutAccountId, $baseTax, "Hutang Pajak Keluaran (PPN)"];
             }
             $this->accountingService->postJournal(
                 $journalGroupId,
@@ -899,10 +922,21 @@ class InvoiceController extends Controller implements HasMiddleware
             }
 
             if (!in_array($invoice->status, ['draft', 'pending_approval'])) {
-                // Delete the journals completely instead of reversing, so it's clean and doesn't clutter.
-                // Reversal adds clutter and prevents reusing the invoice number easily without deleting reversal GLs.
-                // Wait, in previous implementation, we deleted GLs for ManualJournal. We should delete GLs here too.
-                DB::table('general_ledgers')->where('journal_group_id', $journalGroupId)->delete();
+                // Buat Reversal Journal alih-alih menghapus data GL
+                $originalEntries = DB::table('general_ledgers')->where('journal_group_id', $journalGroupId)->get();
+                if ($originalEntries->isNotEmpty()) {
+                    $debitEntries = []; $creditEntries = [];
+                    foreach ($originalEntries as $entry) {
+                        if ($entry->debit > 0) $creditEntries[] = [$entry->chart_of_account_id, $entry->debit, "Reversal: " . $entry->description];
+                        if ($entry->credit > 0) $debitEntries[] = [$entry->chart_of_account_id, $entry->credit, "Reversal: " . $entry->description];
+                    }
+                    
+                    $this->accountingService->postJournal(
+                        $journalGroupId . "-REV", now(), 
+                        "Reversal Penjualan Invoice #" . $invoice->invoice_number, 
+                        $debitEntries, $creditEntries, $invoice, Auth::id()
+                    );
+                }
 
                 $invoice->load('items');
                 foreach ($invoice->items as $item) {
@@ -933,7 +967,7 @@ class InvoiceController extends Controller implements HasMiddleware
 
     public function forceDestroy(Invoice $invoice): RedirectResponse
     {
-        Gate::authorize('cancel', $invoice); // Atau permission khusus jika ada
+        Gate::authorize('cancel', $invoice);
 
         if ($invoice->status !== 'cancelled' || !str_contains($invoice->invoice_number, '-CANC')) {
             return back()->with('error', "Hanya invoice berstatus Batal (Canceled) yang dapat dihapus permanen.");
@@ -941,18 +975,30 @@ class InvoiceController extends Controller implements HasMiddleware
 
         DB::beginTransaction();
         try {
+            $invoiceNumberBase = preg_replace('/-CANC-[a-z0-9]+$/i', '', $invoice->invoice_number);
+            
             // Hapus log pembatalan
             \App\Models\DocumentCancellationLog::where('document_type', Invoice::class)
                 ->where('document_id', $invoice->invoice_id)
                 ->delete();
 
-            // Hapus items
+            // Hapus semua GL entries yang terkait (original & reversal journal)
+            GeneralLedger::where('reference_type', Invoice::class)
+                ->where('reference_id', $invoice->invoice_id)
+                ->delete();
+            
+            // Hapus juga berdasarkan journal_group_id (original INV-xxx dan INV-xxx-REV)
+            GeneralLedger::where('journal_group_id', 'INV-' . $invoiceNumberBase)
+                ->orWhere('journal_group_id', 'INV-' . $invoiceNumberBase . '-REV')
+                ->delete();
+
+            // Hapus items & biaya tambahan
             $invoice->items()->delete();
             $invoice->additionalCosts()->delete();
             $invoice->delete();
             
             DB::commit();
-            return redirect()->route('admin.invoices.index')->with('success', 'Sampah invoice berhasil dihapus permanen.');
+            return redirect()->route('admin.invoices.index')->with('success', 'Sampah invoice dan seluruh jurnal terkait berhasil dihapus permanen.');
         
         } catch (\Exception $e) {
             DB::rollBack();

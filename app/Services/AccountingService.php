@@ -113,7 +113,7 @@ class AccountingService
             // 6. Validasi Balance dengan Toleransi Floating Point
             $selisih = round($totalDebit - $totalCredit, 2);
 
-            if (abs($selisih) > 0.05) {
+            if (abs($selisih) > 0.01) {
                 throw new Exception("Jurnal tidak seimbang (Unbalanced) untuk $journalGroupId. Debit: $totalDebit, Kredit: $totalCredit. Selisih: " . $selisih);
             }
 

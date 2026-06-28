@@ -18,10 +18,11 @@ use App\Services\AccountingSettingService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Services\ReportPdfService;
 
 class ReportController extends Controller implements HasMiddleware
 {
@@ -66,6 +67,27 @@ class ReportController extends Controller implements HasMiddleware
         $totalPendapatan = $labaRugi_pendapatan->sum(fn($acc) => $acc->total_credit - $acc->total_debit);
         $totalHPP = $labaRugi_hpp->sum(fn($acc) => $acc->total_debit - $acc->total_credit);
         $totalBeban = $labaRugi_beban->sum(fn($acc) => $acc->total_debit - $acc->total_credit);
+
+        // Budget vs Actual for Beban (Expenses)
+        $budgets = \App\Models\Budget::where('year', Carbon::parse($startDate)->year)
+            ->where('month', Carbon::parse($startDate)->month)
+            ->when($branchId, fn($q) => $q->where('branch_id', $branchId))
+            ->get()
+            ->keyBy('chart_of_account_id');
+
+        $budgetVsActual = $labaRugi_beban->map(function ($acc) use ($budgets) {
+            $budget = $budgets->get($acc->account_id);
+            $budgetAmount = $budget ? $budget->amount : 0;
+            $actualAmount = $acc->total_debit - $acc->total_credit;
+            return [
+                'account_id' => $acc->account_id,
+                'account_name' => $acc->account_name,
+                'budget' => $budgetAmount,
+                'actual' => $actualAmount,
+                'variance' => $budgetAmount - $actualAmount,
+                'percentage' => $budgetAmount > 0 ? round(($actualAmount / $budgetAmount) * 100, 2) : 0,
+            ];
+        });
 
         $labaKotor = $totalPendapatan - $totalHPP;
         $labaBersih = $labaKotor - $totalBeban;
@@ -196,11 +218,12 @@ class ReportController extends Controller implements HasMiddleware
             'cf_operating_net_income', 'cf_operating_depreciation', 'cf_change_ar', 'cf_change_inventory', 'cf_change_ap', 'cf_change_supplier_deposit', 'cf_change_client_deposit',
             'total_cash_from_operations', 'cf_investing_purchase_asset', 'total_cash_from_investing', 'cf_financing_capital_in', 'cf_financing_drawing', 'cf_financing_loan_in', 'cf_financing_loan_pay', 'total_cash_from_financing',
             'cf_internal_transfer_net', 'net_increase_cash', 'cash_beginning', 'cash_ending', // <-- Tambahan variabel
-            'laporanPiutang', 'totalPiutang_SL', 'laporanUtang', 'totalUtang_SL', 'branchId'
+            'laporanPiutang', 'totalPiutang_SL', 'laporanUtang', 'totalUtang_SL', 'branchId',
+            'budgetVsActual'
         );
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $startDate = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
         $endDate = $request->input('end_date', Carbon::now()->endOfMonth()->toDateString());
@@ -213,7 +236,7 @@ class ReportController extends Controller implements HasMiddleware
         $data['branches'] = Branch::orderBy('name')->get();
         $data['selectedBranchId'] = $branchId;
 
-        return view('admin.reports.financial.index', $data);
+        return Inertia::render('Reports/Financial/Index', $data);
     }
 
     public function printPDF(Request $request)
@@ -232,14 +255,13 @@ class ReportController extends Controller implements HasMiddleware
             $b = Branch::find($branchId);
             if ($b) $branchName = $b->name;
         }
-        $data['branchName'] = $branchName;
 
-        $pdf = Pdf::loadView('admin.reports.financial.pdf', $data)
-            ->setPaper('a4', 'portrait');
+        $pdfService = app(ReportPdfService::class);
+        $pdf = $pdfService->generateFinancialReportPdf($data, $branchName);
 
         $filename = 'Laporan_Keuangan_' . str_replace(' ', '_', $branchName) . '_' . Carbon::parse($startDate)->format('Ymd') . '-' . Carbon::parse($endDate)->format('Ymd') . '.pdf';
         
-        return $pdf->stream($filename);
+        $pdf->Output($filename, 'I');
     }
 
     private function getAgingData($branchId = null)
@@ -345,7 +367,7 @@ class ReportController extends Controller implements HasMiddleware
         return compact('arAging', 'apAging');
     }
 
-    public function agingSchedule(Request $request): View
+    public function agingSchedule(Request $request): Response
     {
         $user = \Illuminate\Support\Facades\Auth::user();
         $branchId = $user->isGlobal() ? $request->input('branch_id') : $user->branch_id;
@@ -354,7 +376,7 @@ class ReportController extends Controller implements HasMiddleware
         $data['branches'] = Branch::orderBy('name')->get();
         $data['selectedBranchId'] = $branchId;
 
-        return view('admin.reports.aging-schedule.index', $data);
+        return Inertia::render('Reports/AgingSchedule/Index', $data);
     }
 
     public function exportAgingPdf(Request $request)
@@ -369,11 +391,10 @@ class ReportController extends Controller implements HasMiddleware
             $b = Branch::find($branchId);
             if ($b) $branchName = $b->name;
         }
-        $data['branchName'] = $branchName;
 
-        $pdf = Pdf::loadView('admin.reports.aging-schedule.pdf', $data)
-            ->setPaper('a4', 'landscape');
+        $pdfService = app(ReportPdfService::class);
+        $pdf = $pdfService->generateAgingSchedulePdf($data['arAging'], $data['apAging'], $branchName);
 
-        return $pdf->stream('Aging_Schedule_' . str_replace(' ', '_', $branchName) . '_' . date('Ymd_His') . '.pdf');
+        $pdf->Output('Aging_Schedule_' . str_replace(' ', '_', $branchName) . '_' . date('Ymd_His') . '.pdf', 'I');
     }
 }

@@ -45,6 +45,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             new Middleware('can:delete-purchase-orders', only: ['destroy']),
             new Middleware('can:create-single-payments', only: ['markAsPaid']),
             new Middleware('can:edit-purchase-orders', only: ['processRefund', 'cancelRefund']),
+            new Middleware('stock.freeze', only: ['store', 'update', 'receive', 'cancel', 'destroy', 'processRefund', 'cancelRefund']),
         ];
     }
 
@@ -182,15 +183,16 @@ class PurchaseOrderController extends Controller implements HasMiddleware
 
     public function create(): Response
     {
-        $suppliers = Supplier::orderBy('supplier_name')->get();
-        $products  = Product::with(['stocks', 'supplierLinks'])
+        $suppliers  = Supplier::orderBy('supplier_name')->get();
+        $products   = Product::with(['stocks', 'supplierLinks'])
             ->where('is_active', true)
             ->orderBy('product_name')
             ->get();
-        $users     = User::orderBy('full_name')->get();
-        $taxes     = \App\Models\Tax::where('is_active', true)->get();
+        $users      = User::orderBy('full_name')->get();
+        $taxes      = \App\Models\Tax::where('is_active', true)->get();
+        $currencies = \App\Models\Currency::where('is_active', true)->orderBy('code')->get();
         
-        return Inertia::render('PurchaseOrders/Create', compact('suppliers', 'products', 'users', 'taxes'));
+        return Inertia::render('PurchaseOrders/Create', compact('suppliers', 'products', 'users', 'taxes', 'currencies'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -223,6 +225,8 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             'additional_costs' => 'nullable|array',
             'additional_costs.*.description' => 'required_with:additional_costs|string|max:255',
             'additional_costs.*.amount' => 'required_with:additional_costs|numeric|min:0',
+            'currency_code' => 'nullable|string|exists:currencies,code',
+            'exchange_rate' => 'nullable|numeric|min:0.000001',
         ]);
 
         DB::beginTransaction();
@@ -284,6 +288,8 @@ class PurchaseOrderController extends Controller implements HasMiddleware
                 'ppn' => $calc['ppn'],
                 'total_amount' => $calc['grand_total'],
                 'grand_total' => $calc['grand_total'],
+                'currency_code' => $validated['currency_code'] ?? 'IDR',
+                'exchange_rate' => $validated['exchange_rate'] ?? 1.0,
             ]);
 
             if (!empty($additionalCostsToSave)) {
@@ -508,15 +514,16 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         }
 
         $purchaseOrder->load('items.product.unit', 'items.discounts', 'additionalCosts'); 
-        $suppliers = Supplier::orderBy('supplier_name')->get();
-        $products  = Product::with(['stocks', 'supplierLinks'])
+        $suppliers  = Supplier::orderBy('supplier_name')->get();
+        $products   = Product::with(['stocks', 'supplierLinks'])
             ->where('is_active', true)
             ->orderBy('product_name')
             ->get();
-        $users     = User::orderBy('full_name')->get();
-        $taxes     = \App\Models\Tax::where('is_active', true)->get();
+        $users      = User::orderBy('full_name')->get();
+        $taxes      = \App\Models\Tax::where('is_active', true)->get();
+        $currencies = \App\Models\Currency::where('is_active', true)->orderBy('code')->get();
 
-        return Inertia::render('PurchaseOrders/Edit', compact('purchaseOrder', 'suppliers', 'products', 'users', 'taxes'));
+        return Inertia::render('PurchaseOrders/Edit', compact('purchaseOrder', 'suppliers', 'products', 'users', 'taxes', 'currencies'));
     }
 
     public function update(Request $request, PurchaseOrder $purchaseOrder): RedirectResponse
@@ -556,6 +563,8 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             'additional_costs' => 'nullable|array',
             'additional_costs.*.description' => 'required_with:additional_costs|string|max:255',
             'additional_costs.*.amount' => 'required_with:additional_costs|numeric|min:0',
+            'currency_code' => 'nullable|string|exists:currencies,code',
+            'exchange_rate' => 'nullable|numeric|min:0.000001',
         ]);
 
         DB::beginTransaction();
@@ -686,6 +695,8 @@ class PurchaseOrderController extends Controller implements HasMiddleware
                 'ppn' => $calc['ppn'],
                 'total_amount' => $calc['grand_total'],
                 'grand_total' => $calc['grand_total'],
+                'currency_code' => $validated['currency_code'] ?? $purchaseOrder->currency_code,
+                'exchange_rate' => $validated['exchange_rate'] ?? $purchaseOrder->exchange_rate,
             ]);
 
             DB::commit();
@@ -730,8 +741,13 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             $purchaseOrder->load('items.product');
 
             // --- [PKP UPDATE]: Landed Cost Ratio MENGABAIKAN PPN jika PKP ---
+            $exchangeRate = $purchaseOrder->exchange_rate ?? 1.0;
             $inventoryTotalValue = ($vatInAccountId && $purchaseOrder->ppn > 0) ? ($purchaseOrder->grand_total - $purchaseOrder->ppn) : $purchaseOrder->grand_total;
             
+            $inventoryTotalValueIDR = $inventoryTotalValue * $exchangeRate;
+            $ppnIDR = $purchaseOrder->ppn * $exchangeRate;
+            $grandTotalIDR = $purchaseOrder->grand_total * $exchangeRate;
+
             $landedCostRatio = $purchaseOrder->subtotal > 0 ? ($inventoryTotalValue / $purchaseOrder->subtotal) : 1;
 
             foreach ($purchaseOrder->items as $item) {
@@ -759,7 +775,8 @@ class PurchaseOrderController extends Controller implements HasMiddleware
                 );
 
                 $netItemPrice = $item->subtotal / $qtyReceived;
-                $pricePerUnit = $netItemPrice * $landedCostRatio; 
+                $netItemPriceIDR = $netItemPrice * $exchangeRate;
+                $pricePerUnit = $netItemPriceIDR * $landedCostRatio; 
                 
                 $oldStock = (float) $stockRecord->stock_quantity;
                 $oldAvgCost = (float) $stockRecord->average_cost;
@@ -794,18 +811,18 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             $debitEntries = [];
             
             // 1. Debit: Persediaan Barang (Hanya senilai barang netto + biaya tambahan jika PKP)
-            if ($inventoryTotalValue > 0) {
-                $debitEntries[] = [$inventoryAccountId, $inventoryTotalValue, "Persediaan Masuk PO #" . $purchaseOrder->po_number];
+            if ($inventoryTotalValueIDR > 0) {
+                $debitEntries[] = [$inventoryAccountId, $inventoryTotalValueIDR, "Persediaan Masuk PO #" . $purchaseOrder->po_number];
             }
             
             // 2. Debit: PPN Masukan (Jika PKP & ada pajak)
-            if ($vatInAccountId && $purchaseOrder->ppn > 0) {
-                $debitEntries[] = [$vatInAccountId, $purchaseOrder->ppn, "PPN Masukan PO #" . $purchaseOrder->po_number];
+            if ($vatInAccountId && $ppnIDR > 0) {
+                $debitEntries[] = [$vatInAccountId, $ppnIDR, "PPN Masukan PO #" . $purchaseOrder->po_number];
             }
 
             // 3. Kredit: Hutang Dagang (Seluruh total yang harus dibayar ke Supplier)
             $creditEntries = [
-                [$apAccountId, $purchaseOrder->grand_total, "Hutang Dagang PO #" . $purchaseOrder->po_number]
+                [$apAccountId, $grandTotalIDR, "Hutang Dagang PO #" . $purchaseOrder->po_number]
             ];
 
             $this->accountingService->postJournal(

@@ -37,6 +37,7 @@ const props = defineProps({
     products: Array,
     users: Array,
     taxes: Array,
+    currencies: { type: Array, default: () => [] },
 });
 
 const toast = useToast();
@@ -92,6 +93,8 @@ const form = useForm({
     use_custom_dpp_factor: props.purchaseOrder.use_custom_dpp_factor === 1 || props.purchaseOrder.use_custom_dpp_factor === true,
     custom_dpp_factor: props.purchaseOrder.custom_dpp_factor ? parseFloat(props.purchaseOrder.custom_dpp_factor) : (11/12),
     tax_id: props.purchaseOrder.tax_id,
+    currency_code: props.purchaseOrder.currency_code ?? 'IDR',
+    exchange_rate: props.purchaseOrder.exchange_rate ? parseFloat(props.purchaseOrder.exchange_rate) : 1,
 });
 
 // Mesin Pemecah Pecahan DPP
@@ -311,6 +314,22 @@ const submit = () => {
                         <DateInput v-model="form.order_date" label="Tanggal Pesan" required :errorMessage="form.errors.order_date" />
                         <DateInput v-model="form.due_date" label="Jatuh Tempo" :errorMessage="form.errors.due_date" />
                         <SelectInput v-model="form.requester_user_id" :options="userOptions" label="Diminta Oleh" placeholder="Sistem Default" :errorMessage="form.errors.requester_user_id" />
+                        <SelectInput 
+                            v-model="form.currency_code" 
+                            :options="(currencies ?? []).map(c => ({ value: c.code, label: `${c.code} — ${c.name}` }))" 
+                            label="Mata Uang" 
+                            placeholder="IDR (default)"
+                        />
+                        <div class="flex flex-col gap-1.5">
+                            <label class="text-sm font-medium text-gray-700 dark:text-gray-300">Kurs Tukar (ke IDR)</label>
+                            <input 
+                                type="number" step="0.0001" 
+                                v-model="form.exchange_rate" 
+                                :disabled="form.currency_code === 'IDR'"
+                                class="w-full px-4 py-2 border rounded-lg dark:bg-gray-900 dark:border-gray-700 disabled:opacity-50"
+                                placeholder="1.00"
+                            />
+                        </div>
                     </div>
                 </CardSection>
 

@@ -362,12 +362,18 @@ class DashboardController extends Controller implements HasMiddleware
         // LOW STOCK ALERT
         if ($canViewInventory) {
             $lowStockProducts = Product::where('is_active', true)
-                ->whereHas('stocks', function($q) use ($selectedBranchId) {
-                    if ($selectedBranchId) $q->where('branch_id', $selectedBranchId);
-                    $q->where('stock_quantity', '<', 15);
-                })->with(['stocks' => function($q) use ($selectedBranchId) {
-                    if ($selectedBranchId) $q->where('branch_id', $selectedBranchId);
-                }])->take(10)->get();
+                ->whereNotNull('reorder_point')
+                ->where('reorder_point', '>', 0)
+                ->join('product_stocks', function($join) use ($selectedBranchId) {
+                    $join->on('products.product_id', '=', 'product_stocks.product_id');
+                    if ($selectedBranchId) {
+                        $join->where('product_stocks.branch_id', '=', $selectedBranchId);
+                    }
+                })
+                ->whereRaw('product_stocks.stock_quantity <= products.reorder_point')
+                ->select('products.*', 'product_stocks.stock_quantity as current_stock', 'product_stocks.branch_id as stock_branch_id')
+                ->take(10)
+                ->get();
         }
 
         // RECENT TRANSACTIONS

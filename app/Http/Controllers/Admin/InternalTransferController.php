@@ -48,11 +48,17 @@ class InternalTransferController extends Controller implements HasMiddleware
                   ->orWhere('notes', 'like', '%' . $request->search . '%');
         }
 
+        $currentTab = $request->input('status', 'completed');
+        if ($currentTab !== 'all') {
+            $query->where('status', $currentTab);
+        }
+
         $transfers = $query->paginate(15)->appends($request->query());
 
         return Inertia::render('InternalTransfers/Index', [
             'transfers' => $transfers,
-            'filters' => $request->only('search')
+            'filters' => $request->only('search', 'status'),
+            'currentTab' => $currentTab
         ]);
     }
 
@@ -94,6 +100,7 @@ class InternalTransferController extends Controller implements HasMiddleware
             'admin_fee_account_id' => 'nullable|exists:chart_of_accounts,account_id',
             'reference_number' => 'nullable|string|max:150',
             'notes' => 'nullable|string|max:1000',
+            'action' => 'required|in:draft,pending,completed',
         ], [
             'to_bank_account_id.different' => 'Rekening tujuan tidak boleh sama dengan rekening asal.',
         ]);
@@ -118,8 +125,22 @@ class InternalTransferController extends Controller implements HasMiddleware
                 throw new \Exception('Akun Biaya Admin Bank wajib diisi jika nominal admin fee lebih dari 0.');
             }
 
+            $status = $validated['action'];
+            
+            $transferNumber = InternalTransfer::generateGaplessNumber(
+                \Carbon\Carbon::parse($validated['transfer_date']),
+                'TR',
+                'internal_transfers',
+                'transfer_number',
+                function ($sequence) use ($validated) {
+                    $yearMonth = \Carbon\Carbon::parse($validated['transfer_date'])->format('ym');
+                    return "TR-{$yearMonth}-" . str_pad($sequence, 4, '0', STR_PAD_LEFT);
+                },
+                Auth::user()->branch_id
+            );
+
             $transfer = InternalTransfer::create([
-                'transfer_number' => InternalTransfer::generateNumber($validated['transfer_date']),
+                'transfer_number' => $transferNumber,
                 'from_bank_account_id' => $fromBank->company_bank_account_id,
                 'to_bank_account_id' => $toBank->company_bank_account_id,
                 'amount' => $validated['amount'],
@@ -128,7 +149,9 @@ class InternalTransferController extends Controller implements HasMiddleware
                 'transfer_date' => $validated['transfer_date'],
                 'reference_number' => $validated['reference_number'],
                 'notes' => $validated['notes'],
+                'status' => $status,
                 'user_id' => Auth::id(),
+                'branch_id' => Auth::user()->branch_id,
             ]);
 
             // POSTING JURNAL AKUNTANSI
@@ -150,23 +173,141 @@ class InternalTransferController extends Controller implements HasMiddleware
                 [$fromBank->chart_of_account_id, $totalKredit, "Kirim Mutasi ke " . $toBank->bank_name . ($adminFeeAmount > 0 ? " + Biaya Admin" : "")]
             ];
 
-            $this->accountingService->postJournal(
-                $journalGroupId,
-                $transfer->transfer_date,
-                $description,
-                $debitEntries,
-                $creditEntries,
-                $transfer,
-                Auth::id()
-            );
+            if ($status === 'completed') {
+                $this->accountingService->postJournal(
+                    $journalGroupId,
+                    $transfer->transfer_date,
+                    $description,
+                    $debitEntries,
+                    $creditEntries,
+                    $transfer,
+                    Auth::id()
+                );
+            }
 
             DB::commit();
-            return redirect()->route('admin.internal-transfers.index')->with('success', 'Mutasi kas/bank berhasil dicatat.');
+
+            return redirect()->route('admin.internal-transfers.index')
+                             ->with('success', 'Mutasi internal berhasil disimpan.');
 
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Internal Transfer Error: ' . $e->getMessage());
             return back()->with('error', 'Gagal menyimpan mutasi: ' . $e->getMessage())->withInput();
+        }
+    }
+
+    public function edit(InternalTransfer $internalTransfer): Response|RedirectResponse
+    {
+        if ($internalTransfer->status === 'completed') {
+            return redirect()->route('admin.internal-transfers.index')->with('error', 'Gagal: Mutasi sudah selesai (Completed) dan jurnal tidak bisa diubah dari form. Lakukan pembatalan jika salah.');
+        }
+
+        $bankAccounts = CompanyBankAccount::getAvailableBanks();
+        
+        $expenseAccounts = \App\Models\ChartOfAccount::where('account_type', 'Beban')->where('is_active', true)->get()->map(function($acc) {
+            return [
+                'value' => $acc->account_id,
+                'label' => "[$acc->account_number] $acc->account_name"
+            ];
+        });
+        
+        return Inertia::render('InternalTransfers/Edit', [
+            'transfer' => $internalTransfer,
+            'bankAccounts' => collect($bankAccounts)->values(),
+            'expenseAccounts' => collect($expenseAccounts)->values()
+        ]);
+    }
+
+    public function update(Request $request, InternalTransfer $internalTransfer): RedirectResponse
+    {
+        if ($internalTransfer->status === 'completed' || $internalTransfer->status === 'cancelled') {
+            return back()->with('error', 'Mutasi yang sudah Selesai atau Batal tidak dapat diubah.');
+        }
+
+        $validated = $request->validate([
+            'transfer_date' => 'required|date',
+            'amount' => 'required|numeric|min:1',
+            'from_bank_account_id' => 'required|exists:company_bank_accounts,company_bank_account_id',
+            'to_bank_account_id' => 'required|exists:company_bank_accounts,company_bank_account_id|different:from_bank_account_id',
+            'admin_fee_amount' => 'nullable|numeric|min:0',
+            'admin_fee_account_id' => 'nullable|exists:chart_of_accounts,account_id',
+            'reference_number' => 'nullable|string|max:150',
+            'notes' => 'nullable|string|max:1000',
+            'action' => 'required|in:draft,pending,completed',
+        ], [
+            'to_bank_account_id.different' => 'Rekening tujuan tidak boleh sama dengan rekening asal.',
+        ]);
+
+        if ($this->isDateClosed($validated['transfer_date'])) {
+            return back()->with('error', 'Gagal: Tanggal mutasi berada dalam periode tutup buku.')->withInput();
+        }
+
+        DB::beginTransaction();
+        try {
+            $fromBank = CompanyBankAccount::findOrFail($validated['from_bank_account_id']);
+            $toBank = CompanyBankAccount::findOrFail($validated['to_bank_account_id']);
+
+            if (!$fromBank->chart_of_account_id || !$toBank->chart_of_account_id) {
+                throw new \Exception('Salah satu atau kedua rekening bank tidak memiliki relasi Akun Akuntansi (COA).');
+            }
+
+            $adminFeeAmount = $validated['admin_fee_amount'] ?? 0;
+            $adminFeeAccountId = $validated['admin_fee_account_id'] ?? null;
+
+            if ($adminFeeAmount > 0 && !$adminFeeAccountId) {
+                throw new \Exception('Akun Biaya Admin Bank wajib diisi jika nominal admin fee lebih dari 0.');
+            }
+
+            $status = $validated['action'];
+
+            $internalTransfer->update([
+                'from_bank_account_id' => $fromBank->company_bank_account_id,
+                'to_bank_account_id' => $toBank->company_bank_account_id,
+                'amount' => $validated['amount'],
+                'admin_fee_amount' => $adminFeeAmount,
+                'admin_fee_account_id' => $adminFeeAccountId,
+                'transfer_date' => $validated['transfer_date'],
+                'reference_number' => $validated['reference_number'],
+                'notes' => $validated['notes'],
+                'status' => $status,
+            ]);
+
+            $journalGroupId = "MUTASI-" . $internalTransfer->transfer_id;
+
+            if ($status === 'completed') {
+                $description = "Mutasi Kas/Bank: " . $fromBank->bank_name . " -> " . $toBank->bank_name;
+                $debitEntries = [
+                    [$toBank->chart_of_account_id, $internalTransfer->amount, "Terima Mutasi dari " . $fromBank->bank_name]
+                ];
+                
+                if ($adminFeeAmount > 0 && $adminFeeAccountId) {
+                    $debitEntries[] = [$adminFeeAccountId, $adminFeeAmount, "Biaya Admin Transfer " . $fromBank->bank_name . " -> " . $toBank->bank_name];
+                }
+                
+                $totalKredit = $internalTransfer->amount + $adminFeeAmount;
+                $creditEntries = [
+                    [$fromBank->chart_of_account_id, $totalKredit, "Kirim Mutasi ke " . $toBank->bank_name . ($adminFeeAmount > 0 ? " + Biaya Admin" : "")]
+                ];
+
+                $this->accountingService->postJournal(
+                    $journalGroupId,
+                    $internalTransfer->transfer_date,
+                    $description,
+                    $debitEntries,
+                    $creditEntries,
+                    $internalTransfer,
+                    Auth::id()
+                );
+            }
+
+            DB::commit();
+            return redirect()->route('admin.internal-transfers.index')->with('success', 'Mutasi internal berhasil diperbarui.');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Update Transfer Error: ' . $e->getMessage());
+            return back()->with('error', 'Gagal memperbarui mutasi: ' . $e->getMessage())->withInput();
         }
     }
 

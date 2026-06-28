@@ -27,7 +27,7 @@ class Invoice extends Model
         'notes', 'total_coly', 'apply_disc_fee', 'disc_fee_percent',
         'disc_fee_amount', 'apply_rounding_discount', 'rounding_discount_amount',
         'use_custom_dpp_factor', 'custom_dpp_factor', 'taxable_amount',
-        'dpp', 'ppn', 'tax_id' // <-- TAMBAHKAN tax_id DI SINI
+        'dpp', 'ppn', 'tax_id', 'currency_code', 'exchange_rate'
     ];
 
     protected $casts = [
@@ -38,8 +38,10 @@ class Invoice extends Model
         'rounding_discount_amount' => 'float', 'custom_dpp_factor' => 'float',
         'taxable_amount' => 'float', 'dpp' => 'float', 'ppn' => 'float',
         'apply_disc_fee' => 'boolean', 'apply_rounding_discount' => 'boolean',
-        'use_custom_dpp_factor' => 'boolean',
+        'use_custom_dpp_factor' => 'boolean', 'exchange_rate' => 'float',
     ];
+
+    public function currency(): BelongsTo { return $this->belongsTo(Currency::class, 'currency_code', 'code'); }
 
     protected $appends = [
         'remaining_balance',

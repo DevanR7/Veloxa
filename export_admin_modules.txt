@@ -712,9 +712,15 @@ Route::middleware(['auth'])->group(function () {
     Route::resource('expenses', ExpenseController::class);
 
     // 6. Loans (Pinjaman)
-    Route::resource('loans', LoanController::class);
+    Route::prefix('loans')->name('loans.')->controller(LoanController::class)->group(function() {
+        Route::post('/{loan}/submit', 'submit')->name('submit');
+        Route::post('/{loan}/approve', 'approve')->name('approve');
+        Route::delete('/{loan}/cancel', 'cancel')->name('cancel');
+        Route::delete('/{loan}/force-delete', 'forceDelete')->name('forceDelete');
+    });
+    Route::resource('loans', LoanController::class)->except(['destroy']);
+    
     Route::prefix('loans/{loan}/payments')->name('loan-payments.')->controller(LoanPaymentController::class)->group(function () {
-        Route::get('create', 'create')->name('create');
         Route::post('/', 'store')->name('store');
         Route::delete('{payment}', 'destroy')->name('destroy');
     });
@@ -738,11 +744,22 @@ Route::middleware(['auth'])->group(function () {
     // 3. Fixed Assets
     Route::resource('fixed-assets', FixedAssetController::class);
 
-    // 4. Equity Transactions
+    // 4. Equity Transactions (Transaksi Modal)
+    Route::prefix('equity-transactions')->name('equity-transactions.')->controller(EquityTransactionController::class)->group(function() {
+        Route::post('/{equityTransaction}/request-approval', 'requestApproval')->name('requestApproval');
+        Route::post('/{equityTransaction}/reject-approval', 'rejectApproval')->name('rejectApproval');
+        Route::post('/{equityTransaction}/confirm', 'confirm')->name('confirm');
+        Route::delete('/{equityTransaction}/cancel', 'cancel')->name('cancel');
+        Route::delete('/{equityTransaction}/force-delete', 'forceDestroy')->name('forceDelete');
+    });
     Route::resource('equity-transactions', EquityTransactionController::class);
 
     // 5. Bank Reconciliation
-    Route::resource('bank-reconciliations', BankReconciliationController::class)->except(['edit']);
+    Route::prefix('bank-reconciliations')->name('bank-reconciliations.')->controller(BankReconciliationController::class)->group(function() {
+        Route::delete('/{bankReconciliation}/cancel', 'cancel')->name('cancel');
+        Route::delete('/{bankReconciliation}/force-delete', 'forceDestroy')->name('forceDelete');
+    });
+    Route::resource('bank-reconciliations', BankReconciliationController::class)->except(['edit', 'destroy']);
 
     // 6. Closing Book
     Route::get('/closing-book', [ClosingBookController::class, 'index'])->name('closing-book.index');
@@ -1160,20 +1177,14 @@ use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 use App\Traits\ValidatesAccountingPeriod;
+use Inertia\Inertia;
+use Inertia\Response;
 
-/**
- * ====================================================================================
- * KONTROLER REKONSILIASI BANK
- * Digunakan untuk mencocokkan saldo kas/bank di sistem dengan rekening koran asli. 
- * Memastikan semua transaksi bank sudah tercatat dan benar nilainya.
- * ====================================================================================
- */
 class BankReconciliationController extends Controller implements HasMiddleware
 {
-    use ValidatesAccountingPeriod; // Mencegah rekonsiliasi pada periode yang sudah tutup buku
+    use ValidatesAccountingPeriod;
 
     public static function middleware(): array
     {
@@ -1181,18 +1192,15 @@ class BankReconciliationController extends Controller implements HasMiddleware
             new Middleware('can:view-bank-reconciliations', only: ['index', 'show']),
             new Middleware('can:create-bank-reconciliations', only: ['create', 'store']),
             new Middleware('can:edit-bank-reconciliations', only: ['update', 'edit']),
-            new Middleware('can:delete-bank-reconciliations', only: ['destroy']),
+            new Middleware('can:delete-bank-reconciliations', only: ['cancel', 'forceDestroy']),
         ];
     }
 
-    // PERBAIKAN: Tambahkan Request $request di dalam kurung
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
-        // FIX: Ubah 'account.branch' menjadi 'companyBankAccount.branch'
         $query = BankReconciliation::with(['account', 'companyBankAccount.branch', 'user'])
             ->orderBy('statement_date', 'desc');
 
-        // FIX: ISOLASI DATA CABANG
         $user = Auth::user();
         if (!$user->isGlobal()) {
             $query->whereHas('companyBankAccount', function($q) use ($user) {
@@ -1200,22 +1208,48 @@ class BankReconciliationController extends Controller implements HasMiddleware
             });
         }
 
+        // --- FITUR BARU: TAB FILTER ---
+        $tab = $request->input('tab', 'all');
+        if ($tab === 'draft') {
+            $query->where('status', 'draft');
+        } elseif ($tab === 'reconciled') {
+            $query->where('status', 'reconciled');
+        } elseif ($tab === 'cancelled') {
+            $query->where('status', 'cancelled');
+        }
+
         $reconciliations = $query->paginate(15)->appends($request->query());
 
-        return view('admin.bank_reconciliations.index', compact('reconciliations'));
+        // --- FITUR BARU: STATISTIK DASHBOARD ---
+        $statTotalReconciled = BankReconciliation::where('status', 'reconciled')
+            ->when(!$user->isGlobal(), fn($q) => $q->where('branch_id', $user->branch_id))
+            ->count();
+        $statTotalDrafts = BankReconciliation::where('status', 'draft')
+            ->when(!$user->isGlobal(), fn($q) => $q->where('branch_id', $user->branch_id))
+            ->count();
+        $statTotalVoid = BankReconciliation::where('status', 'cancelled')
+            ->when(!$user->isGlobal(), fn($q) => $q->where('branch_id', $user->branch_id))
+            ->count();
+
+        return Inertia::render('BankReconciliations/Index', [
+            'reconciliations' => $reconciliations,
+            'stats' => [
+                'totalReconciled' => $statTotalReconciled,
+                'totalDrafts' => $statTotalDrafts,
+                'totalVoid' => $statTotalVoid,
+            ],
+            'filters' => $request->only('tab')
+        ]);
     }
 
-    public function create(): View
+    public function create(): Response
     {
         $bankAccounts = CompanyBankAccount::getAvailableBanks();    
-        return view('admin.bank_reconciliations.create', compact('bankAccounts'));
+        return Inertia::render('BankReconciliations/Create', [
+            'bankAccounts' => $bankAccounts
+        ]);
     }
 
-    /**
-     * [STORE]
-     * Menyimpan data rekonsiliasi bank.
-     * Alur: Validasi -> Simpan Header -> Update Status 'Reconciled' pada baris Jurnal terkait.
-     */
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -1228,6 +1262,8 @@ class BankReconciliationController extends Controller implements HasMiddleware
             return back()->with('error', 'Gagal: Tanggal Statement berada di periode tahun buku yang sudah ditutup.')->withInput();
         }
 
+        $reconciliationNumber = BankReconciliation::generateNumber($validated['statement_date']);
+
         $bankAccount = CompanyBankAccount::find($validated['company_bank_account_id']);
         $chartOfAccountId = $bankAccount->chart_of_account_id;
         
@@ -1236,8 +1272,8 @@ class BankReconciliationController extends Controller implements HasMiddleware
             ->first();
             
         if ($existing) {
-            return redirect()->route('admin.bank-reconciliations.show', $existing)
-                ->with('info', 'Anda memiliki draft rekonsiliasi yang belum selesai. Melanjutkan draft tersebut.');
+            return redirect()->route('admin.bank-reconciliations.show', $existing->reconciliation_id)
+                ->with('info', 'Anda memiliki draf rekonsiliasi yang belum selesai. Melanjutkan draf tersebut.');
         }
 
         $closingBalance = GeneralLedger::where('chart_of_account_id', $chartOfAccountId)
@@ -1245,6 +1281,8 @@ class BankReconciliationController extends Controller implements HasMiddleware
             ->sum(DB::raw('debit - credit'));
 
         $reconciliation = BankReconciliation::create([
+            'branch_id' => Auth::user()->branch_id,
+            'reconciliation_number' => $reconciliationNumber,
             'chart_of_account_id' => $chartOfAccountId,
             'company_bank_account_id' => $validated['company_bank_account_id'],
             'statement_date' => $validated['statement_date'],
@@ -1255,22 +1293,26 @@ class BankReconciliationController extends Controller implements HasMiddleware
             'user_id' => Auth::id(),
         ]);
 
-        return redirect()->route('admin.bank-reconciliations.show', $reconciliation);
+        return redirect()->route('admin.bank-reconciliations.show', $reconciliation->reconciliation_id)
+                         ->with('success', 'Kertas kerja rekonsiliasi berhasil dibuat.');
     }
 
-    public function show(BankReconciliation $bankReconciliation): View
+    public function show(BankReconciliation $bankReconciliation): Response
     {
-        // FIX: Ubah relasi dari account ke companyBankAccount
-        $bankReconciliation->load(['account', 'companyBankAccount.branch']);
+        $bankReconciliation->load(['account', 'companyBankAccount.branch', 'user']);
+        if ($bankReconciliation->status === 'cancelled') {
+            $bankReconciliation->load('cancellationLog.user');
+        }
+
         $accountId = $bankReconciliation->chart_of_account_id;
         $statementDate = $bankReconciliation->statement_date;
 
-        // FIX: LIVE RECALCULATE CLOSING BALANCE
+        // Auto-recalculate closing balance
         $actualClosingBalance = GeneralLedger::where('chart_of_account_id', $accountId)
             ->where('entry_date', '<=', $statementDate)
             ->sum(DB::raw('debit - credit'));
         
-        if (abs($bankReconciliation->closing_balance - $actualClosingBalance) > 0.01) {
+        if ($bankReconciliation->status !== 'cancelled' && abs($bankReconciliation->closing_balance - $actualClosingBalance) > 0.01) {
             $bankReconciliation->update(['closing_balance' => $actualClosingBalance]);
         }
         $closingBalance = $actualClosingBalance;
@@ -1289,32 +1331,32 @@ class BankReconciliationController extends Controller implements HasMiddleware
         $totalUnreconciledNet = $unreconciledEntries->sum('debit') - $unreconciledEntries->sum('credit');
         
         $statementBalance = $bankReconciliation->statement_balance;
-        
         $currentClearedBalance = $closingBalance - $totalUnreconciledNet;
         $difference = $statementBalance - $currentClearedBalance;
 
-        if(abs($bankReconciliation->difference - $difference) > 0.01) {
+        if ($bankReconciliation->status !== 'cancelled' && abs($bankReconciliation->difference - $difference) > 0.01) {
             $bankReconciliation->update(['difference' => $difference]);
         }
 
         $calcOpeningBalance = $currentClearedBalance - $totalClearedNet;
-        
-        $cleared_deposits = $clearedEntries->where('debit', '>', 0);
-        $cleared_payments = $clearedEntries->where('credit', '>', 0);
-        $unreconciled_deposits = $unreconciledEntries->where('debit', '>', 0);
-        $unreconciled_payments = $unreconciledEntries->where('credit', '>', 0);
 
-        return view('admin.bank_reconciliations.show', compact(
-            'bankReconciliation',
-            'cleared_deposits', 'cleared_payments',
-            'unreconciled_deposits', 'unreconciled_payments',
-            'closingBalance', 'statementBalance', 'difference',
-            'calcOpeningBalance'
-        ));
+        return Inertia::render('BankReconciliations/Show', [
+            'bankReconciliation' => $bankReconciliation,
+            'clearedEntries' => $clearedEntries,
+            'unreconciledEntries' => $unreconciledEntries,
+            'closingBalance' => $closingBalance,
+            'statementBalance' => $statementBalance,
+            'difference' => $difference,
+            'calcOpeningBalance' => $calcOpeningBalance
+        ]);
     }
 
     public function update(Request $request, BankReconciliation $bankReconciliation): RedirectResponse
     {
+        if ($bankReconciliation->status === 'cancelled') {
+            return back()->with('error', 'Kertas kerja yang sudah dibatalkan tidak dapat diproses lagi.');
+        }
+
         $validated = $request->validate([
             'cleared_entries' => 'nullable|array',
             'cleared_entries.*' => 'exists:general_ledgers,ledger_id',
@@ -1327,16 +1369,17 @@ class BankReconciliationController extends Controller implements HasMiddleware
 
         DB::beginTransaction();
         try {
+            // Kosongkan semua yang terkait rekonsiliasi ini dulu
             GeneralLedger::where('bank_reconciliation_id', $reconciliationId)
                 ->update(['bank_reconciliation_id' => null]);
             
+            // Setel ulang yang dicentang
             if (!empty($clearedEntryIds)) {
                 GeneralLedger::whereIn('ledger_id', $clearedEntryIds)
                     ->where('chart_of_account_id', $accountId) 
                     ->update(['bank_reconciliation_id' => $reconciliationId]);
             }
 
-            // FIX: LIVE RECALCULATE CLOSING BALANCE SAAT UPDATE
             $actualClosingBalance = GeneralLedger::where('chart_of_account_id', $accountId)
                 ->where('entry_date', '<=', $bankReconciliation->statement_date)
                 ->sum(DB::raw('debit - credit'));
@@ -1363,43 +1406,84 @@ class BankReconciliationController extends Controller implements HasMiddleware
                 }
 
                 $bankReconciliation->update(['status' => 'reconciled']);
-
                 DB::commit();
                 return redirect()->route('admin.bank-reconciliations.index')
-                    ->with('success', 'Rekonsiliasi Selesai! Saldo sistem telah sinkron dengan Rekening Koran.');
+                    ->with('success', 'Rekonsiliasi Selesai! Saldo sistem telah sinkron penuh dengan Rekening Koran.');
             }
             
             DB::commit();
-            return back()->with('success', 'Draft tersimpan. Anda bisa melanjutkannya nanti.');
+            return back()->with('success', 'Draf Kertas Kerja tersimpan. Anda bisa melanjutkannya nanti.');
 
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Error: ' . $e->getMessage());
+            return back()->with('error', 'Gagal memproses: ' . $e->getMessage());
         }
-    }
-
-    public function destroy(BankReconciliation $bankReconciliation): RedirectResponse
-    {
-        if ($bankReconciliation->status == 'reconciled') {
-            return back()->with('error', 'Rekonsiliasi yang sudah selesai tidak dapat dihapus.');
-        }
-
-        DB::transaction(function () use ($bankReconciliation) {
-            GeneralLedger::where('bank_reconciliation_id', $bankReconciliation->reconciliation_id)
-                ->update(['bank_reconciliation_id' => null]);
-            $bankReconciliation->delete();
-        });
-
-        return redirect()->route('admin.bank-reconciliations.index')
-            ->with('success', 'Draft rekonsiliasi berhasil dibatalkan dan dihapus.');
     }
 
     public function edit(BankReconciliation $bankReconciliation)
     {
-        return redirect()->route('admin.bank-reconciliations.show', $bankReconciliation);
+        return redirect()->route('admin.bank-reconciliations.show', $bankReconciliation->reconciliation_id);
+    }
+
+    /**
+     * VOID / CANCEL MECHANISM
+     */
+    public function cancel(Request $request, BankReconciliation $bankReconciliation): RedirectResponse
+    {
+        if ($bankReconciliation->status === 'cancelled') {
+            return back()->with('error', 'Sudah dibatalkan sebelumnya.');
+        }
+
+        $request->validate(['cancel_reason' => 'required|string|max:1000']);
+
+        if ($this->isDateClosed($bankReconciliation->statement_date)) {
+            return back()->with('error', "Gagal Batal: Tanggal statement masuk periode tahun buku yang ditutup.");
+        }
+
+        DB::beginTransaction();
+        try {
+            // Unlink semua jurnal yang sudah ditandai
+            GeneralLedger::where('bank_reconciliation_id', $bankReconciliation->reconciliation_id)
+                ->update(['bank_reconciliation_id' => null]);
+
+            BankReconciliation::cancelDocument($bankReconciliation, 'reconciliation_number', $request->cancel_reason);
+            $bankReconciliation->update(['status' => 'cancelled']);
+
+            DB::commit();
+            return redirect()->route('admin.bank-reconciliations.index')->with('success', 'Dokumen Rekonsiliasi dibatalkan. Jurnal telah dilepaskan kembali.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal membatalkan rekonsiliasi: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * FORCE DELETE
+     */
+    public function forceDestroy(BankReconciliation $bankReconciliation): RedirectResponse
+    {
+        if ($bankReconciliation->status !== 'cancelled') {
+            return back()->with('error', 'Hanya dokumen rekonsiliasi yang sudah Dibatalkan (Void) yang dapat dihapus permanen.');
+        }
+
+        DB::beginTransaction();
+        try {
+            BankReconciliation::forceDestroyDocument($bankReconciliation, 'reconciliation_number');
+            $bankReconciliation->delete();
+
+            DB::commit();
+            return redirect()->route('admin.bank-reconciliations.index')->with('success', 'Dokumen rekonsiliasi bank dihapus permanen dari Database.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal menghapus permanen: ' . $e->getMessage());
+        }
+    }
+
+    public function destroy(BankReconciliation $bankReconciliation)
+    {
+        return back()->with('error', 'Gunakan rute cancel() / Batalkan Dokumen (Void).');
     }
 }
-
 
 ================================================================
 File: app\Http\Controllers\Admin\BranchController.php
@@ -5623,13 +5707,13 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 use App\Models\ChartOfAccount;
 use App\Services\AccountingService;
 use Illuminate\Support\Facades\DB;
 use App\Traits\ValidatesAccountingPeriod;
-use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class EquityTransactionController extends Controller implements HasMiddleware
 {   
@@ -5640,9 +5724,9 @@ class EquityTransactionController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('can:view-equity-transactions', only: ['index', 'show']),
-            new Middleware('can:create-equity-transactions', only: ['create', 'store']),
-            new Middleware('can:edit-equity-transactions', only: ['edit', 'update']),
-            new Middleware('can:delete-equity-transactions', only: ['destroy']),
+            new Middleware('can:create-equity-transactions', only: ['create', 'store', 'requestApproval']),
+            new Middleware('can:edit-equity-transactions', only: ['edit', 'update', 'confirm', 'rejectApproval']),
+            new Middleware('can:delete-equity-transactions', only: ['destroy', 'cancel', 'forceDestroy']),
         ];
     }
 
@@ -5651,51 +5735,57 @@ class EquityTransactionController extends Controller implements HasMiddleware
         $this->accountingService = $accountingService;
     }
 
-
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
-        $query = EquityTransaction::with(['user', 'equityAccount', 'cashBankAccount']);
+        $user = Auth::user();
+        $query = EquityTransaction::with(['user', 'approver', 'equityAccount', 'cashBankAccount']);
 
-        if ($request->filled('start_date')) {
-            $query->whereDate('transaction_date', '>=', $request->start_date);
-        }
-        if ($request->filled('end_date')) {
-            $query->whereDate('transaction_date', '<=', $request->end_date);
-        }
-        if ($request->filled('type')) {
-            $query->where('type', $request->type);
+        if (!$user->isGlobal()) {
+            $query->where('branch_id', $user->branch_id);
         }
 
-        $transactions = $query->latest('transaction_date')->paginate(15)->appends($request->query());
-
-        $queryTotals = clone $query; 
-        $totalInvestment = $queryTotals->where('type', 'investment')->sum('amount');
+        if ($request->filled('start_date')) $query->whereDate('transaction_date', '>=', $request->start_date);
+        if ($request->filled('end_date')) $query->whereDate('transaction_date', '<=', $request->end_date);
         
-        $queryTotals = clone $query; 
-        $totalDrawing = $queryTotals->where('type', 'drawing')->sum('amount');
+        $tab = $request->input('tab', 'active');
+        if ($tab === 'draft') {
+            $query->whereIn('status', ['draft', 'pending_approval']);
+        } elseif ($tab === 'cancelled') {
+            $query->where('status', 'cancelled');
+        } elseif ($tab === 'all') {
+            // Tampilkan semua
+        } else {
+            $query->where('status', 'completed');
+        }
+
+        $transactions = $query->latest('transaction_date')->latest('transaction_id')->paginate(15)->withQueryString();
+
+        // Statistik hanya untuk yang "completed"
+        $baseTotalQuery = EquityTransaction::where('status', 'completed')
+            ->when(!$user->isGlobal(), fn($q) => $q->where('branch_id', $user->branch_id));
+            
+        $totalInvestment = (clone $baseTotalQuery)->where('type', 'investment')->sum('amount');
+        $totalDrawing = (clone $baseTotalQuery)->where('type', 'drawing')->sum('amount');
         $netModal = $totalInvestment - $totalDrawing;
 
-        return view('admin.equity_transactions.index', compact(
-            'transactions', 
-            'totalInvestment', 
-            'totalDrawing', 
-            'netModal'
-        ));
+        return Inertia::render('EquityTransactions/Index', [
+            'transactions' => $transactions,
+            'totalInvestment' => (float) $totalInvestment,
+            'totalDrawing' => (float) $totalDrawing,
+            'netModal' => (float) $netModal,
+            'filters' => $request->only('start_date', 'end_date', 'tab')
+        ]);
     }
 
-    public function create(): View
+    public function create(): Response
     {
-        $equityAccounts = ChartOfAccount::where('account_type', 'Ekuitas')
-                                ->where('is_active', true)
-                                ->orderBy('account_number')
-                                ->get();
+        $equityAccounts = ChartOfAccount::where('account_type', 'Ekuitas')->where('is_active', true)->orderBy('account_number')->get();
+        $cashAccounts = ChartOfAccount::where('account_type', 'Aset')->where('is_active', true)->orderBy('account_number')->get();
 
-        $cashAccounts = ChartOfAccount::where('account_type', 'Aset')
-                                ->where('is_active', true)
-                                ->orderBy('account_number')
-                                ->get();
-
-        return view('admin.equity_transactions.create', compact('equityAccounts', 'cashAccounts'));
+        return Inertia::render('EquityTransactions/Create', [
+            'equityAccounts' => $equityAccounts,
+            'cashAccounts' => $cashAccounts
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -5708,47 +5798,61 @@ class EquityTransactionController extends Controller implements HasMiddleware
             'cash_bank_account_id' => 'required|exists:chart_of_accounts,account_id',
         ]);
 
+        if ($this->isDateClosed($validated['transaction_date'])) {
+             return back()->with('error', 'Gagal: Tanggal transaksi masuk periode tutup buku.')->withInput();
+        }
+
         $equityAccount = ChartOfAccount::find($validated['equity_account_id']);
         $type = ($equityAccount->normal_balance == 'Kredit') ? 'investment' : 'drawing';
 
         DB::beginTransaction();
         try {
+            $transactionNumber = EquityTransaction::generateNumber($validated['transaction_date']);
+            
+            // Cek Bypass Jurnal
+            $action = $request->input('submit_action', 'draft');
+            $isBypass = (Auth::user()->isGlobal() || Auth::user()->can('edit-equity-transactions')) && $action === 'posting';
+            
+            $status = $isBypass ? 'completed' : 'draft';
+            $approvedBy = $isBypass ? Auth::id() : null;
+            $approvedAt = $isBypass ? now() : null;
+
             $transaction = EquityTransaction::create([
-                'branch_id' => Auth::user()->branch_id, // <--- PERBAIKAN TEMUAN 3 (SUNTIKKAN CABANG EKSPLISIT)
+                'branch_id' => Auth::user()->branch_id, 
+                'transaction_number' => $transactionNumber,
+                'status' => $status,
                 'transaction_date' => $validated['transaction_date'],
                 'amount' => $validated['amount'],
                 'description' => $validated['description'],
                 'user_id' => Auth::id(),
+                'approved_by' => $approvedBy,
+                'approved_at' => $approvedAt,
                 'equity_account_id' => $validated['equity_account_id'],
                 'cash_bank_account_id' => $validated['cash_bank_account_id'],
                 'type' => $type,
             ]);
 
-            $journalGroupId = "EQ-" . $transaction->transaction_id;
-            $description = "Modal: " . $transaction->description;
-            $debitEntries = [];
-            $creditEntries = [];
+            if ($isBypass) {
+                $description = "Modal: " . $transaction->description;
+                $debitEntries = []; $creditEntries = [];
 
-            if ($type == 'investment') {
-                $debitEntries[] = [$validated['cash_bank_account_id'], $validated['amount']];
-                $creditEntries[] = [$validated['equity_account_id'], $validated['amount']];
-            } else {
-                $debitEntries[] = [$validated['equity_account_id'], $validated['amount']];
-                $creditEntries[] = [$validated['cash_bank_account_id'], $validated['amount']];
+                if ($type == 'investment') {
+                    $debitEntries[] = [$validated['cash_bank_account_id'], $validated['amount'], $description];
+                    $creditEntries[] = [$validated['equity_account_id'], $validated['amount'], $description];
+                } else {
+                    $debitEntries[] = [$validated['equity_account_id'], $validated['amount'], $description];
+                    $creditEntries[] = [$validated['cash_bank_account_id'], $validated['amount'], $description];
+                }
+
+                $this->accountingService->postJournal(
+                    $transactionNumber, $validated['transaction_date'], $description,
+                    $debitEntries, $creditEntries, $transaction, Auth::id()
+                );
             }
 
-            $this->accountingService->postJournal(
-                $journalGroupId,
-                $validated['transaction_date'],
-                $description,
-                $debitEntries,
-                $creditEntries,
-                $transaction, 
-                Auth::id()
-            );
-
             DB::commit();
-            return redirect()->route('admin.equity-transactions.index')->with('success', 'Transaksi modal berhasil dicatat dan dijurnal.');
+            $msg = $isBypass ? 'Transaksi modal disetujui dan diposting ke Buku Besar.' : 'Draf transaksi modal berhasil dibuat.';
+            return redirect()->route('admin.equity-transactions.show', $transaction->transaction_id)->with('success', $msg);
         
         } catch (\Exception $e) {
             DB::rollBack();
@@ -5756,32 +5860,96 @@ class EquityTransactionController extends Controller implements HasMiddleware
         }
     }
 
-    public function edit(EquityTransaction $equityTransaction): View
+    public function requestApproval(EquityTransaction $equityTransaction): RedirectResponse
     {
-        $equityAccounts = ChartOfAccount::where('account_type', 'Ekuitas')
-                                ->where('is_active', true)
-                                ->orderBy('account_number')
-                                ->get();
-        $cashAccounts = ChartOfAccount::where('account_type', 'Aset')
-                                ->where('is_active', true)
-                                ->orderBy('account_number')
-                                ->get();
+        if ($equityTransaction->status !== 'draft') return back()->with('error', 'Hanya dokumen Draft yang bisa diajukan.');
+        $equityTransaction->update(['status' => 'pending_approval']);
+        return back()->with('success', 'Dokumen diajukan untuk disetujui Manajer/Atasan.');
+    }
+
+    public function rejectApproval(Request $request, EquityTransaction $equityTransaction): RedirectResponse
+    {
+        if ($equityTransaction->status !== 'pending_approval') return back()->with('error', 'Hanya dokumen Menunggu Persetujuan yang bisa ditolak.');
+        $request->validate(['reject_notes' => 'required|string|max:500']);
         
-        $transaction = $equityTransaction; 
+        $equityTransaction->update([
+            'status' => 'draft',
+            'description' => $equityTransaction->description . "\n[Ditolak: " . $request->reject_notes . "]"
+        ]);
+        return back()->with('success', 'Transaksi ditolak dan dikembalikan menjadi Draft.');
+    }
+
+    public function confirm(EquityTransaction $equityTransaction): RedirectResponse
+    {
+        if (!in_array($equityTransaction->status, ['draft', 'pending_approval'])) {
+            return back()->with('error', 'Hanya dokumen Draft atau Pending yang bisa diposting.');
+        }
+
+        if ($this->isDateClosed($equityTransaction->transaction_date)) {
+             return back()->with('error', 'Gagal: Tanggal transaksi masuk periode tutup buku.');
+        }
+
+        DB::beginTransaction();
+        try {
+            $equityTransaction->update([
+                'status' => 'completed',
+                'approved_by' => Auth::id(),
+                'approved_at' => now(),
+            ]);
+
+            $description = "Modal: " . $equityTransaction->description;
+            $debitEntries = []; $creditEntries = [];
+
+            if ($equityTransaction->type == 'investment') {
+                $debitEntries[] = [$equityTransaction->cash_bank_account_id, $equityTransaction->amount, $description];
+                $creditEntries[] = [$equityTransaction->equity_account_id, $equityTransaction->amount, $description];
+            } else {
+                $debitEntries[] = [$equityTransaction->equity_account_id, $equityTransaction->amount, $description];
+                $creditEntries[] = [$equityTransaction->cash_bank_account_id, $equityTransaction->amount, $description];
+            }
+
+            $this->accountingService->postJournal(
+                $equityTransaction->transaction_number, $equityTransaction->transaction_date, $description,
+                $debitEntries, $creditEntries, $equityTransaction, Auth::id()
+            );
+
+            DB::commit();
+            return back()->with('success', 'Transaksi Modal disetujui dan Jurnal diposting.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal memposting: ' . $e->getMessage());
+        }
+    }
+
+    public function show(EquityTransaction $equityTransaction): Response
+    {
+        $equityTransaction->load(['user', 'approver', 'equityAccount', 'cashBankAccount']);
+        if ($equityTransaction->status === 'cancelled') {
+            $equityTransaction->load('cancellationLog.user');
+        }
+
+        return Inertia::render('EquityTransactions/Show', ['transaction' => $equityTransaction]);
+    }
+
+    public function edit(EquityTransaction $equityTransaction): Response|RedirectResponse
+    {
+        if (!in_array($equityTransaction->status, ['draft', 'pending_approval'])) {
+            return back()->with('error', 'Transaksi yang sudah diposting atau dibatalkan tidak dapat diedit langsung. Silakan Batalkan (Void) dan buat baru.');
+        }
+
+        $equityAccounts = ChartOfAccount::where('account_type', 'Ekuitas')->where('is_active', true)->orderBy('account_number')->get();
+        $cashAccounts = ChartOfAccount::where('account_type', 'Aset')->where('is_active', true)->orderBy('account_number')->get();
         
-        return view('admin.equity_transactions.edit', compact('transaction', 'equityAccounts', 'cashAccounts'));
+        return Inertia::render('EquityTransactions/Edit', [
+            'transaction' => $equityTransaction,
+            'equityAccounts' => $equityAccounts,
+            'cashAccounts' => $cashAccounts
+        ]);
     }
 
     public function update(Request $request, EquityTransaction $equityTransaction): RedirectResponse
     {   
-        $journalGroupId = "EQ-" . $equityTransaction->transaction_id;
-        if ($error = $this->checkTransactionLock($equityTransaction->transaction_date, $journalGroupId)) {
-            return back()->with('error', "Gagal Update: " . $error);
-        }
-
-        if ($request->filled('transaction_date') && $this->isDateClosed($request->transaction_date)) {
-             return back()->with('error', "Gagal Update: Tanggal baru masuk periode tutup buku.");
-        }
+        if (!in_array($equityTransaction->status, ['draft', 'pending_approval'])) return back()->with('error', 'Tidak bisa diupdate.');
 
         $validated = $request->validate([
             'transaction_date' => 'required|date',
@@ -5796,6 +5964,8 @@ class EquityTransactionController extends Controller implements HasMiddleware
 
         DB::beginTransaction();
         try {
+            $newStatus = $equityTransaction->status === 'pending_approval' ? 'draft' : $equityTransaction->status;
+
             $equityTransaction->update([
                 'transaction_date' => $validated['transaction_date'],
                 'amount' => $validated['amount'],
@@ -5803,33 +5973,11 @@ class EquityTransactionController extends Controller implements HasMiddleware
                 'equity_account_id' => $validated['equity_account_id'],
                 'cash_bank_account_id' => $validated['cash_bank_account_id'],
                 'type' => $type,
+                'status' => $newStatus
             ]);
 
-            $journalGroupId = "EQ-" . $equityTransaction->transaction_id;
-            $description = "Modal (Update): " . $equityTransaction->description;
-            $debitEntries = [];
-            $creditEntries = [];
-
-            if ($type == 'investment') {
-                $debitEntries[] = [$validated['cash_bank_account_id'], $validated['amount']];
-                $creditEntries[] = [$validated['equity_account_id'], $validated['amount']];
-            } else {
-                $debitEntries[] = [$validated['equity_account_id'], $validated['amount']];
-                $creditEntries[] = [$validated['cash_bank_account_id'], $validated['amount']];
-            }
-
-            $this->accountingService->postJournal(
-                $journalGroupId,
-                $validated['transaction_date'],
-                $description,
-                $debitEntries,
-                $creditEntries,
-                $equityTransaction,
-                Auth::id()
-            );
-
             DB::commit();
-            return redirect()->route('admin.equity-transactions.index')->with('success', 'Transaksi modal berhasil diupdate.');
+            return redirect()->route('admin.equity-transactions.show', $equityTransaction->transaction_id)->with('success', 'Draf Transaksi Modal berhasil diperbarui.');
         
         } catch (\Exception $e) {
             DB::rollBack();
@@ -5837,47 +5985,73 @@ class EquityTransactionController extends Controller implements HasMiddleware
         }
     }
 
-    public function destroy(EquityTransaction $equityTransaction): RedirectResponse
-    {   
-        $journalGroupId = "EQ-" . $equityTransaction->transaction_id;
-        if ($error = $this->checkTransactionLock($equityTransaction->transaction_date, $journalGroupId)) {
-            return back()->with('error', "Gagal Hapus: " . $error);
-        }
+    public function destroy(EquityTransaction $equityTransaction)
+    {
+        return back()->with('error', 'Gunakan rute cancel() / Batalkan Dokumen (Void).');
+    }
+
+    public function cancel(Request $request, EquityTransaction $equityTransaction): RedirectResponse
+    {
+        if ($equityTransaction->status === 'cancelled') return back()->with('error', 'Sudah dibatalkan sebelumnya.');
+        $request->validate(['cancel_reason' => 'required|string|max:1000']);
         
+        $journalGroupId = $equityTransaction->transaction_number;
+        if ($error = $this->checkTransactionLock($equityTransaction->transaction_date, $journalGroupId)) {
+            return back()->with('error', "Gagal Batal: " . $error);
+        }
+
         DB::beginTransaction();
         try {
-            // FIX: Gunakan Reversal, JANGAN hapus baris jurnal fisik demi Audit Trail
-            $originalEntries = DB::table('general_ledgers')->where('journal_group_id', $journalGroupId)->get();
-            if ($originalEntries->isNotEmpty()) {
-                $debitEntries = []; $creditEntries = [];
-                foreach ($originalEntries as $entry) {
-                    if ($entry->debit > 0) $creditEntries[] = [$entry->chart_of_account_id, $entry->debit, "Reversal Modal: " . $entry->description];
-                    if ($entry->credit > 0) $debitEntries[] = [$entry->chart_of_account_id, $entry->credit, "Reversal Modal: " . $entry->description];
+            if ($equityTransaction->status === 'completed') {
+                $originalEntries = DB::table('general_ledgers')->where('journal_group_id', $journalGroupId)->get();
+                if ($originalEntries->isNotEmpty()) {
+                    $debitEntries = []; $creditEntries = [];
+                    foreach ($originalEntries as $entry) {
+                        if ($entry->debit > 0) $creditEntries[] = [$entry->chart_of_account_id, $entry->debit, "Reversal Modal: " . $entry->description];
+                        if ($entry->credit > 0) $debitEntries[] = [$entry->chart_of_account_id, $entry->credit, "Reversal Modal: " . $entry->description];
+                    }
+                    
+                    $this->accountingService->postJournal(
+                        $journalGroupId . "-REV", now(), 
+                        "Reversal Transaksi Modal #" . $equityTransaction->transaction_number, 
+                        $debitEntries, $creditEntries, $equityTransaction, Auth::id()
+                    );
                 }
-                
-                $this->accountingService->postJournal(
-                    $journalGroupId . "-REV", 
-                    now(), 
-                    "Reversal Transaksi Modal #" . $equityTransaction->transaction_id, 
-                    $debitEntries, 
-                    $creditEntries, 
-                    $equityTransaction, 
-                    Auth::id()
-                );
             }
 
-            $equityTransaction->delete();
+            EquityTransaction::cancelDocument($equityTransaction, 'transaction_number', $request->cancel_reason);
+            $equityTransaction->update(['status' => 'cancelled']);
             
             DB::commit();
-            return redirect()->route('admin.equity-transactions.index')->with('success', 'Transaksi modal berhasil dihapus dan dijurnal balik.');
-        
+            return redirect()->route('admin.equity-transactions.index')->with('success', 'Transaksi dibatalkan. Nomor dokumen telah dibebaskan.');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Gagal menghapus data: ' . $e->getMessage());
+            return back()->with('error', 'Gagal membatalkan: ' . $e->getMessage());
+        }
+    }
+
+    public function forceDestroy(EquityTransaction $equityTransaction): RedirectResponse
+    {   
+        if (!in_array($equityTransaction->status, ['cancelled', 'draft'])) {
+            return back()->with('error', 'Hanya data yang sudah Dibatalkan (Void) atau Draft yang bisa dihapus permanen.');
+        }
+
+        DB::beginTransaction();
+        try {
+            EquityTransaction::forceDestroyDocument($equityTransaction, 'transaction_number');
+            
+            \App\Models\GeneralLedger::where('journal_group_id', $equityTransaction->transaction_number)->delete();
+            \App\Models\GeneralLedger::where('journal_group_id', $equityTransaction->transaction_number . "-REV")->delete();
+
+            $equityTransaction->delete();
+            DB::commit();
+            return redirect()->route('admin.equity-transactions.index')->with('success', 'Data Transaksi Modal dihapus permanen dari Database.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal menghapus permanen: ' . $e->getMessage());
         }
     }
 }
-
 
 ================================================================
 File: app\Http\Controllers\Admin\ExpenseController.php
@@ -5911,11 +6085,10 @@ class ExpenseController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('can:view-expenses', only: ['index', 'show']),
-            new Middleware('can:create-expenses', only: ['create', 'store']),
-            new Middleware('can:edit-expenses', only: ['edit', 'update']),
+            new Middleware('can:view-expenses', only: ['index', 'show', 'exportPdf']),
+            new Middleware('can:create-expenses', only: ['create', 'store', 'requestApproval']),
+            new Middleware('can:edit-expenses', only: ['edit', 'update', 'confirm', 'rejectApproval']),
             new Middleware('can:delete-expenses', only: ['destroy', 'cancel', 'forceDestroy']),
-            // Opsional: Middleware approval bisa dipisah jika ada Role Manajer
         ];
     }
 
@@ -5927,7 +6100,7 @@ class ExpenseController extends Controller implements HasMiddleware
     public function index(Request $request): Response
     {
         $user = Auth::user();
-        $query = Expense::with(['user', 'expenseAccount', 'cashBankAccount', 'costCenter']); 
+        $query = Expense::with(['user', 'approver', 'expenseAccount', 'cashBankAccount', 'costCenter']); 
 
         if (!$user->isGlobal()) {
             $query->where('branch_id', $user->branch_id);
@@ -5938,15 +6111,19 @@ class ExpenseController extends Controller implements HasMiddleware
             $query->where(function($q) use ($search) {
                 $q->where('description', 'like', "%{$search}%")
                   ->orWhere('category', 'like', "%{$search}%")
-                  ->orWhere('expense_number', 'like', "%{$search}%");
+                  ->orWhere('expense_number', 'like', "%{$search}%")
+                  ->orWhere('reference_number', 'like', "%{$search}%");
             });
         }
         
+        // --- PERBAIKAN: MENDUKUNG SWITCHAR TAB ALL (LIHAT SEMUA) ---
         $tab = $request->input('tab', 'active');
         if ($tab === 'draft') {
             $query->whereIn('status', ['draft', 'pending_approval']);
         } elseif ($tab === 'cancelled') {
             $query->where('status', 'cancelled');
+        } elseif ($tab === 'all') {
+            // Jika memilih 'all', biarkan tanpa filter status dokumen
         } else {
             $query->where('status', 'completed');
         }
@@ -5954,12 +6131,22 @@ class ExpenseController extends Controller implements HasMiddleware
         if ($request->filled('start_date')) $query->whereDate('expense_date', '>=', $request->start_date);
         if ($request->filled('end_date')) $query->whereDate('expense_date', '<=', $request->end_date);
 
-        $expenses = $query->latest('expense_date')->latest('expense_id')->paginate(15)->appends($request->query());
-        $totalExpenses = $query->where('status', 'completed')->sum('amount'); 
+        $expenses = $query->latest('expense_date')->latest('expense_id')->paginate(15)->withQueryString();
         
+        // Statistik Grid Cards
+        $statTotalAmount = Expense::where('status', 'completed')->when(!$user->isGlobal(), fn($q) => $q->where('branch_id', $user->branch_id))->sum('amount');
+        $statPendingAmount = Expense::where('status', 'pending_approval')->when(!$user->isGlobal(), fn($q) => $q->where('branch_id', $user->branch_id))->sum('amount');
+        $statPendingCount = Expense::where('status', 'pending_approval')->when(!$user->isGlobal(), fn($q) => $q->where('branch_id', $user->branch_id))->count();
+        $statVoidCount = Expense::where('status', 'cancelled')->when(!$user->isGlobal(), fn($q) => $q->where('branch_id', $user->branch_id))->count();
+
         return Inertia::render('Expenses/Index', [
             'expenses' => $expenses,
-            'totalExpenses' => (float) $totalExpenses,
+            'stats' => [
+                'totalAmount' => (float) $statTotalAmount,
+                'pendingAmount' => (float) $statPendingAmount,
+                'pendingCount' => (int) $statPendingCount,
+                'voidCount' => (int) $statVoidCount,
+            ],
             'filters' => $request->only(['search', 'start_date', 'end_date', 'tab'])
         ]);
     }
@@ -6006,11 +6193,14 @@ class ExpenseController extends Controller implements HasMiddleware
 
             $expenseNumber = Expense::generateNumber($validated['expense_date']);
             
-            // LOGIKA BARU: Cek wewenang DAN cek tombol mana yang ditekan ('posting' atau 'draft')
+            // Cek Bypass Jurnal
             $action = $request->input('submit_action', 'draft');
             $isBypass = (Auth::user()->isGlobal() || Auth::user()->can('edit-expenses')) && $action === 'posting';
             
+            // Menutup Celah: Jika bypass, catat pembuatnya sebagai orang yang menyetujui.
             $status = $isBypass ? 'completed' : 'draft';
+            $approvedBy = $isBypass ? Auth::id() : null;
+            $approvedAt = $isBypass ? now() : null;
 
             $expense = Expense::create([
                 'branch_id' => Auth::user()->branch_id,
@@ -6020,6 +6210,8 @@ class ExpenseController extends Controller implements HasMiddleware
                 'description' => $validated['description'],
                 'reference_number' => $validated['reference_number'] ?? null,
                 'user_id' => Auth::id(),
+                'approved_by' => $approvedBy,
+                'approved_at' => $approvedAt,
                 'chart_of_account_id' => $validated['chart_of_account_id'],
                 'cash_bank_account_id' => $validated['cash_bank_account_id'],
                 'cost_center_id' => $validated['cost_center_id'] ?? null,
@@ -6028,7 +6220,7 @@ class ExpenseController extends Controller implements HasMiddleware
                 'status' => $status
             ]);
 
-            // Jika tombol 'Posting Langsung' ditekan, eksekusi pemotongan kas
+            // Eksekusi Jurnal jika Bypass
             if ($isBypass) {
                 $journalGroupId = "EXP-" . $expense->expense_id;
                 $description = "Beban/Pengeluaran Kas #" . $expenseNumber;
@@ -6043,7 +6235,7 @@ class ExpenseController extends Controller implements HasMiddleware
             }
 
             DB::commit();
-            $msg = $isBypass ? 'Pengeluaran berhasil disetujui dan Kas terpotong.' : 'Draf pengeluaran berhasil dibuat. Silakan periksa kembali sebelum diposting.';
+            $msg = $isBypass ? 'Pengeluaran berhasil disetujui secara langsung dan Jurnal diposting.' : 'Draf pengeluaran berhasil dibuat. Silakan periksa kembali sebelum diposting.';
             return redirect()->route('admin.expenses.show', $expense->expense_id)->with('success', $msg);
 
         } catch (\Exception $e) {
@@ -6056,7 +6248,7 @@ class ExpenseController extends Controller implements HasMiddleware
     {
         if ($expense->status !== 'draft') return back()->with('error', 'Hanya dokumen Draft yang bisa diajukan.');
         $expense->update(['status' => 'pending_approval']);
-        return back()->with('success', 'Dokumen diajukan untuk disetujui Manajer Keuangan.');
+        return back()->with('success', 'Dokumen diajukan untuk disetujui Manajer/Atasan.');
     }
 
     public function rejectApproval(Request $request, Expense $expense): RedirectResponse
@@ -6083,7 +6275,12 @@ class ExpenseController extends Controller implements HasMiddleware
 
         DB::beginTransaction();
         try {
-            $expense->update(['status' => 'completed']);
+            // Menutup Celah: Mencatat jejak siapa yang menyetujui
+            $expense->update([
+                'status' => 'completed',
+                'approved_by' => Auth::id(),
+                'approved_at' => now(),
+            ]);
 
             $journalGroupId = "EXP-" . $expense->expense_id;
             $description = "Beban/Pengeluaran Kas #" . $expense->expense_number;
@@ -6106,7 +6303,7 @@ class ExpenseController extends Controller implements HasMiddleware
 
     public function show(Expense $expense): Response
     {
-        $expense->load(['expenseAccount', 'cashBankAccount', 'costCenter', 'user']);
+        $expense->load(['expenseAccount', 'cashBankAccount', 'costCenter', 'user', 'approver']);
         if ($expense->status === 'cancelled') $expense->load('cancellationLog.user');
 
         return Inertia::render('Expenses/Show', ['expense' => $expense]);
@@ -6155,7 +6352,6 @@ class ExpenseController extends Controller implements HasMiddleware
                 $expense->attachment_path = $request->file('attachment')->store('expenses', 'public');
             }
 
-            // Ganti status kembali ke Draf jika sebelumnya pending (karena ada perubahan)
             $newStatus = $expense->status === 'pending_approval' ? 'draft' : $expense->status;
 
             $expense->update([
@@ -6191,7 +6387,6 @@ class ExpenseController extends Controller implements HasMiddleware
 
         DB::beginTransaction();
         try {
-            // Jika dokumen sudah completed, buat jurnal pembalik
             if ($expense->status === 'completed') {
                 $reversalGroupId = "EXP-REVERSAL-" . $expense->expense_id;
                 $description = "Reversal Beban #" . $expense->expense_number;
@@ -6213,14 +6408,26 @@ class ExpenseController extends Controller implements HasMiddleware
         }
     }
 
+    public function destroy(Expense $expense) {
+        return back()->with('error', 'Gunakan aksi Batalkan Dokumen (Void) untuk membatalkan pengeluaran.');
+    }
+
     public function forceDestroy(Expense $expense): RedirectResponse
     {   
-        if ($expense->status !== 'cancelled') return back()->with('error', 'Hanya data yang sudah Dibatalkan yang bisa dihapus permanen.');
+        if (!in_array($expense->status, ['cancelled', 'draft'])) {
+            return back()->with('error', 'Hanya data yang sudah Dibatalkan (Void) atau Draft yang bisa dihapus permanen.');
+        }
 
         DB::beginTransaction();
         try {
             if ($expense->attachment_path) Storage::disk('public')->delete($expense->attachment_path);
+            
             Expense::forceDestroyDocument($expense, 'expense_number');
+            
+            // Menutup Celah: Membersihkan Jurnal Yatim
+            \App\Models\GeneralLedger::where('journal_group_id', "EXP-" . $expense->expense_id)->delete();
+            \App\Models\GeneralLedger::where('journal_group_id', "EXP-REVERSAL-" . $expense->expense_id)->delete();
+
             $expense->delete();
             DB::commit();
             return redirect()->route('admin.expenses.index')->with('success', 'Data pengeluaran dihapus permanen dari Database.');
@@ -6230,39 +6437,31 @@ class ExpenseController extends Controller implements HasMiddleware
         }
     }
 
-    /**
-     * Export Bukti Kas Keluar ke PDF menggunakan TCPDF
-     */
     public function exportPdf(Expense $expense)
     {
-        // Pastikan relasi termuat
-        $expense->load(['expenseAccount', 'cashBankAccount', 'costCenter', 'user']);
+        $expense->load(['expenseAccount', 'cashBankAccount', 'costCenter', 'user', 'approver']);
 
-        // Inisialisasi TCPDF: Ukuran A5, orientasi Landscape (L)
         $pdf = new \TCPDF('L', 'mm', 'A5', true, 'UTF-8', false);
         
-        // Pengaturan Dokumen
         $pdf->SetCreator('Veloxa ERP');
         $pdf->SetAuthor(Auth::user()->full_name ?? 'System');
         $pdf->SetTitle('Bukti Kas Keluar - ' . $expense->expense_number);
         $pdf->SetMargins(15, 15, 15);
-        $pdf->setPrintHeader(false); // Matikan header bawaan
-        $pdf->setPrintFooter(false); // Matikan footer bawaan
+        $pdf->setPrintHeader(false); 
+        $pdf->setPrintFooter(false); 
         $pdf->SetAutoPageBreak(TRUE, 15);
         $pdf->AddPage();
 
-        // WATERMARK JIKA VOID
         if ($expense->status === 'cancelled') {
             $pdf->SetFont('helvetica', 'B', 70);
-            $pdf->SetTextColor(255, 200, 200); // Merah pudar
+            $pdf->SetTextColor(255, 200, 200);
             $pdf->StartTransform();
             $pdf->Rotate(30, 100, 100);
             $pdf->Text(50, 50, 'VOIDED');
             $pdf->StopTransform();
-            $pdf->SetTextColor(0, 0, 0); // Kembalikan ke hitam
+            $pdf->SetTextColor(0, 0, 0); 
         }
 
-        // JUDUL DOKUMEN
         $pdf->SetFont('helvetica', 'B', 16);
         $pdf->Cell(0, 8, 'BUKTI KAS KELUAR', 0, 1, 'C');
         $pdf->SetFont('helvetica', '', 10);
@@ -6271,7 +6470,6 @@ class ExpenseController extends Controller implements HasMiddleware
         $pdf->SetTextColor(0, 0, 0);
         $pdf->Ln(8);
 
-        // KOTAK INFORMASI KANAN ATAS (No Voucher & Tanggal)
         $pdf->SetFont('helvetica', 'B', 10);
         $pdf->Cell(35, 6, 'No. Voucher', 0, 0);
         $pdf->Cell(5, 6, ':', 0, 0);
@@ -6285,19 +6483,15 @@ class ExpenseController extends Controller implements HasMiddleware
         $pdf->Cell(0, 6, \Carbon\Carbon::parse($expense->expense_date)->translatedFormat('d F Y'), 0, 1);
         $pdf->Ln(4);
 
-        // GARIS PEMBATAS
         $pdf->Line(15, $pdf->GetY(), 195, $pdf->GetY());
         $pdf->Ln(4);
 
-        // RINCIAN TRANSAKSI
-        // 1. Dibayarkan Dari
         $pdf->SetFont('helvetica', 'B', 10);
         $pdf->Cell(45, 8, 'Dibayarkan Dari', 0, 0);
         $pdf->Cell(5, 8, ':', 0, 0);
         $pdf->SetFont('helvetica', '', 10);
         $pdf->Cell(0, 8, ($expense->cashBankAccount->account_name ?? '-') . ' [' . ($expense->cashBankAccount->account_number ?? '-') . ']', 0, 1);
 
-        // 2. Kode Pos Biaya
         $pdf->SetFont('helvetica', 'B', 10);
         $pdf->Cell(45, 8, 'Kode Pos Biaya', 0, 0);
         $pdf->Cell(5, 8, ':', 0, 0);
@@ -6308,12 +6502,10 @@ class ExpenseController extends Controller implements HasMiddleware
         }
         $pdf->Cell(0, 8, $coaText, 0, 1);
 
-        // 3. Keterangan
         $pdf->SetFont('helvetica', 'B', 10);
         $pdf->Cell(45, 8, 'Untuk Keperluan', 0, 0);
         $pdf->Cell(5, 8, ':', 0, 0);
         $pdf->SetFont('helvetica', '', 10);
-        // MultiCell agar jika teks panjang bisa turun ke bawah
         $pdf->MultiCell(0, 8, $expense->description, 0, 'L', false, 1, '', '', true, 0, false, true, 0, 'T');
 
         if ($expense->reference_number) {
@@ -6325,34 +6517,34 @@ class ExpenseController extends Controller implements HasMiddleware
         }
         $pdf->Ln(2);
 
-        // 4. Uang Sejumlah (Nominal Besar)
         $pdf->SetFont('helvetica', 'B', 11);
         $pdf->Cell(45, 10, 'Uang Sejumlah', 0, 0);
         $pdf->Cell(5, 10, ':', 0, 0);
         $pdf->SetFont('helvetica', 'B', 14);
-        $pdf->SetTextColor(220, 38, 38); // Warna merah
+        $pdf->SetTextColor(220, 38, 38); 
         $pdf->Cell(0, 10, 'Rp ' . number_format($expense->amount, 0, ',', '.'), 0, 1);
         $pdf->SetTextColor(0, 0, 0);
 
-        // GARIS PEMBATAS BAWAH
         $pdf->Ln(2);
         $pdf->Line(15, $pdf->GetY(), 195, $pdf->GetY());
         $pdf->Ln(6);
 
-        // TANDA TANGAN
         $pdf->SetFont('helvetica', 'B', 9);
         $pdf->Cell(60, 6, 'Dibuat Oleh', 0, 0, 'C');
-        $pdf->Cell(60, 6, 'Diperiksa Oleh', 0, 0, 'C');
+        $pdf->Cell(60, 6, 'Disetujui Oleh', 0, 0, 'C'); // Diubah dari 'Diperiksa Oleh'
         $pdf->Cell(60, 6, 'Penerima Dana', 0, 1, 'C');
         
-        $pdf->Ln(15); // Jarak untuk tanda tangan
+        $pdf->Ln(15); 
         
         $pdf->SetFont('helvetica', '', 9);
         $pdf->Cell(60, 6, $expense->user->full_name ?? 'System', 0, 0, 'C');
-        $pdf->Cell(60, 6, 'Manajer Keuangan', 0, 0, 'C');
+        
+        // Menutup Celah: Tanda tangan PDF sekarang dinamis (Bukan lagi hardcode "Manajer Keuangan")
+        $approverName = $expense->approver ? $expense->approver->full_name : '....................................';
+        $pdf->Cell(60, 6, $approverName, 0, 0, 'C');
+        
         $pdf->Cell(60, 6, '(....................................)', 0, 1, 'C');
 
-        // Output PDF ke browser (I = Inline/Tampil di browser)
         $pdf->Output("BKK_{$expense->expense_number}.pdf", 'I');
         exit;
     }
@@ -10589,186 +10781,207 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Loan;
+use App\Models\ChartOfAccount;
+use App\Services\AccountingService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\View\View;
-use Illuminate\Http\RedirectResponse;
-use App\Models\ChartOfAccount;
-use App\Services\AccountingService;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Http\RedirectResponse;
+use Inertia\Inertia;
+use Inertia\Response;
 use App\Traits\ValidatesAccountingPeriod;
 
 class LoanController extends Controller implements HasMiddleware
 {   
+    use ValidatesAccountingPeriod;
+    protected $accountingService;
+
     public static function middleware(): array
     {
         return [
             new Middleware('can:view-loans', only: ['index', 'show']),
-            new Middleware('can:create-loans', only: ['create', 'store']),
-            new Middleware('can:edit-loans', only: ['edit', 'update']),
-            new Middleware('can:delete-loans', only: ['destroy', 'restore', 'forceDelete']),
+            new Middleware('can:create-loans', only: ['create', 'store', 'submit']),
+            new Middleware('can:edit-loans', only: ['edit', 'update', 'approve']),
+            new Middleware('can:delete-loans', only: ['destroy', 'cancel', 'forceDelete']),
         ];
     }
-    
-    use ValidatesAccountingPeriod;
-    protected $accountingService;
 
     public function __construct(AccountingService $accountingService)
     {
-        
         $this->accountingService = $accountingService;
     }
 
-
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
-        // Gate::authorize('viewAny', Loan::class);
+        $query = Loan::with(['loanAccount', 'cashBankAccount', 'user', 'approver']);
         
-        $query = Loan::with(['loanAccount', 'cashBankAccount']);
-        
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
+        if ($request->filled('search')) {
+            $query->where(function($q) use ($request) {
+                $q->where('loan_number', 'like', '%' . $request->search . '%')
+                  ->orWhere('lender_name', 'like', '%' . $request->search . '%')
+                  ->orWhere('reference_number', 'like', '%' . $request->search . '%');
+            });
         }
-
-        $loans = $query->latest('loan_date')->paginate(15)->appends($request->query());
-        return view('admin.loans.index', compact('loans'));
-    }
-
-    public function create(): View
-    {
-        // Gate::authorize('create', Loan::class);
-
-        $loanAccounts = ChartOfAccount::where('account_type', 'Liabilitas')
-                                ->where('is_active', true)
-                                ->orderBy('account_number')
-                                ->get();
         
-        $cashAccounts = ChartOfAccount::where('account_type', 'Aset')
-                                ->where('is_active', true)
-                                ->orderBy('account_number')
-                                ->get();
+        if ($request->filled('start_date')) $query->whereDate('loan_date', '>=', $request->start_date);
+        if ($request->filled('end_date')) $query->whereDate('loan_date', '<=', $request->end_date);
+        if ($request->filled('tab') && $request->tab !== 'all') $query->where('status', $request->tab);
 
-        return view('admin.loans.create', compact('loanAccounts', 'cashAccounts'));
+        $loans = $query->latest('loan_date')->latest('loan_id')->paginate(15)->withQueryString();
+        
+        // --- STATISTIK UNTUK GRID CARDS ---
+        $statRemainingBalance = Loan::where('status', 'active')->sum('remaining_balance');
+        $statTotalPrincipal = Loan::whereIn('status', ['active', 'paid_off'])->sum('principal_amount');
+        $statTotalPaidOff = Loan::where('status', 'paid_off')->count();
+        $statTotalInterest = \App\Models\LoanPayment::sum('interest_paid');
+
+        return Inertia::render('Loans/Index', [
+            'loans' => $loans,
+            'stats' => [
+                'remainingBalance' => (float) $statRemainingBalance,
+                'totalPrincipal' => (float) $statTotalPrincipal,
+                'totalPaidOff' => (int) $statTotalPaidOff,
+                'totalInterest' => (float) $statTotalInterest,
+            ],
+            'filters' => $request->only(['search', 'start_date', 'end_date', 'tab'])
+        ]);
     }
 
+    public function create(): Response
+    {
+        $loanAccounts = ChartOfAccount::where('account_type', 'Liabilitas')->where('is_active', true)->get();
+        $cashAccounts = ChartOfAccount::where('account_type', 'Aset')->where('is_active', true)->get();
+
+        return Inertia::render('Loans/Create', [
+            'loanAccounts' => $loanAccounts,
+            'cashAccounts' => $cashAccounts
+        ]);
+    }
+
+    // TAHAP 1: SIMPAN SEBAGAI DRAFT
     public function store(Request $request): RedirectResponse
     {
-        // Gate::authorize('create', Loan::class);
-
-        $validated = $request->validate([
-            'lender_name' => 'required|string|max:255',
-            'reference_number' => 'nullable|string|max:255',
-            'loan_date' => 'required|date',
-            'principal_amount' => 'required|numeric|min:1',
-            'description' => 'nullable|string',
-            'loan_account_id' => 'required|exists:chart_of_accounts,account_id',
-            'cash_bank_account_id' => 'required|exists:chart_of_accounts,account_id',
-        ]);
+        $validated = $this->validateLoan($request);
         
         DB::beginTransaction();
         try {
+            $loanNumber = Loan::generateNumber($validated['loan_date']);
+
             $loan = Loan::create([
-                // Pastikan branch_id terisi sesuai dengan cabang user yang login. 
-                // Jika superadmin (HQ), nilainya akan null, yang mana valid untuk data pusat.
                 'branch_id' => Auth::user()->branch_id, 
-                
+                'loan_number' => $loanNumber,
                 'lender_name' => $validated['lender_name'],
-                'reference_number' => $validated['reference_number'] ?? null, // Fix Reference Number
+                'reference_number' => $validated['reference_number'] ?? null,
                 'loan_date' => $validated['loan_date'],
                 'principal_amount' => $validated['principal_amount'],
                 'remaining_balance' => $validated['principal_amount'], 
                 'description' => $validated['description'],
-                'status' => 'active',
+                'status' => 'draft',
                 'user_id' => Auth::id(),
                 'loan_account_id' => $validated['loan_account_id'],
                 'cash_bank_account_id' => $validated['cash_bank_account_id'],
             ]);
 
-            $journalGroupId = "LOAN-" . $loan->loan_id;
-            $description = "Penerimaan Pinjaman dari " . $loan->lender_name;
-
-            $debitEntries = [
-                [$validated['cash_bank_account_id'], $validated['principal_amount']]
-            ];
-            $creditEntries = [
-                [$validated['loan_account_id'], $validated['principal_amount']]
-            ];
-
-            $this->accountingService->postJournal(
-                $journalGroupId,
-                $validated['loan_date'],
-                $description,
-                $debitEntries,
-                $creditEntries,
-                $loan,
-                Auth::id()
-            );
-
             DB::commit();
-            return redirect()->route('admin.loans.index')->with('success', 'Data pinjaman baru berhasil disimpan dan dijurnal.');
-            
+            return redirect()->route('admin.loans.show', $loan->loan_id)
+                ->with('success', "Draft Dokumen $loanNumber berhasil disimpan. Silakan ajukan untuk Approval.");
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal menyimpan data: ' . $e->getMessage())->withInput();
         }
     }
 
-    public function show(Loan $loan): View
+    // TAHAP 2: AJUKAN PERSETUJUAN
+    public function submit(Loan $loan): RedirectResponse
     {
-        // Gate::authorize('view', $loan);
-
-        $loan->load(['payments.user', 'payments.cashBankAccount', 'payments.interestExpenseAccount']); 
+        if ($loan->status !== 'draft') return back()->with('error', 'Hanya dokumen Draft yang bisa diajukan.');
         
-        return view('admin.loans.show', compact('loan'));
+        $loan->update(['status' => 'pending']);
+        return back()->with('success', 'Dokumen berhasil diajukan untuk Approval (Pending).');
     }
 
-    public function edit(Loan $loan): View
+    // TAHAP 3: SETUJUI & POSTING JURNAL
+    public function approve(Loan $loan): RedirectResponse
     {
-        // Gate::authorize('update', $loan);
-        
-        $loanAccounts = ChartOfAccount::where('account_type', 'Liabilitas')
-                                ->where('is_active', true)
-                                ->orderBy('account_number')
-                                ->get();
-        $cashAccounts = ChartOfAccount::where('account_type', 'Aset')
-                                ->where('is_active', true)
-                                ->orderBy('account_number')
-                                ->get();
+        if ($loan->status !== 'pending') return back()->with('error', 'Hanya dokumen berstatus Pending yang bisa disetujui.');
 
-        return view('admin.loans.edit', compact('loan', 'loanAccounts', 'cashAccounts'));
+        if ($this->isDateClosed($loan->loan_date)) {
+            return back()->with('error', 'Gagal: Tanggal dokumen berada dalam periode tutup buku.');
+        }
+
+        DB::beginTransaction();
+        try {
+            $loan->update([
+                'status' => 'active',
+                'approved_by' => Auth::id(),
+                'approved_at' => now(),
+            ]);
+
+            // POSTING JURNAL (Menerima Uang Masuk)
+            $journalGroupId = "LOAN-" . $loan->loan_id;
+            $description = "Penerimaan Pinjaman [" . $loan->loan_number . "]: " . $loan->lender_name;
+
+            // Debit: Kas bertambah
+            $debitEntries = [[$loan->cash_bank_account_id, $loan->principal_amount]];
+            // Kredit: Hutang bertambah
+            $creditEntries = [[$loan->loan_account_id, $loan->principal_amount]];
+
+            $this->accountingService->postJournal($journalGroupId, $loan->loan_date, $description, $debitEntries, $creditEntries, $loan, Auth::id());
+
+            DB::commit();
+            return back()->with('success', 'Pinjaman disetujui. Dana diakui dan Jurnal Akuntansi telah diposting.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal memposting jurnal: ' . $e->getMessage());
+        }
+    }
+
+    public function show(Loan $loan): Response
+    {
+        $loan->load(['payments.user', 'payments.cashBankAccount', 'payments.interestExpenseAccount', 'loanAccount', 'cashBankAccount', 'cancellationLog', 'approver', 'user']); 
+        
+        $expenseAccounts = ChartOfAccount::where('account_type', 'Beban')->where('is_active', true)->get();
+        $cashAccounts = ChartOfAccount::where('account_type', 'Aset')->where('is_active', true)->get();
+
+        return Inertia::render('Loans/Show', [
+            'loan' => $loan,
+            'expenseAccounts' => $expenseAccounts,
+            'cashAccounts' => $cashAccounts
+        ]);
+    }
+
+    public function edit(Loan $loan): Response
+    {
+        if (in_array($loan->status, ['active', 'paid_off', 'cancelled'])) {
+            return redirect()->route('admin.loans.show', $loan->loan_id)
+                ->with('error', 'Dokumen pinjaman yang sudah diposting atau dibatalkan tidak dapat diedit. Silakan lakukan Void jika terjadi kesalahan.');
+        }
+
+        $loanAccounts = ChartOfAccount::where('account_type', 'Liabilitas')->where('is_active', true)->get();
+        $cashAccounts = ChartOfAccount::where('account_type', 'Aset')->where('is_active', true)->get();
+
+        return Inertia::render('Loans/Edit', [
+            'loan' => $loan,
+            'loanAccounts' => $loanAccounts,
+            'cashAccounts' => $cashAccounts
+        ]);
     }
 
     public function update(Request $request, Loan $loan): RedirectResponse
     {   
-        $journalGroupId = "LOAN-" . $loan->loan_id;
-        if ($error = $this->checkTransactionLock($loan->loan_date, $journalGroupId)) {
-            return back()->with('error', "Gagal Update: " . $error);
+        if (in_array($loan->status, ['active', 'paid_off', 'cancelled'])) {
+            return back()->with('error', 'Dokumen yang sudah diposting tidak dapat diedit.');
         }
 
-        // Gate::authorize('update', $loan);
-        
-        if ($loan->payments()->exists()) {
-            return back()->with('error', 'Pinjaman ini tidak bisa diedit karena sudah memiliki riwayat pembayaran.');
-        }
-
-        $validated = $request->validate([
-            'lender_name' => 'required|string|max:255',
-            'reference_number' => 'nullable|string|max:255',
-            'loan_date' => 'required|date',
-            'principal_amount' => 'required|numeric|min:1',
-            'description' => 'nullable|string',
-            'loan_account_id' => 'required|exists:chart_of_accounts,account_id',
-            'cash_bank_account_id' => 'required|exists:chart_of_accounts,account_id',
-        ]);
+        $validated = $this->validateLoan($request);
         
         DB::beginTransaction();
         try {
             $loan->update([
                 'lender_name' => $validated['lender_name'],
-                'reference_number' => $validated['reference_number'] ?? null, // Fix Reference Number
+                'reference_number' => $validated['reference_number'] ?? null,
                 'loan_date' => $validated['loan_date'],
                 'principal_amount' => $validated['principal_amount'],
                 'remaining_balance' => $validated['principal_amount'],
@@ -10777,82 +10990,98 @@ class LoanController extends Controller implements HasMiddleware
                 'cash_bank_account_id' => $validated['cash_bank_account_id'],
             ]);
 
-            $journalGroupId = "LOAN-" . $loan->loan_id;
-            $description = "Penerimaan Pinjaman (Update): " . $loan->lender_name;
-
-            $debitEntries = [
-                [$validated['cash_bank_account_id'], $validated['principal_amount']]
-            ];
-            $creditEntries = [
-                [$validated['loan_account_id'], $validated['principal_amount']]
-            ];
-
-            $this->accountingService->postJournal(
-                $journalGroupId,
-                $validated['loan_date'],
-                $description,
-                $debitEntries,
-                $creditEntries,
-                $loan,
-                Auth::id() 
-            );
-
             DB::commit();
-            return redirect()->route('admin.loans.index')->with('success', 'Data pinjaman berhasil diupdate.');
-        
+            return redirect()->route('admin.loans.show', $loan->loan_id)->with('success', 'Data draf pinjaman berhasil diupdate.');
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal mengupdate data: ' . $e->getMessage())->withInput();
         }
     }
 
-    public function destroy(Loan $loan): RedirectResponse
-    {   
-        $journalGroupId = "LOAN-" . $loan->loan_id;
-        if ($error = $this->checkTransactionLock($loan->loan_date, $journalGroupId)) {
-            return back()->with('error', "Gagal Hapus: " . $error);
-        }
-        
-        // Gate::authorize('delete', $loan);
-        
+    public function cancel(Request $request, Loan $loan): RedirectResponse
+    {
+        $request->validate(['cancel_reason' => 'required|string|max:1000']);
+
         if ($loan->payments()->exists()) {
-            return back()->with('error', 'Pinjaman ini tidak bisa dihapus karena sudah memiliki riwayat pembayaran.');
+            return back()->with('error', 'Pinjaman ini tidak bisa dibatalkan karena sudah memiliki riwayat cicilan. Hapus cicilan terlebih dahulu.');
         }
-        
+
         DB::beginTransaction();
         try {
-            $journalGroupId = "LOAN-REVERSAL-" . $loan->loan_id;
-            $description = "Reversal Penerimaan Pinjaman: " . $loan->lender_name;
+            // Reversal jurnal HANYA JIKA pinjaman sudah masuk buku besar
+            if (in_array($loan->status, ['active', 'paid_off'])) {
+                $journalGroupId = "LOAN-" . $loan->loan_id;
+                
+                if ($error = $this->checkTransactionLock($loan->loan_date, $journalGroupId)) {
+                    return back()->with('error', "Gagal Batal: " . $error);
+                }
 
-            $debitEntries = [
-                [$loan->loan_account_id, $loan->principal_amount]
-            ];
-            $creditEntries = [
-                [$loan->cash_bank_account_id, $loan->principal_amount]
-            ];
+                $journalGroupIdReversal = "LOAN-REVERSAL-" . $loan->loan_id;
+                $description = "Void Penerimaan Pinjaman [" . $loan->loan_number . "]: " . $loan->lender_name;
+
+                // Balikkan: Debit Hutang, Kredit Kas
+                $debitEntries = [[$loan->loan_account_id, $loan->principal_amount]];
+                $creditEntries = [[$loan->cash_bank_account_id, $loan->principal_amount]];
+                
+                $this->accountingService->postJournal($journalGroupIdReversal, now(), $description, $debitEntries, $creditEntries, $loan, Auth::id());
+            }
+
+            Loan::cancelDocument($loan, 'loan_number', $request->cancel_reason);
+
+            $loan->update([
+                'status' => 'cancelled',
+                'remaining_balance' => 0
+            ]);
+
+            DB::commit();
+            return redirect()->route('admin.loans.index')->with('success', 'Dokumen berhasil dibatalkan (Void). Nomor urut dibebaskan.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal membatalkan dokumen: ' . $e->getMessage());
+        }
+    }
+
+    public function destroy(Request $request, Loan $loan) {
+        return $this->cancel($request, $loan); // Standar form helper
+    }
+
+    public function forceDelete(Loan $loan): RedirectResponse
+    {
+        // REVISI: Hanya dokumen yang sudah Void/Cancelled yang bisa dihapus permanen.
+        if ($loan->status !== 'cancelled') {
+            return back()->with('error', 'Hanya dokumen yang sudah Dibatalkan (Void) yang bisa dihapus secara permanen.');
+        }
+
+        DB::beginTransaction();
+        try {
+            Loan::forceDestroyDocument($loan, 'loan_number');
             
-            $this->accountingService->postJournal(
-                $journalGroupId,
-                now(), 
-                $description,
-                $debitEntries,
-                $creditEntries,
-                $loan,
-                Auth::id()
-            );
-
+            \App\Models\GeneralLedger::where('journal_group_id', "LOAN-" . $loan->loan_id)->delete();
+            \App\Models\GeneralLedger::where('journal_group_id', "LOAN-REVERSAL-" . $loan->loan_id)->delete();
+            
             $loan->delete();
             
             DB::commit();
-            return redirect()->route('admin.loans.index')->with('success', 'Data pinjaman berhasil dihapus.');
-            
+            return redirect()->route('admin.loans.index')->with('success', 'Data pinjaman dihapus permanen dari Database.');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Gagal menghapus data: ' . $e->getMessage());
+            return back()->with('error', 'Gagal menghapus permanen: ' . $e->getMessage());
         }
     }
-}
 
+    private function validateLoan(Request $request)
+    {
+        return $request->validate([
+            'lender_name' => 'required|string|max:255',
+            'reference_number' => 'nullable|string|max:255',
+            'loan_date' => 'required|date',
+            'principal_amount' => 'required|numeric|min:1',
+            'description' => 'nullable|string',
+            'loan_account_id' => 'required|exists:chart_of_accounts,account_id',
+            'cash_bank_account_id' => 'required|exists:chart_of_accounts,account_id',
+        ]);
+    }
+}
 
 ================================================================
 File: app\Http\Controllers\Admin\LoanPaymentController.php
@@ -10869,39 +11098,26 @@ use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
-use App\Models\ChartOfAccount;
 use App\Services\AccountingService;
 use App\Traits\ValidatesAccountingPeriod;
 
 class LoanPaymentController extends Controller implements HasMiddleware
 {    
+    use ValidatesAccountingPeriod;
+    protected $accountingService;
+
     public static function middleware(): array
     {
         return [
-            new Middleware('can:view-loans', only: ['index', 'show']),
-            new Middleware('can:create-loans', only: ['create', 'store']),
-            new Middleware('can:edit-loans', only: ['edit', 'update']),
-            new Middleware('can:delete-loans', only: ['destroy', 'restore', 'forceDelete']),
+            new Middleware('can:create-loans', only: ['store']),
+            new Middleware('can:delete-loans', only: ['destroy']),
         ];
     }
-    
-    use ValidatesAccountingPeriod;
-    protected $accountingService;
 
     public function __construct(AccountingService $accountingService)
     {
         $this->accountingService = $accountingService;
-    }
-
-
-    public function create(Loan $loan): View
-    {
-        $expenseAccounts = ChartOfAccount::where('account_type', 'Beban')->where('is_active', true)->get();
-        $cashAccounts = ChartOfAccount::where('account_type', 'Aset')->where('is_active', true)->get();
-
-        return view('admin.loan_payments.create', compact('loan', 'expenseAccounts', 'cashAccounts'));
     }
 
     public function store(Request $request, Loan $loan): RedirectResponse
@@ -10915,19 +11131,18 @@ class LoanPaymentController extends Controller implements HasMiddleware
             'cash_bank_account_id' => 'required|exists:chart_of_accounts,account_id',
         ]);
 
-        // Proteksi Periode Akuntansi
         if ($this->isDateClosed($request->payment_date)) {
-            return back()->with('error', 'Gagal: Tanggal pembayaran masuk periode tutup buku.')->withInput();
+            return back()->with('error', 'Gagal: Tanggal pembayaran masuk periode tutup buku.');
         }
         
         $totalPaid = $validated['principal_paid'] + $validated['interest_paid'];
         $sisaPokok = $loan->remaining_balance;
         
         if ($validated['principal_paid'] > $sisaPokok) {
-            return back()->with('error', 'Pembayaran pokok (Rp '.number_format($validated['principal_paid']).') melebihi sisa utang (Rp '.number_format($sisaPokok).').')->withInput();
+            return back()->with('error', 'Pembayaran pokok melebihi sisa utang.');
         }
         if ($totalPaid <= 0) {
-             return back()->with('error', 'Total pembayaran (Pokok + Bunga) harus lebih dari 0.')->withInput();
+             return back()->with('error', 'Total pembayaran (Pokok + Bunga) harus lebih dari 0.');
         }
         
         try {
@@ -10951,17 +11166,15 @@ class LoanPaymentController extends Controller implements HasMiddleware
 
             $debitEntries = [];
             $debitEntries[] = [$loan->loan_account_id, $validated['principal_paid']];
-            
             if ($validated['interest_paid'] > 0) {
                 $debitEntries[] = [$validated['interest_expense_account_id'], $validated['interest_paid']];
             }
-            
             $creditEntries = [[$validated['cash_bank_account_id'], $totalPaid]];
 
             $this->accountingService->postJournal(
                 "LOANPAY-" . $payment->payment_id,
                 $validated['payment_date'],
-                "Bayar Cicilan Pinjaman: " . ($loan->lender_name),
+                "Bayar Cicilan Pinjaman: " . $loan->lender_name,
                 $debitEntries,
                 $creditEntries,
                 $payment,
@@ -10969,7 +11182,7 @@ class LoanPaymentController extends Controller implements HasMiddleware
             );
 
             DB::commit();
-            return redirect()->route('admin.loans.show', $loan)->with('success', 'Pembayaran cicilan berhasil dicatat.');
+            return back()->with('success', 'Pembayaran cicilan berhasil dicatat dan dijurnal.');
             
         } catch (\Exception $e) {
             DB::rollBack();
@@ -10981,17 +11194,15 @@ class LoanPaymentController extends Controller implements HasMiddleware
     {    
         $journalGroupId = "LOANPAY-" . $payment->payment_id;
         
-        // FIX: Tambahkan pengecekan lock periode sebelum hapus
         if ($error = $this->checkTransactionLock($payment->payment_date, $journalGroupId)) {
             return back()->with('error', "Gagal Hapus Pembayaran: " . $error);
         }
         
         try {
             DB::beginTransaction();
-            $principalToRestore = $payment->principal_paid;
             
             $loan->update([
-                'remaining_balance' => $loan->remaining_balance + $principalToRestore,
+                'remaining_balance' => $loan->remaining_balance + $payment->principal_paid,
                 'status' => 'active'
             ]);
             
@@ -11012,7 +11223,7 @@ class LoanPaymentController extends Controller implements HasMiddleware
             $payment->delete();
             
             DB::commit();
-            return redirect()->route('admin.loans.show', $loan)->with('success', 'Data pembayaran berhasil dihapus (Rollback).');
+            return back()->with('success', 'Data pembayaran berhasil dihapus (Jurnal di-rollback).');
         
         } catch (\Exception $e) {
             DB::rollBack();
@@ -11020,7 +11231,6 @@ class LoanPaymentController extends Controller implements HasMiddleware
         }
     }
 }
-
 
 ================================================================
 File: app\Http\Controllers\Admin\ManualJournalController.php

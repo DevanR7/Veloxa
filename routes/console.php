@@ -6,3 +6,11 @@ use Illuminate\Support\Facades\Artisan;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+use Illuminate\Support\Facades\Schedule;
+
+// Generate scheduled presence sessions every day at midnight (00:00)
+Schedule::command('presence:generate-sessions')->daily();
+
+// Check for and auto-close sessions every 5 minutes
+Schedule::command('presence:close-sessions')->everyFiveMinutes();

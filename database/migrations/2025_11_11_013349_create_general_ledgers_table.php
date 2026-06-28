@@ -31,6 +31,9 @@ return new class extends Migration
 
         // Tambahkan Composite Index dari file optimize di sini
         $table->index(['chart_of_account_id', 'entry_date']);
+        
+        // Composite index for fast reporting (branch, date, and COA combination is very common)
+        $table->index(['branch_id', 'entry_date', 'chart_of_account_id'], 'gl_reporting_idx');
     });
 }
     

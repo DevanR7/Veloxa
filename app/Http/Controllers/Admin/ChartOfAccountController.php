@@ -83,6 +83,14 @@ class ChartOfAccountController extends Controller implements HasMiddleware
             'description' => 'nullable|string',
         ]);
 
+        $normalBalanceRules = [
+            'Aset' => 'Debit', 'HPP' => 'Debit', 'Beban' => 'Debit',
+            'Liabilitas' => 'Kredit', 'Ekuitas' => 'Kredit', 'Pendapatan' => 'Kredit',
+        ];
+        if ($normalBalanceRules[$validated['account_type']] !== $validated['normal_balance']) {
+            return back()->with('error', "Akun tipe {$validated['account_type']} harus memiliki Normal Balance {$normalBalanceRules[$validated['account_type']]}.")->withInput();
+        }
+
         $validated['is_active'] = $request->has('is_active');
         $validated['parent_account_id'] = $validated['parent_account_id'] ?? null;
 
@@ -126,6 +134,14 @@ class ChartOfAccountController extends Controller implements HasMiddleware
             'is_active' => 'boolean',
             'description' => 'nullable|string',
         ]);
+
+        $normalBalanceRules = [
+            'Aset' => 'Debit', 'HPP' => 'Debit', 'Beban' => 'Debit',
+            'Liabilitas' => 'Kredit', 'Ekuitas' => 'Kredit', 'Pendapatan' => 'Kredit',
+        ];
+        if ($normalBalanceRules[$validated['account_type']] !== $validated['normal_balance']) {
+            return back()->with('error', "Akun tipe {$validated['account_type']} harus memiliki Normal Balance {$normalBalanceRules[$validated['account_type']]}.")->withInput();
+        }
 
         $validated['is_active'] = $request->has('is_active');
         $validated['parent_account_id'] = $validated['parent_account_id'] ?? null;

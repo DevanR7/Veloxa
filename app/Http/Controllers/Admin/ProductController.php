@@ -95,9 +95,13 @@ class ProductController extends Controller implements HasMiddleware
             'description'    => 'nullable|string',
             'image'          => 'nullable|image|mimes:jpeg,png,jpg|max:10240', 
             'is_active'      => 'nullable|boolean', 
+            'reorder_point'  => 'nullable|numeric|min:0',
         ]);
 
         $validated['is_active'] = $request->boolean('is_active');
+        if (!array_key_exists('reorder_point', $validated) || is_null($validated['reorder_point'])) {
+            $validated['reorder_point'] = 0;
+        }
 
         if ($request->hasFile('image')) {
             $image = $request->file('image');
@@ -224,9 +228,13 @@ class ProductController extends Controller implements HasMiddleware
             'description' => 'nullable|string',
             'image' => 'nullable|image|mimes:jpeg,png,jpg|max:10240',
             'is_active' => 'nullable|boolean',
+            'reorder_point' => 'nullable|numeric|min:0',
         ]);
 
         $validated['is_active'] = $request->boolean('is_active');
+        if (!array_key_exists('reorder_point', $validated) || is_null($validated['reorder_point'])) {
+            $validated['reorder_point'] = 0;
+        }
 
         if ($request->hasFile('image')) {
             if ($product->image_path) {

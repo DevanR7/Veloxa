@@ -55,6 +55,14 @@ trait HasDocumentNumbering
             DocumentCancellationLog::where('document_type', get_class($model))
                 ->where('document_id', $model->getKey())
                 ->delete();
+                
+            // Menutup Celah Global: Membersihkan semua Jurnal Yatim (General Ledger records)
+            // Baik jurnal original maupun reversal yang merujuk ke dokumen ini akan dihapus permanen.
+            if (class_exists(\App\Models\GeneralLedger::class)) {
+                \App\Models\GeneralLedger::where('reference_type', get_class($model))
+                    ->where('reference_id', $model->getKey())
+                    ->delete();
+            }
         });
     }
 

@@ -20,7 +20,8 @@ use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\Rule;
@@ -368,50 +369,43 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
         }
     }
 
-    public function pending(): View
+
+    public function pending(Request $request): Response
     {
-        $user = Auth::user(); // <--- [PERBAIKAN TEMUAN 1]
-        $query = BulkInvoicePayment::whereIn('status', ['pending_verification', 'pending'])
-            ->with(['client', 'paymentMethod']);
-
-        // Isolasi Data Pending Approval
+        $user = Auth::user();
+        $query = BulkInvoicePayment::with('client')->where('status', 'pending');
         if (!$user->isGlobal()) {
-            $query->where('branch_id', $user->branch_id);
+            $query->whereHas('client', function($q) use ($user) {
+                $q->where('branch_id', $user->branch_id);
+            });
         }
-
-        $pendingBulkPayments = $query->orderBy('created_at', 'asc')->paginate(15);
-        
-        return view('admin.bulk_invoice_payments.pending', compact('pendingBulkPayments'));
+        $pendingBulkPayments = $query->orderBy('created_at', 'desc')->paginate(10);
+        return Inertia::render('BulkPayments/Pending', ['pendingBulkPayments' => $pendingBulkPayments]);
     }
 
-    public function showPending(BulkInvoicePayment $bulkInvoicePayment): View|RedirectResponse
+    public function showPending(BulkInvoicePayment $bulkInvoicePayment): Response
     {
-        if (!in_array($bulkInvoicePayment->status, ['pending_verification', 'pending'])) {
-            return redirect()->route('admin.bulk-invoice-payments.pending')
-                ->with('error', 'Pembayaran ini sudah diproses.');
+        if ($bulkInvoicePayment->status !== 'pending') {
+            return redirect()->route('admin.bulk-invoice-payments.pending')->with('error', 'Pembayaran ini sudah diproses.');
         }
-        
-        $bulkInvoicePayment->load(['client', 'paymentMethod']);
-        $details = $bulkInvoicePayment->details ?? [];
-        $invoiceIds = $details['invoice_ids'] ?? [];
-        
-        $invoices = Invoice::whereIn('invoice_id', $invoiceIds)
-            ->with(['deductingReturns', 'adjustments'])
-            ->get();
-        
-        $salesUser = !empty($details['sales_receiver_id'])
-            ? User::find($details['sales_receiver_id'])
-            : null;
-            
-        $companyBankAccounts = CompanyBankAccount::getAvailableBanks();
 
-        return view('admin.bulk_invoice_payments.show_pending', compact(
-            'BulkInvoicePayment',
-            'invoices',
-            'details',
-            'salesUser',
-            'companyBankAccounts'
-        ));
+        $bulkInvoicePayment->load([
+            'client.invoices' => function($q) {
+                $q->whereIn('status', ['unpaid', 'partially_paid'])
+                  ->withSum(['payments as total_paid' => fn($q) => $q->where('status', 'completed')], 'amount')
+                  ->withSum(['deductingReturns as total_returned'], 'total_amount')
+                  ->orderBy('due_date', 'asc');
+            }, 
+            'details.invoice', 
+            'paymentMethod'
+        ]);
+
+        $companyBankAccounts = CompanyBankAccount::where('is_active', true)->get();
+
+        return Inertia::render('BulkPayments/ShowPending', [
+            'bulkPayment' => $bulkInvoicePayment,
+            'companyBankAccounts' => $companyBankAccounts
+        ]);
     }
 
     public function approve(Request $request, BulkInvoicePayment $bulkInvoicePayment): RedirectResponse

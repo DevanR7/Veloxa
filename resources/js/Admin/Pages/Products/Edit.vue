@@ -44,6 +44,7 @@ const form = useForm({
     selling_price: props.product.selling_price,
     description: props.product.description || '',
     is_active: props.product.is_active === 1 || props.product.is_active === true,
+    reorder_point: props.product.reorder_point || 0,
     image: null,
 });
 
@@ -174,10 +175,25 @@ const submit = () => {
                     </CardWrapper>
 
                     <CardWrapper>
-                        <CardSection title="Finansial & Harga Jual" :icon="Coins">
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <CardSection title="Finansial, Harga Jual & Inventaris" :icon="Coins">
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                                 <CurrencyInput label="Harga Modal (Beli)" v-model="form.purchase_price" :errorMessage="form.errors.purchase_price" />
                                 <CurrencyInput label="Harga Jual" v-model="form.selling_price" :errorMessage="form.errors.selling_price" />
+                                
+                                <div class="flex flex-col gap-1.5">
+                                    <label class="text-sm font-medium text-gray-700 dark:text-gray-300">Minimum Stok (Reorder Point)</label>
+                                    <div class="relative flex items-center">
+                                        <Info :size="18" class="absolute left-3 text-gray-400" />
+                                        <input 
+                                            type="number" 
+                                            step="0.01" 
+                                            v-model="form.reorder_point"
+                                            class="w-full pl-10 pr-4 py-2 border rounded-lg dark:bg-gray-900 dark:border-gray-700 font-bold"
+                                            placeholder="0.00"
+                                        />
+                                    </div>
+                                    <p class="text-[10px] text-gray-400 mt-1 italic">*Batas stok minimum untuk peringatan pemesanan ulang.</p>
+                                </div>
                             </div>
                         </CardSection>
                     </CardWrapper>

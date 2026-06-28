@@ -30,6 +30,7 @@ class InvoiceReturnController extends Controller implements HasMiddleware
             new Middleware('can:view-invoice-returns', only: ['index', 'show']),
             new Middleware('can:create-invoice-returns', only: ['create', 'store']),
             new Middleware('can:delete-invoice-returns', only: ['destroy']),
+            new Middleware('stock.freeze', only: ['store', 'destroy']),
         ];
     }
 

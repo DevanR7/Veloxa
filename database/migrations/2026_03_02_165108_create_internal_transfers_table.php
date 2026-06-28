@@ -31,7 +31,7 @@ return new class extends Migration
                   ->constrained('chart_of_accounts', 'account_id')
                   ->restrictOnDelete();
 
-            $table->string('status', 30)->default('completed');
+            $table->enum('status', ['draft', 'pending', 'completed', 'cancelled'])->default('draft');
             
             $table->foreignId('user_id')
                   ->nullable()

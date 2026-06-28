@@ -89,24 +89,27 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Models\User;
 use App\Traits\LogsActivity;
-use App\Traits\Tenantable; // Tambahkan Trait ini
+use App\Traits\Tenantable;
+use App\Traits\HasDocumentNumbering;
 
 class BankReconciliation extends Model
 {
-    use HasFactory, LogsActivity, Tenantable; // Aktifkan Tenantable
+    use HasFactory, LogsActivity, Tenantable, HasDocumentNumbering;
 
     protected $primaryKey = 'reconciliation_id';
 
     protected $fillable = [
-        'branch_id', // Tambahkan ke Fillable
-        'chart_of_account_id',
+        'branch_id', 
+        'reconciliation_number',
+        'chart_of_account_id', 
         'company_bank_account_id',
-        'statement_date',
-        'statement_balance',
+        'statement_date', 
+        'statement_balance', 
         'closing_balance',
-        'difference',
-        'status',
+        'difference', 
+        'status', 
         'user_id',
     ];
 
@@ -116,6 +119,26 @@ class BankReconciliation extends Model
         'closing_balance' => 'float',
         'difference' => 'float',
     ];
+
+    public static function generateNumber($date = null): string
+    {
+        $dateObj = $date ? \Carbon\Carbon::parse($date) : now();
+        $year = $dateObj->format('Y');
+        $month = $dateObj->format('m');
+        $user = auth()->user();
+        $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
+        $branchId = $user ? $user->branch_id : null;
+
+        $prefix = "REC";
+        return self::generateGaplessNumber(
+            $dateObj, $prefix, 'bank_reconciliations', 'reconciliation_number',
+            function($sequence) use ($prefix, $branchCode, $year, $month) {
+                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
+            },
+            $branchId, 'REC'
+        );
+    }
 
     public function branch(): BelongsTo
     {
@@ -141,8 +164,13 @@ class BankReconciliation extends Model
     {
         return $this->hasMany(GeneralLedger::class, 'bank_reconciliation_id', 'reconciliation_id');
     }
-}
 
+    // FITUR BARU: Pelacakan log pembatalan
+    public function cancellationLog()
+    {
+        return $this->morphOne(\App\Models\DocumentCancellationLog::class, 'document');
+    }
+}
 
 ================================================================
 File: app\Models\Branch.php
@@ -1122,19 +1150,26 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use App\Models\ChartOfAccount;
+use App\Models\User;
 use App\Traits\LogsActivity;
+use App\Traits\HasDocumentNumbering;
 
 class EquityTransaction extends Model
 {
-    use HasFactory, LogsActivity;
+    use HasFactory, LogsActivity, HasDocumentNumbering;
     protected $primaryKey = 'transaction_id';
 
     protected $fillable = [
-        'transaction_date',
+        'branch_id', 
+        'transaction_number',
+        'status', 
+        'transaction_date', 
         'type', 
         'description',
-        'amount',
-        'user_id',
+        'amount', 
+        'user_id', 
+        'approved_by', 
+        'approved_at', 
         'equity_account_id', 
         'cash_bank_account_id',
     ];
@@ -1142,11 +1177,17 @@ class EquityTransaction extends Model
     protected $casts = [
         'transaction_date' => 'date',
         'amount' => 'float',
+        'approved_at' => 'datetime',
     ];
 
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id', 'user_id');
+    }
+
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by', 'user_id');
     }
 
     public function equityAccount(): BelongsTo
@@ -1158,8 +1199,37 @@ class EquityTransaction extends Model
     {
         return $this->belongsTo(ChartOfAccount::class, 'cash_bank_account_id', 'account_id');
     }
-}
 
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class, 'branch_id');
+    }
+
+    public function cancellationLog()
+    {
+        return $this->morphOne(\App\Models\DocumentCancellationLog::class, 'document');
+    }
+
+    public static function generateNumber($date = null): string
+    {
+        $dateObj = $date ? \Carbon\Carbon::parse($date) : now();
+        $year = $dateObj->format('Y');
+        $month = $dateObj->format('m');
+        $user = auth()->user();
+        $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
+        $branchId = $user ? $user->branch_id : null;
+
+        $prefix = "EQ";
+        return self::generateGaplessNumber(
+            $dateObj, $prefix, 'equity_transactions', 'transaction_number',
+            function($sequence) use ($prefix, $branchCode, $year, $month) {
+                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
+            },
+            $branchId, 'EQ'
+        );
+    }
+}
 
 ================================================================
 File: app\Models\Expense.php
@@ -1173,6 +1243,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use App\Models\ChartOfAccount;
 use App\Models\CostCenter;
+use App\Models\User;
 use App\Traits\LogsActivity;
 use App\Traits\Tenantable;
 
@@ -1184,20 +1255,26 @@ class Expense extends Model
     protected $fillable = [
         'branch_id', 'expense_number', 'reference_number', 'status',
         'expense_date', 'category', 'description', 'amount',
-        'user_id', 'chart_of_account_id', 'cash_bank_account_id',
-        'cost_center_id', 'attachment_path' // <-- DITAMBAHKAN
+        'user_id', 'approved_by', 'approved_at', // Tambahan Jejak Audit
+        'chart_of_account_id', 'cash_bank_account_id',
+        'cost_center_id', 'attachment_path'
     ];
 
     protected $casts = [
         'expense_date' => 'date',
         'amount' => 'float',
+        'approved_at' => 'datetime',
     ];
 
     public function user(): BelongsTo { return $this->belongsTo(User::class, 'user_id', 'user_id'); }
+    
+    // Relasi untuk menarik data penyetuju
+    public function approver(): BelongsTo { return $this->belongsTo(User::class, 'approved_by', 'user_id'); }
+    
     public function expenseAccount(): BelongsTo { return $this->belongsTo(ChartOfAccount::class, 'chart_of_account_id', 'account_id'); }
     public function cashBankAccount(): BelongsTo { return $this->belongsTo(ChartOfAccount::class, 'cash_bank_account_id', 'account_id'); }
     public function branch(): BelongsTo { return $this->belongsTo(Branch::class, 'branch_id'); }
-    public function costCenter(): BelongsTo { return $this->belongsTo(CostCenter::class, 'cost_center_id', 'id'); } // <-- DITAMBAHKAN
+    public function costCenter(): BelongsTo { return $this->belongsTo(CostCenter::class, 'cost_center_id', 'id'); }
 
     public function cancellationLog()
     {
@@ -1938,16 +2015,20 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Models\ChartOfAccount;
+use App\Models\User;
 use App\Traits\LogsActivity;
 use App\Traits\Tenantable;
+use App\Traits\HasDocumentNumbering;
 
 class Loan extends Model
 {
-    use HasFactory, LogsActivity, Tenantable;
+    use HasFactory, LogsActivity, Tenantable, HasDocumentNumbering; 
+    
     protected $primaryKey = 'loan_id';
 
     protected $fillable = [
         'branch_id',
+        'loan_number', 
         'lender_name',
         'reference_number',
         'description',
@@ -1956,6 +2037,8 @@ class Loan extends Model
         'remaining_balance',
         'status',
         'user_id',
+        'approved_by', // Akses baru
+        'approved_at', // Akses baru
         'loan_account_id',
         'cash_bank_account_id', 
     ];
@@ -1964,34 +2047,55 @@ class Loan extends Model
         'loan_date' => 'date',
         'principal_amount' => 'float',
         'remaining_balance' => 'float',
+        'approved_at' => 'datetime',
     ];
 
-    public function user(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'user_id', 'user_id');
-    }
-
-    public function payments(): HasMany
-    {
-        return $this->hasMany(LoanPayment::class, 'loan_id', 'loan_id')->latest('payment_date');
-    }
-
-    public function loanAccount(): BelongsTo
-    {
-        return $this->belongsTo(ChartOfAccount::class, 'loan_account_id', 'account_id');
-    }
+    public function user(): BelongsTo { return $this->belongsTo(User::class, 'user_id', 'user_id'); }
     
-    public function cashBankAccount(): BelongsTo
+    // Relasi ke Atasan/Manajer yang menyetujui
+    public function approver(): BelongsTo { return $this->belongsTo(User::class, 'approved_by', 'user_id'); }
+
+    public function payments(): HasMany { return $this->hasMany(LoanPayment::class, 'loan_id', 'loan_id')->latest('payment_date'); }
+    public function loanAccount(): BelongsTo { return $this->belongsTo(ChartOfAccount::class, 'loan_account_id', 'account_id'); }
+    public function cashBankAccount(): BelongsTo { return $this->belongsTo(ChartOfAccount::class, 'cash_bank_account_id', 'account_id'); }
+    public function branch(): BelongsTo { return $this->belongsTo(Branch::class, 'branch_id'); }
+
+    public function cancellationLog()
     {
-        return $this->belongsTo(ChartOfAccount::class, 'cash_bank_account_id', 'account_id');
+        return $this->morphOne(\App\Models\DocumentCancellationLog::class, 'document');
     }
 
-    public function branch(): BelongsTo
+    public static function generateNumber($date = null): string
     {
-        return $this->belongsTo(Branch::class, 'branch_id');
+        try {
+            $parsedDate = $date ? \Carbon\Carbon::parse($date) : now();
+        } catch (\Exception $e) {
+            $parsedDate = now();
+        }
+
+        $year = $parsedDate->format('Y');
+        $month = $parsedDate->format('m');
+        
+        $user = auth()->user();
+        $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
+        $branchId = $user ? $user->branch_id : null;
+
+        $prefix = "LOAN";
+        
+        return self::generateGaplessNumber(
+            $parsedDate, 
+            $prefix, 
+            'loans', 
+            'loan_number',
+            function($sequence) use ($prefix, $branchCode, $year, $month) {
+                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
+            },
+            $branchId, 
+            'LOAN'
+        );
     }
 }
-
 
 ================================================================
 File: app\Models\LoanPayment.php
@@ -5644,10 +5748,9 @@ return new class extends Migration
             $table->id('expense_id');
             $table->foreignId('branch_id')->nullable()->constrained('branches')->restrictOnDelete();
             
-            // LEBURAN: Kolom ERP Baru
             $table->string('expense_number')->unique();
             $table->string('reference_number')->nullable();
-            $table->string('status', 30)->default('completed');
+            $table->string('status', 30)->default('draft'); // Diubah defaultnya ke draft
             
             $table->date('expense_date');
             $table->string('category')->nullable(); 
@@ -5659,6 +5762,13 @@ return new class extends Migration
                 ->constrained('users', 'user_id')
                 ->nullOnDelete();
                 
+            // --- FITUR BARU: AUDIT TRAIL PERSETUJUAN ---
+            $table->foreignId('approved_by')
+                ->nullable()
+                ->constrained('users', 'user_id')
+                ->nullOnDelete();
+            $table->timestamp('approved_at')->nullable();
+                
             $table->foreignId('chart_of_account_id')
                 ->nullable()
                 ->constrained('chart_of_accounts', 'account_id')
@@ -5669,11 +5779,11 @@ return new class extends Migration
                 ->constrained('chart_of_accounts', 'account_id')
                 ->nullOnDelete();
 
-            // LEBURAN: Relasi Cost Center & Attachment
             $table->foreignId('cost_center_id')
                 ->nullable()
                 ->constrained('cost_centers', 'id')
                 ->nullOnDelete();
+                
             $table->string('attachment_path')->nullable();
 
             $table->timestamps();
@@ -5758,37 +5868,30 @@ return new class extends Migration
     {
         Schema::create('loans', function (Blueprint $table) {
             $table->id('loan_id');
-            $table->string('lender_name');
             $table->foreignId('branch_id')->nullable()->constrained('branches')->restrictOnDelete();
             
-            // Kolom Reference Number tetap kita pertahankan
+            // Kolom Penomoran Dokumen
+            $table->string('loan_number')->unique();
             $table->string('reference_number')->nullable();
             
+            $table->string('lender_name');
             $table->text('description')->nullable();
             $table->date('loan_date');
             $table->decimal('principal_amount', 20, 2);
             $table->decimal('remaining_balance', 20, 2);
-            $table->enum('status', ['active', 'paid_off'])->default('active');
             
-            $table->foreignId('user_id')
-                ->nullable()
-                ->constrained('users', 'user_id')
-                ->nullOnDelete();
-                
-            $table->foreignId('loan_account_id')
-                ->nullable()
-                ->constrained('chart_of_accounts', 'account_id')
-                ->nullOnDelete();
-                
-            $table->foreignId('cash_bank_account_id')
-                ->nullable()
-                ->constrained('chart_of_accounts', 'account_id')
-                ->nullOnDelete();
+            // --- FITUR BARU: WORKFLOW ERP ---
+            $table->enum('status', ['draft', 'pending', 'active', 'paid_off', 'cancelled'])->default('draft');
+            
+            // --- FITUR BARU: AUDIT TRAIL ---
+            $table->foreignId('user_id')->nullable()->constrained('users', 'user_id')->nullOnDelete(); // Pembuat
+            $table->foreignId('approved_by')->nullable()->constrained('users', 'user_id')->nullOnDelete(); // Penyetuju
+            $table->timestamp('approved_at')->nullable();
+
+            $table->foreignId('loan_account_id')->nullable()->constrained('chart_of_accounts', 'account_id')->nullOnDelete();
+            $table->foreignId('cash_bank_account_id')->nullable()->constrained('chart_of_accounts', 'account_id')->nullOnDelete();
                 
             $table->timestamps();
-
-            // Keterangan: branch_id dihapus dari sini karena akan disuntikkan
-            // secara otomatis oleh file migrasi 2026_03_02_054714...
         });
     }
 
@@ -5797,7 +5900,6 @@ return new class extends Migration
         Schema::dropIfExists('loans');
     }
 };
-
 
 ================================================================
 File: database\migrations\2025_10_25_093722_create_equity_transactions_table.php
@@ -5814,23 +5916,40 @@ return new class extends Migration
     {
         Schema::create('equity_transactions', function (Blueprint $table) {
             $table->id('transaction_id');
-            $table->date('transaction_date');
+            $table->string('transaction_number', 50)->unique();
+            $table->foreignId('branch_id')->nullable()->constrained('branches')->restrictOnDelete();
+            
+            // --- ALUR WORKFLOW ---
+            $table->string('status', 30)->default('draft');
+            
+            $table->date('transaction_date')->index();
             $table->enum('type', ['investment', 'drawing']); 
             $table->text('description'); 
             $table->decimal('amount', 20, 2);
+            
+            // --- JEJAK AUDIT ---
             $table->foreignId('user_id')
                 ->nullable()
                 ->constrained('users', 'user_id')
                 ->nullOnDelete();
+                
+            $table->foreignId('approved_by')
+                ->nullable()
+                ->constrained('users', 'user_id')
+                ->nullOnDelete();
+            $table->timestamp('approved_at')->nullable();
+                
+            // --- PEMETAAN AKUN ---
             $table->foreignId('equity_account_id')
                 ->nullable()
                 ->constrained('chart_of_accounts', 'account_id')
                 ->nullOnDelete();
+                
             $table->foreignId('cash_bank_account_id')
                 ->nullable()
                 ->constrained('chart_of_accounts', 'account_id')
                 ->nullOnDelete();
-            $table->foreignId('branch_id')->nullable()->constrained('branches')->restrictOnDelete();
+                
             $table->timestamps();
         });
     }
@@ -5840,7 +5959,6 @@ return new class extends Migration
         Schema::dropIfExists('equity_transactions');
     }
 };
-
 
 ================================================================
 File: database\migrations\2025_10_25_095741_create_loan_payments_table.php
@@ -6061,6 +6179,7 @@ return new class extends Migration
     {
         Schema::create('bank_reconciliations', function (Blueprint $table) {
             $table->id('reconciliation_id');
+            $table->string('reconciliation_number', 50)->unique();
             $table->foreignId('chart_of_account_id')
                 ->constrained('chart_of_accounts', 'account_id');
             $table->foreignId('company_bank_account_id')
@@ -6071,7 +6190,7 @@ return new class extends Migration
             $table->decimal('statement_balance', 20, 2);
             $table->decimal('closing_balance', 20, 2)->default(0);
             $table->decimal('difference', 20, 2)->default(0);
-            $table->enum('status', ['draft', 'reconciled'])->default('draft');
+            $table->enum('status', ['draft', 'reconciled', 'cancelled'])->default('draft');
             $table->foreignId('user_id')
                 ->nullable()
                 ->constrained('users', 'user_id')

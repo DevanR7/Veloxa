@@ -13,7 +13,7 @@ import {
     WalletCards, LineChart, ShieldCheck, CreditCard, FileBarChart, 
     BookCopy, CalendarClock, LockKeyhole, Settings, Building, Store, Images,
     Ruler, Landmark, UsersRound, Shield, Megaphone, HardDriveDownload, 
-    ChevronDown, FileOutput
+    ChevronDown, FileOutput, Banknote, ClipboardList
 } from 'lucide-vue-next';
 
 const props = defineProps({ isCollapsed: Boolean });
@@ -27,6 +27,22 @@ const menuGroups = [
     {
         section: 'Utama',
         items: [{ label: 'Dashboard', icon: LayoutDashboard, route: 'admin.dashboard', permission: 'view-dashboard' }]
+    },
+    {
+        section: 'Kehadiran',
+        permission: ['view-my-presences', 'view-presence-schedules', 'view-presence-sessions', 'view-presence-logs'],
+        items: [
+            {
+                label: 'Presensi (Absen)', icon: ClipboardList, key: 'presence',
+                children: [
+                    { label: 'Presensi Saya', icon: CheckCircle, route: 'admin.my-presence.index', permission: 'view-my-presences' },
+                    { isHeader: true, label: 'Manajemen Kehadiran' },
+                    { label: 'Data Presensi', icon: FileText, route: 'admin.presence-logs.index', permission: 'view-presence-logs' },
+                    { label: 'Sesi Aktif', icon: CalendarClock, route: 'admin.presence-sessions.index', permission: 'view-presence-sessions' },
+                    { label: 'Jadwal Presensi', icon: Settings, route: 'admin.presence-schedules.index', permission: 'view-presence-schedules' }
+                ]
+            }
+        ]
     },
     {
         section: 'Inventori',
@@ -116,7 +132,7 @@ const menuGroups = [
     },
     {
         section: 'Akuntansi',
-        permission: ['view-chart-of-accounts', 'view-fixed-assets', 'view-manual-journals', 'view-internal-transfers', 'view-expenses', 'view-equity', 'view-bank-reconciliations', 'view-loans', 'view-reports', 'view-closing-book'],
+        permission: ['view-chart-of-accounts', 'view-fixed-assets', 'view-manual-journals', 'view-internal-transfers', 'view-expenses', 'view-equity-transactions', 'view-bank-reconciliations', 'view-loans', 'view-reports', 'view-closing-book', 'view-budgets', 'view-recurring-journals'],
         items: [
             {
                 label: 'Buku & Laporan', icon: BookOpen, key: 'accounting',
@@ -124,23 +140,25 @@ const menuGroups = [
                     { label: 'Chart of Accounts', icon: Network, route: 'admin.chart-of-accounts.index', permission: 'view-chart-of-accounts' },
                     { label: 'Aset Tetap', icon: Building2, route: 'admin.fixed-assets.index', permission: 'view-fixed-assets' },
                     { label: 'Jurnal Umum', icon: NotebookPen, route: 'admin.manual-journals.index', permission: 'view-manual-journals' },
-                    { label: 'Transfer Internal', icon: RefreshCcw, route: 'admin.internal-transfers.index', permission: 'view-internal-transfers' },
-                    { label: 'Biaya Ops', icon: WalletCards, route: 'admin.expenses.index', permission: 'view-expenses' },
-                    { label: 'Transaksi Ekuitas', icon: LineChart, route: 'admin.equity-transactions.index', permission: 'view-equity' },
-                    { label: 'Rekon Bank', icon: ShieldCheck, route: 'admin.bank-reconciliations.index', permission: 'view-bank-reconciliations' },
-                    { label: 'Pinjaman', icon: CreditCard, route: 'admin.loans.index', permission: 'view-loans' },
+                    { label: 'Jurnal Berulang (Recurring)', icon: History, route: 'admin.recurring-journals.index', permission: 'view-recurring-journals' },
+                    { label: 'Anggaran (Budgets)', icon: LineChart, route: 'admin.budgets.index', permission: 'view-budgets' },
+                    { label: 'Transfer Kas Internal', icon: RefreshCcw, route: 'admin.internal-transfers.index', permission: 'view-internal-transfers' },
+                    { label: 'Biaya Operasional (Expenses)', icon: WalletCards, route: 'admin.expenses.index', permission: 'view-expenses' },
+                    { label: 'Transaksi Ekuitas (Modal)', icon: LineChart, route: 'admin.equity-transactions.index', permission: 'view-equity-transactions' },
+                    { label: 'Rekonsiliasi Bank', icon: ShieldCheck, route: 'admin.bank-reconciliations.index', permission: 'view-bank-reconciliations' },
+                    { label: 'Manajemen Pinjaman (Loans)', icon: CreditCard, route: 'admin.loans.index', permission: 'view-loans' },
                     { isHeader: true, label: 'Laporan Keuangan' },
                     { label: 'Pusat Laporan', icon: FileBarChart, route: 'admin.reports.index', permission: 'view-reports' },
-                    { label: 'Buku Besar', icon: BookCopy, route: 'admin.reports.general-ledger', permission: 'view-reports' },
-                    { label: 'Umur Piutang', icon: CalendarClock, route: 'admin.reports.aging-schedule', permission: 'view-reports' },
-                    { label: 'Tutup Buku', icon: LockKeyhole, route: 'admin.closing-book.index', permission: 'view-closing-book' }
+                    { label: 'Buku Besar (General Ledger)', icon: BookCopy, route: 'admin.reports.general-ledger', permission: 'view-reports' },
+                    { label: 'Umur Piutang (Aging)', icon: CalendarClock, route: 'admin.reports.aging-schedule', permission: 'view-reports' },
+                    { label: 'Tutup Buku (Closing)', icon: LockKeyhole, route: 'admin.closing-book.index', permission: 'view-closing-book' }
                 ]
             }
         ]
     },
     {
         section: 'Konfigurasi',
-        permission: ['view-settings', 'view-company-gallery', 'view-branches', 'view-units', 'view-taxes', 'view-bank-accounts', 'view-payment-methods', 'view-announcements', 'view-users', 'view-roles', 'view-expenses'],
+        permission: ['view-settings', 'view-company-gallery', 'view-branches', 'view-units', 'view-taxes', 'view-currencies', 'view-bank-accounts', 'view-payment-methods', 'view-announcements', 'view-users', 'view-roles', 'view-cost-centers'],
         items: [
             {
                 label: 'Sistem Admin', icon: Settings, key: 'settings',
@@ -150,8 +168,9 @@ const menuGroups = [
                     { label: 'Data Cabang', icon: Store, route: 'admin.branches.index', permission: 'view-branches' },
                     { label: 'Satuan Produk', icon: Ruler, route: 'admin.units.index', permission: 'view-units' },
                     { label: 'Pajak (Taxes)', icon: Receipt, route: 'admin.taxes.index', permission: 'view-taxes' },
+                    { label: 'Mata Uang', icon: Banknote, route: 'admin.currencies.index', permission: 'view-currencies' },
                     { isHeader: true, label: 'Keuangan Internal' },
-                    { label: 'Pusat Biaya (Cost Center)', icon: Network, route: 'admin.cost-centers.index', permission: 'view-expenses' },
+                    { label: 'Pusat Biaya (Cost Center)', icon: Network, route: 'admin.cost-centers.index', permission: 'view-cost-centers' },
                     { label: 'Rekening Bank', icon: Landmark, route: 'admin.company-bank-accounts.index', permission: 'view-bank-accounts' },
                     { label: 'Metode Bayar', icon: CreditCard, route: 'admin.payment-methods.index', permission: 'view-payment-methods' },
                     { isHeader: true, label: 'Akses & Utilitas' },

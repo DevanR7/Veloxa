@@ -59,6 +59,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
             // Package External
             'sanitize.money' => \App\Http\Middleware\SanitizeMoneyInput::class,
+            
+            // Stock Freeze
+            'stock.freeze' => \App\Http\Middleware\CheckStockFreeze::class,
         ]);
 
         // B. Exclude CSRF (Pengganti VerifyCsrfToken.php)

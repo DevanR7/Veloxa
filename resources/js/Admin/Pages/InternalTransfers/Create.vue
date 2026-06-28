@@ -21,14 +21,15 @@ const props = defineProps({
 });
 
 const form = useForm({
-    transfer_date: new Date(),
+    transfer_date: new Date().toISOString().split('T')[0],
     amount: 0,
     from_bank_account_id: null,
     to_bank_account_id: null,
     admin_fee_amount: 0,
     admin_fee_account_id: null,
     reference_number: '',
-    notes: ''
+    notes: '',
+    action: 'draft'
 });
 
 // Format Dropdown: "Nama Bank - Nomor Rekening (Atas Nama)"
@@ -52,24 +53,9 @@ const totalDanaKeluar = computed(() => {
     return nominal + admin;
 });
 
-const submit = () => {
-    if (isSameAccount.value) {
-        return alert("Rekening sumber dan tujuan tidak boleh sama!");
-    }
-    if (form.amount <= 0) {
-        return alert("Nominal transfer harus lebih dari Rp 0");
-    }
-
-    const parseDate = (dObj) => {
-        if (!dObj) return null;
-        const d = new Date(dObj);
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    };
-
-    form.transform((data) => ({
-        ...data,
-        transfer_date: parseDate(data.transfer_date)
-    })).post(route('admin.internal-transfers.store'));
+const submit = (actionType) => {
+    form.action = actionType;
+    form.post(route('admin.internal-transfers.store'));
 };
 </script>
 
@@ -81,7 +67,7 @@ const submit = () => {
             <BackButton :href="route('admin.internal-transfers.index')" />
         </PageHeader>
 
-        <form @submit.prevent="submit" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pb-20">
+        <form @submit.prevent="submit('completed')" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pb-24">
             
             <div class="lg:col-span-8 space-y-6">
                 <CardWrapper class="p-6 border-t-4 border-t-indigo-500">
@@ -149,8 +135,14 @@ const submit = () => {
                 </CardWrapper>
             </div>
 
-            <div class="fixed bottom-0 left-0 lg:left-64 right-0 z-40 p-4 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-t shadow-2xl flex justify-end gap-3">
+            <div class="fixed bottom-0 left-0 lg:left-64 right-0 z-40 p-4 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-t shadow-2xl flex flex-wrap justify-end gap-3">
                 <BackButton :href="route('admin.internal-transfers.index')" label="Batal" />
+                <button type="button" @click="submit('draft')" :disabled="form.processing || isSameAccount" class="px-6 py-2.5 rounded-lg font-bold text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 shadow-sm transition-all focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    Simpan Draft
+                </button>
+                <button type="button" @click="submit('pending')" :disabled="form.processing || isSameAccount" class="px-6 py-2.5 rounded-lg font-bold text-blue-700 dark:text-blue-200 bg-blue-50 dark:bg-blue-900/30 border border-blue-300 dark:border-blue-700 hover:bg-blue-100 dark:hover:bg-blue-800 shadow-sm transition-all focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    Simpan Pending
+                </button>
                 <PrimaryButton type="submit" :icon="Save" label="Posting Mutasi Kas" :isLoading="form.processing" :disabled="isSameAccount" class="!bg-indigo-600 hover:!bg-indigo-700 !border-indigo-600 shadow-md" />
             </div>
         </form>

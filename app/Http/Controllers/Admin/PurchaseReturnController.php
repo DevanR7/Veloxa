@@ -32,6 +32,7 @@ class PurchaseReturnController extends Controller implements HasMiddleware
             new Middleware('can:view-purchase-returns', only: ['index', 'show']),
             new Middleware('can:create-purchase-returns', only: ['create', 'store']),
             new Middleware('can:delete-purchase-returns', only: ['destroy']),
+            new Middleware('stock.freeze', only: ['store', 'destroy']),
         ];
     }
 

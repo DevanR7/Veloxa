@@ -16,6 +16,7 @@ class Announcement extends Model
         'title',
         'content',
         'type',
+        'target_audience',
         'is_active',
     ];
 
@@ -26,5 +27,10 @@ class Announcement extends Model
     public function clients(): BelongsToMany
     {
         return $this->belongsToMany(Client::class, 'announcement_client', 'announcement_id', 'client_id');
+    }
+
+    public function users(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'announcement_user', 'announcement_id', 'user_id');
     }
 }

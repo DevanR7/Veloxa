@@ -63,9 +63,12 @@ class RoleAndPermissionSeeder extends Seeder
             'view-chart-of-accounts', 'create-chart-of-accounts', 'edit-chart-of-accounts', 'delete-chart-of-accounts',
             'view-manual-journals', 'create-manual-journals', 'edit-manual-journals', 'delete-manual-journals',
             'view-general-ledger', 
-            'view-equity', 'create-equity', 'edit-equity', 'delete-equity',
+            'view-equity-transactions', 'create-equity-transactions', 'edit-equity-transactions', 'delete-equity-transactions',
             'view-bank-reconciliations', 'create-bank-reconciliations', 'process-bank-reconciliations', 'delete-bank-reconciliations', 'edit-bank-reconciliations',
             'view-closing-book', 'process-closing-book',
+            'view-recurring-journals', 'create-recurring-journals', 'edit-recurring-journals', 'delete-recurring-journals',
+            'view-budgets', 'create-budgets', 'edit-budgets', 'delete-budgets',
+            'view-cost-centers', 'create-cost-centers', 'edit-cost-centers', 'delete-cost-centers',
 
             // --- Cabang & Transfer Internal ---
             'view-branches', 'create-branches', 'edit-branches', 'delete-branches',
@@ -76,10 +79,17 @@ class RoleAndPermissionSeeder extends Seeder
             'view-users', 'create-users', 'edit-users', 'delete-users',
             'view-roles', 'create-roles', 'edit-roles', 'delete-roles',
             'view-settings', 'edit-settings',
+            'view-currencies', 'manage-currencies',
             'view-company-gallery', 'manage-company-gallery',
             'view-announcements', 'create-announcements', 'edit-announcements', 'delete-announcements',
             'view-audit-logs',
             'process-data-migration',
+
+            // --- Presence / Presensi Module ---
+            'view-presence-schedules', 'create-presence-schedules', 'edit-presence-schedules', 'delete-presence-schedules',
+            'view-presence-sessions', 'manage-presence-sessions',
+            'view-presence-logs', 'manage-presence-logs',
+            'view-my-presences', 'create-my-presences',
         ];
 
         foreach ($permissions as $permission) {
@@ -124,6 +134,9 @@ class RoleAndPermissionSeeder extends Seeder
             'view-purchase-adjustments', 'create-purchase-adjustments',
             'view-expenses', 'create-expenses',
             'create-single-payments', // Untuk Menerima Uang Kasir
+            
+            // Presence
+            'view-my-presences', 'create-my-presences',
         ]);
 
         // LEVEL 3: Sales (Khusus Operasional Penjualan di Lapangan/Toko)
@@ -135,6 +148,9 @@ class RoleAndPermissionSeeder extends Seeder
             'view-invoices', 'create-invoices', 'edit-invoices',
             'view-client-orders', 'approve-client-orders', 'reject-client-orders',
             'view-invoice-returns', 'create-invoice-returns',
+            
+            // Presence
+            'view-my-presences', 'create-my-presences',
         ]);
     }
 }

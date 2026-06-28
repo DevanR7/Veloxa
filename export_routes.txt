@@ -365,9 +365,15 @@ Route::middleware(['auth'])->group(function () {
     Route::resource('expenses', ExpenseController::class);
 
     // 6. Loans (Pinjaman)
-    Route::resource('loans', LoanController::class);
+    Route::prefix('loans')->name('loans.')->controller(LoanController::class)->group(function() {
+        Route::post('/{loan}/submit', 'submit')->name('submit');
+        Route::post('/{loan}/approve', 'approve')->name('approve');
+        Route::delete('/{loan}/cancel', 'cancel')->name('cancel');
+        Route::delete('/{loan}/force-delete', 'forceDelete')->name('forceDelete');
+    });
+    Route::resource('loans', LoanController::class)->except(['destroy']);
+    
     Route::prefix('loans/{loan}/payments')->name('loan-payments.')->controller(LoanPaymentController::class)->group(function () {
-        Route::get('create', 'create')->name('create');
         Route::post('/', 'store')->name('store');
         Route::delete('{payment}', 'destroy')->name('destroy');
     });
@@ -391,11 +397,22 @@ Route::middleware(['auth'])->group(function () {
     // 3. Fixed Assets
     Route::resource('fixed-assets', FixedAssetController::class);
 
-    // 4. Equity Transactions
+    // 4. Equity Transactions (Transaksi Modal)
+    Route::prefix('equity-transactions')->name('equity-transactions.')->controller(EquityTransactionController::class)->group(function() {
+        Route::post('/{equityTransaction}/request-approval', 'requestApproval')->name('requestApproval');
+        Route::post('/{equityTransaction}/reject-approval', 'rejectApproval')->name('rejectApproval');
+        Route::post('/{equityTransaction}/confirm', 'confirm')->name('confirm');
+        Route::delete('/{equityTransaction}/cancel', 'cancel')->name('cancel');
+        Route::delete('/{equityTransaction}/force-delete', 'forceDestroy')->name('forceDelete');
+    });
     Route::resource('equity-transactions', EquityTransactionController::class);
 
     // 5. Bank Reconciliation
-    Route::resource('bank-reconciliations', BankReconciliationController::class)->except(['edit']);
+    Route::prefix('bank-reconciliations')->name('bank-reconciliations.')->controller(BankReconciliationController::class)->group(function() {
+        Route::delete('/{bankReconciliation}/cancel', 'cancel')->name('cancel');
+        Route::delete('/{bankReconciliation}/force-delete', 'forceDestroy')->name('forceDelete');
+    });
+    Route::resource('bank-reconciliations', BankReconciliationController::class)->except(['edit', 'destroy']);
 
     // 6. Closing Book
     Route::get('/closing-book', [ClosingBookController::class, 'index'])->name('closing-book.index');

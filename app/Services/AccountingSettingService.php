@@ -120,4 +120,21 @@ class AccountingSettingService
     {
         return Setting::getValue('acct_default_vat_out') ? (int) Setting::getValue('acct_default_vat_out') : null;
     }
+
+    /**
+     * Mengambil ID Akun (COA) untuk Pendapatan Lain-lain (Other Income).
+     */
+    public function getOtherIncomeId(): ?int
+    {
+        return (int) Setting::getValue('acct_default_other_income');
+    }
+    public function getAssetDisposalGainLossId(): ?int
+    {
+        return (int) Setting::getValue('acct_default_asset_disposal_gain_loss');
+    }
+
+    public function getForexGainLossId(): ?int
+    {
+        return (int) Setting::getValue('acct_default_forex_gain_loss');
+    }
 }

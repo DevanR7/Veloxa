@@ -12,10 +12,9 @@ return new class extends Migration
             $table->id('expense_id');
             $table->foreignId('branch_id')->nullable()->constrained('branches')->restrictOnDelete();
             
-            // LEBURAN: Kolom ERP Baru
             $table->string('expense_number')->unique();
             $table->string('reference_number')->nullable();
-            $table->string('status', 30)->default('completed');
+            $table->string('status', 30)->default('draft'); // Diubah defaultnya ke draft
             
             $table->date('expense_date');
             $table->string('category')->nullable(); 
@@ -27,6 +26,13 @@ return new class extends Migration
                 ->constrained('users', 'user_id')
                 ->nullOnDelete();
                 
+            // --- FITUR BARU: AUDIT TRAIL PERSETUJUAN ---
+            $table->foreignId('approved_by')
+                ->nullable()
+                ->constrained('users', 'user_id')
+                ->nullOnDelete();
+            $table->timestamp('approved_at')->nullable();
+                
             $table->foreignId('chart_of_account_id')
                 ->nullable()
                 ->constrained('chart_of_accounts', 'account_id')
@@ -37,11 +43,11 @@ return new class extends Migration
                 ->constrained('chart_of_accounts', 'account_id')
                 ->nullOnDelete();
 
-            // LEBURAN: Relasi Cost Center & Attachment
             $table->foreignId('cost_center_id')
                 ->nullable()
                 ->constrained('cost_centers', 'id')
                 ->nullOnDelete();
+                
             $table->string('attachment_path')->nullable();
 
             $table->timestamps();

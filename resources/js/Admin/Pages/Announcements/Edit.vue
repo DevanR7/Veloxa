@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
@@ -11,31 +12,54 @@ import MultiSelectInput from '@/Components/Form/MultiSelectInput.vue';
 import CheckboxInput from '@/Components/Form/CheckboxInput.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
+import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 
-import { Save, Megaphone, Type } from 'lucide-vue-next';
+import { Save, Megaphone, Type, Building, Users } from 'lucide-vue-next';
 
 const props = defineProps({
     announcement: Object,
     clients: Array,
-    selectedClientIds: Array
+    users: Array,
+    selectedClientIds: Array,
+    selectedUserIds: Array
 });
 
 const form = useForm({
     title: props.announcement.title || '',
     content: props.announcement.content,
+    target_audience: props.announcement.target_audience,
     type: props.announcement.type,
     client_ids: props.selectedClientIds || [],
+    user_ids: props.selectedUserIds || [],
     is_active: props.announcement.is_active,
 });
 
-const typeOptions = [
-    { label: 'Semua Klien (Broadcast)', value: 'broadcast' },
-    { label: 'Staff Internal (Internal)', value: 'internal' },
-    { label: 'Klien Tertentu (Targeted)', value: 'targeted' }
+const audienceOptions = [
+    { label: 'Pengumuman Klien', value: 'client', icon: Building },
+    { label: 'Pengumuman Staff', value: 'staff', icon: Users }
 ];
 
+const typeOptions = computed(() => {
+    if (form.target_audience === 'client') {
+        return [
+            { label: 'Semua Klien (Broadcast)', value: 'broadcast' },
+            { label: 'Klien Tertentu (Targeted)', value: 'targeted' }
+        ];
+    }
+    return [
+        { label: 'Semua Staff (Broadcast)', value: 'broadcast' },
+        { label: 'Staff Tertentu (Targeted)', value: 'targeted' }
+    ];
+});
+
 const submit = () => {
-    if (form.type !== 'targeted') form.client_ids = [];
+    if (form.type !== 'targeted') {
+        form.client_ids = [];
+        form.user_ids = [];
+    } else {
+        if (form.target_audience === 'client') form.user_ids = [];
+        if (form.target_audience === 'staff') form.client_ids = [];
+    }
     form.put(route('admin.announcements.update', props.announcement.id));
 };
 </script>
@@ -50,6 +74,10 @@ const submit = () => {
 
         <div class="max-w-4xl">
             <form @submit.prevent="submit">
+                <div class="mb-6 flex justify-center">
+                    <TabSwitcher v-model="form.target_audience" :options="audienceOptions" />
+                </div>
+
                 <CardWrapper>
                     <CardSection title="Detail Pengumuman" :icon="Megaphone">
                         <div class="grid grid-cols-1 gap-6">
@@ -63,7 +91,7 @@ const submit = () => {
                             />
 
                             <SelectInput 
-                                label="Target Audiens" 
+                                label="Tipe Pengumuman" 
                                 v-model="form.type" 
                                 :options="typeOptions" 
                                 required
@@ -72,13 +100,23 @@ const submit = () => {
                             />
 
                             <MultiSelectInput 
-                                v-if="form.type === 'targeted'"
+                                v-if="form.type === 'targeted' && form.target_audience === 'client'"
                                 label="Pilih Klien Target" 
                                 v-model="form.client_ids" 
                                 :options="clients" 
                                 placeholder="Pilih satu atau lebih klien..."
                                 required
                                 :errorMessage="form.errors.client_ids"
+                            />
+
+                            <MultiSelectInput 
+                                v-if="form.type === 'targeted' && form.target_audience === 'staff'"
+                                label="Pilih Staff Target" 
+                                v-model="form.user_ids" 
+                                :options="users" 
+                                placeholder="Pilih satu atau lebih staff..."
+                                required
+                                :errorMessage="form.errors.user_ids"
                             />
 
                             <TextareaInput 

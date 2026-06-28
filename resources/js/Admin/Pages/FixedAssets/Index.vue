@@ -12,19 +12,29 @@ import ResponsiveTable from '@/Components/UI/ResponsiveTable.vue';
 import TableActionButton from '@/Components/UI/TableActionButton.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
+import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import Column from 'primevue/column';
 
-import { Search, Plus, FileEdit, Trash2, Building2, Calculator, ArrowDownRight, Eye } from 'lucide-vue-next';
+import { Search, Plus, FileEdit, Trash2, Building2, Calculator, ArrowDownRight, Eye, Layers, CheckCircle, Ban, Edit3 } from 'lucide-vue-next';
 
 const props = defineProps({
     fixedAssets: Object,
+    currentTab: String,
 });
 
 const search = ref(new URLSearchParams(window.location.search).get('search') || '');
+const currentTab = ref(props.currentTab || 'active');
 const confirm = useConfirm();
 
-watch(search, throttle((value) => {
-    router.get(route('admin.fixed-assets.index'), { search: value }, { preserveState: true, replace: true });
+const tabOptions = [
+    { label: 'Semua', value: 'all', icon: Layers },
+    { label: 'Aktif', value: 'active', icon: CheckCircle },
+    { label: 'Draft', value: 'draft', icon: Edit3 },
+    { label: 'Dihapus/Batal', value: 'cancelled', icon: Ban },
+];
+
+watch([search, currentTab], throttle(([newSearch, newTab]) => {
+    router.get(route('admin.fixed-assets.index'), { search: newSearch, status: newTab }, { preserveState: true, replace: true });
 }, 300));
 
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
@@ -52,9 +62,14 @@ const deleteAsset = (id, name) => {
         </PageHeader>
 
         <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-            <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col md:flex-row gap-4 rounded-t-2xl justify-between items-center">
-                <TextInput v-model="search" :leftIcon="Search" placeholder="Cari nama aset..." class="w-full md:max-w-md" />
-                <span class="text-xs text-gray-500 font-medium hidden md:block">{{ fixedAssets.total }} Aset Terdaftar</span>
+            <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col gap-4 rounded-t-2xl">
+                <div class="w-full overflow-x-auto pb-1">
+                    <TabSwitcher v-model="currentTab" :options="tabOptions" />
+                </div>
+                <div class="flex flex-col sm:flex-row gap-3 w-full items-center justify-between">
+                    <TextInput v-model="search" :leftIcon="Search" placeholder="Cari nama aset..." class="w-full sm:max-w-md" />
+                    <span class="text-xs text-gray-500 font-medium hidden md:block whitespace-nowrap">{{ fixedAssets.total }} Aset</span>
+                </div>
             </div>
 
             <ResponsiveTable :items="fixedAssets.data">
@@ -67,8 +82,19 @@ const deleteAsset = (id, name) => {
                                         <Building2 :size="20" />
                                     </div>
                                     <div class="flex flex-col gap-0.5">
-                                        <span class="font-bold text-gray-900 dark:text-white">{{ data.asset_name }}</span>
-                                        <span class="text-[11px] text-gray-500 font-mono">{{ formatDate(data.purchase_date) }}</span>
+                                        <div class="flex items-center gap-2">
+                                            <span class="font-bold text-gray-900 dark:text-white">{{ data.asset_name }}</span>
+                                            <span v-if="data.status === 'draft'" class="px-2 py-0.5 rounded text-[10px] font-bold bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400">DRAFT</span>
+                                            <span v-else-if="data.status === 'active'" class="px-2 py-0.5 rounded text-[10px] font-bold bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">AKTIF</span>
+                                            <span v-else-if="data.status === 'sold'" class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">DIJUAL</span>
+                                            <span v-else-if="data.status === 'written_off'" class="px-2 py-0.5 rounded text-[10px] font-bold bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400">DIHAPUSBUKUKAN</span>
+                                            <span v-else-if="data.status === 'cancelled'" class="px-2 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400">BATAL</span>
+                                        </div>
+                                        <div class="flex items-center gap-2 text-[11px] text-gray-500 font-mono">
+                                            <span>{{ data.asset_number }}</span>
+                                            <span>&bull;</span>
+                                            <span>{{ formatDate(data.purchase_date) }}</span>
+                                        </div>
                                     </div>
                                 </div>
                             </template>

@@ -18,6 +18,15 @@ import { TrendingDown } from 'lucide-vue-next';
                     <li>Menggerus Nilai Buku aset sedikit demi sedikit hingga menyentuh Nilai Sisa (Salvage Value) di akhir umurnya.</li>
                 </ul>
             </div>
+            <div class="mt-4 bg-gray-50 dark:bg-gray-900/30 p-4 rounded-xl border border-gray-200 dark:border-gray-800">
+                <h4 class="font-bold text-gray-700 dark:text-gray-300 text-sm mb-2 flex items-center gap-2">
+                    Fitur Baru
+                </h4>
+                <ul class="list-disc list-inside text-gray-600 dark:text-gray-400 text-xs space-y-1.5">
+                    <li><b>Sistem Draft</b>: Anda bisa menyusun draft aset tanpa mempostingnya ke laporan keuangan (Jurnal). Jurnal baru akan terbentuk jika aset berstatus Aktif.</li>
+                    <li><b>Penomoran Otomatis & Gapless</b>: Dokumen akan otomatis menggunakan format <code>FA-YYMM-0001</code>. Jika sebuah aset dibatalkan (void), urutan nomor tersebut tidak akan hangus (gapless), sehingga mencegah hilangnya jejak dokumen (Audit Trail).</li>
+                </ul>
+            </div>
         </div>
     </div>
 </template>

@@ -6,7 +6,8 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -38,7 +39,7 @@ class ClosingBookController extends Controller implements HasMiddleware
         $this->accountingSettings = $accountingSettings;
     }
 
-    public function index(): View
+    public function index(): Response
     {
         $firstEntryYear = GeneralLedger::min(DB::raw('YEAR(entry_date)'));
         $currentYear = now()->year;
@@ -58,7 +59,10 @@ class ClosingBookController extends Controller implements HasMiddleware
                         ->pluck('year')
                         ->toArray();
 
-        return view('admin.closing_book.index', compact('availableYears', 'closedYears'));
+        return Inertia::render('ClosingBook/Index', [
+            'availableYears' => $availableYears,
+            'closedYears' => $closedYears
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -79,6 +83,26 @@ class ClosingBookController extends Controller implements HasMiddleware
         $isClosed = ManualJournal::where('description', 'LIKE', 'Jurnal Penutup Tahun ' . $year)->exists();
         if ($isClosed) {
             return back()->with('error', "Gagal: Tahun $year sudah ditutup sebelumnya.");
+        }
+
+        // ========================================================
+        // PRE-CLOSING CHECKLIST VALIDATION
+        // ========================================================
+        $unpaidInvoices = \App\Models\Invoice::whereYear('order_date', $year)
+            ->whereIn('status', ['unpaid', 'overdue', 'partial'])
+            ->count();
+        
+        $pendingPOs = \App\Models\PurchaseOrder::whereYear('order_date', $year)
+            ->whereIn('status', ['draft', 'pending_approval'])
+            ->count();
+            
+        if ($unpaidInvoices > 0 || $pendingPOs > 0) {
+            $msg = "PRE-CLOSING FAILED: Tidak dapat melakukan tutup buku untuk tahun $year. ";
+            if ($unpaidInvoices > 0) $msg .= "Terdapat $unpaidInvoices Invoice yang belum lunas. ";
+            if ($pendingPOs > 0) $msg .= "Terdapat $pendingPOs Purchase Order yang belum diproses. ";
+            $msg .= "Harap selesaikan seluruh dokumen ini atau batalkan sebelum tutup buku.";
+            
+            return back()->with('error', $msg);
         }
 
         // Ambil SEMUA akun P&L dari SEMUA Cabang (Konsolidasi)

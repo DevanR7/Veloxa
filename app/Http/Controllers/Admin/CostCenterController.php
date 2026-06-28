@@ -16,10 +16,10 @@ class CostCenterController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('can:view-expenses', only: ['index']), // Menyelaraskan izin dengan modul keuangan
-            new Middleware('can:create-expenses', only: ['create', 'store']),
-            new Middleware('can:edit-expenses', only: ['edit', 'update']),
-            new Middleware('can:delete-expenses', only: ['destroy']),
+            new Middleware('can:view-cost-centers', only: ['index']),
+            new Middleware('can:create-cost-centers', only: ['create', 'store']),
+            new Middleware('can:edit-cost-centers', only: ['edit', 'update']),
+            new Middleware('can:delete-cost-centers', only: ['destroy']),
         ];
     }
 

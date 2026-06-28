@@ -27,6 +27,7 @@ class BankReconciliationController extends Controller implements HasMiddleware
             new Middleware('can:create-bank-reconciliations', only: ['create', 'store']),
             new Middleware('can:edit-bank-reconciliations', only: ['update', 'edit']),
             new Middleware('can:delete-bank-reconciliations', only: ['destroy']),
+            new Middleware('can:process-bank-reconciliations', only: ['cancel', 'forceDestroy']),
         ];
     }
 
@@ -42,10 +43,37 @@ class BankReconciliationController extends Controller implements HasMiddleware
             });
         }
 
+        // --- FITUR BARU: TAB FILTER ---
+        $tab = $request->input('tab', 'all');
+        if ($tab === 'draft') {
+            $query->where('status', 'draft');
+        } elseif ($tab === 'reconciled') {
+            $query->where('status', 'reconciled');
+        } elseif ($tab === 'cancelled') {
+            $query->where('status', 'cancelled');
+        }
+
         $reconciliations = $query->paginate(15)->appends($request->query());
 
+        // --- FITUR BARU: STATISTIK DASHBOARD ---
+        $statTotalReconciled = BankReconciliation::where('status', 'reconciled')
+            ->when(!$user->isGlobal(), fn($q) => $q->where('branch_id', $user->branch_id))
+            ->count();
+        $statTotalDrafts = BankReconciliation::where('status', 'draft')
+            ->when(!$user->isGlobal(), fn($q) => $q->where('branch_id', $user->branch_id))
+            ->count();
+        $statTotalVoid = BankReconciliation::where('status', 'cancelled')
+            ->when(!$user->isGlobal(), fn($q) => $q->where('branch_id', $user->branch_id))
+            ->count();
+
         return Inertia::render('BankReconciliations/Index', [
-            'reconciliations' => $reconciliations
+            'reconciliations' => $reconciliations,
+            'stats' => [
+                'totalReconciled' => $statTotalReconciled,
+                'totalDrafts' => $statTotalDrafts,
+                'totalVoid' => $statTotalVoid,
+            ],
+            'filters' => $request->only('tab')
         ]);
     }
 
@@ -59,7 +87,6 @@ class BankReconciliationController extends Controller implements HasMiddleware
 
     public function store(Request $request): RedirectResponse
     {
-        // 1. VALIDASI DAHULU
         $validated = $request->validate([
             'company_bank_account_id' => 'required|exists:company_bank_accounts,company_bank_account_id',
             'statement_date' => 'required|date',
@@ -70,7 +97,6 @@ class BankReconciliationController extends Controller implements HasMiddleware
             return back()->with('error', 'Gagal: Tanggal Statement berada di periode tahun buku yang sudah ditutup.')->withInput();
         }
 
-        // 2. GENERATE NOMOR SETELAH VALIDASI BERHASIL (Mencegah Fatal Error)
         $reconciliationNumber = BankReconciliation::generateNumber($validated['statement_date']);
 
         $bankAccount = CompanyBankAccount::find($validated['company_bank_account_id']);
@@ -108,7 +134,11 @@ class BankReconciliationController extends Controller implements HasMiddleware
 
     public function show(BankReconciliation $bankReconciliation): Response
     {
-        $bankReconciliation->load(['account', 'companyBankAccount.branch']);
+        $bankReconciliation->load(['account', 'companyBankAccount.branch', 'user']);
+        if ($bankReconciliation->status === 'cancelled') {
+            $bankReconciliation->load('cancellationLog.user');
+        }
+
         $accountId = $bankReconciliation->chart_of_account_id;
         $statementDate = $bankReconciliation->statement_date;
 
@@ -117,7 +147,7 @@ class BankReconciliationController extends Controller implements HasMiddleware
             ->where('entry_date', '<=', $statementDate)
             ->sum(DB::raw('debit - credit'));
         
-        if (abs($bankReconciliation->closing_balance - $actualClosingBalance) > 0.01) {
+        if ($bankReconciliation->status !== 'cancelled' && abs($bankReconciliation->closing_balance - $actualClosingBalance) > 0.01) {
             $bankReconciliation->update(['closing_balance' => $actualClosingBalance]);
         }
         $closingBalance = $actualClosingBalance;
@@ -136,11 +166,10 @@ class BankReconciliationController extends Controller implements HasMiddleware
         $totalUnreconciledNet = $unreconciledEntries->sum('debit') - $unreconciledEntries->sum('credit');
         
         $statementBalance = $bankReconciliation->statement_balance;
-        
         $currentClearedBalance = $closingBalance - $totalUnreconciledNet;
         $difference = $statementBalance - $currentClearedBalance;
 
-        if (abs($bankReconciliation->difference - $difference) > 0.01) {
+        if ($bankReconciliation->status !== 'cancelled' && abs($bankReconciliation->difference - $difference) > 0.01) {
             $bankReconciliation->update(['difference' => $difference]);
         }
 
@@ -159,6 +188,10 @@ class BankReconciliationController extends Controller implements HasMiddleware
 
     public function update(Request $request, BankReconciliation $bankReconciliation): RedirectResponse
     {
+        if ($bankReconciliation->status === 'cancelled') {
+            return back()->with('error', 'Kertas kerja yang sudah dibatalkan tidak dapat diproses lagi.');
+        }
+
         $validated = $request->validate([
             'cleared_entries' => 'nullable|array',
             'cleared_entries.*' => 'exists:general_ledgers,ledger_id',
@@ -222,24 +255,67 @@ class BankReconciliationController extends Controller implements HasMiddleware
         }
     }
 
-    public function destroy(BankReconciliation $bankReconciliation): RedirectResponse
-    {
-        if ($bankReconciliation->status == 'reconciled') {
-            return back()->with('error', 'Rekonsiliasi yang sudah selesai tidak dapat dihapus.');
-        }
-
-        DB::transaction(function () use ($bankReconciliation) {
-            GeneralLedger::where('bank_reconciliation_id', $bankReconciliation->reconciliation_id)
-                ->update(['bank_reconciliation_id' => null]);
-            $bankReconciliation->delete();
-        });
-
-        return redirect()->route('admin.bank-reconciliations.index')
-            ->with('success', 'Draf rekonsiliasi berhasil dibatalkan dan dihapus.');
-    }
-
     public function edit(BankReconciliation $bankReconciliation)
     {
         return redirect()->route('admin.bank-reconciliations.show', $bankReconciliation->reconciliation_id);
+    }
+
+    /**
+     * VOID / CANCEL MECHANISM
+     */
+    public function cancel(Request $request, BankReconciliation $bankReconciliation): RedirectResponse
+    {
+        if ($bankReconciliation->status === 'cancelled') {
+            return back()->with('error', 'Sudah dibatalkan sebelumnya.');
+        }
+
+        $request->validate(['cancel_reason' => 'required|string|max:1000']);
+
+        if ($this->isDateClosed($bankReconciliation->statement_date)) {
+            return back()->with('error', "Gagal Batal: Tanggal statement masuk periode tahun buku yang ditutup.");
+        }
+
+        DB::beginTransaction();
+        try {
+            // Unlink semua jurnal yang sudah ditandai
+            GeneralLedger::where('bank_reconciliation_id', $bankReconciliation->reconciliation_id)
+                ->update(['bank_reconciliation_id' => null]);
+
+            BankReconciliation::cancelDocument($bankReconciliation, 'reconciliation_number', $request->cancel_reason);
+            $bankReconciliation->update(['status' => 'cancelled']);
+
+            DB::commit();
+            return redirect()->route('admin.bank-reconciliations.index')->with('success', 'Dokumen Rekonsiliasi dibatalkan. Jurnal telah dilepaskan kembali.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal membatalkan rekonsiliasi: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * FORCE DELETE
+     */
+    public function forceDestroy(BankReconciliation $bankReconciliation): RedirectResponse
+    {
+        if ($bankReconciliation->status !== 'cancelled') {
+            return back()->with('error', 'Hanya dokumen rekonsiliasi yang sudah Dibatalkan (Void) yang dapat dihapus permanen.');
+        }
+
+        DB::beginTransaction();
+        try {
+            BankReconciliation::forceDestroyDocument($bankReconciliation, 'reconciliation_number');
+            $bankReconciliation->delete();
+
+            DB::commit();
+            return redirect()->route('admin.bank-reconciliations.index')->with('success', 'Dokumen rekonsiliasi bank dihapus permanen dari Database.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal menghapus permanen: ' . $e->getMessage());
+        }
+    }
+
+    public function destroy(BankReconciliation $bankReconciliation)
+    {
+        return back()->with('error', 'Gunakan rute cancel() / Batalkan Dokumen (Void).');
     }
 }

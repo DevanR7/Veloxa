@@ -58,6 +58,8 @@ class PurchaseOrder extends Model
         'amount_paid',
         'total_refunded',
         'total_returned', 
+        'currency_code',
+        'exchange_rate'
     ];
 
     protected $appends = [
@@ -73,6 +75,7 @@ class PurchaseOrder extends Model
         'apply_disc_fee' => 'boolean',
         'apply_rounding_discount' => 'boolean',
         'use_custom_dpp_factor' => 'boolean',
+        'exchange_rate' => 'float',
         'subtotal' => 'float',
         'disc_fee_percent' => 'float',
         'disc_fee_amount' => 'float',
@@ -88,6 +91,8 @@ class PurchaseOrder extends Model
         'total_refunded' => 'float',
         'total_returned' => 'float',
     ];
+
+    public function currency(): BelongsTo { return $this->belongsTo(Currency::class, 'currency_code', 'code'); }
     
     // =========================================================================
     // FIX BUG: GENERATOR NOMOR PO DINAMIS (MENDUKUNG BACKDATING)

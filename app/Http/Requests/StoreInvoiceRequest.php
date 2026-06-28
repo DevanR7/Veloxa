@@ -57,6 +57,8 @@ class StoreInvoiceRequest extends FormRequest
             'delivery_status' => 'nullable|in:pending,processing,packing,shipping,delivered,returned',
             'notes' => 'nullable|string',
             'user_id_sales' => 'nullable|exists:users,user_id',
+            'currency_code' => 'nullable|string|exists:currencies,code',
+            'exchange_rate' => 'nullable|numeric|min:0.000001',
         ];
     }
 

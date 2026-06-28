@@ -22,8 +22,14 @@ return new class extends Migration
             $table->decimal('principal_amount', 20, 2);
             $table->decimal('remaining_balance', 20, 2);
             
-            $table->enum('status', ['draft', 'active', 'paid_off', 'cancelled'])->default('draft');
-            $table->foreignId('user_id')->nullable()->constrained('users', 'user_id')->nullOnDelete();
+            // --- FITUR BARU: WORKFLOW ERP ---
+            $table->enum('status', ['draft', 'pending', 'active', 'paid_off', 'cancelled'])->default('draft');
+            
+            // --- FITUR BARU: AUDIT TRAIL ---
+            $table->foreignId('user_id')->nullable()->constrained('users', 'user_id')->nullOnDelete(); // Pembuat
+            $table->foreignId('approved_by')->nullable()->constrained('users', 'user_id')->nullOnDelete(); // Penyetuju
+            $table->timestamp('approved_at')->nullable();
+
             $table->foreignId('loan_account_id')->nullable()->constrained('chart_of_accounts', 'account_id')->nullOnDelete();
             $table->foreignId('cash_bank_account_id')->nullable()->constrained('chart_of_accounts', 'account_id')->nullOnDelete();
                 

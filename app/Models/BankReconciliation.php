@@ -81,4 +81,10 @@ class BankReconciliation extends Model
     {
         return $this->hasMany(GeneralLedger::class, 'bank_reconciliation_id', 'reconciliation_id');
     }
+
+    // FITUR BARU: Pelacakan log pembatalan
+    public function cancellationLog()
+    {
+        return $this->morphOne(\App\Models\DocumentCancellationLog::class, 'document');
+    }
 }

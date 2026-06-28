@@ -16,6 +16,12 @@ use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\DataMigrationController;
 use App\Http\Controllers\Admin\GlobalSearchController; // Pastikan ini di-import
 
+// Import Presence Controllers
+use App\Http\Controllers\Admin\PresenceScheduleController;
+use App\Http\Controllers\Admin\PresenceSessionController;
+use App\Http\Controllers\Admin\PresenceLogController;
+use App\Http\Controllers\Admin\MyPresenceController;
+
 // Import Master Data Controllers
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\ProductSupplierController;
@@ -57,18 +63,21 @@ use App\Http\Controllers\Admin\BulkPurchasePaymentController;
 use App\Http\Controllers\Admin\CompanyBankAccountController;
 use App\Http\Controllers\Admin\PaymentMethodController;
 use App\Http\Controllers\Admin\TaxController;
+use App\Http\Controllers\Admin\CurrencyController;
 use App\Http\Controllers\Admin\MidtransController;
 use App\Http\Controllers\Admin\InternalTransferController;
 
 // Import Accounting Controllers
 use App\Http\Controllers\Admin\ChartOfAccountController;
 use App\Http\Controllers\Admin\ManualJournalController;
+use App\Http\Controllers\Admin\RecurringJournalController;
 use App\Http\Controllers\Admin\GeneralLedgerController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\FixedAssetController;
 use App\Http\Controllers\Admin\EquityTransactionController;
 use App\Http\Controllers\Admin\BankReconciliationController;
 use App\Http\Controllers\Admin\ClosingBookController;
+use App\Http\Controllers\Admin\BudgetController;
 
 /*
 |--------------------------------------------------------------------------
@@ -376,7 +385,7 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('internal-transfers')->name('internal-transfers.')->controller(InternalTransferController::class)->group(function() {
         Route::delete('/{internalTransfer}/force-delete', 'forceDestroy')->name('forceDelete');
     });
-    Route::resource('internal-transfers', InternalTransferController::class)->except(['edit', 'update']);
+    Route::resource('internal-transfers', InternalTransferController::class);
 
 
     // --- F. ACCOUNTING MODULE (AKUNTANSI) ---
@@ -388,6 +397,10 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('manual-journals/{manualJournal}/force-delete', [ManualJournalController::class, 'forceDestroy'])->name('manual-journals.forceDelete');
     Route::resource('manual-journals', ManualJournalController::class)->except(['show']);
     Route::get('manual-journals/{manualJournal}', [ManualJournalController::class, 'show'])->name('manual-journals.show');
+
+    // 2.5 Recurring Journals
+    Route::resource('recurring-journals', RecurringJournalController::class)->only(['index', 'create', 'store']);
+    Route::post('recurring-journals/logs/{log}/post', [RecurringJournalController::class, 'postLog'])->name('recurring-journals.postLog');
 
     // 3. Fixed Assets
     Route::resource('fixed-assets', FixedAssetController::class);
@@ -401,6 +414,12 @@ Route::middleware(['auth'])->group(function () {
     // 6. Closing Book
     Route::get('/closing-book', [ClosingBookController::class, 'index'])->name('closing-book.index');
     Route::post('/closing-book', [ClosingBookController::class, 'store'])->name('closing-book.store');
+
+    // 7. Budgets
+    Route::prefix('budgets')->name('budgets.')->controller(BudgetController::class)->group(function() {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+    });
 
     // 7. Financial Reports
     // File: routes/admin.php (Tetap seperti ini, tidak perlu diubah, sudah sangat aman)
@@ -421,6 +440,14 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // --- G. SETTINGS & SYSTEM ---
+    
+    // --- PRESENCE (PRESENSI) ---
+    Route::resource('presence-schedules', PresenceScheduleController::class)->except(['show']);
+    Route::resource('presence-sessions', PresenceSessionController::class)->except(['show']);
+    Route::patch('presence-logs/{presence_log}/cancel', [PresenceLogController::class, 'cancel'])->name('presence-logs.cancel');
+    Route::resource('presence-logs', PresenceLogController::class)->except(['show']);
+    Route::get('my-presence', [MyPresenceController::class, 'index'])->name('my-presence.index');
+    Route::post('my-presence', [MyPresenceController::class, 'store'])->name('my-presence.store');
 
     // --- SETTINGS, SYSTEM & BRANCHES ---
     Route::prefix('settings')->name('settings.')->controller(SettingController::class)->group(function() {
@@ -466,12 +493,19 @@ Route::middleware(['auth'])->group(function () {
     });
     Route::resource('company-bank-accounts', CompanyBankAccountController::class)->except(['show']);
 
+    Route::prefix('currencies')->name('currencies.')->controller(CurrencyController::class)->group(function () {
+        Route::patch('/{currency}/set-base', 'setBase')->name('set-base');
+        Route::patch('/{currency}/toggle-status', 'toggleStatus')->name('toggle-status');
+    });
+    Route::resource('currencies', CurrencyController::class)->except(['show']);
+
     // Taxes
     Route::prefix('taxes')->name('taxes.')->controller(TaxController::class)->group(function () {
         Route::patch('/{tax}/restore', 'restore')->name('restore')->withTrashed();
         Route::delete('/{tax}/force-delete', 'forceDelete')->name('force-delete')->withTrashed();
     });
     Route::resource('taxes', TaxController::class)->except(['show']);
+    Route::resource('currencies', CurrencyController::class)->except(['show']);
     
     // Payment Methods
     Route::prefix('payment-methods')->name('payment-methods.')->group(function () {

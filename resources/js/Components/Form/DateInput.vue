@@ -10,7 +10,8 @@ defineProps({
     errorMessage: { type: String, default: null },
     required: { type: Boolean, default: false },
     showIcon: { type: Boolean, default: true }, 
-    dateFormat: { type: String, default: 'dd/mm/yy' } 
+    dateFormat: { type: String, default: 'dd/mm/yy' },
+    showButtonBar: { type: Boolean, default: true }
 });
 const autoId = useId();
 </script>
@@ -19,7 +20,7 @@ const autoId = useId();
         <label v-if="label" :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300">
             {{ label }} <span v-if="required" class="text-red-500">*</span>
         </label>
-        <DatePicker v-model="model" :id="$attrs.id || autoId" :placeholder="placeholder" :invalid="!!errorMessage" :showIcon="showIcon" iconDisplay="input" :dateFormat="dateFormat" fluid v-bind="{ ...$attrs, class: undefined }" />
+        <DatePicker v-model="model" :id="$attrs.id || autoId" :placeholder="placeholder" :invalid="!!errorMessage" :showIcon="showIcon" iconDisplay="input" :dateFormat="dateFormat" :showButtonBar="showButtonBar" fluid v-bind="{ ...$attrs, class: undefined }" />
         <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
             <AlertCircle :size="14" class="shrink-0" /> {{ errorMessage }}
         </small>

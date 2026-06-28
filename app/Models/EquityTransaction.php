@@ -18,11 +18,14 @@ class EquityTransaction extends Model
     protected $fillable = [
         'branch_id', 
         'transaction_number',
+        'status', 
         'transaction_date', 
         'type', 
         'description',
         'amount', 
         'user_id', 
+        'approved_by', 
+        'approved_at', 
         'equity_account_id', 
         'cash_bank_account_id',
     ];
@@ -30,11 +33,17 @@ class EquityTransaction extends Model
     protected $casts = [
         'transaction_date' => 'date',
         'amount' => 'float',
+        'approved_at' => 'datetime',
     ];
 
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id', 'user_id');
+    }
+
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by', 'user_id');
     }
 
     public function equityAccount(): BelongsTo
@@ -45,6 +54,16 @@ class EquityTransaction extends Model
     public function cashBankAccount(): BelongsTo
     {
         return $this->belongsTo(ChartOfAccount::class, 'cash_bank_account_id', 'account_id');
+    }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class, 'branch_id');
+    }
+
+    public function cancellationLog()
+    {
+        return $this->morphOne(\App\Models\DocumentCancellationLog::class, 'document');
     }
 
     public static function generateNumber($date = null): string

@@ -10,6 +10,7 @@ return new class extends Migration
     {
         Schema::create('fixed_assets', function (Blueprint $table) {
             $table->id('asset_id');
+            $table->string('asset_number', 50)->unique();
             $table->string('asset_name');
             $table->text('description')->nullable();
             $table->date('purchase_date');
@@ -41,6 +42,13 @@ return new class extends Migration
             $table->decimal('salvage_value', 20, 2)->default(0);
             $table->decimal('current_book_value', 20, 2)->nullable();
             $table->foreignId('branch_id')->nullable()->constrained('branches')->restrictOnDelete();
+            
+            // Disposal & Status Columns
+            $table->enum('status', ['draft', 'active', 'sold', 'written_off', 'cancelled'])->default('draft');
+            $table->date('disposal_date')->nullable();
+            $table->decimal('disposal_price', 20, 2)->nullable();
+            $table->text('disposal_notes')->nullable();
+            
             $table->timestamps();
         });
     }

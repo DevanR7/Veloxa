@@ -10,8 +10,8 @@ use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Inertia\Inertia;
 use Inertia\Response;
-use Barryvdh\DomPDF\Facade\Pdf;
-
+use App\Models\Branch;
+use App\Services\ReportPdfService;
 class GeneralLedgerController extends Controller implements HasMiddleware
 {
     public static function middleware(): array
@@ -65,7 +65,7 @@ class GeneralLedgerController extends Controller implements HasMiddleware
                 ]);
         }
 
-        return Inertia::render('Reports/GeneralLedger', [
+        return Inertia::render('Reports/GeneralLedger/Index', [
             'journalEntries' => $journalEntries,
             'accounts' => $accounts,
             'branches' => $branches,
@@ -107,9 +107,21 @@ class GeneralLedgerController extends Controller implements HasMiddleware
         // Jika data lebih dari ini, minta user untuk mempersempit rentang tanggal.
         $journalEntries = $query->limit(2000)->get();
         
-        $pdf = Pdf::loadView('admin.reports.general-ledger.print', compact('journalEntries'))
-            ->setPaper('a4', 'landscape');
+        $branchName = 'Semua Cabang';
+        if (auth()->user()->isGlobal() && $request->filled('branch_id')) {
+            $b = Branch::find($request->branch_id);
+            if ($b) $branchName = $b->name;
+        } elseif (!auth()->user()->isGlobal()) {
+            $b = Branch::find(auth()->user()->branch_id);
+            if ($b) $branchName = $b->name;
+        }
+        
+        $startDate = $request->input('start_date');
+        $endDate = $request->input('end_date');
 
-        return $pdf->stream('Buku_Besar_' . date('Ymd_His') . '.pdf');
+        $pdfService = app(ReportPdfService::class);
+        $pdf = $pdfService->generateGeneralLedgerPdf($journalEntries, $branchName, $startDate, $endDate);
+
+        $pdf->Output('Buku_Besar_' . date('Ymd_His') . '.pdf', 'I');
     }
 }

@@ -7,20 +7,20 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Models\ChartOfAccount;
+use App\Models\User;
 use App\Traits\LogsActivity;
 use App\Traits\Tenantable;
-use App\Traits\HasDocumentNumbering; // Import Trait
+use App\Traits\HasDocumentNumbering;
 
 class Loan extends Model
 {
-    // Tambahkan HasDocumentNumbering
     use HasFactory, LogsActivity, Tenantable, HasDocumentNumbering; 
     
     protected $primaryKey = 'loan_id';
 
     protected $fillable = [
         'branch_id',
-        'loan_number', // Masukkan ke fillable
+        'loan_number', 
         'lender_name',
         'reference_number',
         'description',
@@ -29,6 +29,8 @@ class Loan extends Model
         'remaining_balance',
         'status',
         'user_id',
+        'approved_by', // Akses baru
+        'approved_at', // Akses baru
         'loan_account_id',
         'cash_bank_account_id', 
     ];
@@ -37,24 +39,26 @@ class Loan extends Model
         'loan_date' => 'date',
         'principal_amount' => 'float',
         'remaining_balance' => 'float',
+        'approved_at' => 'datetime',
     ];
 
     public function user(): BelongsTo { return $this->belongsTo(User::class, 'user_id', 'user_id'); }
+    
+    // Relasi ke Atasan/Manajer yang menyetujui
+    public function approver(): BelongsTo { return $this->belongsTo(User::class, 'approved_by', 'user_id'); }
+
     public function payments(): HasMany { return $this->hasMany(LoanPayment::class, 'loan_id', 'loan_id')->latest('payment_date'); }
     public function loanAccount(): BelongsTo { return $this->belongsTo(ChartOfAccount::class, 'loan_account_id', 'account_id'); }
     public function cashBankAccount(): BelongsTo { return $this->belongsTo(ChartOfAccount::class, 'cash_bank_account_id', 'account_id'); }
     public function branch(): BelongsTo { return $this->belongsTo(Branch::class, 'branch_id'); }
 
-    // Relasi ke tabel log pembatalan
     public function cancellationLog()
     {
         return $this->morphOne(\App\Models\DocumentCancellationLog::class, 'document');
     }
 
-    // Fungsi Generate Nomor Dokumen Berdasarkan Tanggal Input
     public static function generateNumber($date = null): string
     {
-        // Amankan parsing tanggal. Jika input gagal dibaca, kembalikan ke now() agar sistem tidak error.
         try {
             $parsedDate = $date ? \Carbon\Carbon::parse($date) : now();
         } catch (\Exception $e) {
@@ -76,7 +80,6 @@ class Loan extends Model
             'loans', 
             'loan_number',
             function($sequence) use ($prefix, $branchCode, $year, $month) {
-                // Membentuk format: LOAN/HQ/2025/05/0001
                 $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
                 return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
             },

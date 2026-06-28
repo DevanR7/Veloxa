@@ -28,11 +28,14 @@ class Product extends Model
         'unit_id',
         'description',
         'image_path',
-        'is_active'
+        'is_active',
+        'reorder_point'
     ];
 
     protected $casts = [
         'deleted_at' => 'datetime',
+        'is_active' => 'boolean',
+        'reorder_point' => 'decimal:2',
     ];
 
     public function category(): BelongsTo

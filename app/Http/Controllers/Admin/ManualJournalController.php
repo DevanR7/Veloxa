@@ -326,8 +326,21 @@ class ManualJournalController extends Controller implements HasMiddleware
         try {
             $journalGroupId = $manualJournal->journal_number;
             
-            // 1. Hapus data GL agar jurnal benar-benar bersih dan nomor bisa dipakai transaksi lain
-            DB::table('general_ledgers')->where('journal_group_id', $journalGroupId)->delete();
+            // 1. Buat Reversal Journal alih-alih menghapus data GL agar audit trail terjaga
+            $originalEntries = DB::table('general_ledgers')->where('journal_group_id', $journalGroupId)->get();
+            if ($originalEntries->isNotEmpty()) {
+                $debitEntries = []; $creditEntries = [];
+                foreach ($originalEntries as $entry) {
+                    if ($entry->debit > 0) $creditEntries[] = [$entry->chart_of_account_id, $entry->debit, "Reversal: " . $entry->description];
+                    if ($entry->credit > 0) $debitEntries[] = [$entry->chart_of_account_id, $entry->credit, "Reversal: " . $entry->description];
+                }
+                
+                $this->accountingService->postJournal(
+                    $journalGroupId . "-REV", now(), 
+                    "Reversal Jurnal Manual #" . $manualJournal->journal_number, 
+                    $debitEntries, $creditEntries, $manualJournal, Auth::id()
+                );
+            }
             
             // 2. Batalkan dokumen dengan mengubah nomornya menjadi suffix -CANC
             $manualJournal->cancelDocument($manualJournal, 'journal_number', $validated['cancel_reason']);
@@ -352,6 +365,11 @@ class ManualJournalController extends Controller implements HasMiddleware
             // Hapus log pembatalan
             \App\Models\DocumentCancellationLog::where('document_type', ManualJournal::class)
                 ->where('document_id', $manualJournal->journal_id)
+                ->delete();
+
+            // Hapus Jurnal Yatim (General Ledger records)
+            \App\Models\GeneralLedger::where('reference_type', ManualJournal::class)
+                ->where('reference_id', $manualJournal->journal_id)
                 ->delete();
 
             // Hapus detail entries dan header-nya

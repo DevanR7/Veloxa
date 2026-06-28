@@ -38,6 +38,7 @@ const props = defineProps({
     products: Array,
     taxes: Array,
     salesUsers: Array,
+    currencies: Array,
     order: Object // Jika diconvert dari Sales Order
 });
 
@@ -91,7 +92,9 @@ const form = useForm({
     rounding_discount_amount: null,
     use_custom_dpp_factor: false,
     custom_dpp_factor: (11/12),
-    tax_id: null
+    tax_id: null,
+    currency_code: 'IDR',
+    exchange_rate: 1
 });
 
 // Menggunakan Composable Global Draft
@@ -110,6 +113,17 @@ watch(customDppFactorStr, (val) => {
     if (!isNaN(parsedVal)) form.custom_dpp_factor = parsedVal;
 }, { immediate: true });
 
+watch(() => form.currency_code, (newVal) => {
+    if (newVal === 'IDR') {
+        form.exchange_rate = 1;
+    } else {
+        const curr = props.currencies?.find(c => c.code === newVal);
+        if (curr) {
+            form.exchange_rate = parseFloat(curr.exchange_rate) || 1;
+        }
+    }
+});
+
 const clientOptions = computed(() => props.clients.map(c => ({ label: c.client_name, value: c.client_id })));
 const salesOptions = computed(() => [
     { label: '— Sistem Default —', value: null },
@@ -117,6 +131,7 @@ const salesOptions = computed(() => [
 ]);
 const productOptions = computed(() => props.products.map(p => ({ label: `[${p.product_code || '-'}] ${p.product_name}`, value: p.product_id })));
 const taxOptions = computed(() => props.taxes.map(t => ({ label: `${t.name} (${t.rate}%)`, value: t.id })));
+const currencyOptions = computed(() => props.currencies ? props.currencies.map(c => ({ label: `${c.code} - ${c.name}`, value: c.code })) : []);
 
 // =======================================================
 // IDENTITAS KLIEN (Ditampilkan saat Dropdown Terpilih)
@@ -277,8 +292,8 @@ const submit = () => {
         <form @submit.prevent="submit" class="w-full space-y-6">
 
             <CardWrapper>
-                <CardSection title="Kredensial Penagihan" :icon="FileText">
-                    <div class="grid grid-cols-1 lg:grid-cols-5 gap-4 items-start">
+                <CardSection title="Kredensial Penagihan & Mata Uang" :icon="FileText">
+                    <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 items-start">
                         <SelectInput 
                             v-model="form.client_id" 
                             :options="clientOptions" 
@@ -315,6 +330,24 @@ const submit = () => {
                             placeholder="1" 
                             required 
                             :errorMessage="form.errors.total_coly" 
+                        />
+                        <SelectInput 
+                            v-model="form.currency_code" 
+                            :options="currencyOptions" 
+                            label="Mata Uang" 
+                            required 
+                            placeholder="Pilih Mata Uang" 
+                            :errorMessage="form.errors.currency_code"
+                        />
+                        <TextInput 
+                            type="number" 
+                            v-model="form.exchange_rate" 
+                            label="Kurs (Nilai Tukar)" 
+                            min="0.000001" 
+                            step="0.000001"
+                            required 
+                            :disabled="form.currency_code === 'IDR'"
+                            :errorMessage="form.errors.exchange_rate" 
                         />
                     </div>
                 </CardSection>

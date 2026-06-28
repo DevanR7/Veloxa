@@ -26,22 +26,32 @@ const props = defineProps({
 const confirm = useConfirm();
 const search = ref(props.filters.search || '');
 const isTrash = ref(props.filters.status === 'deleted');
+const audience = ref(props.filters.audience || 'client');
 
 const tabOptions = [
     { label: 'Data Aktif', value: false, icon: Megaphone },
     { label: 'Arsip', value: true, icon: Archive }
 ];
 
+const audienceOptions = [
+    { label: 'Klien', value: 'client', icon: Building },
+    { label: 'Staff Internal', value: 'staff', icon: Users }
+];
+
 watch(search, throttle((value) => {
-    router.get(route('admin.announcements.index'), { search: value, status: isTrash.value ? 'deleted' : null }, { preserveState: true, replace: true });
+    router.get(route('admin.announcements.index'), { search: value, status: isTrash.value ? 'deleted' : null, audience: audience.value }, { preserveState: true, replace: true });
 }, 300));
 
 watch(isTrash, (newValue) => {
-    router.get(route('admin.announcements.index'), { status: newValue ? 'deleted' : null, search: search.value }, { preserveState: true });
+    router.get(route('admin.announcements.index'), { status: newValue ? 'deleted' : null, search: search.value, audience: audience.value }, { preserveState: true });
+});
+
+watch(audience, (newValue) => {
+    router.get(route('admin.announcements.index'), { status: isTrash.value ? 'deleted' : null, search: search.value, audience: newValue }, { preserveState: true });
 });
 
 const onPageChange = (event) => {
-    router.get(route('admin.announcements.index'), { page: event.page + 1, per_page: event.rows, search: search.value, status: isTrash.value ? 'deleted' : null }, { preserveState: true, preserveScroll: true });
+    router.get(route('admin.announcements.index'), { page: event.page + 1, per_page: event.rows, search: search.value, status: isTrash.value ? 'deleted' : null, audience: audience.value }, { preserveState: true, preserveScroll: true });
 };
 
 const confirmDelete = (id, isForce = false) => {
@@ -61,7 +71,6 @@ const getTypeDetails = (type) => {
     switch(type) {
         case 'broadcast': return { label: 'Broadcast', icon: Globe, class: 'bg-blue-50 text-blue-600 border-blue-200' };
         case 'targeted': return { label: 'Targeted', icon: Users, class: 'bg-purple-50 text-purple-600 border-purple-200' };
-        case 'internal': return { label: 'Internal', icon: Building, class: 'bg-emerald-50 text-emerald-600 border-emerald-200' };
         default: return { label: type, icon: Megaphone, class: 'bg-gray-50 text-gray-600 border-gray-200' };
     }
 };
@@ -79,7 +88,11 @@ const getTypeDetails = (type) => {
 
         <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col md:flex-row gap-4 items-center justify-between rounded-t-2xl">
-                <TabSwitcher v-model="isTrash" :options="tabOptions" />
+                <div class="flex flex-col sm:flex-row gap-4 items-center">
+                    <TabSwitcher v-model="audience" :options="audienceOptions" />
+                    <div class="h-6 w-px bg-gray-300 dark:bg-gray-700 hidden sm:block"></div>
+                    <TabSwitcher v-model="isTrash" :options="tabOptions" />
+                </div>
                 <div class="w-full md:w-72">
                     <TextInput v-model="search" :leftIcon="Search" placeholder="Cari judul atau isi..." />
                 </div>

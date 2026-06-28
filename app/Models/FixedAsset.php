@@ -10,19 +10,25 @@ use App\Models\ChartOfAccount;
 use App\Models\Depreciation;
 use App\Traits\LogsActivity;
 use App\Traits\Tenantable; // Tambahkan Trait ini
+use App\Traits\HasDocumentNumbering;
 
 class FixedAsset extends Model
 {
-    use HasFactory, LogsActivity, Tenantable; // Aktifkan Tenantable
+    use HasFactory, LogsActivity, Tenantable, HasDocumentNumbering; // Aktifkan Tenantable & DocumentNumbering
 
     protected $primaryKey = 'asset_id';
 
     protected $fillable = [
         'branch_id', // Tambahkan ke Fillable
+        'asset_number',
         'asset_name',
         'description',
         'purchase_date',
         'purchase_cost',
+        'status',
+        'disposal_date',
+        'disposal_price',
+        'disposal_notes',
         'user_id',
         'fixed_asset_account_id',
         'cash_bank_account_id',

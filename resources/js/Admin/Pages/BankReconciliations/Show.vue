@@ -1,20 +1,26 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm } from '@inertiajs/vue3';
+import { useConfirm } from "primevue/useconfirm";
 
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
-import StatCard from '@/Components/Dashboard/StatCard.vue';
+import CardWrapper from '@/Components/Card/CardWrapper.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
-
-// PrimeVue Data Table dengan Selection
-import DataTable from 'primevue/datatable';
+import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
+import ActionMenu from '@/Components/UI/ActionMenu.vue';
+import Modal from '@/Components/UI/Modal.vue';
+import TextareaInput from '@/Components/Form/TextareaInput.vue';
+import DataTable from 'primevue/datatable'; // Gunakan import langsung PrimeVue Datatable
 import Column from 'primevue/column';
 
-import { Save, CheckCircle2, Search, ArrowDownRight, ArrowUpRight, AlertTriangle, ShieldCheck } from 'lucide-vue-next';
+import { 
+    CalendarDays, Building2, CheckCircle2, XCircle, 
+    Trash2, MoreVertical, Save, FileCheck, Ban, ArrowRightLeft, ShieldAlert
+} from 'lucide-vue-next';
 
-const props = defineProps({ 
+const props = defineProps({
     bankReconciliation: Object,
     clearedEntries: Array,
     unreconciledEntries: Array,
@@ -24,193 +30,245 @@ const props = defineProps({
     calcOpeningBalance: Number
 });
 
-const isReconciled = computed(() => props.bankReconciliation.status === 'reconciled');
-
-// Gabungkan semua entries untuk ditampilkan di tabel
-const allEntries = computed(() => {
-    return [...props.clearedEntries, ...props.unreconciledEntries].sort((a, b) => new Date(a.entry_date) - new Date(b.entry_date));
-});
+const confirm = useConfirm();
+const showCancelModal = ref(false);
+const cancelForm = useForm({ cancel_reason: '' });
 
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
 const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 
-// ==========================================
-// LOGIKA REAKTIF KALKULATOR (KERTAS KERJA)
-// ==========================================
-const form = useForm({
-    cleared_entries: props.clearedEntries.map(e => e.ledger_id),
+// --- INTERACTIVE WORKSHEET STATE ---
+// 1. Gabungkan semua entri (yang sudah dicentang/cleared + yang belum) untuk ditampilkan di tabel
+const allEntries = computed(() => {
+    return [...props.clearedEntries, ...props.unreconciledEntries].sort((a, b) => new Date(a.entry_date) - new Date(b.entry_date));
+});
+
+// 2. State untuk PrimeVue v-model:selection
+const selectedEntries = ref([...props.clearedEntries]);
+
+// 3. Kalkulator Live (Dihitung di browser langsung tanpa lempar ke server)
+const dynamicClosingBalance = computed(() => {
+    const selectedNet = selectedEntries.value.reduce((sum, entry) => sum + (Number(entry.debit) - Number(entry.credit)), 0);
+    return Number(props.calcOpeningBalance) + selectedNet;
+});
+
+const dynamicDifference = computed(() => {
+    return Number(props.statementBalance) - dynamicClosingBalance.value;
+});
+
+const isReadyToReconcile = computed(() => {
+    // Tombol selesaikan aktif jika selisihnya 0 (toleransi 1 sen/0.01)
+    return Math.abs(dynamicDifference.value) <= 0.01;
+});
+
+// --- SUBMISSION FORM ---
+const updateForm = useForm({
+    cleared_entries: [],
     action: 'save_draft'
 });
 
-// State untuk DataTable v-model selection
-const selectedEntries = ref(allEntries.value.filter(e => form.cleared_entries.includes(e.ledger_id)));
+const saveWorksheet = (actionType) => {
+    updateForm.action = actionType;
+    // Map object menjadi array ID saja untuk dikirim ke backend
+    updateForm.cleared_entries = selectedEntries.value.map(e => e.ledger_id);
+    
+    if (actionType === 'reconcile') {
+        confirm.require({
+            message: 'Selisih sudah Rp 0. Apakah Anda yakin ingin mengunci rekonsiliasi bulan ini?',
+            header: 'Selesaikan Rekonsiliasi', icon: 'pi pi-check-circle', acceptClass: 'p-button-success',
+            accept: () => updateForm.put(route('admin.bank-reconciliations.update', props.bankReconciliation.reconciliation_id), { preserveScroll: true })
+        });
+    } else {
+        updateForm.put(route('admin.bank-reconciliations.update', props.bankReconciliation.reconciliation_id), { preserveScroll: true });
+    }
+};
 
-// Sinkronisasi tabel ke form
-watch(selectedEntries, (newSelection) => {
-    form.cleared_entries = newSelection.map(e => e.ledger_id);
-}, { deep: true });
+const submitCancel = () => {
+    cancelForm.delete(route('admin.bank-reconciliations.cancel', props.bankReconciliation.reconciliation_id), { 
+        preserveScroll: true, 
+        onSuccess: () => showCancelModal.value = false 
+    });
+};
 
-// Live Calculation Computed
-const liveClearedNet = computed(() => {
-    return selectedEntries.value.reduce((sum, entry) => {
-        return sum + (parseFloat(entry.debit) - parseFloat(entry.credit));
-    }, 0);
+const actionMenuItems = computed(() => {
+    const items = [];
+    if (['draft', 'reconciled'].includes(props.bankReconciliation.status)) {
+        items.push({ label: 'Batalkan Dokumen (Void)', icon: XCircle, class: 'text-amber-600', command: () => showCancelModal.value = true });
+    }
+    return items;
 });
 
-const liveReconciledBalance = computed(() => parseFloat(props.calcOpeningBalance) + liveClearedNet.value);
-const liveDifference = computed(() => parseFloat(props.statementBalance) - liveReconciledBalance.value);
-
-const isBalanced = computed(() => Math.abs(liveDifference.value) < 0.01);
-
-const submit = (actionType) => {
-    form.action = actionType;
-    form.put(route('admin.bank-reconciliations.update', props.bankReconciliation.reconciliation_id));
-};
+const isEditable = computed(() => props.bankReconciliation.status === 'draft');
 </script>
 
 <template>
-    <Head :title="`Kertas Kerja Rekonsiliasi`" />
-
+    <Head :title="`Rekon - ${bankReconciliation.reconciliation_number}`" />
     <AuthenticatedLayout>
-        <PageHeader title="Kertas Kerja Rekonsiliasi" subtitle="Centang transaksi sistem yang sesuai dengan cetakan rekening koran fisik Anda.">
-            <BackButton :href="route('admin.bank-reconciliations.index')" />
+        
+        <PageHeader title="Kertas Kerja Rekonsiliasi Bank" subtitle="Centang transaksi sistem yang angkanya sudah muncul / cocok di dalam Rekening Koran fisik bank Anda.">
+            <div class="flex items-center gap-2">
+                <ActionMenu v-if="actionMenuItems.length > 0" :items="actionMenuItems" label="Opsi Lain" :icon="MoreVertical" />
+                <BackButton :href="route('admin.bank-reconciliations.index')" />
+            </div>
         </PageHeader>
 
-        <div v-if="isReconciled" class="mb-6 bg-emerald-50 border border-emerald-200 p-4 rounded-xl flex items-start gap-3 shadow-sm dark:bg-emerald-900/20 dark:border-emerald-800">
-            <ShieldCheck class="text-emerald-500 shrink-0 mt-0.5" :size="24" />
+        <div v-if="bankReconciliation.status === 'cancelled'" class="mb-6 bg-red-50 border border-red-200 rounded-2xl p-4 flex items-start gap-4 shadow-sm">
+            <div class="mt-0.5 bg-red-100 text-red-600 p-2 rounded-full shrink-0"><XCircle :size="20" /></div>
             <div>
-                <h4 class="font-bold text-emerald-800 dark:text-emerald-400">Rekonsiliasi Selesai Tersinkronisasi</h4>
-                <p class="text-sm text-emerald-600 dark:text-emerald-500 mt-0.5">Dokumen ini telah terkunci karena saldo sistem telah cocok dengan saldo rekening koran pada periode terkait.</p>
+                <h3 class="text-red-800 font-bold text-base mb-1">Dokumen Dibatalkan (Void)</h3>
+                <p class="text-red-700 text-sm leading-relaxed"><strong class="font-semibold uppercase tracking-wider text-xs">Alasan:</strong><br/>{{ bankReconciliation.cancellation_log?.cancel_reason || '-' }}</p>
             </div>
         </div>
-        <div v-else class="mb-6 bg-blue-50 border border-blue-200 p-4 rounded-xl flex items-start gap-3 shadow-sm dark:bg-blue-900/20 dark:border-blue-800">
-            <Search class="text-blue-500 shrink-0 mt-0.5" :size="24" />
+        
+        <div v-if="bankReconciliation.status === 'reconciled'" class="mb-6 bg-green-50 border border-green-200 rounded-2xl p-4 flex items-start gap-4 shadow-sm">
+            <div class="mt-0.5 bg-green-100 text-green-600 p-2 rounded-full shrink-0"><CheckCircle2 :size="20" /></div>
             <div>
-                <h4 class="font-bold text-blue-800 dark:text-blue-400">Mode Draf Aktif</h4>
-                <p class="text-sm text-blue-600 dark:text-blue-500 mt-0.5">Centang baris transaksi di bawah. Tombol Penyelesaian (*Selesaikan Rekonsiliasi*) baru akan menyala jika selisihnya tepat <strong>Rp 0</strong>.</p>
+                <h3 class="text-green-800 font-bold text-base mb-1">Rekonsiliasi Selesai</h3>
+                <p class="text-green-700 text-sm leading-relaxed">Kertas kerja ini sudah dikunci (Reconciled). Jurnal yang tercentang telah dianggap valid dan cocok dengan fisik bank.</p>
             </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-            <StatCard 
-                title="Target: Saldo Fisik Bank" 
-                :value="statementBalance" 
-                :icon="CheckCircle2" 
-                color="blue" 
-                isCurrency 
-                :trendUp="true"
-            />
-            <StatCard 
-                title="Current: Saldo Terekonsiliasi" 
-                :value="liveReconciledBalance" 
-                :icon="Search" 
-                color="purple" 
-                isCurrency 
-                :trendUp="true"
-            />
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-10">
             
-            <div class="p-5 rounded-2xl shadow-sm border flex flex-col relative overflow-hidden transition-colors duration-300"
-                :class="isBalanced ? 'bg-emerald-50 border-emerald-200 dark:bg-emerald-900/20 dark:border-emerald-800' : 'bg-rose-50 border-rose-200 dark:bg-rose-900/20 dark:border-rose-800'">
-                <div class="flex items-start justify-between mb-4">
-                    <div class="w-12 h-12 rounded-xl flex items-center justify-center transition-colors" 
-                        :class="isBalanced ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-800 dark:text-emerald-400' : 'bg-rose-100 text-rose-600 dark:bg-rose-800 dark:text-rose-400'">
-                        <CheckCircle2 v-if="isBalanced" :size="24" :stroke-width="2" />
-                        <AlertTriangle v-else :size="24" :stroke-width="2" />
-                    </div>
-                </div>
-                <div>
-                    <p class="text-xs font-bold uppercase tracking-wider mb-1" :class="isBalanced ? 'text-emerald-600 dark:text-emerald-500' : 'text-rose-600 dark:text-rose-500'">Selisih Nominal (Difference)</p>
-                    <h3 class="text-2xl font-black tracking-tight" :class="isBalanced ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'">
-                        {{ formatCurrency(liveDifference) }}
-                    </h3>
-                </div>
-            </div>
-        </div>
-
-        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-800 overflow-hidden mb-24">
-            <div class="px-5 py-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/50 flex justify-between items-center">
-                <h3 class="font-bold text-gray-800 dark:text-gray-200">Riwayat Mutasi Buku Besar (Sistem)</h3>
-                <span class="text-xs font-medium bg-gray-200 text-gray-700 px-2.5 py-1 rounded-md dark:bg-gray-800 dark:text-gray-400">
-                    {{ selectedEntries.length }} / {{ allEntries.length }} Baris Tercentang
-                </span>
-            </div>
-
-            <DataTable 
-                v-model:selection="selectedEntries" 
-                :value="allEntries" 
-                dataKey="ledger_id" 
-                :paginator="false" 
-                stripedRows
-                class="w-full text-sm"
-                :pt="{ wrapper: { class: 'custom-scrollbar overflow-x-auto max-h-[600px]' } }"
-            >
-                <Column v-if="!isReconciled" selectionMode="multiple" headerStyle="width: 3rem"></Column>
+            <div class="lg:col-span-8 space-y-6">
                 
-                <Column v-else headerStyle="width: 3rem">
-                    <template #body>
-                        <CheckCircle2 :size="18" class="text-emerald-500 ml-2" />
-                    </template>
-                </Column>
+                <CardWrapper class="p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-gray-50/50 dark:bg-gray-800/30">
+                    <div>
+                        <h2 class="text-xl font-bold font-mono tracking-tight text-gray-900 dark:text-white" :class="{'line-through': bankReconciliation.status === 'cancelled'}">{{ bankReconciliation.reconciliation_number }}</h2>
+                        <p class="text-xs text-gray-500 mt-1 flex items-center gap-1.5 font-medium"><CalendarDays :size="14" class="text-indigo-500"/> Tanggal Statement: {{ formatDate(bankReconciliation.statement_date) }}</p>
+                    </div>
+                    <div class="text-left md:text-right">
+                        <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-1">Rekening Bank Dicocokkan</span>
+                        <div class="font-bold text-gray-800 dark:text-gray-200 text-sm">{{ bankReconciliation.company_bank_account?.bank_name || bankReconciliation.companyBankAccount?.bank_name || '-' }}</div>
+                        <div class="text-xs font-mono text-gray-500 mt-0.5">{{ bankReconciliation.company_bank_account?.account_number || bankReconciliation.companyBankAccount?.account_number || '-' }}</div>
+                    </div>
+                </CardWrapper>
 
-                <Column field="entry_date" header="Tanggal" style="width: 15%">
-                    <template #body="{ data }">
-                        <span class="font-medium text-gray-700 dark:text-gray-300">{{ formatDate(data.entry_date) }}</span>
-                    </template>
-                </Column>
+                <CardWrapper class="overflow-hidden p-0">
+                    <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 flex justify-between items-center">
+                        <h3 class="text-xs font-bold text-gray-500 uppercase tracking-widest flex items-center gap-2"><ArrowRightLeft :size="14"/> Arus Kas di Sistem (Ledger)</h3>
+                        <span class="text-xs bg-blue-50 text-blue-600 px-2 py-1 rounded font-bold">{{ selectedEntries.length }} Dicentang</span>
+                    </div>
 
-                <Column field="description" header="Keterangan & Referensi" style="width: 40%">
-                    <template #body="{ data }">
-                        <div class="flex flex-col gap-0.5">
-                            <span class="font-semibold text-gray-900 dark:text-gray-100">{{ data.description }}</span>
-                            <span class="text-xs text-gray-400 font-mono flex items-center gap-1">
-                                <Search :size="12" /> Jurnal: {{ data.journal_group_id }}
-                            </span>
+                    <DataTable 
+                        :value="allEntries" 
+                        v-model:selection="selectedEntries" 
+                        dataKey="ledger_id" 
+                        :paginator="false" 
+                        class="text-sm border-0" 
+                        stripedRows
+                        :rowClass="(data) => ({ 'opacity-60': bankReconciliation.status !== 'draft' })"
+                    >
+                        <Column selectionMode="multiple" headerStyle="width: 3rem" v-if="isEditable" class="bg-gray-50 dark:bg-gray-800 border-r"></Column>
+                        
+                        <Column headerStyle="width: 3rem" v-if="!isEditable" class="bg-gray-50 dark:bg-gray-800 border-r">
+                            <template #body="{ data }">
+                                <div class="flex justify-center w-full">
+                                    <CheckCircle2 v-if="data.bank_reconciliation_id" :size="16" class="text-green-500" />
+                                </div>
+                            </template>
+                        </Column>
+
+                        <Column header="Tgl & No. Ref" style="width: 25%">
+                            <template #body="{ data }">
+                                <div class="flex flex-col">
+                                    <span class="font-medium text-gray-900 dark:text-white">{{ formatDate(data.entry_date) }}</span>
+                                    <span class="text-[10px] text-gray-400 font-mono mt-0.5">{{ data.journal_group_id }}</span>
+                                </div>
+                            </template>
+                        </Column>
+                        <Column header="Deskripsi Jurnal">
+                            <template #body="{ data }">
+                                <span class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">{{ data.description }}</span>
+                            </template>
+                        </Column>
+                        <Column header="Kas Masuk (Db)" align="right">
+                            <template #body="{ data }">
+                                <span v-if="data.debit > 0" class="font-mono font-bold text-green-600 dark:text-green-400">{{ formatCurrency(data.debit) }}</span>
+                                <span v-else class="text-gray-300 dark:text-gray-700">-</span>
+                            </template>
+                        </Column>
+                        <Column header="Kas Keluar (Cr)" align="right">
+                            <template #body="{ data }">
+                                <span v-if="data.credit > 0" class="font-mono font-bold text-red-600 dark:text-red-400">{{ formatCurrency(data.credit) }}</span>
+                                <span v-else class="text-gray-300 dark:text-gray-700">-</span>
+                            </template>
+                        </Column>
+                        <template #empty>
+                            <div class="p-8 text-center text-gray-400 text-xs bg-gray-50/50 dark:bg-gray-800/20">Tidak ada transaksi sistem di akun ini sebelum tanggal statement.</div>
+                        </template>
+                    </DataTable>
+                </CardWrapper>
+            </div>
+
+            <div class="lg:col-span-4 sticky top-6 space-y-6">
+                
+                <CardWrapper class="overflow-hidden border-t-4" 
+                    :class="[
+                        bankReconciliation.status === 'cancelled' ? 'border-t-red-500' : '',
+                        bankReconciliation.status === 'reconciled' ? 'border-t-green-500' : '',
+                        bankReconciliation.status === 'draft' && isReadyToReconcile ? 'border-t-indigo-500' : '',
+                        bankReconciliation.status === 'draft' && !isReadyToReconcile ? 'border-t-amber-500' : ''
+                    ]">
+                    
+                    <div class="bg-gray-50 dark:bg-gray-800/50 p-4 border-b border-gray-100 dark:border-gray-800">
+                        <h3 class="text-xs font-bold text-gray-500 uppercase tracking-widest flex items-center gap-2"><FileCheck :size="14"/> Ringkasan Hitungan</h3>
+                    </div>
+
+                    <div class="p-5 space-y-5" :class="{'opacity-50 grayscale': bankReconciliation.status === 'cancelled'}">
+                        
+                        <div class="flex justify-between items-center text-sm">
+                            <span class="text-gray-500 font-medium text-xs">Saldo Buku Besar (Dicocokkan)</span>
+                            <span class="font-bold text-gray-900 dark:text-white font-mono">{{ formatCurrency(dynamicClosingBalance) }}</span>
                         </div>
-                    </template>
-                </Column>
+                        <div class="flex justify-between items-center text-sm">
+                            <span class="text-gray-500 font-medium text-xs">Saldo Statement Bank</span>
+                            <span class="font-bold text-indigo-600 dark:text-indigo-400 font-mono">{{ formatCurrency(statementBalance) }}</span>
+                        </div>
 
-                <Column field="debit" header="Uang Masuk (Debit)" align="right" style="width: 20%">
-                    <template #body="{ data }">
-                        <span v-if="data.debit > 0" class="font-mono font-bold text-emerald-600 dark:text-emerald-400 flex justify-end items-center gap-1.5">
-                            <ArrowDownRight :size="14" /> {{ formatCurrency(data.debit) }}
-                        </span>
-                        <span v-else class="text-gray-300 dark:text-gray-600">-</span>
-                    </template>
-                </Column>
+                        <div class="border-t border-dashed border-gray-200 dark:border-gray-700 pt-4">
+                            <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Selisih Belum Cocok (Difference)</span>
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-3xl font-black font-mono tracking-tight" :class="isReadyToReconcile ? 'text-green-500' : 'text-red-500'">
+                                    {{ formatCurrency(dynamicDifference) }}
+                                </h3>
+                                <div v-if="isReadyToReconcile" class="w-10 h-10 rounded-full bg-green-100 text-green-500 flex items-center justify-center shrink-0">
+                                    <CheckCircle2 :size="20"/>
+                                </div>
+                            </div>
+                            <p v-if="!isReadyToReconcile" class="text-[10px] text-red-500 mt-2 font-medium">Selisih harus <strong>Rp 0</strong> agar tombol Selesai aktif.</p>
+                            <p v-else class="text-[10px] text-green-600 mt-2 font-medium">Selisih Rp 0. Kertas kerja siap dikunci.</p>
+                        </div>
 
-                <Column field="credit" header="Uang Keluar (Kredit)" align="right" style="width: 20%">
-                    <template #body="{ data }">
-                        <span v-if="data.credit > 0" class="font-mono font-bold text-rose-600 dark:text-rose-400 flex justify-end items-center gap-1.5">
-                            <ArrowUpRight :size="14" /> {{ formatCurrency(data.credit) }}
-                        </span>
-                        <span v-else class="text-gray-300 dark:text-gray-600">-</span>
-                    </template>
-                </Column>
-            </DataTable>
+                    </div>
+                </CardWrapper>
+
+                <div v-if="bankReconciliation.status === 'draft'" class="text-xs text-amber-700 bg-amber-50 flex items-start gap-2 p-3 border border-amber-200 rounded-xl shadow-sm leading-relaxed">
+                    <ShieldAlert :size="18" class="shrink-0 mt-0.5"/> 
+                    Peringatan: Seluruh data centangan akan disimpan ke dalam database. Pastikan tidak ada jurnal penting yang terlewat.
+                </div>
+            </div>
+
+            <div v-if="isEditable" class="fixed bottom-0 left-0 lg:left-64 right-0 z-40 p-4 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-t border-gray-200 dark:border-gray-800 shadow-md flex items-center justify-end gap-3">
+                <PrimaryButton type="button" @click="saveWorksheet('save_draft')" :icon="Save" label="Simpan Draf" :isLoading="updateForm.processing && updateForm.action === 'save_draft'" class="!bg-gray-600 hover:!bg-gray-700 shadow-sm" />
+                <PrimaryButton type="button" @click="saveWorksheet('reconcile')" :icon="CheckCircle2" label="Kunci & Selesaikan Rekonsiliasi" :disabled="!isReadyToReconcile" :isLoading="updateForm.processing && updateForm.action === 'reconcile'" class="!bg-green-600 hover:!bg-green-700 !border-green-600 shadow-md" />
+            </div>
+
         </div>
 
-        <div v-if="!isReconciled" class="fixed bottom-0 left-0 lg:left-64 right-0 z-40 p-4 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-t border-gray-200 dark:border-gray-800 shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.1)] flex justify-between items-center px-8 transition-all duration-300">
-            <div class="hidden sm:flex items-center gap-2 text-xs font-bold text-gray-500">
-                <span v-if="isBalanced" class="text-emerald-600 dark:text-emerald-400 flex items-center gap-1"><CheckCircle2 :size="16"/> Buku Telah Balance! (Siap Selesai)</span>
-                <span v-else class="text-rose-500 dark:text-rose-400 flex items-center gap-1"><AlertTriangle :size="16"/> Selisih masih belum nol. Cek kembali centang transaksi.</span>
-            </div>
-            
-            <div class="flex gap-3 items-center w-full sm:w-auto justify-end">
-                <form @submit.prevent>
-                    <PrimaryButton type="button" :icon="Save" label="Simpan Progres Draf" :isLoading="form.processing && form.action === 'save_draft'" @click="submit('save_draft')" outlined class="!text-indigo-700 !border-indigo-600 hover:!bg-indigo-50 dark:hover:!bg-indigo-950/30 mr-3" />
-                    <PrimaryButton type="button" :icon="ShieldCheck" label="Selesaikan Rekonsiliasi" :isLoading="form.processing && form.action === 'reconcile'" @click="submit('reconcile')" :disabled="!isBalanced" class="!bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600 shadow-md disabled:opacity-50 disabled:cursor-not-allowed" />
-                </form>
-            </div>
-        </div>
+        <Modal :show="showCancelModal" header="Batalkan Dokumen Rekonsiliasi (Void)" maxWidth="md" @close="showCancelModal = false">
+            <form @submit.prevent="submitCancel" class="p-2">
+                <div class="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-xl text-sm">
+                    <p class="font-bold text-amber-800 mb-1">Pelepasan Tanda Jurnal!</p>
+                    <p class="text-amber-700 text-xs">Seluruh jurnal buku besar yang sebelumnya telah ditandai (reconciled) di dalam dokumen ini akan <strong>dilepaskan kembali</strong> ke antrean Unreconciled. Nomor dokumen akan dilepas (Gapless).</p>
+                </div>
+                <TextareaInput v-model="cancelForm.cancel_reason" label="Alasan Pembatalan *" required placeholder="Cth: Salah bulan / Human error centang..." :rows="3" />
+                <div class="mt-6 flex justify-end gap-3">
+                    <SecondaryButton label="Tutup" @click="showCancelModal = false" type="button" />
+                    <PrimaryButton type="submit" :icon="XCircle" label="Konfirmasi Void" :isLoading="cancelForm.processing" class="!bg-red-600 hover:!bg-red-700 !border-red-600" />
+                </div>
+            </form>
+        </Modal>
+
     </AuthenticatedLayout>
 </template>
-
-<style scoped>
-/* Mempercantik Scrollbar dalam Tabel Transaksi */
-.custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
-.custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-.custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
-.custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
-.dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; }
-.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #475569; }
-</style>

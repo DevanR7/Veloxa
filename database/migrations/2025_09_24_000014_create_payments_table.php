@@ -24,6 +24,7 @@ return new class extends Migration
                 ->nullOnDelete();
             $table->date('payment_date')->index();
             $table->decimal('amount', 20, 2);
+            $table->decimal('exchange_rate', 15, 6)->default(1.0);
             $table->foreignId('payment_method_id')
                 ->nullable()
                 ->constrained('payment_methods', 'payment_method_id')

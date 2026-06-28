@@ -352,6 +352,9 @@ const tabs = computed(() => [
                             <span class="text-gray-500">Jatuh Tempo:</span>
                             <span class="font-bold text-red-600 text-right">{{ formatDate(invoice.due_date) }}</span>
                             
+                            <span class="text-gray-500">Mata Uang:</span>
+                            <span class="font-bold text-gray-900 dark:text-white text-right">{{ invoice.currency_code || 'IDR' }} (Kurs: {{ Number(invoice.exchange_rate || 1).toLocaleString('id-ID') }})</span>
+                            
                             <span class="text-gray-500">Dibuat Oleh:</span>
                             <span class="font-bold text-gray-900 dark:text-white text-right truncate">{{ creatorName || 'Sistem' }}</span>
 

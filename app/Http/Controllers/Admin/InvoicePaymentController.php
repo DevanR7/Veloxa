@@ -68,6 +68,7 @@ class InvoicePaymentController extends Controller implements HasMiddleware
                 Rule::requiredIf(fn() => $inputAmount > 0),
                 'nullable', 'exists:company_bank_accounts,company_bank_account_id',
             ],
+            'exchange_rate' => 'nullable|numeric|min:0.000001',
             'notes' => 'nullable|string',
         ];
 
@@ -204,6 +205,7 @@ class InvoicePaymentController extends Controller implements HasMiddleware
             'received_by_user_id' => Auth::id(),
             'proof_of_payment_path' => $path,
             'reference_number' => $data['reference_number'] ?? null,
+            'exchange_rate' => $data['exchange_rate'] ?? 1.0,
         ]);
 
         if ($overpay > 0) {
@@ -224,16 +226,36 @@ class InvoicePaymentController extends Controller implements HasMiddleware
             $arAcc = $this->accountingSettings->getAccountsReceivableId();
             $bankAcc = CompanyBankAccount::find($data['company_bank_account_id']);
             $depAcc = $this->accountingSettings->getClientDepositId();
+            $forexAcc = $this->accountingSettings->getForexGainLossId();
 
             if ($bankAcc && $bankAcc->chart_of_account_id && $arAcc) {
-                $debits = [[ $bankAcc->chart_of_account_id, $totalInput, "Masuk Bank" ]];
+                // Konversi ke IDR berdasarkan Exchange Rate pembayaran
+                $paymentExchangeRate = $data['exchange_rate'] ?? 1.0;
+                $invoiceExchangeRate = $invoice->exchange_rate ?? 1.0;
+                
+                $totalInputIDR = $totalInput * $paymentExchangeRate;
+                $cashUsedIDRBank = $cashUsed * $paymentExchangeRate;
+                $cashUsedIDRAR = $cashUsed * $invoiceExchangeRate;
+                $overpayIDR = $overpay * $paymentExchangeRate;
+                
+                // Selisih kurs = (Nilai Uang Diterima di Bank untuk pelunasan) - (Nilai Piutang yang dihapus)
+                $forexGainLoss = $cashUsedIDRBank - $cashUsedIDRAR;
+
+                $debits = [[ $bankAcc->chart_of_account_id, $totalInputIDR, "Masuk Bank (Tukar ke Base)" ]];
                 $credits = [];
                 
                 if ($cashUsed > 0) {
-                    $credits[] = [$arAcc, $cashUsed, "Pelunasan Inv"];
+                    $credits[] = [$arAcc, $cashUsedIDRAR, "Pelunasan Inv (Kurs Awal)"];
                 }
                 if ($overpay > 0 && $depAcc) {
-                    $credits[] = [$depAcc, $overpay, "Deposit Overpay"];
+                    $credits[] = [$depAcc, $overpayIDR, "Deposit Overpay (Kurs Bayar)"];
+                }
+                
+                // Jurnal Selisih Kurs
+                if ($forexGainLoss > 0 && $forexAcc) {
+                    $credits[] = [$forexAcc, abs($forexGainLoss), "Laba Selisih Kurs"];
+                } elseif ($forexGainLoss < 0 && $forexAcc) {
+                    $debits[] = [$forexAcc, abs($forexGainLoss), "Rugi Selisih Kurs"];
                 }
 
                 $this->accountingService->postJournal(

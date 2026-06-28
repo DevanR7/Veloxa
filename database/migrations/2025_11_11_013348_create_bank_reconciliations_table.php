@@ -21,7 +21,7 @@ return new class extends Migration
             $table->decimal('statement_balance', 20, 2);
             $table->decimal('closing_balance', 20, 2)->default(0);
             $table->decimal('difference', 20, 2)->default(0);
-            $table->enum('status', ['draft', 'reconciled'])->default('draft');
+            $table->enum('status', ['draft', 'reconciled', 'cancelled'])->default('draft');
             $table->foreignId('user_id')
                 ->nullable()
                 ->constrained('users', 'user_id')
