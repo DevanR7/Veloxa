@@ -63,24 +63,16 @@ class ReportPdfService
         $subtitle = 'Periode: ' . ($startDate ?? 'Awal') . ' s/d ' . ($endDate ?? 'Akhir');
         $this->drawHeader($pdf, 'Laporan Buku Besar (General Ledger)', $subtitle, $branchName);
 
-        // Table Header
-        $pdf->SetFont('helvetica', 'B', 9);
-        $pdf->SetFillColor(240, 240, 240);
-        
-        // Col Widths
-        $w = [25, 25, 25, 45, 75, 35, 35]; 
-        
-        $pdf->Cell($w[0], 8, 'Tanggal', 1, 0, 'C', true);
-        $pdf->Cell($w[1], 8, 'ID Jurnal', 1, 0, 'C', true);
-        $pdf->Cell($w[2], 8, 'Ref / Doc', 1, 0, 'C', true);
-        $pdf->Cell($w[3], 8, 'Akun', 1, 0, 'C', true);
-        $pdf->Cell($w[4], 8, 'Keterangan', 1, 0, 'C', true);
-        $pdf->Cell($w[5], 8, 'Debit', 1, 0, 'C', true);
-        $pdf->Cell($w[6], 8, 'Kredit', 1, 1, 'C', true);
-
-        // Table Body
-        $pdf->SetFont('helvetica', '', 9);
-        $fill = false;
+        $html = '<table border="1" cellpadding="2">';
+        $html .= '<tr style="background-color:#f0f0f0; font-weight:bold; text-align:center;">';
+        $html .= '<th width="9%">Tanggal</th>';
+        $html .= '<th width="9%">ID Jurnal</th>';
+        $html .= '<th width="10%">Ref / Doc</th>';
+        $html .= '<th width="17%">Akun</th>';
+        $html .= '<th width="29%">Keterangan</th>';
+        $html .= '<th width="13%">Debit</th>';
+        $html .= '<th width="13%">Kredit</th>';
+        $html .= '</tr>';
         
         $totalDebit = 0;
         $totalCredit = 0;
@@ -89,30 +81,32 @@ class ReportPdfService
             $date = Carbon::parse($entry->entry_date)->format('Y-m-d');
             $ref = $entry->reference_id ? 'REF-' . $entry->reference_id : '-';
             $acc = $entry->account ? $entry->account->account_number : '-';
-            $desc = substr($entry->description, 0, 45); // truncate desc if too long
+            $desc = $entry->description;
             $debit = number_format($entry->debit, 0, ',', '.');
             $credit = number_format($entry->credit, 0, ',', '.');
             
             $totalDebit += $entry->debit;
             $totalCredit += $entry->credit;
 
-            // Use MultiCell for description if we wanted, but Cell with truncation is faster and cleaner for massive GL
-            $pdf->Cell($w[0], 6, $date, 'LRT', 0, 'C', $fill);
-            $pdf->Cell($w[1], 6, $entry->journal_group_id ?? '-', 'LRT', 0, 'C', $fill);
-            $pdf->Cell($w[2], 6, $ref, 'LRT', 0, 'C', $fill);
-            $pdf->Cell($w[3], 6, $acc, 'LRT', 0, 'L', $fill);
-            $pdf->Cell($w[4], 6, $desc, 'LRT', 0, 'L', $fill);
-            $pdf->Cell($w[5], 6, $debit, 'LRT', 0, 'R', $fill);
-            $pdf->Cell($w[6], 6, $credit, 'LRT', 1, 'R', $fill);
-            
-            $fill = !$fill;
+            $html .= '<tr>';
+            $html .= '<td width="9%" align="center">' . $date . '</td>';
+            $html .= '<td width="9%" align="center">' . ($entry->journal_group_id ?? '-') . '</td>';
+            $html .= '<td width="10%" align="center">' . $ref . '</td>';
+            $html .= '<td width="17%">' . $acc . '</td>';
+            $html .= '<td width="29%">' . $desc . '</td>';
+            $html .= '<td width="13%" align="right">' . $debit . '</td>';
+            $html .= '<td width="13%" align="right">' . $credit . '</td>';
+            $html .= '</tr>';
         }
 
-        // Table Footer
-        $pdf->SetFont('helvetica', 'B', 9);
-        $pdf->Cell($w[0]+$w[1]+$w[2]+$w[3]+$w[4], 8, 'TOTAL', 1, 0, 'R', true);
-        $pdf->Cell($w[5], 8, number_format($totalDebit, 0, ',', '.'), 1, 0, 'R', true);
-        $pdf->Cell($w[6], 8, number_format($totalCredit, 0, ',', '.'), 1, 1, 'R', true);
+        $html .= '<tr style="background-color:#f0f0f0; font-weight:bold;">';
+        $html .= '<td colspan="5" align="right">TOTAL</td>';
+        $html .= '<td align="right">' . number_format($totalDebit, 0, ',', '.') . '</td>';
+        $html .= '<td align="right">' . number_format($totalCredit, 0, ',', '.') . '</td>';
+        $html .= '</tr>';
+        $html .= '</table>';
+
+        $pdf->writeHTML($html, true, false, false, false, '');
 
         return $pdf;
     }
@@ -141,34 +135,37 @@ class ReportPdfService
                          ' | TOTAL: Rp ' . number_format($arAging['total'], 0, ',', '.'), 0, 1);
         $pdf->Ln(3);
 
-        // Table Header AR
-        $pdf->SetFont('helvetica', 'B', 9);
-        $pdf->SetFillColor(240, 240, 240);
-        $w = [30, 60, 40, 30, 30, 40, 35];
+        $htmlAr = '<table border="1" cellpadding="2">';
+        $htmlAr .= '<tr style="background-color:#f0f0f0; font-weight:bold; text-align:center;">';
+        $htmlAr .= '<th width="16%">No. Invoice</th>';
+        $htmlAr .= '<th width="22%">Klien</th>';
+        $htmlAr .= '<th width="12%">Cabang</th>';
+        $htmlAr .= '<th width="11%">Tgl Transaksi</th>';
+        $htmlAr .= '<th width="11%">Jatuh Tempo</th>';
+        $htmlAr .= '<th width="14%">Keterlambatan (Hari)</th>';
+        $htmlAr .= '<th width="14%">Sisa Tagihan</th>';
+        $htmlAr .= '</tr>';
         
-        $pdf->Cell($w[0], 8, 'No. Invoice', 1, 0, 'C', true);
-        $pdf->Cell($w[1], 8, 'Klien', 1, 0, 'C', true);
-        $pdf->Cell($w[2], 8, 'Cabang', 1, 0, 'C', true);
-        $pdf->Cell($w[3], 8, 'Tgl Transaksi', 1, 0, 'C', true);
-        $pdf->Cell($w[4], 8, 'Jatuh Tempo', 1, 0, 'C', true);
-        $pdf->Cell($w[5], 8, 'Keterlambatan (Hari)', 1, 0, 'C', true);
-        $pdf->Cell($w[6], 8, 'Sisa Tagihan', 1, 1, 'C', true);
-
-        // Table Body AR
-        $pdf->SetFont('helvetica', '', 9);
         if (empty($arAging['details'])) {
-            $pdf->Cell(array_sum($w), 8, 'Tidak ada piutang jatuh tempo.', 1, 1, 'C');
+            $htmlAr .= '<tr><td colspan="7" align="center">Tidak ada piutang jatuh tempo.</td></tr>';
         } else {
             foreach ($arAging['details'] as $item) {
-                $pdf->Cell($w[0], 6, $item['number'], 1, 0, 'L');
-                $pdf->Cell($w[1], 6, substr($item['party'], 0, 30), 1, 0, 'L');
-                $pdf->Cell($w[2], 6, substr($item['branch_name'], 0, 20), 1, 0, 'C');
-                $pdf->Cell($w[3], 6, $item['date'], 1, 0, 'C');
-                $pdf->Cell($w[4], 6, $item['due_date'], 1, 0, 'C');
-                $pdf->Cell($w[5], 6, $item['days_overdue'] <= 0 ? 'Belum Jatuh Tempo' : $item['days_overdue'] . ' Hari', 1, 0, 'C');
-                $pdf->Cell($w[6], 6, number_format($item['amount'], 0, ',', '.'), 1, 1, 'R');
+                $daysOverdue = $item['days_overdue'] <= 0 ? 'Belum Jatuh Tempo' : $item['days_overdue'] . ' Hari';
+                $amount = number_format($item['amount'], 0, ',', '.');
+                $htmlAr .= '<tr>';
+                $htmlAr .= '<td width="16%">' . $item['number'] . '</td>';
+                $htmlAr .= '<td width="22%">' . $item['party'] . '</td>';
+                $htmlAr .= '<td width="12%" align="center">' . $item['branch_name'] . '</td>';
+                $htmlAr .= '<td width="11%" align="center">' . $item['date'] . '</td>';
+                $htmlAr .= '<td width="11%" align="center">' . $item['due_date'] . '</td>';
+                $htmlAr .= '<td width="14%" align="center">' . $daysOverdue . '</td>';
+                $htmlAr .= '<td width="14%" align="right">' . $amount . '</td>';
+                $htmlAr .= '</tr>';
             }
         }
+        $htmlAr .= '</table>';
+        
+        $pdf->writeHTML($htmlAr, true, false, false, false, '');
         $pdf->Ln(10);
 
         // --- AP AGING ---
@@ -185,31 +182,37 @@ class ReportPdfService
                          ' | TOTAL: Rp ' . number_format($apAging['total'], 0, ',', '.'), 0, 1);
         $pdf->Ln(3);
 
-        // Table Header AP
-        $pdf->SetFont('helvetica', 'B', 9);
-        $pdf->Cell($w[0], 8, 'No. PO/Dokumen', 1, 0, 'C', true);
-        $pdf->Cell($w[1], 8, 'Supplier', 1, 0, 'C', true);
-        $pdf->Cell($w[2], 8, 'Cabang', 1, 0, 'C', true);
-        $pdf->Cell($w[3], 8, 'Tgl Transaksi', 1, 0, 'C', true);
-        $pdf->Cell($w[4], 8, 'Jatuh Tempo', 1, 0, 'C', true);
-        $pdf->Cell($w[5], 8, 'Keterlambatan (Hari)', 1, 0, 'C', true);
-        $pdf->Cell($w[6], 8, 'Sisa Tagihan', 1, 1, 'C', true);
-
-        // Table Body AP
-        $pdf->SetFont('helvetica', '', 9);
+        $htmlAp = '<table border="1" cellpadding="2">';
+        $htmlAp .= '<tr style="background-color:#f0f0f0; font-weight:bold; text-align:center;">';
+        $htmlAp .= '<th width="16%">No. PO/Dokumen</th>';
+        $htmlAp .= '<th width="22%">Supplier</th>';
+        $htmlAp .= '<th width="12%">Cabang</th>';
+        $htmlAp .= '<th width="11%">Tgl Transaksi</th>';
+        $htmlAp .= '<th width="11%">Jatuh Tempo</th>';
+        $htmlAp .= '<th width="14%">Keterlambatan (Hari)</th>';
+        $htmlAp .= '<th width="14%">Sisa Tagihan</th>';
+        $htmlAp .= '</tr>';
+        
         if (empty($apAging['details'])) {
-            $pdf->Cell(array_sum($w), 8, 'Tidak ada hutang jatuh tempo.', 1, 1, 'C');
+            $htmlAp .= '<tr><td colspan="7" align="center">Tidak ada hutang jatuh tempo.</td></tr>';
         } else {
             foreach ($apAging['details'] as $item) {
-                $pdf->Cell($w[0], 6, $item['number'], 1, 0, 'L');
-                $pdf->Cell($w[1], 6, substr($item['party'], 0, 30), 1, 0, 'L');
-                $pdf->Cell($w[2], 6, substr($item['branch_name'], 0, 20), 1, 0, 'C');
-                $pdf->Cell($w[3], 6, $item['date'], 1, 0, 'C');
-                $pdf->Cell($w[4], 6, $item['due_date'], 1, 0, 'C');
-                $pdf->Cell($w[5], 6, $item['days_overdue'] <= 0 ? 'Belum Jatuh Tempo' : $item['days_overdue'] . ' Hari', 1, 0, 'C');
-                $pdf->Cell($w[6], 6, number_format($item['amount'], 0, ',', '.'), 1, 1, 'R');
+                $daysOverdue = $item['days_overdue'] <= 0 ? 'Belum Jatuh Tempo' : $item['days_overdue'] . ' Hari';
+                $amount = number_format($item['amount'], 0, ',', '.');
+                $htmlAp .= '<tr>';
+                $htmlAp .= '<td width="16%">' . $item['number'] . '</td>';
+                $htmlAp .= '<td width="22%">' . $item['party'] . '</td>';
+                $htmlAp .= '<td width="12%" align="center">' . $item['branch_name'] . '</td>';
+                $htmlAp .= '<td width="11%" align="center">' . $item['date'] . '</td>';
+                $htmlAp .= '<td width="11%" align="center">' . $item['due_date'] . '</td>';
+                $htmlAp .= '<td width="14%" align="center">' . $daysOverdue . '</td>';
+                $htmlAp .= '<td width="14%" align="right">' . $amount . '</td>';
+                $htmlAp .= '</tr>';
             }
         }
+        $htmlAp .= '</table>';
+        
+        $pdf->writeHTML($htmlAp, true, false, false, false, '');
 
         return $pdf;
     }
@@ -234,62 +237,60 @@ class ReportPdfService
         $subtitle = 'Periode: ' . $data['startDate'] . ' s/d ' . $data['endDate'];
         $this->drawHeader($pdf, 'Laporan Laba Rugi', $subtitle, $branchName);
 
-        $pdf->SetFont('helvetica', '', 10);
-        $wDesc = 130;
-        $wAmt = 50;
-
+        $html = '<table cellpadding="4">';
         // PENDAPATAN
-        $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell(0, 7, 'Pendapatan', 'B', 1, 'L');
-        $pdf->SetFont('helvetica', '', 10);
+        $html .= '<tr><td colspan="2" style="border-bottom:1px solid #000; font-weight:bold;">Pendapatan</td></tr>';
         foreach ($data['labaRugi_pendapatan'] as $acc) {
-            $pdf->Cell(10, 6, '', 0, 0); // indent
-            $pdf->Cell($wDesc - 10, 6, $acc->account_number . ' - ' . $acc->account_name, 0, 0, 'L');
-            $pdf->Cell($wAmt, 6, number_format($acc->total_credit - $acc->total_debit, 0, ',', '.'), 0, 1, 'R');
+            $html .= '<tr>';
+            $html .= '<td width="70%">&nbsp;&nbsp;&nbsp;' . $acc->account_number . ' - ' . $acc->account_name . '</td>';
+            $html .= '<td width="30%" align="right">' . number_format($acc->total_credit - $acc->total_debit, 0, ',', '.') . '</td>';
+            $html .= '</tr>';
         }
-        $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell($wDesc, 7, 'Total Pendapatan', 'T', 0, 'R');
-        $pdf->Cell($wAmt, 7, number_format($data['totalPendapatan'], 0, ',', '.'), 'T', 1, 'R');
-        $pdf->Ln(4);
-
+        $html .= '<tr>';
+        $html .= '<td style="border-top:1px solid #000; text-align:right; font-weight:bold;">Total Pendapatan</td>';
+        $html .= '<td style="border-top:1px solid #000; text-align:right; font-weight:bold;">' . number_format($data['totalPendapatan'], 0, ',', '.') . '</td>';
+        $html .= '</tr>';
+        
         // HPP
-        $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell(0, 7, 'Harga Pokok Penjualan (HPP)', 'B', 1, 'L');
-        $pdf->SetFont('helvetica', '', 10);
+        $html .= '<tr><td colspan="2" style="border-bottom:1px solid #000; font-weight:bold;"><br>Harga Pokok Penjualan (HPP)</td></tr>';
         foreach ($data['labaRugi_hpp'] as $acc) {
-            $pdf->Cell(10, 6, '', 0, 0); 
-            $pdf->Cell($wDesc - 10, 6, $acc->account_number . ' - ' . $acc->account_name, 0, 0, 'L');
-            $pdf->Cell($wAmt, 6, number_format($acc->total_debit - $acc->total_credit, 0, ',', '.'), 0, 1, 'R');
+            $html .= '<tr>';
+            $html .= '<td width="70%">&nbsp;&nbsp;&nbsp;' . $acc->account_number . ' - ' . $acc->account_name . '</td>';
+            $html .= '<td width="30%" align="right">' . number_format($acc->total_debit - $acc->total_credit, 0, ',', '.') . '</td>';
+            $html .= '</tr>';
         }
-        $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell($wDesc, 7, 'Total HPP', 'T', 0, 'R');
-        $pdf->Cell($wAmt, 7, '(' . number_format($data['totalHPP'], 0, ',', '.') . ')', 'T', 1, 'R');
-        $pdf->Ln(2);
+        $html .= '<tr>';
+        $html .= '<td style="border-top:1px solid #000; text-align:right; font-weight:bold;">Total HPP</td>';
+        $html .= '<td style="border-top:1px solid #000; text-align:right; font-weight:bold;">(' . number_format($data['totalHPP'], 0, ',', '.') . ')</td>';
+        $html .= '</tr>';
 
         // LABA KOTOR
-        $pdf->SetFillColor(240, 240, 240);
-        $pdf->Cell($wDesc, 8, 'LABA KOTOR', 1, 0, 'L', true);
-        $pdf->Cell($wAmt, 8, number_format($data['labaKotor'], 0, ',', '.'), 1, 1, 'R', true);
-        $pdf->Ln(4);
+        $html .= '<tr style="background-color:#f0f0f0;">';
+        $html .= '<td style="border:1px solid #000; font-weight:bold;">LABA KOTOR</td>';
+        $html .= '<td style="border:1px solid #000; text-align:right; font-weight:bold;">' . number_format($data['labaKotor'], 0, ',', '.') . '</td>';
+        $html .= '</tr>';
 
         // BEBAN
-        $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell(0, 7, 'Beban Operasional', 'B', 1, 'L');
-        $pdf->SetFont('helvetica', '', 10);
+        $html .= '<tr><td colspan="2" style="border-bottom:1px solid #000; font-weight:bold;"><br>Beban Operasional</td></tr>';
         foreach ($data['labaRugi_beban'] as $acc) {
-            $pdf->Cell(10, 6, '', 0, 0); 
-            $pdf->Cell($wDesc - 10, 6, $acc->account_number . ' - ' . $acc->account_name, 0, 0, 'L');
-            $pdf->Cell($wAmt, 6, number_format($acc->total_debit - $acc->total_credit, 0, ',', '.'), 0, 1, 'R');
+            $html .= '<tr>';
+            $html .= '<td width="70%">&nbsp;&nbsp;&nbsp;' . $acc->account_number . ' - ' . $acc->account_name . '</td>';
+            $html .= '<td width="30%" align="right">' . number_format($acc->total_debit - $acc->total_credit, 0, ',', '.') . '</td>';
+            $html .= '</tr>';
         }
-        $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell($wDesc, 7, 'Total Beban Operasional', 'T', 0, 'R');
-        $pdf->Cell($wAmt, 7, '(' . number_format($data['totalBeban'], 0, ',', '.') . ')', 'T', 1, 'R');
-        $pdf->Ln(4);
+        $html .= '<tr>';
+        $html .= '<td style="border-top:1px solid #000; text-align:right; font-weight:bold;">Total Beban Operasional</td>';
+        $html .= '<td style="border-top:1px solid #000; text-align:right; font-weight:bold;">(' . number_format($data['totalBeban'], 0, ',', '.') . ')</td>';
+        $html .= '</tr>';
 
         // LABA BERSIH
-        $pdf->SetFillColor(220, 230, 255);
-        $pdf->Cell($wDesc, 10, 'LABA BERSIH (NET INCOME)', 1, 0, 'L', true);
-        $pdf->Cell($wAmt, 10, number_format($data['labaBersih'], 0, ',', '.'), 1, 1, 'R', true);
+        $html .= '<tr style="background-color:#dce6ff;">';
+        $html .= '<td style="border:1px solid #000; font-weight:bold;">LABA BERSIH (NET INCOME)</td>';
+        $html .= '<td style="border:1px solid #000; text-align:right; font-weight:bold;">' . number_format($data['labaBersih'], 0, ',', '.') . '</td>';
+        $html .= '</tr>';
+        $html .= '</table>';
+
+        $pdf->writeHTML($html, true, false, false, false, '');
     }
 
     private function printNeraca($pdf, $data, $branchName)
@@ -298,62 +299,60 @@ class ReportPdfService
         $subtitle = 'Per Tanggal: ' . $data['endDate'];
         $this->drawHeader($pdf, 'Laporan Neraca', $subtitle, $branchName);
 
-        $wDesc = 130;
-        $wAmt = 50;
-
+        $html = '<table cellpadding="4">';
         // ASET
-        $pdf->SetFont('helvetica', 'B', 11);
-        $pdf->Cell(0, 8, 'ASET', 'B', 1, 'L');
-        $pdf->SetFont('helvetica', '', 10);
+        $html .= '<tr><td colspan="2" style="border-bottom:1px solid #000; font-weight:bold;">ASET</td></tr>';
         foreach ($data['neraca_aset'] as $acc) {
-            $pdf->Cell(5, 6, '', 0, 0); 
-            $pdf->Cell($wDesc - 5, 6, $acc->account_number . ' - ' . $acc->account_name, 0, 0, 'L');
-            $pdf->Cell($wAmt, 6, number_format($acc->balance, 0, ',', '.'), 0, 1, 'R');
+            $html .= '<tr>';
+            $html .= '<td width="70%">&nbsp;&nbsp;&nbsp;' . $acc->account_number . ' - ' . $acc->account_name . '</td>';
+            $html .= '<td width="30%" align="right">' . number_format($acc->balance, 0, ',', '.') . '</td>';
+            $html .= '</tr>';
         }
-        $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell($wDesc, 7, 'TOTAL ASET', 'T', 0, 'R');
-        $pdf->Cell($wAmt, 7, number_format($data['totalAset'], 0, ',', '.'), 'T', 1, 'R');
-        $pdf->Ln(6);
+        $html .= '<tr>';
+        $html .= '<td style="border-top:1px solid #000; text-align:right; font-weight:bold;">TOTAL ASET</td>';
+        $html .= '<td style="border-top:1px solid #000; text-align:right; font-weight:bold;">' . number_format($data['totalAset'], 0, ',', '.') . '</td>';
+        $html .= '</tr>';
 
         // LIABILITAS
-        $pdf->SetFont('helvetica', 'B', 11);
-        $pdf->Cell(0, 8, 'LIABILITAS & EKUITAS', 'B', 1, 'L');
-        
-        $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell(0, 6, 'Liabilitas', 0, 1, 'L');
-        $pdf->SetFont('helvetica', '', 10);
+        $html .= '<tr><td colspan="2" style="border-bottom:1px solid #000; font-weight:bold;"><br>LIABILITAS & EKUITAS</td></tr>';
+        $html .= '<tr><td colspan="2" style="font-weight:bold;">Liabilitas</td></tr>';
         foreach ($data['neraca_liabilitas'] as $acc) {
-            $pdf->Cell(5, 6, '', 0, 0); 
-            $pdf->Cell($wDesc - 5, 6, $acc->account_number . ' - ' . $acc->account_name, 0, 0, 'L');
-            $pdf->Cell($wAmt, 6, number_format($acc->balance, 0, ',', '.'), 0, 1, 'R');
+            $html .= '<tr>';
+            $html .= '<td width="70%">&nbsp;&nbsp;&nbsp;' . $acc->account_number . ' - ' . $acc->account_name . '</td>';
+            $html .= '<td width="30%" align="right">' . number_format($acc->balance, 0, ',', '.') . '</td>';
+            $html .= '</tr>';
         }
-        $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell($wDesc, 6, 'Total Liabilitas', 'T', 0, 'R');
-        $pdf->Cell($wAmt, 6, number_format($data['totalLiabilitas'], 0, ',', '.'), 'T', 1, 'R');
-        $pdf->Ln(2);
+        $html .= '<tr>';
+        $html .= '<td style="border-top:1px solid #000; text-align:right; font-weight:bold;">Total Liabilitas</td>';
+        $html .= '<td style="border-top:1px solid #000; text-align:right; font-weight:bold;">' . number_format($data['totalLiabilitas'], 0, ',', '.') . '</td>';
+        $html .= '</tr>';
 
         // EKUITAS
-        $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell(0, 6, 'Ekuitas', 0, 1, 'L');
-        $pdf->SetFont('helvetica', '', 10);
+        $html .= '<tr><td colspan="2" style="font-weight:bold;"><br>Ekuitas</td></tr>';
         foreach ($data['neraca_ekuitas_non_pl'] as $acc) {
-            $pdf->Cell(5, 6, '', 0, 0); 
-            $pdf->Cell($wDesc - 5, 6, $acc->account_number . ' - ' . $acc->account_name, 0, 0, 'L');
-            $pdf->Cell($wAmt, 6, number_format($acc->balance, 0, ',', '.'), 0, 1, 'R');
+            $html .= '<tr>';
+            $html .= '<td width="70%">&nbsp;&nbsp;&nbsp;' . $acc->account_number . ' - ' . $acc->account_name . '</td>';
+            $html .= '<td width="30%" align="right">' . number_format($acc->balance, 0, ',', '.') . '</td>';
+            $html .= '</tr>';
         }
         // Laba rugi tahun berjalan
-        $pdf->Cell(5, 6, '', 0, 0); 
-        $pdf->Cell($wDesc - 5, 6, 'Laba Rugi Tahun Berjalan', 0, 0, 'L');
-        $pdf->Cell($wAmt, 6, number_format($data['ekuitas_labaRugiAkumulasi'], 0, ',', '.'), 0, 1, 'R');
+        $html .= '<tr>';
+        $html .= '<td width="70%">&nbsp;&nbsp;&nbsp;Laba Rugi Tahun Berjalan</td>';
+        $html .= '<td width="30%" align="right">' . number_format($data['ekuitas_labaRugiAkumulasi'], 0, ',', '.') . '</td>';
+        $html .= '</tr>';
         
-        $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell($wDesc, 6, 'Total Ekuitas', 'T', 0, 'R');
-        $pdf->Cell($wAmt, 6, number_format($data['totalEkuitas'], 0, ',', '.'), 'T', 1, 'R');
-        $pdf->Ln(4);
+        $html .= '<tr>';
+        $html .= '<td style="border-top:1px solid #000; text-align:right; font-weight:bold;">Total Ekuitas</td>';
+        $html .= '<td style="border-top:1px solid #000; text-align:right; font-weight:bold;">' . number_format($data['totalEkuitas'], 0, ',', '.') . '</td>';
+        $html .= '</tr>';
 
-        $pdf->SetFillColor(240, 240, 240);
-        $pdf->Cell($wDesc, 8, 'TOTAL LIABILITAS & EKUITAS', 1, 0, 'L', true);
-        $pdf->Cell($wAmt, 8, number_format($data['totalLiabilitasDanEkuitas'], 0, ',', '.'), 1, 1, 'R', true);
+        $html .= '<tr style="background-color:#f0f0f0;">';
+        $html .= '<td style="border:1px solid #000; font-weight:bold;">TOTAL LIABILITAS & EKUITAS</td>';
+        $html .= '<td style="border:1px solid #000; text-align:right; font-weight:bold;">' . number_format($data['totalLiabilitasDanEkuitas'], 0, ',', '.') . '</td>';
+        $html .= '</tr>';
+        $html .= '</table>';
+
+        $pdf->writeHTML($html, true, false, false, false, '');
     }
 
     private function printArusKas($pdf, $data, $branchName)
@@ -362,71 +361,440 @@ class ReportPdfService
         $subtitle = 'Periode: ' . $data['startDate'] . ' s/d ' . $data['endDate'];
         $this->drawHeader($pdf, 'Laporan Arus Kas', $subtitle, $branchName);
 
-        $wDesc = 130;
-        $wAmt = 50;
-
+        $html = '<table cellpadding="4">';
+        
         // OPERASI
-        $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell(0, 7, 'Arus Kas dari Aktivitas Operasi', 'B', 1, 'L');
-        $pdf->SetFont('helvetica', '', 10);
+        $html .= '<tr><td colspan="2" style="border-bottom:1px solid #000; font-weight:bold;">Arus Kas dari Aktivitas Operasi</td></tr>';
+        $html .= $this->getCashRowHtml('Laba Bersih', $data['cf_operating_net_income']);
+        $html .= $this->getCashRowHtml('Penyusutan Aset Tetap', $data['cf_operating_depreciation']);
+        $html .= $this->getCashRowHtml('Perubahan Piutang Usaha', $data['cf_change_ar']);
+        $html .= $this->getCashRowHtml('Perubahan Persediaan', $data['cf_change_inventory']);
+        $html .= $this->getCashRowHtml('Perubahan Hutang Usaha', $data['cf_change_ap']);
+        $html .= $this->getCashRowHtml('Perubahan Deposit Klien', $data['cf_change_client_deposit']);
+        $html .= $this->getCashRowHtml('Perubahan Deposit Supplier', $data['cf_change_supplier_deposit']);
         
-        $this->printCashRow($pdf, $wDesc, $wAmt, 'Laba Bersih', $data['cf_operating_net_income']);
-        $this->printCashRow($pdf, $wDesc, $wAmt, 'Penyusutan Aset Tetap', $data['cf_operating_depreciation']);
-        $this->printCashRow($pdf, $wDesc, $wAmt, 'Perubahan Piutang Usaha', $data['cf_change_ar']);
-        $this->printCashRow($pdf, $wDesc, $wAmt, 'Perubahan Persediaan', $data['cf_change_inventory']);
-        $this->printCashRow($pdf, $wDesc, $wAmt, 'Perubahan Hutang Usaha', $data['cf_change_ap']);
-        $this->printCashRow($pdf, $wDesc, $wAmt, 'Perubahan Deposit Klien', $data['cf_change_client_deposit']);
-        $this->printCashRow($pdf, $wDesc, $wAmt, 'Perubahan Deposit Supplier', $data['cf_change_supplier_deposit']);
-        
-        $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell($wDesc, 7, 'Total Kas dari Operasi', 'T', 0, 'R');
-        $pdf->Cell($wAmt, 7, number_format($data['total_cash_from_operations'], 0, ',', '.'), 'T', 1, 'R');
-        $pdf->Ln(4);
+        $html .= '<tr>';
+        $html .= '<td style="border-top:1px solid #000; text-align:right; font-weight:bold;">Total Kas dari Operasi</td>';
+        $html .= '<td style="border-top:1px solid #000; text-align:right; font-weight:bold;">' . number_format($data['total_cash_from_operations'], 0, ',', '.') . '</td>';
+        $html .= '</tr>';
 
         // INVESTASI
-        $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell(0, 7, 'Arus Kas dari Aktivitas Investasi', 'B', 1, 'L');
-        $pdf->SetFont('helvetica', '', 10);
-        $this->printCashRow($pdf, $wDesc, $wAmt, 'Pembelian Aset Tetap', -$data['cf_investing_purchase_asset']);
+        $html .= '<tr><td colspan="2" style="border-bottom:1px solid #000; font-weight:bold;"><br>Arus Kas dari Aktivitas Investasi</td></tr>';
+        $html .= $this->getCashRowHtml('Pembelian Aset Tetap', -$data['cf_investing_purchase_asset']);
         
-        $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell($wDesc, 7, 'Total Kas dari Investasi', 'T', 0, 'R');
-        $pdf->Cell($wAmt, 7, number_format($data['total_cash_from_investing'], 0, ',', '.'), 'T', 1, 'R');
-        $pdf->Ln(4);
+        $html .= '<tr>';
+        $html .= '<td style="border-top:1px solid #000; text-align:right; font-weight:bold;">Total Kas dari Investasi</td>';
+        $html .= '<td style="border-top:1px solid #000; text-align:right; font-weight:bold;">' . number_format($data['total_cash_from_investing'], 0, ',', '.') . '</td>';
+        $html .= '</tr>';
 
         // PENDANAAN
-        $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell(0, 7, 'Arus Kas dari Aktivitas Pendanaan', 'B', 1, 'L');
-        $pdf->SetFont('helvetica', '', 10);
-        $this->printCashRow($pdf, $wDesc, $wAmt, 'Setoran Modal', $data['cf_financing_capital_in']);
-        $this->printCashRow($pdf, $wDesc, $wAmt, 'Penarikan Modal (Prive)', -$data['cf_financing_drawing']);
-        $this->printCashRow($pdf, $wDesc, $wAmt, 'Pencairan Pinjaman', $data['cf_financing_loan_in']);
-        $this->printCashRow($pdf, $wDesc, $wAmt, 'Pembayaran Pokok Pinjaman', -$data['cf_financing_loan_pay']);
+        $html .= '<tr><td colspan="2" style="border-bottom:1px solid #000; font-weight:bold;"><br>Arus Kas dari Aktivitas Pendanaan</td></tr>';
+        $html .= $this->getCashRowHtml('Setoran Modal', $data['cf_financing_capital_in']);
+        $html .= $this->getCashRowHtml('Penarikan Modal (Prive)', -$data['cf_financing_drawing']);
+        $html .= $this->getCashRowHtml('Pencairan Pinjaman', $data['cf_financing_loan_in']);
+        $html .= $this->getCashRowHtml('Pembayaran Pokok Pinjaman', -$data['cf_financing_loan_pay']);
         
-        $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell($wDesc, 7, 'Total Kas dari Pendanaan', 'T', 0, 'R');
-        $pdf->Cell($wAmt, 7, number_format($data['total_cash_from_financing'], 0, ',', '.'), 'T', 1, 'R');
-        $pdf->Ln(8);
+        $html .= '<tr>';
+        $html .= '<td style="border-top:1px solid #000; text-align:right; font-weight:bold;">Total Kas dari Pendanaan</td>';
+        $html .= '<td style="border-top:1px solid #000; text-align:right; font-weight:bold;">' . number_format($data['total_cash_from_financing'], 0, ',', '.') . '</td>';
+        $html .= '</tr>';
 
         // SUMMARY
-        $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell($wDesc, 6, 'Kenaikan (Penurunan) Kas Bersih', 0, 0, 'L');
-        $pdf->Cell($wAmt, 6, number_format($data['net_increase_cash'], 0, ',', '.'), 0, 1, 'R');
+        $html .= '<tr><td colspan="2"><br></td></tr>';
+        $html .= '<tr>';
+        $html .= '<td width="70%" style="font-weight:bold;">Kenaikan (Penurunan) Kas Bersih</td>';
+        $html .= '<td width="30%" align="right">' . number_format($data['net_increase_cash'], 0, ',', '.') . '</td>';
+        $html .= '</tr>';
         
-        $pdf->SetFont('helvetica', '', 10);
-        $pdf->Cell($wDesc, 6, 'Saldo Kas Awal', 0, 0, 'L');
-        $pdf->Cell($wAmt, 6, number_format($data['cash_beginning'], 0, ',', '.'), 0, 1, 'R');
+        $html .= '<tr>';
+        $html .= '<td width="70%">Saldo Kas Awal</td>';
+        $html .= '<td width="30%" align="right">' . number_format($data['cash_beginning'], 0, ',', '.') . '</td>';
+        $html .= '</tr>';
         
-        $pdf->SetFont('helvetica', 'B', 11);
-        $pdf->SetFillColor(240, 240, 240);
-        $pdf->Cell($wDesc, 8, 'SALDO KAS AKHIR', 1, 0, 'L', true);
-        $pdf->Cell($wAmt, 8, number_format($data['cash_ending'], 0, ',', '.'), 1, 1, 'R', true);
+        $html .= '<tr style="background-color:#f0f0f0;">';
+        $html .= '<td style="border:1px solid #000; font-weight:bold;">SALDO KAS AKHIR</td>';
+        $html .= '<td style="border:1px solid #000; text-align:right; font-weight:bold;">' . number_format($data['cash_ending'], 0, ',', '.') . '</td>';
+        $html .= '</tr>';
+        $html .= '</table>';
+
+        $pdf->writeHTML($html, true, false, false, false, '');
     }
 
-    private function printCashRow($pdf, $wDesc, $wAmt, $label, $amount)
+    private function getCashRowHtml($label, $amount)
     {
-        $pdf->Cell(5, 6, '', 0, 0);
-        $pdf->Cell($wDesc - 5, 6, $label, 0, 0, 'L');
-        $pdf->Cell($wAmt, 6, number_format($amount, 0, ',', '.'), 0, 1, 'R');
+        $html = '<tr>';
+        $html .= '<td width="70%">&nbsp;&nbsp;&nbsp;' . $label . '</td>';
+        $html .= '<td width="30%" align="right">' . number_format($amount, 0, ',', '.') . '</td>';
+        $html .= '</tr>';
+        return $html;
+    }
+
+    private function createDotMatrixPdf($title = 'Dokumen')
+    {
+        // 9.5" x 5.5" = 241.3mm x 139.7mm (L landscape forces width 241.3 and height 139.7)
+        $pdf = new TCPDF('L', 'mm', [139.7, 241.3], true, 'UTF-8', false);
+
+        $pdf->SetCreator(PDF_CREATOR);
+        $pdf->SetAuthor('Sistem ERP Veloxa');
+        $pdf->SetTitle($title);
+
+        $pdf->setPrintHeader(false);
+        $pdf->setPrintFooter(false);
+
+        $pdf->SetMargins(10, 8, 10);
+        $pdf->SetAutoPageBreak(FALSE, 0);
+
+        // Menggunakan font Helvetica untuk tampilan modern dan bersih
+        $pdf->SetFont('helvetica', '', 9);
+
+        return $pdf;
+    }
+
+    private function drawInvoiceHeader($pdf, $invoice, $settings, $documentTitle) {
+        // Kiri Atas: Informasi Perusahaan & Customer
+        $pdf->SetXY(10, 10);
+        $pdf->SetFont('helvetica', 'B', 11);
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->Cell(110, 5, $settings['company_name'] ?? 'VELOXA ERP SYSTEM', 0, 1, 'L');
+        
+        $pdf->SetFont('helvetica', '', 8);
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->Cell(110, 4, 'Telp: ' . ($settings['company_phone'] ?? '-'), 0, 1, 'L');
+
+        $pdf->SetY(24);
+        $pdf->SetFont('helvetica', 'B', 8);
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->Cell(20, 4, 'TAGIHAN KE:', 0, 1, 'L');
+        $pdf->SetFont('helvetica', 'B', 10);
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->Cell(110, 4, $invoice->client->client_name, 0, 1, 'L');
+        $pdf->SetFont('helvetica', '', 8);
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->MultiCell(110, 4, $invoice->client->address ?? '-', 0, 'L', 0, 1, '', '', true);
+
+        // Kanan Atas: Judul & Meta Informasi
+        $pdf->SetXY(140, 13);
+        $pdf->SetFont('helvetica', 'B', 20);
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->Cell(91.3, 8, strtoupper($documentTitle), 0, 1, 'R');
+        
+        $pdf->SetFont('helvetica', '', 8.5);
+        $startX = 155;
+        $pdf->SetXY($startX, 23);
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->Cell(25, 4, 'No. Faktur', 0, 0, 'L');
+        $pdf->SetFont('helvetica', 'B', 8.5);
+        $pdf->Cell(0, 4, ': ' . $invoice->invoice_number, 0, 1, 'L');
+        
+        $pdf->SetX($startX);
+        $pdf->SetFont('helvetica', '', 8.5);
+        $pdf->Cell(25, 4, 'Tgl Faktur', 0, 0, 'L');
+        $pdf->Cell(0, 4, ': ' . \Carbon\Carbon::parse($invoice->order_date)->format('d/m/Y'), 0, 1, 'L');
+        
+        $pdf->SetX($startX);
+        $pdf->Cell(25, 4, 'Jatuh Tempo', 0, 0, 'L');
+        $pdf->Cell(0, 4, ': ' . ($invoice->due_date ? \Carbon\Carbon::parse($invoice->due_date)->format('d/m/Y') : '-'), 0, 1, 'L');
+
+        $pdf->SetX($startX);
+        $pdf->Cell(25, 4, 'Salesman', 0, 0, 'L');
+        $pdf->Cell(0, 4, ': ' . ($invoice->sales ? $invoice->sales->name : '-'), 0, 1, 'L');
+    }
+
+    private function drawInvoiceTableFramework($pdf) {
+        $yStart = 40;
+        $yEnd = 106;
+        
+        // Border Luar Kotak Utama - Solid Black
+        $pdf->SetDrawColor(0, 0, 0);
+        $pdf->SetLineWidth(0.2);
+        $pdf->Rect(10, $yStart, 221.3, ($yEnd - $yStart));
+        $pdf->Line(10, $yStart + 6.5, 231.3, $yStart + 6.5); // Garis bawah header
+        
+        // Garis Pembagi Kolom Vertikal - Solid Black
+        $cols = [20, 105, 135, 160, 190]; // X positions internal
+        foreach ($cols as $x) {
+            $pdf->Line($x, $yStart, $x, $yEnd);
+        }
+        
+        // Text Header Tabel
+        $pdf->SetXY(10, $yStart + 1.2);
+        $pdf->SetFont('helvetica', 'B', 8.5);
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->Cell(10, 4.5, 'NO', 0, 0, 'C');
+        $pdf->Cell(85, 4.5, 'DESKRIPSI BARANG / PRODUK', 0, 0, 'L');
+        $pdf->Cell(30, 4.5, 'QTY / SATUAN', 0, 0, 'C');
+        $pdf->Cell(25, 4.5, 'HARGA (RP)', 0, 0, 'R');
+        $pdf->Cell(30, 4.5, 'SUBTOTAL (RP)', 0, 0, 'R');
+        $pdf->Cell(31.3, 4.5, 'TOTAL NET (RP)', 0, 0, 'R');
+        
+        return ['yStart' => $yStart + 7.5, 'yEnd' => $yEnd];
+    }
+
+    public function generateInvoicePdf($invoice, $settings, $bankAccounts, $documentTitle)
+    {
+        $pdf = $this->createDotMatrixPdf($documentTitle . ' - ' . $invoice->invoice_number);
+        
+        $items = $invoice->items;
+        $totalItems = count($items);
+        $currentItem = 0;
+        
+        while ($currentItem < $totalItems || $totalItems == 0) {
+            $pdf->AddPage();
+            
+            $this->drawInvoiceHeader($pdf, $invoice, $settings, $documentTitle);
+            $framework = $this->drawInvoiceTableFramework($pdf);
+            
+            $y = $framework['yStart'];
+            $pdf->SetFont('helvetica', '', 8.5);
+            $pdf->SetTextColor(0, 0, 0);
+            
+            // Draw items for this page (tanpa garis pemisah antar-item agar clean)
+            while ($currentItem < $totalItems) {
+                if ($y > $framework['yEnd'] - 4.5) {
+                    break; // Need new page
+                }
+                
+                $item = $items[$currentItem];
+                
+                $pdf->SetXY(10, $y);
+                $pdf->Cell(10, 4.5, ($currentItem + 1), 0, 0, 'C');
+                
+                $desc = substr($item->product->product_name, 0, 45);
+                $pdf->Cell(85, 4.5, $desc, 0, 0, 'L');
+                
+                $qtyUom = number_format($item->quantity, 0) . ' ' . ($item->product->unit->name ?? 'Pcs');
+                $pdf->Cell(30, 4.5, $qtyUom, 0, 0, 'C');
+                
+                $pdf->Cell(25, 4.5, number_format($item->price_per_unit, 0, ',', '.'), 0, 0, 'R');
+                $pdf->Cell(30, 4.5, number_format($item->price_per_unit * $item->quantity, 0, ',', '.'), 0, 0, 'R');
+                $pdf->Cell(31.3, 4.5, number_format($item->subtotal, 0, ',', '.'), 0, 0, 'R');
+                
+                $y += 4.5;
+                $currentItem++;
+            }
+            
+            // If this is the last page, draw the footer
+            if ($currentItem >= $totalItems) {
+                // Catatan & Bank Info (Left Side)
+                $pdf->SetXY(10, 108);
+                $pdf->SetFont('helvetica', 'B', 8);
+                $pdf->SetTextColor(0, 0, 0);
+                $pdf->Cell(75, 4, 'CATATAN / KETERANGAN:', 0, 1, 'L');
+                $pdf->SetFont('helvetica', '', 8);
+                $pdf->MultiCell(75, 3.5, ($invoice->notes ?? '-'), 0, 'L', 0, 1, '', '', true);
+                
+                if (count($bankAccounts) > 0) {
+                    $pdf->SetY(119);
+                    $pdf->SetFont('helvetica', 'B', 8);
+                    $pdf->Cell(75, 3.5, 'PEMBAYARAN TRANSFER:', 0, 1, 'L');
+                    $pdf->SetFont('helvetica', '', 8);
+                    $pdf->Cell(75, 3.5, $bankAccounts[0]->bank_name . ' - ' . $bankAccounts[0]->account_number, 0, 1, 'L');
+                    $pdf->Cell(75, 3.5, 'A/N: ' . $bankAccounts[0]->account_name, 0, 1, 'L');
+                }
+                
+                // Tanda Tangan (Center Middle)
+                $pdf->SetXY(87, 109);
+                $pdf->SetFont('helvetica', 'B', 8.5);
+                $pdf->SetTextColor(0, 0, 0);
+                $pdf->Cell(30, 4, 'HORMAT KAMI,', 0, 0, 'C');
+                $pdf->Cell(30, 4, 'PENERIMA,', 0, 1, 'C');
+                
+                $pdf->SetXY(87, 126);
+                $pdf->SetFont('helvetica', 'B', 9);
+                $companyName = $settings['company_name'] ?? 'PT. VELOXA';
+                $pdf->Cell(30, 4, $companyName, 0, 0, 'C');
+                $pdf->SetFont('helvetica', '', 8.5);
+                $pdf->Cell(30, 4, '(_________________)', 0, 1, 'C');
+                
+                // Totals Box (Right Side) - Comprehensive Financial Breakdown
+                $totals = [];
+                $totals[] = ['label' => 'Subtotal', 'value' => $invoice->subtotal];
+                
+                if (($invoice->discount_amount ?? 0) > 0) {
+                    $totals[] = ['label' => 'Diskon Dokumen', 'value' => -$invoice->discount_amount];
+                }
+                if (($invoice->disc_fee_amount ?? 0) > 0) {
+                    $totals[] = ['label' => 'Diskon Fee', 'value' => -$invoice->disc_fee_amount];
+                }
+                if (($invoice->rounding_discount_amount ?? 0) > 0) {
+                    $totals[] = ['label' => 'Pembulatan', 'value' => -$invoice->rounding_discount_amount];
+                }
+                if (($invoice->dpp ?? 0) > 0) {
+                    $totals[] = ['label' => 'DPP', 'value' => $invoice->dpp];
+                }
+                if (($invoice->ppn ?? 0) > 0) {
+                    $taxRate = $invoice->tax ? $invoice->tax->rate : '';
+                    $totals[] = ['label' => 'PPN' . ($taxRate ? " ($taxRate%)" : ''), 'value' => $invoice->ppn];
+                }
+                if ($invoice->additionalCosts && $invoice->additionalCosts->count() > 0) {
+                    foreach ($invoice->additionalCosts as $cost) {
+                        $totals[] = ['label' => $cost->description ?: 'Biaya Tambahan', 'value' => $cost->amount];
+                    }
+                }
+                
+                $pdf->SetDrawColor(0, 0, 0);
+                $pdf->Rect(150, 108, 81.3, 27, 'D');
+                
+                $yTotal = 109.5;
+                foreach ($totals as $t) {
+                    if ($yTotal > 128) break; // prevent overflowing totals box
+                    $pdf->SetXY(152, $yTotal);
+                    $pdf->SetFont('helvetica', '', 8);
+                    $pdf->SetTextColor(0, 0, 0);
+                    $pdf->Cell(40, 3.2, $t['label'], 0, 0, 'L');
+                    $valStr = ($t['value'] < 0 ? '- Rp ' : 'Rp ') . number_format(abs($t['value']), 0, ',', '.');
+                    $pdf->Cell(37.3, 3.2, $valStr, 0, 1, 'R');
+                    $yTotal += 3.2;
+                }
+                
+                $pdf->Line(152, 127.5, 229.3, 127.5);
+                $pdf->SetXY(152, 128.5);
+                $pdf->SetFont('helvetica', 'B', 9.5);
+                $pdf->SetTextColor(0, 0, 0);
+                $pdf->Cell(40, 4, 'TOTAL NET', 0, 0, 'L');
+                $pdf->Cell(37.3, 4, 'Rp ' . number_format($invoice->total_amount, 0, ',', '.'), 0, 1, 'R');
+            }
+            
+            // To ensure we print at least one page if no items
+            if ($totalItems == 0) break;
+        }
+
+        return $pdf;
+    }
+
+    private function drawSuratJalanHeader($pdf, $invoice, $settings) {
+        // Kiri Atas: Informasi Perusahaan & Tujuan Pengiriman
+        $pdf->SetXY(10, 10);
+        $pdf->SetFont('helvetica', 'B', 11);
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->Cell(110, 5, $settings['company_name'] ?? 'VELOXA ERP SYSTEM', 0, 1, 'L');
+        
+        $pdf->SetFont('helvetica', '', 8);
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->Cell(110, 4, 'Telp: ' . ($settings['company_phone'] ?? '-'), 0, 1, 'L');
+
+        $pdf->SetY(24);
+        $pdf->SetFont('helvetica', 'B', 8);
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->Cell(30, 4, 'TUJUAN PENGIRIMAN:', 0, 1, 'L');
+        $pdf->SetFont('helvetica', 'B', 10);
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->Cell(110, 4, $invoice->client->client_name, 0, 1, 'L');
+        $pdf->SetFont('helvetica', '', 8);
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->MultiCell(110, 4, $invoice->client->address ?? '-', 0, 'L', 0, 1, '', '', true);
+
+        // Kanan Atas: Judul & Detail
+        $pdf->SetXY(140, 13);
+        $pdf->SetFont('helvetica', 'B', 20);
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->Cell(91.3, 8, 'SURAT JALAN', 0, 1, 'R');
+        
+        $pdf->SetFont('helvetica', '', 8.5);
+        $startX = 155;
+        $pdf->SetXY($startX, 23);
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->Cell(25, 4, 'No. Referensi', 0, 0, 'L');
+        $pdf->SetFont('helvetica', 'B', 8.5);
+        $pdf->Cell(0, 4, ': ' . $invoice->invoice_number, 0, 1, 'L');
+        
+        $pdf->SetX($startX);
+        $pdf->SetFont('helvetica', '', 8.5);
+        $pdf->Cell(25, 4, 'Tgl Kirim', 0, 0, 'L');
+        $pdf->Cell(0, 4, ': ' . \Carbon\Carbon::parse($invoice->order_date)->format('d/m/Y'), 0, 1, 'L');
+    }
+
+    private function drawSuratJalanTableFramework($pdf) {
+        $yStart = 40;
+        $yEnd = 106;
+        
+        // Border Luar Kotak Utama - Solid Black
+        $pdf->SetDrawColor(0, 0, 0);
+        $pdf->SetLineWidth(0.2);
+        $pdf->Rect(10, $yStart, 221.3, ($yEnd - $yStart));
+        $pdf->Line(10, $yStart + 6.5, 231.3, $yStart + 6.5); // Garis bawah header
+        
+        // Garis Pembagi Kolom Vertikal - Solid Black
+        $cols = [20, 155, 190]; // X positions internal
+        foreach ($cols as $x) {
+            $pdf->Line($x, $yStart, $x, $yEnd);
+        }
+        
+        // Headers
+        $pdf->SetXY(10, $yStart + 1.2);
+        $pdf->SetFont('helvetica', 'B', 8.5);
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->Cell(10, 4.5, 'NO', 0, 0, 'C');
+        $pdf->Cell(135, 4.5, 'NAMA BARANG / DESKRIPSI PRODUK', 0, 0, 'L');
+        $pdf->Cell(35, 4.5, 'JUMLAH (QTY)', 0, 0, 'C');
+        $pdf->Cell(41.3, 4.5, 'SATUAN', 0, 0, 'C');
+        
+        return ['yStart' => $yStart + 7.5, 'yEnd' => $yEnd];
+    }
+
+    public function generateSuratJalanPdf($invoice, $settings)
+    {
+        $pdf = $this->createDotMatrixPdf('Surat Jalan - ' . $invoice->invoice_number);
+        
+        $items = $invoice->items;
+        $totalItems = count($items);
+        $currentItem = 0;
+        
+        while ($currentItem < $totalItems || $totalItems == 0) {
+            $pdf->AddPage();
+            
+            $this->drawSuratJalanHeader($pdf, $invoice, $settings);
+            $framework = $this->drawSuratJalanTableFramework($pdf);
+            
+            $y = $framework['yStart'];
+            $pdf->SetFont('helvetica', '', 8.5);
+            $pdf->SetTextColor(0, 0, 0);
+            
+            // Draw items for this page (tanpa garis pemisah antar item agar clean)
+            while ($currentItem < $totalItems) {
+                if ($y > $framework['yEnd'] - 4.5) {
+                    break; // Need new page
+                }
+                
+                $item = $items[$currentItem];
+                
+                $pdf->SetXY(10, $y);
+                $pdf->Cell(10, 4.5, ($currentItem + 1), 0, 0, 'C');
+                
+                $desc = substr($item->product->product_name, 0, 75);
+                $pdf->Cell(135, 4.5, $desc, 0, 0, 'L');
+                
+                $pdf->Cell(35, 4.5, number_format($item->quantity, 0), 0, 0, 'C');
+                $pdf->Cell(41.3, 4.5, ($item->product->unit->name ?? '-'), 0, 0, 'C');
+                
+                $y += 4.5;
+                $currentItem++;
+            }
+            
+            // If this is the last page, draw the footer
+            if ($currentItem >= $totalItems) {
+                // Tanda Tangan
+                $pdf->SetXY(10, 112);
+                $pdf->SetFont('helvetica', 'B', 8.5);
+                $pdf->SetTextColor(0, 0, 0);
+                $pdf->Cell(70, 4, 'PENGIRIM / SUPIR,', 0, 0, 'C');
+                $pdf->Cell(70, 4, 'HORMAT KAMI,', 0, 0, 'C');
+                $pdf->Cell(81.3, 4, 'PENERIMA BARANG,', 0, 1, 'C');
+                
+                $pdf->SetXY(10, 128);
+                $pdf->SetFont('helvetica', 'B', 9);
+                $pdf->SetTextColor(0, 0, 0);
+                $companyName = $settings['company_name'] ?? 'PT. VELOXA';
+                
+                $pdf->Cell(70, 4, '(_________________)', 0, 0, 'C');
+                $pdf->Cell(70, 4, $companyName, 0, 0, 'C');
+                $pdf->Cell(81.3, 4, '(_________________)', 0, 1, 'C');
+            }
+            
+            if ($totalItems == 0) break;
+        }
+
+        return $pdf;
     }
 }
+

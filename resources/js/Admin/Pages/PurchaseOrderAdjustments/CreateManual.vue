@@ -14,7 +14,8 @@ import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import { Calculator, Save, FileText, Info, Receipt } from 'lucide-vue-next';
 
 const props = defineProps({
-    purchaseOrder: Object
+    purchaseOrder: Object,
+    currencies: Array
 });
 
 const form = useForm({
@@ -22,6 +23,8 @@ const form = useForm({
     adjustment_date: new Date(),
     type: 'credit_note', // Default ke Potong Hutang (sering terjadi)
     amount: 0,
+    currency_code: props.purchaseOrder.currency_code || 'IDR',
+    exchange_rate: props.purchaseOrder.exchange_rate || 1,
     reason: ''
 });
 
@@ -29,6 +32,8 @@ const typeOptions = [
     { label: 'Credit Note (-) | Kurangi Tagihan / Diskon', value: 'credit_note' },
     { label: 'Debit Note (+) | Tambah Tagihan / Biaya', value: 'debit_note' }
 ];
+
+const currencyOptions = computed(() => props.currencies.map(c => ({ label: `${c.code} - ${c.name}`, value: c.code })));
 
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
 
@@ -89,10 +94,28 @@ const submit = () => {
                                     required 
                                 />
 
-                                <CurrencyInput 
-                                    label="Nominal Mutasi (Rp) *" 
-                                    v-model="form.amount" 
-                                    :errorMessage="form.errors.amount" 
+                                <div class="grid grid-cols-2 gap-4">
+                                    <SelectInput 
+                                        label="Mata Uang *" 
+                                        v-model="form.currency_code" 
+                                        :options="currencyOptions" 
+                                        :errorMessage="form.errors.currency_code" 
+                                        required 
+                                    />
+                                    <CurrencyInput 
+                                        :label="`Nominal Mutasi (${form.currency_code}) *`" 
+                                        v-model="form.amount" 
+                                        :errorMessage="form.errors.amount" 
+                                        required 
+                                    />
+                                </div>
+
+                                <TextInput 
+                                    type="number" 
+                                    step="0.000001" 
+                                    label="Kurs Mata Uang *" 
+                                    v-model="form.exchange_rate" 
+                                    :errorMessage="form.errors.exchange_rate" 
                                     required 
                                 />
 

@@ -21,7 +21,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Barryvdh\DomPDF\Facade\Pdf;
+
 use App\Services\AccountingService;
 use App\Services\AccountingSettingService;
 use App\Traits\ValidatesAccountingPeriod;
@@ -1253,15 +1253,13 @@ class InvoiceController extends Controller implements HasMiddleware
         $bankAccounts = \App\Models\CompanyBankAccount::where('is_active', true)->get();
         $documentTitle = $request->query('title', 'INVOICE');
 
-        $customPaper = [0, 0, 684, 396]; 
-
-        $pdf = Pdf::loadView('admin.invoices.pdf_template', compact('invoice', 'settings', 'bankAccounts', 'documentTitle'));
-        $pdf->setPaper($customPaper);
+        $pdfService = app(\App\Services\ReportPdfService::class);
+        $pdf = $pdfService->generateInvoicePdf($invoice, $settings, $bankAccounts, $documentTitle);
         
         $cleanInvoiceNumber = str_replace('/', '-', $invoice->invoice_number);
         $fileName = $documentTitle . '-' . $cleanInvoiceNumber . '.pdf';
 
-        return $pdf->stream($fileName); 
+        $pdf->Output($fileName, 'I'); 
     }
 
     public function downloadSuratJalan(Invoice $invoice)
@@ -1272,15 +1270,13 @@ class InvoiceController extends Controller implements HasMiddleware
 
         $settings = \App\Models\Setting::getAllSettings();
 
-        $customPaper = [0, 0, 684, 396]; 
-
-        $pdf = Pdf::loadView('admin.invoices.surat_jalan_pdf', compact('invoice', 'settings'));
-        $pdf->setPaper($customPaper);
+        $pdfService = app(\App\Services\ReportPdfService::class);
+        $pdf = $pdfService->generateSuratJalanPdf($invoice, $settings);
         
         $cleanInvoiceNumber = str_replace('/', '-', $invoice->invoice_number);
         $fileName = 'Surat-Jalan-' . $cleanInvoiceNumber . '.pdf';
 
-        return $pdf->stream($fileName); 
+        $pdf->Output($fileName, 'I'); 
     }
 
     private function reverseAndClearJournal(string $journalGroupId, string $reversalDescription, $referenceModel)

@@ -43,6 +43,9 @@ class SettingSeeder extends Seeder
             'acct_default_rounding_difference' => '6202', // Selisih Pembulatan
             'acct_default_vat_in'            => '1107', // PPN Masukan
             'acct_default_vat_out'           => '2107', // PPN Keluaran
+            'acct_default_other_income'             => '7101', // Pendapatan Biaya Tambahan
+            'acct_default_asset_disposal_gain_loss' => '7102', // Laba Pelepasan Aset
+            'acct_default_forex_gain_loss'          => '7103', // Laba Selisih Kurs
         ];
 
         foreach ($accountMapping as $key => $accNumber) {

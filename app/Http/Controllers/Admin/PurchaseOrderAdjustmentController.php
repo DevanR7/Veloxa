@@ -120,9 +120,11 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
         }
         
         $purchaseOrder->load('supplier');
+        $currencies = \App\Models\Currency::where('is_active', true)->get();
 
         return Inertia::render('PurchaseOrderAdjustments/CreateManual', [
-            'purchaseOrder' => $purchaseOrder
+            'purchaseOrder' => $purchaseOrder,
+            'currencies' => $currencies
         ]);
     }
 
@@ -132,7 +134,9 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
             'purchase_order_id' => 'required|exists:purchase_orders,po_id',
             'adjustment_date' => 'required|date',
             'type' => 'required|in:credit_note,debit_note',
+            'currency_code' => 'required|exists:currencies,code',
             'amount' => 'required|numeric|min:0.01',
+            'exchange_rate' => 'required|numeric|min:0.000001',
             'reason' => 'required|string|max:1000',
         ]);
 
@@ -177,7 +181,9 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
                 'user_id' => Auth::id(),
                 'adjustment_date' => $validated['adjustment_date'],
                 'type' => $validated['type'],
+                'currency_code' => $validated['currency_code'],
                 'amount' => (float) $validated['amount'],
+                'exchange_rate' => (float) $validated['exchange_rate'],
                 'is_calculation_adjustment' => true,
                 'reason' => $validated['reason'],
             ]);
@@ -188,12 +194,14 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
             $debitEntries = [];
             $creditEntries = [];
 
+            $baseAdjustmentAmount = round($validated['amount'] * $validated['exchange_rate'], 2);
+
             if ($validated['type'] === 'credit_note') {
-                $debitEntries[] = [$apAccountId, $validated['amount'], "Potongan Hutang PO #" . $purchaseOrder->po_number];
-                $creditEntries[] = [$purchaseReturnAccountId, $validated['amount'], $validated['reason']]; 
+                $debitEntries[] = [$apAccountId, $baseAdjustmentAmount, "Potongan Hutang PO #" . $purchaseOrder->po_number];
+                $creditEntries[] = [$purchaseReturnAccountId, $baseAdjustmentAmount, $validated['reason']]; 
             } else {
-                $debitEntries[] = [$inventoryAccountId, $validated['amount'], $validated['reason']]; 
-                $creditEntries[] = [$apAccountId, $validated['amount'], "Tambahan Hutang PO #" . $purchaseOrder->po_number];
+                $debitEntries[] = [$inventoryAccountId, $baseAdjustmentAmount, $validated['reason']]; 
+                $creditEntries[] = [$apAccountId, $baseAdjustmentAmount, "Tambahan Hutang PO #" . $purchaseOrder->po_number];
             }
 
             $this->accountingService->postJournal(
@@ -230,13 +238,15 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
         $products = Product::with(['unit', 'stocks'])->where('is_active', true)->orderBy('product_name')->get();
         $users = User::all();
         $taxes = Tax::where('is_active', true)->get();
-        
+        $currencies = \App\Models\Currency::where('is_active', true)->get();
+
         return Inertia::render('PurchaseOrderAdjustments/CreateAuto', [
             'purchaseOrder' => $purchaseOrder,
             'suppliers' => $suppliers,
             'products' => $products,
+            'taxes' => $taxes,
             'users' => $users,
-            'taxes' => $taxes
+            'currencies' => $currencies
         ]);
     }
 
@@ -267,17 +277,19 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
             'products.*.update_master_price' => 'nullable|boolean',
             'additional_costs' => 'nullable|array',
             'additional_costs.*.description' => 'required_with:additional_costs|string|max:255',
-            'additional_costs.*.amount' => 'required_with:additional_costs|numeric|min:0',
+            'additional_costs.*.amount' => 'required_with:additional_costs|numeric',
+            'currency_code' => 'required|exists:currencies,code',
+            'exchange_rate' => 'required|numeric|min:0.000001',
+            'notes' => 'required|string|min:5',
+            'document_notes' => 'nullable|string|max:1000',
+            'disc_fee_amount' => 'nullable|numeric|min:0',
             'apply_disc_fee' => 'sometimes|boolean',
             'disc_fee_percent' => 'nullable|numeric|min:0|max:100',
-            'disc_fee_amount' => 'nullable|numeric|min:0',
             'apply_rounding_discount' => 'sometimes|boolean',
             'rounding_discount_amount' => 'nullable|numeric|min:0',
             'use_custom_dpp_factor' => 'sometimes|boolean',
             'custom_dpp_factor' => 'nullable|numeric|min:0',
             'tax_id' => 'nullable|exists:taxes,id',
-            'notes' => 'required|string|min:5|max:1000',
-            'document_notes' => 'nullable|string|max:1000',
         ]);
 
         $apAccountId = $this->accountingSettings->getAccountsPayableId();
@@ -388,7 +400,7 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
             
             $newTotalAmount = $calc['grand_total'];
             $oldTotalAmount = $purchaseOrder->grand_total; 
-            $diff = $oldTotalAmount - $newTotalAmount; 
+            $diffAmount = $oldTotalAmount - $newTotalAmount; 
             
             // --- [PKP UPDATE]: Landed Cost Ratio MENGABAIKAN PPN jika PKP ---
             $vatInAccountId = $this->accountingSettings->getVatInId();
@@ -396,8 +408,7 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
             $landedRatio = $itemSubtotal > 0 ? ($newInventoryTotalValue / $itemSubtotal) : 1;
 
             // 4. SIMPAN SNAPSHOT ADJUSTMENT
-            $adjustmentType = $diff > 0 ? 'credit_note' : 'debit_note';
-            $adjustmentAmount = abs($diff);
+            $adjustmentType = $diffAmount > 0 ? 'credit_note' : 'debit_note';
 
             $oldHeaderSnapshot = [
                 'subtotal' => (float)$purchaseOrder->subtotal,
@@ -450,6 +461,16 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
                 ['key_old' => 'rounding_discount_amount', 'key_new' => 'rounding_discount_amount', 'label' => 'Diskon Pembulatan', 'type' => 'currency'],
             ];
 
+            $oldExchangeRate = $purchaseOrder->exchange_rate ?? 1.0;
+            $newExchangeRate = $validated['exchange_rate'];
+            
+            $oldBaseGrandTotal = round($purchaseOrder->grand_total * $oldExchangeRate, 2);
+            $newBaseGrandTotal = round($calc['grand_total'] * $newExchangeRate, 2);
+            $baseDiffAmount = $newBaseGrandTotal - $oldBaseGrandTotal;
+            
+            $diffAmountForeign = round($baseDiffAmount / $newExchangeRate, 2);
+            $adjustmentType = $baseDiffAmount > 0 ? 'debit_note' : 'credit_note';
+
             foreach ($compareFields as $cf) {
                 $oldVal = round((float)($oldHeaderSnapshot[$cf['key_old']] ?? 0), 2);
                 $newVal = round((float)($calc[$cf['key_new']] ?? 0), 2);
@@ -486,13 +507,16 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
                 'user_id' => Auth::id(),
                 'adjustment_date' => now(), 
                 'type' => $adjustmentType,
-                'amount' => $adjustmentAmount,
+                'currency_code' => $validated['currency_code'],
+                'amount' => abs($diffAmountForeign),
+                'exchange_rate' => $validated['exchange_rate'],
                 'is_calculation_adjustment' => false,
-                'reason' => $validated['notes'],
+                'reason' => $validated['notes'] . (count($changeLogs) > 0 ? " (" . implode(", ", $changeLogs) . ")" : ""),
                 'details' => [
                     'items' => $newItemsSnapshot, 
                     'calculation' => $calc, 
-                    'diff' => $diff,
+                    'diff' => $diffAmountForeign,
+                    'base_diff' => $baseDiffAmount,
                     'old_header_snapshot' => $oldHeaderSnapshot,
                     'diff_summary' => $diffSummary
                 ]
@@ -587,7 +611,8 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
             }
 
             // 7. JURNAL ADJUSTMENT AUTO
-            if ($adjustmentAmount > 0.01) {
+            $baseAdjustmentAmount = abs($baseDiffAmount);
+            if ($baseAdjustmentAmount > 0.01) {
                 $journalGroupId = "PO-ADJ-" . $adjustment->adjustment_id;
                 $description = "Penyesuaian Otomatis PO #" . $purchaseOrder->po_number;
                 
@@ -597,15 +622,18 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
                 $vatInAccountId = $this->accountingSettings->getVatInId();
                 if ($vatInAccountId && ($purchaseOrder->ppn > 0 || $calc['ppn'] > 0)) {
                     // --- [PKP UPDATE]: Pemecahan Jurnal untuk PKP ---
-                    $oldInventoryValue = $purchaseOrder->grand_total - $purchaseOrder->ppn;
-                    $newInventoryValue = $calc['grand_total'] - $calc['ppn'];
+                    $oldInventoryValue = round(($purchaseOrder->grand_total - $purchaseOrder->ppn) * $oldExchangeRate, 2);
+                    $newInventoryValue = round(($calc['grand_total'] - $calc['ppn']) * $newExchangeRate, 2);
 
                     $inventoryDiff = $newInventoryValue - $oldInventoryValue;
-                    $ppnDiff = $calc['ppn'] - $purchaseOrder->ppn;
+                    
+                    $oldPpnValue = round($purchaseOrder->ppn * $oldExchangeRate, 2);
+                    $newPpnValue = round($calc['ppn'] * $newExchangeRate, 2);
+                    $ppnDiff = $newPpnValue - $oldPpnValue;
 
                     if ($adjustmentType === 'credit_note') {
                         // AP berkurang (Debit)
-                        $debitEntries[] = [$apAccountId, $adjustmentAmount, "Potongan Hutang PO #" . $purchaseOrder->po_number];
+                        $debitEntries[] = [$apAccountId, $baseAdjustmentAmount, "Potongan Hutang PO #" . $purchaseOrder->po_number];
                         
                         // Persediaan berkurang (Kredit) atau bertambah (Debit)
                         if ($inventoryDiff < 0) {
@@ -622,7 +650,7 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
                         }
                     } else {
                         // AP bertambah (Kredit)
-                        $creditEntries[] = [$apAccountId, $adjustmentAmount, "Tambahan Hutang PO #" . $purchaseOrder->po_number];
+                        $creditEntries[] = [$apAccountId, $baseAdjustmentAmount, "Tambahan Hutang PO #" . $purchaseOrder->po_number];
                         
                         // Persediaan bertambah (Debit) atau berkurang (Kredit)
                         if ($inventoryDiff > 0) {
@@ -641,11 +669,11 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
                 } else {
                     // --- Standar Non-PKP ---
                     if ($adjustmentType === 'credit_note') {
-                        $debitEntries[] = [$apAccountId, $adjustmentAmount, "Potongan Hutang PO #" . $purchaseOrder->po_number];
-                        $creditEntries[] = [$inventoryAccountId, $adjustmentAmount, "Koreksi Nilai Persediaan"]; 
+                        $debitEntries[] = [$apAccountId, $baseAdjustmentAmount, "Potongan Hutang PO #" . $purchaseOrder->po_number];
+                        $creditEntries[] = [$purchaseReturnAccountId, $baseAdjustmentAmount, $adjustment->reason]; 
                     } else {
-                        $debitEntries[] = [$inventoryAccountId, $adjustmentAmount, "Penambahan Nilai Persediaan"]; 
-                        $creditEntries[] = [$apAccountId, $adjustmentAmount, "Tambahan Hutang PO #" . $purchaseOrder->po_number];
+                        $debitEntries[] = [$inventoryAccountId, $baseAdjustmentAmount, $adjustment->reason]; 
+                        $creditEntries[] = [$apAccountId, $baseAdjustmentAmount, "Tambahan Hutang PO #" . $purchaseOrder->po_number];
                     }
                 }
 

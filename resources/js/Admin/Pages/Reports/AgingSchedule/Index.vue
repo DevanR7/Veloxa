@@ -18,10 +18,17 @@ import {
     AlertTriangle, AlertCircle, CalendarClock, Ban, Landmark, Users, Truck 
 } from 'lucide-vue-next';
 
+import Modal from '@/Components/UI/Modal.vue';
+import { useForm } from '@inertiajs/vue3';
+
 const props = defineProps({
     arAging: Object, // Piutang Klien (Accounts Receivable)
     apAging: Object, // Hutang Supplier (Accounts Payable)
     branches: Array,
+    availableYears: Array,
+    selectedYear: [String, Number],
+    selectedMonth: [String, Number],
+    selectedStatus: String,
     selectedBranchId: [Number, String],
 });
 
@@ -54,8 +61,45 @@ const formatCurrency = (value) => {
     return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(value);
 };
 
+const monthOptions = [
+    { label: 'Januari', value: 1 }, { label: 'Februari', value: 2 },
+    { label: 'Maret', value: 3 }, { label: 'April', value: 4 },
+    { label: 'Mei', value: 5 }, { label: 'Juni', value: 6 },
+    { label: 'Juli', value: 7 }, { label: 'Agustus', value: 8 },
+    { label: 'September', value: 9 }, { label: 'Oktober', value: 10 },
+    { label: 'November', value: 11 }, { label: 'Desember', value: 12 },
+];
+
+const showDownloadModal = ref(false);
+
+const downloadForm = useForm({
+    branch_id: props.selectedBranchId || '',
+    year: props.selectedYear || new Date().getFullYear(),
+    month: props.selectedMonth || (new Date().getMonth() + 1),
+    status: props.selectedStatus || 'semua',
+});
+
+const openDownloadModal = () => {
+    downloadForm.branch_id = filterForm.value.branch_id || '';
+    downloadForm.year = props.selectedYear || new Date().getFullYear();
+    downloadForm.month = props.selectedMonth || (new Date().getMonth() + 1);
+    downloadForm.status = props.selectedStatus || 'semua';
+    showDownloadModal.value = true;
+};
+
+const closeDownloadModal = () => {
+    showDownloadModal.value = false;
+};
+
 const printPDF = () => {
-    window.open(route('admin.reports.aging-schedule.pdf', filterForm.value), '_blank');
+    const params = new URLSearchParams();
+    if (downloadForm.branch_id) params.append('branch_id', downloadForm.branch_id);
+    if (downloadForm.year) params.append('year', downloadForm.year);
+    if (downloadForm.month) params.append('month', downloadForm.month);
+    if (downloadForm.status) params.append('status', downloadForm.status);
+    
+    window.open(route('admin.reports.aging-schedule.pdf') + '?' + params.toString(), '_blank');
+    closeDownloadModal();
 };
 </script>
 
@@ -67,7 +111,7 @@ const printPDF = () => {
             subtitle="Analisis kewajiban dan tagihan berdasarkan jatuh tempo."
         >
             <SecondaryButton :icon="RefreshCw" label="Reset" @click="resetFilter" />
-            <PrimaryButton :icon="FileDown" label="Cetak PDF" @click="printPDF" />
+            <PrimaryButton :icon="FileDown" label="Cetak PDF" @click="openDownloadModal" />
         </PageHeader>
         
         <CardWrapper>
@@ -224,4 +268,63 @@ const printPDF = () => {
             </div>
         </CardWrapper>
     </AuthenticatedLayout>
+
+    <Modal :show="showDownloadModal" header="Download Laporan Umur Piutang & Hutang" maxWidth="sm" @close="closeDownloadModal">
+        <div class="p-6">
+            <div class="space-y-4">
+                <div v-if="branches && branches.length > 0">
+                    <SelectInput 
+                        label="Cabang" 
+                        v-model="downloadForm.branch_id" 
+                        :options="[{ branch_id: '', name: 'Semua Cabang (Konsolidasi)' }, ...branches]" 
+                        optionValue="branch_id" 
+                        optionLabel="name" 
+                        placeholder="Semua Cabang (Konsolidasi)" 
+                        :filter="true" 
+                        :showClear="false" 
+                    />
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <SelectInput 
+                            label="Tahun" 
+                            v-model="downloadForm.year" 
+                            :options="availableYears"
+                            optionValue="value"
+                            optionLabel="label" 
+                            :filter="false" 
+                            :showClear="false" 
+                        />
+                    </div>
+                    <div>
+                        <SelectInput 
+                            label="Bulan" 
+                            v-model="downloadForm.month" 
+                            :options="monthOptions" 
+                            :filter="false" 
+                            :showClear="false" 
+                        />
+                    </div>
+                </div>
+                <div>
+                    <SelectInput 
+                        label="Status" 
+                        v-model="downloadForm.status" 
+                        :options="[
+                            { label: 'Semua', value: 'semua' },
+                            { label: 'Belum Jatuh Tempo', value: 'belum_jatuh_tempo' },
+                            { label: 'Overdue (Jatuh Tempo)', value: 'overdue' }
+                        ]" 
+                        :filter="false" 
+                        :showClear="false" 
+                    />
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-end gap-3">
+                <SecondaryButton @click="closeDownloadModal" label="Batal" />
+                <PrimaryButton @click="printPDF" :icon="FileDown" label="Download PDF" />
+            </div>
+        </div>
+    </Modal>
 </template>

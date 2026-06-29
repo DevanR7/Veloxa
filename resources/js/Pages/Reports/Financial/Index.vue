@@ -1,7 +1,12 @@
 <script setup>
+import { ref } from 'vue';
 import { Head, useForm, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
-import { ref, watch } from 'vue';
+import Modal from '@/Components/UI/Modal.vue';
+import SelectInput from '@/Components/Form/SelectInput.vue';
+import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
+import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
+import { Download } from 'lucide-vue-next';
 
 const props = defineProps({
     startDate: String,
@@ -10,21 +15,21 @@ const props = defineProps({
     branches: Array,
     
     // Profit & Loss
-    labaRugi_pendapatan: Array,
+    labaRugi_pendapatan: [Array, Object],
     totalPendapatan: Number,
-    labaRugi_hpp: Array,
+    labaRugi_hpp: [Array, Object],
     totalHPP: Number,
     labaKotor: Number,
-    labaRugi_beban: Array,
+    labaRugi_beban: [Array, Object],
     totalBeban: Number,
     labaBersih: Number,
     
     // Balance Sheet
-    neraca_aset: Array,
+    neraca_aset: [Array, Object],
     totalAset: Number,
-    neraca_liabilitas: Array,
+    neraca_liabilitas: [Array, Object],
     totalLiabilitas: Number,
-    neraca_ekuitas_non_pl: Array,
+    neraca_ekuitas_non_pl: [Array, Object],
     ekuitas_labaRugiAkumulasi: Number,
     totalEkuitas: Number,
     totalLiabilitasDanEkuitas: Number,
@@ -52,6 +57,52 @@ const filterForm = useForm({
 const applyFilter = () => {
     filterForm.get(route('admin.reports.financial.index'), { preserveState: true });
 };
+
+const showDownloadModal = ref(false);
+const currentYear = new Date().getFullYear();
+const currentMonth = new Date().getMonth() + 1;
+
+const downloadForm = ref({
+    month: currentMonth,
+    year: currentYear,
+    branch_id: props.branchId || '',
+});
+
+const openDownloadModal = () => {
+    downloadForm.value.branch_id = filterForm.branch_id;
+    showDownloadModal.value = true;
+};
+
+const closeDownloadModal = () => {
+    showDownloadModal.value = false;
+};
+
+const submitDownload = () => {
+    // Generate start_date and end_date based on month/year
+    const dMonth = String(downloadForm.value.month).padStart(2, '0');
+    const start_date = `${downloadForm.value.year}-${dMonth}-01`;
+    const lastDay = new Date(downloadForm.value.year, downloadForm.value.month, 0).getDate();
+    const end_date = `${downloadForm.value.year}-${dMonth}-${String(lastDay).padStart(2, '0')}`;
+
+    const params = new URLSearchParams();
+    params.append('start_date', start_date);
+    params.append('end_date', end_date);
+    if (downloadForm.value.branch_id) params.append('branch_id', downloadForm.value.branch_id);
+    
+    window.open(route('admin.reports.financial.pdf') + '?' + params.toString(), '_blank');
+    closeDownloadModal();
+};
+
+const availableYears = Array.from({length: 10}, (_, i) => currentYear - i).map(y => ({ label: y.toString(), value: y }));
+
+const monthOptions = [
+    { label: 'Januari', value: 1 }, { label: 'Februari', value: 2 },
+    { label: 'Maret', value: 3 }, { label: 'April', value: 4 },
+    { label: 'Mei', value: 5 }, { label: 'Juni', value: 6 },
+    { label: 'Juli', value: 7 }, { label: 'Agustus', value: 8 },
+    { label: 'September', value: 9 }, { label: 'Oktober', value: 10 },
+    { label: 'November', value: 11 }, { label: 'Desember', value: 12 },
+];
 </script>
 
 <template>
@@ -61,9 +112,10 @@ const applyFilter = () => {
         <template #header>
             <div class="flex justify-between items-center">
                 <h2 class="font-semibold text-xl text-gray-800 leading-tight">Laporan Keuangan</h2>
-                <a :href="route('admin.reports.financial.pdf', filterForm.data())" target="_blank" class="inline-flex items-center px-4 py-2 bg-indigo-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-indigo-700">
+                <button @click="openDownloadModal" class="inline-flex items-center px-4 py-2 bg-indigo-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-indigo-700">
+                    <Download class="w-4 h-4 mr-2" />
                     Cetak PDF
-                </a>
+                </button>
             </div>
         </template>
 
@@ -80,12 +132,17 @@ const applyFilter = () => {
                         <label class="block text-sm font-medium text-gray-700">Tanggal Akhir</label>
                         <input type="date" v-model="filterForm.end_date" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
                     </div>
-                    <div class="flex-1">
-                        <label class="block text-sm font-medium text-gray-700">Cabang</label>
-                        <select v-model="filterForm.branch_id" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
-                            <option value="">Semua Cabang (Konsolidasi)</option>
-                            <option v-for="branch in branches" :key="branch.branch_id" :value="branch.branch_id">{{ branch.name }}</option>
-                        </select>
+                    <div class="flex-1 min-w-[200px]">
+                        <SelectInput 
+                            label="Cabang" 
+                            v-model="filterForm.branch_id" 
+                            :options="[{ branch_id: '', name: 'Semua Cabang (Konsolidasi)' }, ...branches]" 
+                            optionValue="branch_id" 
+                            optionLabel="name" 
+                            placeholder="Semua Cabang (Konsolidasi)" 
+                            :filter="true" 
+                            :showClear="false" 
+                        />
                     </div>
                     <div>
                         <button @click="applyFilter" class="px-4 py-2 bg-gray-800 text-white rounded-md text-sm font-medium hover:bg-gray-700">Filter</button>
@@ -195,5 +252,53 @@ const applyFilter = () => {
 
             </div>
         </div>
+
     </AdminLayout>
+
+    <Modal :show="showDownloadModal" header="Download Laporan Keuangan (PDF)" maxWidth="sm" @close="closeDownloadModal">
+        <div class="p-6">
+            <div class="space-y-4">
+                <div v-if="branches && branches.length > 0">
+                    <SelectInput 
+                        label="Cabang" 
+                        v-model="downloadForm.branch_id" 
+                        :options="[{ branch_id: '', name: 'Semua Cabang (Konsolidasi)' }, ...branches]" 
+                        optionValue="branch_id" 
+                        optionLabel="name" 
+                        placeholder="Semua Cabang (Konsolidasi)" 
+                        :filter="true" 
+                        :showClear="false" 
+                    />
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <SelectInput 
+                            label="Tahun" 
+                            v-model="downloadForm.year" 
+                            :options="availableYears" 
+                            :filter="false" 
+                            :showClear="false" 
+                        />
+                    </div>
+                    <div>
+                        <SelectInput 
+                            label="Bulan" 
+                            v-model="downloadForm.month" 
+                            :options="monthOptions" 
+                            :filter="false" 
+                            :showClear="false" 
+                        />
+                    </div>
+                </div>
+                <div class="text-xs text-gray-500 mt-2">
+                    Data PDF akan di-generate dari tanggal 1 hingga akhir bulan yang dipilih.
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-end gap-3">
+                <SecondaryButton @click="closeDownloadModal" label="Batal" />
+                <PrimaryButton @click="submitDownload" :icon="Download" label="Download PDF" />
+            </div>
+        </div>
+    </Modal>
 </template>

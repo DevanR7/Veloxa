@@ -65,6 +65,15 @@ class GeneralLedgerController extends Controller implements HasMiddleware
                 ]);
         }
 
+        // Ambil data tahun yang tersedia secara dinamis dari database
+        $minYear = \App\Models\GeneralLedger::min(\Illuminate\Support\Facades\DB::raw('YEAR(entry_date)')) ?? \Carbon\Carbon::now()->year;
+        $currentYear = \Carbon\Carbon::now()->year;
+        $availableYears = range(min($minYear, $currentYear), $currentYear);
+        rsort($availableYears);
+        $availableYearsFormatted = array_map(function($y) {
+            return ['value' => $y, 'label' => (string)$y];
+        }, $availableYears);
+
         return Inertia::render('Reports/GeneralLedger/Index', [
             'journalEntries' => $journalEntries,
             'accounts' => $accounts,
@@ -75,7 +84,8 @@ class GeneralLedgerController extends Controller implements HasMiddleware
                 'account_id' => $request->input('account_id', ''),
                 'journal_group_id' => $request->input('journal_group_id', ''),
                 'branch_id' => $request->input('branch_id', ''),
-            ]
+            ],
+            'availableYears' => $availableYearsFormatted
         ]);
     }
 

@@ -12,7 +12,7 @@ const props = defineProps({
     isCancelled: Boolean,
 });
 
-const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
+const formatCurrency = (val, currency = 'IDR') => new Intl.NumberFormat('id-ID', { style: 'currency', currency: currency, minimumFractionDigits: 0 }).format(val || 0);
 const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
 
 const confirm = useConfirm();
@@ -124,8 +124,13 @@ const closeDetailModal = () => {
                                     <Settings2 :size="10"/> Otomatis Sistem
                                 </div>
                             </td>
-                            <td class="px-4 py-3 text-right font-bold" :class="adj.type === 'debit_note' ? 'text-blue-600 dark:text-blue-400' : 'text-red-650 dark:text-red-400'">
-                                {{ adj.type === 'debit_note' ? '+' : '-' }} {{ formatCurrency(adj.amount) }}
+                            <td class="px-4 py-3 text-right" :class="adj.type === 'debit_note' ? 'text-blue-600 dark:text-blue-400' : 'text-red-650 dark:text-red-400'">
+                                <div class="font-bold">
+                                    {{ adj.type === 'debit_note' ? '+' : '-' }} {{ formatCurrency(adj.amount, adj.currency_code || 'IDR') }}
+                                </div>
+                                <div class="text-[10px] text-gray-500 font-normal mt-0.5">
+                                    Kurs: {{ Number(adj.exchange_rate || 1).toLocaleString('id-ID') }}
+                                </div>
                             </td>
                             <td class="px-4 py-3 text-center">
                                 <button 

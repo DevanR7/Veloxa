@@ -19,7 +19,9 @@ class PurchaseOrderAdjustment extends Model
         'user_id',
         'adjustment_date',
         'type',
+        'currency_code',
         'amount',
+        'exchange_rate',
         'is_calculation_adjustment', // <--- TAMBAHKAN INI
         'reason',
         'details',
@@ -27,7 +29,8 @@ class PurchaseOrderAdjustment extends Model
 
     protected $casts = [
         'adjustment_date' => 'date',
-        'amount' => 'float',
+        'amount' => 'decimal:2',
+        'exchange_rate' => 'decimal:6',
         'is_calculation_adjustment' => 'boolean', // <--- TAMBAHKAN INI
         'details' => 'array',
     ];

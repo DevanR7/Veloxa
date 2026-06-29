@@ -105,8 +105,11 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
 
         $invoice->load('client');
 
+        $currencies = \App\Models\Currency::where('is_active', true)->get();
+
         return Inertia::render('InvoiceAdjustments/CreateManual', [
-            'invoice' => $invoice
+            'invoice' => $invoice,
+            'currencies' => $currencies
         ]);
     }
 
@@ -116,7 +119,9 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
             'invoice_id' => 'required|exists:invoices,invoice_id',
             'adjustment_date' => 'required|date',
             'type' => 'required|in:credit_note,debit_note',
+            'currency_code' => 'required|exists:currencies,code',
             'amount' => 'required|numeric|min:0.01',
+            'exchange_rate' => 'required|numeric|min:0.000001',
             'reason' => 'required|string|max:1000',
         ]);
 
@@ -151,7 +156,9 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
                 'user_id' => Auth::id(),
                 'adjustment_date' => $validated['adjustment_date'],
                 'type' => $validated['type'],
+                'currency_code' => $validated['currency_code'],
                 'amount' => $validated['amount'],
+                'exchange_rate' => $validated['exchange_rate'],
                 'reason' => $validated['reason'],
                 'is_calculation_adjustment' => true, 
             ]);
@@ -180,13 +187,15 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
         $taxes = Tax::where('is_active', true)->get();
         $clients = Client::orderBy('client_name')->get();
         $salesUsers = User::getAvailableSales();
+        $currencies = \App\Models\Currency::where('is_active', true)->get();
 
         return Inertia::render('InvoiceAdjustments/CreateAuto', [
             'invoice' => $invoice,
             'products' => $products,
             'taxes' => $taxes,
             'clients' => $clients,
-            'salesUsers' => $salesUsers
+            'salesUsers' => $salesUsers,
+            'currencies' => $currencies
         ]);
     }
 
@@ -226,6 +235,8 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
             'additional_costs' => 'nullable|array',
             'additional_costs.*.description' => 'required_with:additional_costs|string',
             'additional_costs.*.amount' => 'required_with:additional_costs|numeric',
+            'currency_code' => 'required|exists:currencies,code',
+            'exchange_rate' => 'required|numeric|min:0.000001',
             'notes' => 'required|string|min:5',
             'document_notes' => 'nullable|string|max:1000',
         ]);
@@ -368,11 +379,15 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
 
             $calcResult = InvoiceCalculator::calculate($calcOptions);
 
-            $newTotalAmount = $calcResult['grand_total'];
-            $oldTotalAmount = $invoice->total_amount;
-            $diffAmount = $oldTotalAmount - $newTotalAmount; 
+            $oldExchangeRate = $invoice->exchange_rate ?? 1.0;
+            $newExchangeRate = $validated['exchange_rate'];
+            
+            $oldBaseGrandTotal = round($invoice->total_amount * $oldExchangeRate, 2);
+            $newBaseGrandTotal = round($calcResult['grand_total'] * $newExchangeRate, 2);
+            $baseDiffAmount = $oldBaseGrandTotal - $newBaseGrandTotal;
+            $diffAmountForeign = round($baseDiffAmount / $newExchangeRate, 2);
 
-            if (abs($diffAmount) <= 0.01 && empty($changeLogs)) {
+            if (abs($baseDiffAmount) <= 0.01 && empty($changeLogs)) {
                 DB::rollBack();
                 return redirect()->route('admin.invoices.show', $invoice->invoice_id)->with('info', 'Tidak ada perubahan.');
             }
@@ -414,7 +429,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
                 'tax_id' => $taxId,
             ]);
 
-            $adjustmentType = $diffAmount > 0 ? 'credit_note' : 'debit_note';
+            $adjustmentType = $baseDiffAmount > 0 ? 'credit_note' : 'debit_note';
             
             // --- GENERATE DIFF SUMMARY UNTUK AUDIT DETAIL ---
             $diffSummary = [
@@ -469,13 +484,17 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
                 'user_id' => Auth::id(),
                 'adjustment_date' => now(),
                 'type' => $adjustmentType,
-                'amount' => abs($diffAmount),
+                'currency_code' => $validated['currency_code'],
+                'amount' => abs($diffAmountForeign),
+                'exchange_rate' => $validated['exchange_rate'],
                 'is_calculation_adjustment' => false, 
                 'reason' => $validated['notes'] . (count($changeLogs) > 0 ? " (" . implode(", ", $changeLogs) . ")" : ""),
                 'details' => [
                     'old_items_snapshot' => $oldItemsSnapshot, 
                     'old_header_snapshot' => $oldHeaderSnapshot, 
                     'change_logs' => $changeLogs,
+                    'diff' => $diffAmountForeign,
+                    'base_diff' => $baseDiffAmount,
                     'diff_summary' => $diffSummary
                 ]
             ]);
@@ -616,18 +635,25 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
 
         $debitEntries = []; $creditEntries = [];
 
+        // === Hitung konversi kurs terlebih dahulu ===
+        if (!$adjustment->is_calculation_adjustment && isset($adjustment->details['base_diff'])) {
+            $baseAdjustmentAmount = abs($adjustment->details['base_diff']);
+        } else {
+            $baseAdjustmentAmount = round($adjustment->amount * ($adjustment->exchange_rate ?? 1), 2);
+        }
+
         // === Hitung proporsi PPN dari selisih (untuk transaksi PKP) ===
         $ppnAdj = 0;
-        $netAdj = $adjustment->amount;
+        $netAdj = $baseAdjustmentAmount;
         if ($vatOutId && $invoice->ppn > 0 && $invoice->total_amount > 0) {
             $ppnRatio = $invoice->ppn / $invoice->total_amount;
-            $ppnAdj   = round($adjustment->amount * $ppnRatio, 2);
-            $netAdj   = round($adjustment->amount - $ppnAdj, 2);
+            $ppnAdj   = round($baseAdjustmentAmount * $ppnRatio, 2);
+            $netAdj   = round($baseAdjustmentAmount - $ppnAdj, 2);
         }
 
         if ($adjustment->type === 'credit_note') {
             // AR berkurang (Kredit) = seluruh selisih
-            $creditEntries[] = [$arId, $adjustment->amount, "Potongan Piutang"];
+            $creditEntries[] = [$arId, $baseAdjustmentAmount, "Potongan Piutang"];
             // Retur Penjualan (Netto tanpa PPN)
             $debitEntries[]  = [$retId, $netAdj, $adjustment->reason];
             // PPN Keluaran dikurangi (Debit → kurangi kewajiban pajak)
@@ -636,7 +662,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
             }
         } else {
             // AR bertambah (Debit) = seluruh selisih
-            $debitEntries[]   = [$arId, $adjustment->amount, "Tambahan Piutang"];
+            $debitEntries[]   = [$arId, $baseAdjustmentAmount, "Tambahan Piutang"];
             // Pendapatan Penjualan tambah (Netto tanpa PPN)
             $creditEntries[]  = [$revId, $netAdj, $adjustment->reason];
             // PPN Keluaran bertambah (Kredit → tambah kewajiban pajak)

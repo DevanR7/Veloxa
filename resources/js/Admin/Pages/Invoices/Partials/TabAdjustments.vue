@@ -15,7 +15,7 @@ const props = defineProps({
 
 const confirm = useConfirm();
 
-const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
+const formatCurrency = (val, currency = 'IDR') => new Intl.NumberFormat('id-ID', { style: 'currency', currency: currency, minimumFractionDigits: 0 }).format(val || 0);
 const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
 
 const createManual = () => {
@@ -93,7 +93,8 @@ const closeDetailModal = () => {
                     <div class="flex flex-col gap-1 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="font-bold text-lg text-gray-900 dark:text-white" :class="item.type === 'debit_note' ? 'text-blue-600 dark:text-blue-400' : 'text-orange-600 dark:text-orange-400'">
-                                {{ item.type === 'debit_note' ? '+' : '-' }} {{ formatCurrency(item.amount) }}
+                                {{ item.type === 'debit_note' ? '+' : '-' }} {{ formatCurrency(item.amount, item.currency_code || 'IDR') }}
+                                <span class="text-xs text-gray-500 font-normal ml-1 whitespace-nowrap">(Kurs: {{ Number(item.exchange_rate || 1).toLocaleString('id-ID') }})</span>
                             </span>
                             <span class="text-[9px] px-2 py-0.5 rounded font-bold uppercase" :class="item.type === 'debit_note' ? 'bg-blue-100 text-blue-700 border border-blue-200' : 'bg-orange-100 text-orange-700 border border-orange-200'">
                                 {{ item.type.replace('_', ' ') }}

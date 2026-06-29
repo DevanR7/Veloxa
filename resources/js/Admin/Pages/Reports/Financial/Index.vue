@@ -21,26 +21,29 @@ import {
     DollarSign, Layers, Wallet, Building2
 } from 'lucide-vue-next';
 
+import Modal from '@/Components/UI/Modal.vue';
+import { useForm } from '@inertiajs/vue3';
+
 const props = defineProps({
     startDate: String,
     endDate: String,
     branches: Array,
     selectedBranchId: [Number, String],
     // Laba Rugi
-    labaRugi_pendapatan: Array,
+    labaRugi_pendapatan: [Array, Object],
     totalPendapatan: Number,
-    labaRugi_hpp: Array,
+    labaRugi_hpp: [Array, Object],
     totalHPP: Number,
     labaKotor: Number,
-    labaRugi_beban: Array,
+    labaRugi_beban: [Array, Object],
     totalBeban: Number,
     labaBersih: Number,
     // Neraca
-    neraca_aset: Array,
+    neraca_aset: [Array, Object],
     totalAset: Number,
-    neraca_liabilitas: Array,
+    neraca_liabilitas: [Array, Object],
     totalLiabilitas: Number,
-    neraca_ekuitas_non_pl: Array,
+    neraca_ekuitas_non_pl: [Array, Object],
     ekuitas_labaRugiAkumulasi: Number,
     totalEkuitas: Number,
     totalLiabilitasDanEkuitas: Number,
@@ -64,6 +67,7 @@ const props = defineProps({
     net_increase_cash: Number,
     cash_beginning: Number,
     cash_ending: Number,
+    availableYears: Array,
 });
 
 const filterForm = ref({
@@ -99,6 +103,50 @@ const fmtSign = (v) => (v < 0 ? `(${fmt(-v)})` : fmt(v));
 const grossMargin = computed(() => props.totalPendapatan > 0 ? ((props.labaKotor / props.totalPendapatan) * 100).toFixed(1) : 0);
 const netMargin   = computed(() => props.totalPendapatan > 0 ? ((props.labaBersih / props.totalPendapatan) * 100).toFixed(1) : 0);
 
+const currentYear = new Date().getFullYear();
+const currentMonth = new Date().getMonth() + 1;
+
+const monthOptions = [
+    { label: 'Januari', value: 1 }, { label: 'Februari', value: 2 },
+    { label: 'Maret', value: 3 }, { label: 'April', value: 4 },
+    { label: 'Mei', value: 5 }, { label: 'Juni', value: 6 },
+    { label: 'Juli', value: 7 }, { label: 'Agustus', value: 8 },
+    { label: 'September', value: 9 }, { label: 'Oktober', value: 10 },
+    { label: 'November', value: 11 }, { label: 'Desember', value: 12 },
+];
+
+const showDownloadModal = ref(false);
+
+const downloadForm = ref({
+    month: currentMonth,
+    year: currentYear,
+    branch_id: props.selectedBranchId || '',
+});
+
+const openDownloadModal = () => {
+    downloadForm.value.branch_id = filterForm.value.branch_id || '';
+    showDownloadModal.value = true;
+};
+
+const closeDownloadModal = () => {
+    showDownloadModal.value = false;
+};
+
+const submitDownload = () => {
+    const dMonth = String(downloadForm.value.month).padStart(2, '0');
+    const start_date = `${downloadForm.value.year}-${dMonth}-01`;
+    const lastDay = new Date(downloadForm.value.year, downloadForm.value.month, 0).getDate();
+    const end_date = `${downloadForm.value.year}-${dMonth}-${String(lastDay).padStart(2, '0')}`;
+
+    const params = new URLSearchParams();
+    params.append('start_date', start_date);
+    params.append('end_date', end_date);
+    if (downloadForm.value.branch_id) params.append('branch_id', downloadForm.value.branch_id);
+
+    window.open(route('admin.reports.pdf') + '?' + params.toString(), '_blank');
+    closeDownloadModal();
+};
+
 const printPDF = () => window.open(route('admin.reports.pdf', filterForm.value), '_blank');
 </script>
 
@@ -112,7 +160,7 @@ const printPDF = () => window.open(route('admin.reports.pdf', filterForm.value),
             subtitle="Laba Rugi, Neraca, dan Arus Kas perusahaan secara komprehensif."
         >
             <SecondaryButton :icon="RefreshCw" label="Reset" @click="resetFilter" />
-            <PrimaryButton :icon="FileDown" label="Cetak PDF" @click="printPDF" />
+            <PrimaryButton :icon="FileDown" label="Cetak PDF" @click="openDownloadModal" />
         </PageHeader>
 
         <!-- Main Card -->
@@ -450,5 +498,55 @@ const printPDF = () => window.open(route('admin.reports.pdf', filterForm.value),
 
             </div>
         </CardWrapper>
+
     </AuthenticatedLayout>
+
+    <Modal :show="showDownloadModal" header="Download Laporan Keuangan (PDF)" maxWidth="sm" @close="closeDownloadModal">
+        <div class="p-6">
+            <div class="space-y-4">
+                <div v-if="branches && branches.length > 0">
+                    <SelectInput 
+                        label="Cabang" 
+                        v-model="downloadForm.branch_id" 
+                        :options="[{ branch_id: '', name: 'Semua Cabang (Konsolidasi)' }, ...branches]" 
+                        optionValue="branch_id" 
+                        optionLabel="name" 
+                        placeholder="Semua Cabang (Konsolidasi)" 
+                        :filter="true" 
+                        :showClear="false" 
+                    />
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <SelectInput 
+                            label="Tahun" 
+                            v-model="downloadForm.year" 
+                            :options="availableYears"
+                            optionValue="value"
+                            optionLabel="label" 
+                            :filter="false" 
+                            :showClear="false" 
+                        />
+                    </div>
+                    <div>
+                        <SelectInput 
+                            label="Bulan" 
+                            v-model="downloadForm.month" 
+                            :options="monthOptions" 
+                            :filter="false" 
+                            :showClear="false" 
+                        />
+                    </div>
+                </div>
+                <div class="text-xs text-gray-500 mt-2">
+                    Data PDF akan di-generate dari tanggal 1 hingga akhir bulan yang dipilih.
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-end gap-3">
+                <SecondaryButton @click="closeDownloadModal" label="Batal" />
+                <PrimaryButton @click="submitDownload" :icon="FileDown" label="Download PDF" />
+            </div>
+        </div>
+    </Modal>
 </template>

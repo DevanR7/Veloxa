@@ -18,6 +18,8 @@ import SelectInput      from '@/Components/Form/SelectInput.vue';
 import DateInput        from '@/Components/Form/DateInput.vue';
 import Column           from 'primevue/column';
 
+import Modal            from '@/Components/UI/Modal.vue';
+
 import { 
     RefreshCw, FileText, Search, BookOpen, Database, AlignLeft, FileDown,
     ListFilter, CalendarDays, SearchCode
@@ -28,6 +30,7 @@ const props = defineProps({
     accounts: Array,       // Formatted as [{value: 'id', label: '1000 - Aset'}]
     branches: Array,       // Formatted as [{value: 'id', label: 'Cabang'}] (global only)
     filters: Object,
+    availableYears: Array,
 });
 
 const form = ref({
@@ -92,6 +95,53 @@ const getExportUrl = () => {
     if (form.value.branch_id) params.append('branch_id', form.value.branch_id);
     return route('admin.reports.general-ledger.pdf') + '?' + params.toString();
 };
+
+const showDownloadModal = ref(false);
+const currentYear = new Date().getFullYear();
+const currentMonth = new Date().getMonth() + 1;
+
+const downloadForm = ref({
+    month: currentMonth,
+    year: currentYear,
+    branch_id: form.value.branch_id || '',
+    account_id: form.value.account_id || '',
+});
+
+const openDownloadModal = () => {
+    downloadForm.value.branch_id = form.value.branch_id || '';
+    downloadForm.value.account_id = form.value.account_id || '';
+    showDownloadModal.value = true;
+};
+
+const closeDownloadModal = () => {
+    showDownloadModal.value = false;
+};
+
+const submitDownload = () => {
+    // Generate start_date and end_date based on month/year
+    const dMonth = String(downloadForm.value.month).padStart(2, '0');
+    const start_date = `${downloadForm.value.year}-${dMonth}-01`;
+    const lastDay = new Date(downloadForm.value.year, downloadForm.value.month, 0).getDate();
+    const end_date = `${downloadForm.value.year}-${dMonth}-${String(lastDay).padStart(2, '0')}`;
+
+    const params = new URLSearchParams();
+    params.append('start_date', start_date);
+    params.append('end_date', end_date);
+    if (downloadForm.value.account_id) params.append('account_id', downloadForm.value.account_id);
+    if (downloadForm.value.branch_id) params.append('branch_id', downloadForm.value.branch_id);
+    
+    window.open(route('admin.reports.general-ledger.pdf') + '?' + params.toString(), '_blank');
+    closeDownloadModal();
+};
+
+const monthOptions = [
+    { label: 'Januari', value: 1 }, { label: 'Februari', value: 2 },
+    { label: 'Maret', value: 3 }, { label: 'April', value: 4 },
+    { label: 'Mei', value: 5 }, { label: 'Juni', value: 6 },
+    { label: 'Juli', value: 7 }, { label: 'Agustus', value: 8 },
+    { label: 'September', value: 9 }, { label: 'Oktober', value: 10 },
+    { label: 'November', value: 11 }, { label: 'Desember', value: 12 },
+];
 </script>
 
 <template>
@@ -104,9 +154,7 @@ const getExportUrl = () => {
             subtitle="Laporan komprehensif aliran jurnal akuntansi dan saldo perkiraan COA."
         >
             <SecondaryButton :icon="RefreshCw" label="Reset Filter" @click="resetFilters" />
-            <a :href="getExportUrl()" target="_blank">
-                <PrimaryButton :icon="FileDown" label="Ekspor PDF" />
-            </a>
+            <PrimaryButton :icon="FileDown" label="Ekspor PDF" @click="openDownloadModal" />
         </PageHeader>
 
         <!-- StatCards for Quick Insights -->
@@ -233,4 +281,60 @@ const getExportUrl = () => {
         </CardWrapper>
 
     </AuthenticatedLayout>
+
+    <Modal :show="showDownloadModal" header="Download Buku Besar (PDF)" maxWidth="sm" @close="closeDownloadModal">
+        <div class="p-6">
+            <div class="space-y-4">
+                <div v-if="branches && branches.length > 0">
+                    <SelectInput 
+                        label="Cabang" 
+                        v-model="downloadForm.branch_id" 
+                        :options="[{ value: '', label: 'Semua Cabang (Konsolidasi)' }, ...branches]" 
+                        optionValue="value" 
+                        optionLabel="label" 
+                        placeholder="Semua Cabang (Konsolidasi)" 
+                        :filter="true" 
+                        :showClear="false" 
+                    />
+                </div>
+                <div>
+                    <SelectInput 
+                        label="Akun (COA)" 
+                        v-model="downloadForm.account_id" 
+                        :options="[{ value: '', label: 'Semua Akun' }, ...accounts]" 
+                        optionValue="value" 
+                        optionLabel="label" 
+                        placeholder="Semua Akun" 
+                        :filter="true" 
+                        :showClear="false" 
+                    />
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <SelectInput 
+                            label="Tahun" 
+                            v-model="downloadForm.year" 
+                            :options="availableYears" 
+                            :filter="false" 
+                            :showClear="false" 
+                        />
+                    </div>
+                    <div>
+                        <SelectInput 
+                            label="Bulan" 
+                            v-model="downloadForm.month" 
+                            :options="monthOptions" 
+                            :filter="false" 
+                            :showClear="false" 
+                        />
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-end gap-3">
+                <SecondaryButton @click="closeDownloadModal" label="Batal" />
+                <PrimaryButton @click="submitDownload" :icon="FileDown" label="Download PDF" />
+            </div>
+        </div>
+    </Modal>
 </template>

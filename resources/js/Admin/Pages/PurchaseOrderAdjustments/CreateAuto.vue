@@ -38,6 +38,7 @@ const props = defineProps({
     products: Array,
     users: Array,
     taxes: Array,
+    currencies: Array
 });
 
 // Helper: Konversi Desimal ke Pecahan untuk DPP Custom
@@ -91,6 +92,8 @@ const form = useForm({
     use_custom_dpp_factor: props.purchaseOrder.use_custom_dpp_factor === 1 || props.purchaseOrder.use_custom_dpp_factor === true,
     custom_dpp_factor: props.purchaseOrder.custom_dpp_factor ? parseFloat(props.purchaseOrder.custom_dpp_factor) : (11/12),
     tax_id: props.purchaseOrder.tax_id,
+    currency_code: props.purchaseOrder.currency_code || 'IDR',
+    exchange_rate: props.purchaseOrder.exchange_rate || 1,
     document_notes: props.purchaseOrder.notes || '',
 });
 
@@ -120,9 +123,7 @@ const selectedSupplier = computed(() => {
     return props.purchaseOrder.supplier; // Supplier dikunci pada mode revisi
 });
 
-const supplierOptions = computed(() =>
-    props.suppliers.map(s => ({ label: s.supplier_name, value: s.supplier_id }))
-);
+const supplierOptions = computed(() => props.suppliers ? props.suppliers.map(s => ({ label: `[${s.supplier_code}] ${s.supplier_name}`, value: s.supplier_id })) : []);
 
 const productOptions = computed(() =>
     props.products.map(p => ({ label: `[${p.product_code || '-'}] ${p.product_name}`, value: p.product_id }))
@@ -137,6 +138,8 @@ const taxOptions = computed(() => [
     { label: '— Tanpa Pajak (Non-PKP) —', value: null },
     ...props.taxes.map(t => ({ label: `${t.name} (${t.rate}%)`, value: t.id }))
 ]);
+
+const currencyOptions = computed(() => props.currencies ? props.currencies.map(c => ({ label: `${c.code} - ${c.name}`, value: c.code })) : []);
 
 const addProduct = () => {
     form.products.push({
@@ -153,7 +156,8 @@ const onProductSelect = (index) => {
     if (!selectedId) return;
     const product = props.products.find(p => p.product_id === selectedId);
     if (product) {
-        form.products[index].price_per_unit = product.purchase_price || product.stocks?.[0]?.purchase_price || 0;
+        const basePrice = product.purchase_price || product.stocks?.[0]?.purchase_price || 0;
+        form.products[index].price_per_unit = parseFloat((basePrice / (form.exchange_rate || 1)).toFixed(6));
     }
 };
 
@@ -198,18 +202,22 @@ const getItemFinalPrice = (item) => {
     return price;
 };
 
-const getItemSubtotal = (item) => Math.round((item.quantity || 0) * getItemFinalPrice(item));
+const roundCurrency = (val) => {
+    return form.currency_code === 'IDR' ? Math.round(val) : Number(parseFloat(val).toFixed(2));
+};
 
-const calcSubtotal = computed(() => Math.round(form.products.reduce((sum, item) => sum + getItemSubtotal(item), 0)));
-const calcAdditionalCostsTotal = computed(() => Math.round(form.additional_costs.reduce((sum, c) => sum + (c.amount || 0), 0)));
+const getItemSubtotal = (item) => roundCurrency((item.quantity || 0) * getItemFinalPrice(item));
+
+const calcSubtotal = computed(() => roundCurrency(form.products.reduce((sum, item) => sum + getItemSubtotal(item), 0)));
+const calcAdditionalCostsTotal = computed(() => roundCurrency(form.additional_costs.reduce((sum, c) => sum + (c.amount || 0), 0)));
 
 const calcDiscFeeAmount = computed(() => {
     if (!form.apply_disc_fee) return 0;
-    if (form.disc_fee_percent > 0) return Math.round(calcSubtotal.value * (form.disc_fee_percent / 100));
-    return Math.round(form.disc_fee_amount || 0);
+    if (form.disc_fee_percent > 0) return roundCurrency(calcSubtotal.value * (form.disc_fee_percent / 100));
+    return roundCurrency(form.disc_fee_amount || 0);
 });
 
-const calcRoundingDiscount = computed(() => form.apply_rounding_discount ? Math.round(form.rounding_discount_amount || 0) : 0);
+const calcRoundingDiscount = computed(() => form.apply_rounding_discount ? roundCurrency(form.rounding_discount_amount || 0) : 0);
 const calcTaxableBase = computed(() => Math.max(0, calcSubtotal.value - calcDiscFeeAmount.value - calcRoundingDiscount.value));
 
 const selectedTaxRate = computed(() => {
@@ -220,20 +228,59 @@ const selectedTaxRate = computed(() => {
 
 const calcDpp = computed(() => {
     if (form.use_custom_dpp_factor && form.custom_dpp_factor > 0) {
-        return Math.round(calcTaxableBase.value * form.custom_dpp_factor);
+        return roundCurrency(calcTaxableBase.value * form.custom_dpp_factor);
     }
     return calcTaxableBase.value;
 });
 
-const calcPpn = computed(() => Math.round(calcDpp.value * (selectedTaxRate.value / 100)));
+const calcPpn = computed(() => roundCurrency(calcDpp.value * (selectedTaxRate.value / 100)));
 const calcGrandTotal = computed(() => calcTaxableBase.value + calcPpn.value + calcAdditionalCostsTotal.value);
 
 // Kalkulator Delta (Selisih Revision)
 const diffAmount = computed(() => {
     return calcGrandTotal.value - props.purchaseOrder.grand_total;
 });
+const baseDiffAmount = computed(() => {
+    const oldBase = props.purchaseOrder.grand_total * (props.purchaseOrder.exchange_rate || 1);
+    const newBase = calcGrandTotal.value * (form.exchange_rate || 1);
+    return newBase - oldBase;
+});
 
-const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
+watch(() => form.currency_code, (newVal) => {
+    if (newVal === 'IDR') {
+        form.exchange_rate = 1;
+    } else {
+        const curr = props.currencies?.find(c => c.code === newVal);
+        if (curr) {
+            form.exchange_rate = parseFloat(curr.exchange_rate) || 1;
+        }
+    }
+});
+
+watch(() => form.exchange_rate, (newRate, oldRate) => {
+    if (!newRate || !oldRate || newRate === oldRate) return;
+    if (form.products) {
+        form.products.forEach(item => {
+            if (item.price_per_unit > 0) {
+                const baseIdr = item.price_per_unit * oldRate;
+                item.price_per_unit = parseFloat((baseIdr / newRate).toFixed(6));
+            }
+        });
+    }
+});
+
+
+
+const formatCurrencyCode = (val, currencyCode = 'IDR') => {
+    const isBase = currencyCode === 'IDR';
+    return new Intl.NumberFormat('id-ID', { 
+        style: 'currency', 
+        currency: currencyCode, 
+        minimumFractionDigits: isBase ? 0 : 2,
+        maximumFractionDigits: isBase ? 0 : 2
+    }).format(val || 0);
+};
+const formatCurrency = (val) => formatCurrencyCode(val, form.currency_code || 'IDR');
 
 const showConfirmModal = ref(false);
 
@@ -296,12 +343,29 @@ const confirmSubmit = () => {
 
             <CardWrapper>
                 <CardSection title="Informasi Dokumen & Revisi" :icon="FileText">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 items-start">
                         <SelectInput v-model="form.supplier_id" :options="supplierOptions" label="Vendor (Terkunci)" required disabled />
                         <TextInput v-model="form.supplier_invoice_number" label="No. Faktur / Nota Vendor" placeholder="Cth: E5703" :errorMessage="form.errors.supplier_invoice_number" />
                         <DateInput v-model="form.order_date" label="Tanggal Pesan *" required :errorMessage="form.errors.order_date" />
                         <DateInput v-model="form.due_date" label="Jatuh Tempo" :errorMessage="form.errors.due_date" />
                         <SelectInput v-model="form.requester_user_id" :options="userOptions" label="Diminta Oleh" placeholder="Sistem Default" :errorMessage="form.errors.requester_user_id" />
+                        <div class="grid grid-cols-2 gap-2 col-span-1 lg:col-span-2">
+                            <SelectInput 
+                                v-model="form.currency_code" 
+                                :options="currencyOptions" 
+                                label="Mata Uang *" 
+                                required 
+                                :errorMessage="form.errors.currency_code" 
+                            />
+                            <TextInput 
+                                type="number" 
+                                step="0.000001" 
+                                v-model="form.exchange_rate" 
+                                label="Kurs Mata Uang" 
+                                required 
+                                :errorMessage="form.errors.exchange_rate" 
+                            />
+                        </div>
                     </div>
                 </CardSection>
 
@@ -634,16 +698,20 @@ const confirmSubmit = () => {
 
                     <div class="p-6 bg-white dark:bg-gray-900 border-t-2 border-gray-900 dark:border-gray-500 rounded-b-xl space-y-4">
                         <div class="flex justify-between items-center">
-                            <span class="text-base font-black text-gray-900 dark:text-white uppercase tracking-widest">Grand Total</span>
+                            <span class="text-base font-black text-gray-900 dark:text-white uppercase tracking-widest">Grand Total (Valas)</span>
                             <span class="text-3xl font-black text-blue-600 dark:text-blue-500">{{ formatCurrency(calcGrandTotal) }}</span>
                         </div>
-                        
-                        <div class="p-3 rounded-lg border flex items-center justify-between text-xs" :class="diffAmount === 0 ? 'bg-gray-50 border-gray-200' : (diffAmount > 0 ? 'bg-red-50 border-red-200 text-red-700' : 'bg-green-50 border-green-200 text-green-700')">
-                            <span class="font-bold uppercase tracking-wider">Nilai Selisih (Delta)</span>
-                            <span class="font-black text-sm">{{ diffAmount > 0 ? '+' : (diffAmount < 0 ? '-' : '') }} {{ formatCurrency(Math.abs(diffAmount)) }}</span>
+                        <div class="flex justify-between items-center mt-2 mb-4 border-b border-gray-200 dark:border-gray-700 pb-3">
+                            <span class="text-xs font-bold text-gray-500 uppercase">Grand Total (IDR / Base)</span>
+                            <span class="text-lg font-bold text-gray-700 dark:text-gray-300">{{ formatCurrencyCode(calcGrandTotal * (form.exchange_rate || 1), 'IDR') }}</span>
                         </div>
-                        <p v-if="diffAmount > 0" class="text-[9px] text-red-500 mt-1 italic text-center">Revisi akan MENAMBAH sisa hutang.</p>
-                        <p v-else-if="diffAmount < 0" class="text-[9px] text-green-500 mt-1 italic text-center">Revisi akan MEMOTONG sisa hutang.</p>
+                        
+                        <div class="p-3 rounded-lg border flex items-center justify-between text-xs" :class="baseDiffAmount === 0 ? 'bg-gray-50 border-gray-200' : (baseDiffAmount > 0 ? 'bg-red-50 border-red-200 text-red-700' : 'bg-green-50 border-green-200 text-green-700')">
+                            <span class="font-bold uppercase tracking-wider">Nilai Selisih (Delta IDR)</span>
+                            <span class="font-black text-sm">{{ baseDiffAmount > 0 ? '+' : (baseDiffAmount < 0 ? '-' : '') }} {{ formatCurrencyCode(Math.abs(baseDiffAmount), 'IDR') }}</span>
+                        </div>
+                        <p v-if="baseDiffAmount > 0" class="text-[9px] text-red-500 mt-1 italic text-center">Revisi akan MENAMBAH sisa hutang.</p>
+                        <p v-else-if="baseDiffAmount < 0" class="text-[9px] text-green-500 mt-1 italic text-center">Revisi akan MEMOTONG sisa hutang.</p>
                     </div>
                 </CardWrapper>
 
@@ -673,17 +741,17 @@ const confirmSubmit = () => {
 
                 <div class="space-y-2.5 border border-gray-200 dark:border-gray-700 p-4 rounded-xl bg-gray-50/50 dark:bg-gray-800/20">
                     <div class="flex justify-between">
-                        <span>Tagihan Sebelum Koreksi:</span>
-                        <span class="font-semibold text-gray-900 dark:text-white">{{ formatCurrency(purchaseOrder.grand_total) }}</span>
+                        <span>Tagihan Sebelum (IDR):</span>
+                        <span class="font-semibold text-gray-900 dark:text-white">{{ formatCurrencyCode(purchaseOrder.grand_total * (purchaseOrder.exchange_rate || 1), 'IDR') }}</span>
                     </div>
                     <div class="flex justify-between">
-                        <span>Tagihan Setelah Koreksi:</span>
-                        <span class="font-black text-blue-600 dark:text-blue-400">{{ formatCurrency(calcGrandTotal) }}</span>
+                        <span>Tagihan Setelah (IDR):</span>
+                        <span class="font-black text-blue-600 dark:text-blue-400">{{ formatCurrencyCode(calcGrandTotal * (form.exchange_rate || 1), 'IDR') }}</span>
                     </div>
                     <div class="flex justify-between border-t border-dashed border-gray-200 dark:border-gray-700 pt-2 font-bold">
-                        <span>Selisih Penyesuaian (Delta):</span>
-                        <span :class="diffAmount > 0 ? 'text-red-600 dark:text-red-400' : (diffAmount < 0 ? 'text-green-600 dark:text-green-400' : 'text-gray-600')">
-                            {{ diffAmount > 0 ? '+' : (diffAmount < 0 ? '-' : '') }} {{ formatCurrency(Math.abs(diffAmount)) }}
+                        <span>Selisih (Delta IDR):</span>
+                        <span :class="baseDiffAmount > 0 ? 'text-red-600 dark:text-red-400' : (baseDiffAmount < 0 ? 'text-green-600 dark:text-green-400' : 'text-gray-600')">
+                            {{ baseDiffAmount > 0 ? '+' : (baseDiffAmount < 0 ? '-' : '') }} {{ formatCurrencyCode(Math.abs(baseDiffAmount), 'IDR') }}
                         </span>
                     </div>
                 </div>

@@ -31,6 +31,19 @@ return new class extends Migration
             $table->decimal('exchange_rate', 20, 6)->default(1.000000)->after('currency_code');
             $table->foreign('currency_code')->references('code')->on('currencies')->restrictOnDelete();
         });
+
+        // Add currency code and exchange rate to Adjustments
+        Schema::table('invoice_adjustments', function (Blueprint $table) {
+            $table->string('currency_code', 3)->default('IDR')->after('amount');
+            $table->decimal('exchange_rate', 20, 6)->default(1.000000)->after('currency_code');
+            $table->foreign('currency_code')->references('code')->on('currencies')->restrictOnDelete();
+        });
+        
+        Schema::table('purchase_order_adjustments', function (Blueprint $table) {
+            $table->string('currency_code', 3)->default('IDR')->after('amount');
+            $table->decimal('exchange_rate', 20, 6)->default(1.000000)->after('currency_code');
+            $table->foreign('currency_code')->references('code')->on('currencies')->restrictOnDelete();
+        });
     }
 
     public function down(): void
@@ -41,6 +54,16 @@ return new class extends Migration
         });
 
         Schema::table('invoices', function (Blueprint $table) {
+            $table->dropForeign(['currency_code']);
+            $table->dropColumn(['currency_code', 'exchange_rate']);
+        });
+
+        Schema::table('invoice_adjustments', function (Blueprint $table) {
+            $table->dropForeign(['currency_code']);
+            $table->dropColumn(['currency_code', 'exchange_rate']);
+        });
+
+        Schema::table('purchase_order_adjustments', function (Blueprint $table) {
             $table->dropForeign(['currency_code']);
             $table->dropColumn(['currency_code', 'exchange_rate']);
         });

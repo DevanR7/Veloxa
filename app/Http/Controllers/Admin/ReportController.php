@@ -236,6 +236,15 @@ class ReportController extends Controller implements HasMiddleware
         $data['branches'] = Branch::orderBy('name')->get();
         $data['selectedBranchId'] = $branchId;
 
+        // Ambil data tahun yang tersedia secara dinamis dari database (dari general_ledgers)
+        $minYear = \App\Models\GeneralLedger::min(\Illuminate\Support\Facades\DB::raw('YEAR(entry_date)')) ?? \Carbon\Carbon::now()->year;
+        $currentYear = \Carbon\Carbon::now()->year;
+        $availableYears = range(min($minYear, $currentYear), $currentYear);
+        rsort($availableYears);
+        $data['availableYears'] = array_map(function($y) {
+            return ['value' => $y, 'label' => (string)$y];
+        }, $availableYears);
+
         return Inertia::render('Reports/Financial/Index', $data);
     }
 
@@ -264,10 +273,15 @@ class ReportController extends Controller implements HasMiddleware
         $pdf->Output($filename, 'I');
     }
 
-    private function getAgingData($branchId = null)
+    private function getAgingData($branchId = null, $month = null, $year = null, $status = null)
     {
         $arAging = ['current' => 0, '1_30' => 0, '31_60' => 0, '61_90' => 0, '90_plus' => 0, 'total' => 0, 'details' => []];
-        $today = Carbon::now()->startOfDay();
+
+        if ($month && $year) {
+            $today = Carbon::create($year, $month, 1)->endOfMonth()->startOfDay();
+        } else {
+            $today = Carbon::now()->startOfDay();
+        }
 
         // ---------------------------------------------------------
         // PERBAIKAN 1: Optimasi N+1 Query pada Piutang (AR)
@@ -293,6 +307,9 @@ class ReportController extends Controller implements HasMiddleware
             
             $dueDate = Carbon::parse($inv->due_date)->startOfDay();
             $daysOverdue = (int) $dueDate->diffInDays($today, false); 
+
+            if ($status === 'overdue' && $daysOverdue <= 0) continue;
+            if ($status === 'belum_jatuh_tempo' && $daysOverdue > 0) continue;
 
             if ($daysOverdue <= 0) $arAging['current'] += $balance;
             elseif ($daysOverdue <= 30) $arAging['1_30'] += $balance;
@@ -341,6 +358,9 @@ class ReportController extends Controller implements HasMiddleware
             $dueDate = $po->due_date ? Carbon::parse($po->due_date)->startOfDay() : Carbon::parse($po->order_date)->addDays(30)->startOfDay();
             $daysOverdue = (int) $dueDate->diffInDays($today, false); 
 
+            if ($status === 'overdue' && $daysOverdue <= 0) continue;
+            if ($status === 'belum_jatuh_tempo' && $daysOverdue > 0) continue;
+
             if ($daysOverdue <= 0) $apAging['current'] += $balance;
             elseif ($daysOverdue <= 30) $apAging['1_30'] += $balance;
             elseif ($daysOverdue <= 60) $apAging['31_60'] += $balance;
@@ -371,10 +391,29 @@ class ReportController extends Controller implements HasMiddleware
     {
         $user = \Illuminate\Support\Facades\Auth::user();
         $branchId = $user->isGlobal() ? $request->input('branch_id') : $user->branch_id;
+        $month = $request->input('month');
+        $year = $request->input('year');
+        $status = $request->input('status');
 
-        $data = $this->getAgingData($branchId);
+        $data = $this->getAgingData($branchId, $month, $year, $status);
         $data['branches'] = Branch::orderBy('name')->get();
         $data['selectedBranchId'] = $branchId;
+        $data['selectedMonth'] = $month;
+        $data['selectedYear'] = $year;
+        $data['selectedStatus'] = $status;
+
+        // Ambil data tahun yang tersedia secara dinamis dari database
+        $minYear = \App\Models\Invoice::min(\Illuminate\Support\Facades\DB::raw('YEAR(order_date)')) ?? \Carbon\Carbon::now()->year;
+        $minYearPO = \App\Models\PurchaseOrder::min(\Illuminate\Support\Facades\DB::raw('YEAR(order_date)')) ?? \Carbon\Carbon::now()->year;
+        $minYear = min($minYear, $minYearPO);
+        
+        $currentYear = \Carbon\Carbon::now()->year;
+        $availableYears = range(min($minYear, $currentYear), $currentYear);
+        rsort($availableYears);
+        
+        $data['availableYears'] = array_map(function($y) {
+            return ['value' => $y, 'label' => (string)$y];
+        }, $availableYears);
 
         return Inertia::render('Reports/AgingSchedule/Index', $data);
     }
@@ -383,8 +422,11 @@ class ReportController extends Controller implements HasMiddleware
     {
         $user = \Illuminate\Support\Facades\Auth::user();
         $branchId = $user->isGlobal() ? $request->input('branch_id') : $user->branch_id;
+        $month = $request->input('month');
+        $year = $request->input('year');
+        $status = $request->input('status');
 
-        $data = $this->getAgingData($branchId);
+        $data = $this->getAgingData($branchId, $month, $year, $status);
         
         $branchName = 'Semua Cabang';
         if ($branchId) {

@@ -50,6 +50,9 @@ const form = useForm({
     acct_default_rounding_difference: props.settings.acct_default_rounding_difference ? String(props.settings.acct_default_rounding_difference) : null,
     acct_default_vat_in: props.settings.acct_default_vat_in ? String(props.settings.acct_default_vat_in) : null,
     acct_default_vat_out: props.settings.acct_default_vat_out ? String(props.settings.acct_default_vat_out) : null,
+    acct_default_other_income: props.settings.acct_default_other_income ? String(props.settings.acct_default_other_income) : null,
+    acct_default_asset_disposal_gain_loss: props.settings.acct_default_asset_disposal_gain_loss ? String(props.settings.acct_default_asset_disposal_gain_loss) : null,
+    acct_default_forex_gain_loss: props.settings.acct_default_forex_gain_loss ? String(props.settings.acct_default_forex_gain_loss) : null,
 });
 
 const submit = () => {
@@ -122,6 +125,12 @@ const submit = () => {
                                 <SelectInput label="Akun Selisih Pembulatan (Rounding Difference)" v-model="form.acct_default_rounding_difference" :options="allAccounts" placeholder="Pilih akun..." :errorMessage="form.errors.acct_default_rounding_difference" />
                                 <SelectInput label="Akun PPN Masukan (VAT In - Standar PKP)" v-model="form.acct_default_vat_in" :options="allAccounts" placeholder="Pilih akun..." :errorMessage="form.errors.acct_default_vat_in" />
                                 <SelectInput label="Akun PPN Keluaran (VAT Out - Standar PKP)" v-model="form.acct_default_vat_out" :options="allAccounts" placeholder="Pilih akun..." :errorMessage="form.errors.acct_default_vat_out" />
+                                
+                                <hr class="border-gray-200 dark:border-gray-700 my-2" />
+                                
+                                <SelectInput label="Akun Pendapatan Lain-lain / Biaya Tambahan (Other Income)" v-model="form.acct_default_other_income" :options="allAccounts" placeholder="Pilih akun..." :errorMessage="form.errors.acct_default_other_income" />
+                                <SelectInput label="Akun Laba/Rugi Pelepasan Aset (Asset Disposal Gain/Loss)" v-model="form.acct_default_asset_disposal_gain_loss" :options="allAccounts" placeholder="Pilih akun..." :errorMessage="form.errors.acct_default_asset_disposal_gain_loss" />
+                                <SelectInput label="Akun Laba/Rugi Selisih Kurs (Forex Gain/Loss)" v-model="form.acct_default_forex_gain_loss" :options="allAccounts" placeholder="Pilih akun..." :errorMessage="form.errors.acct_default_forex_gain_loss" />
                             </div>
                         </CardSection>
 

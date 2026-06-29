@@ -46,6 +46,9 @@ class UpdateSettingRequest extends FormRequest
             'acct_default_rounding_difference' => 'nullable|exists:chart_of_accounts,account_id',
             'acct_default_vat_in' => 'nullable|exists:chart_of_accounts,account_id',
             'acct_default_vat_out' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_other_income' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_asset_disposal_gain_loss' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_forex_gain_loss' => 'nullable|exists:chart_of_accounts,account_id',
         ];
     }
 

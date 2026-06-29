@@ -22,15 +22,18 @@ class InvoiceAdjustment extends Model
         'user_id',
         'adjustment_date',
         'type',
+        'currency_code',
         'amount',
-        'reason',
+        'exchange_rate',
         'is_calculation_adjustment',
+        'reason',
         'details',
     ];
 
     protected $casts = [
         'adjustment_date' => 'date',
-        'amount' => 'float',
+        'amount' => 'decimal:2',
+        'exchange_rate' => 'decimal:6',
         'is_calculation_adjustment' => 'boolean',
         'details' => 'array',
     ];

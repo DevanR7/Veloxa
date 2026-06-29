@@ -124,6 +124,18 @@ watch(() => form.currency_code, (newVal) => {
     }
 });
 
+watch(() => form.exchange_rate, (newRate, oldRate) => {
+    if (!newRate || !oldRate || newRate === oldRate) return;
+    if (form.products) {
+        form.products.forEach(item => {
+            if (item.custom_price > 0) {
+                const baseIdr = item.custom_price * oldRate;
+                item.custom_price = parseFloat((baseIdr / newRate).toFixed(6));
+            }
+        });
+    }
+});
+
 const clientOptions = computed(() => props.clients.map(c => ({ label: c.client_name, value: c.client_id })));
 const salesOptions = computed(() => [
     { label: '— Sistem Default —', value: null },
@@ -160,8 +172,9 @@ const onProductSelect = (index) => {
     const prodId = form.products[index].product_id;
     if (!prodId) return;
     const prod = props.products.find(p => p.product_id === prodId);
-    if (prod && form.products[index].custom_price === 0) {
-        form.products[index].custom_price = parseFloat(prod.selling_price) || 0;
+    if (prod) {
+        const basePrice = parseFloat(prod.selling_price) || 0;
+        form.products[index].custom_price = parseFloat((basePrice / (form.exchange_rate || 1)).toFixed(6));
     }
 };
 
@@ -194,22 +207,26 @@ const getItemFinalPrice = (item) => {
     return price;
 };
 
-const getRowSubtotal = (item) => Math.round((item.quantity || 0) * getItemFinalPrice(item));
-const calcSubtotalProducts = computed(() => Math.round(form.products.reduce((sum, item) => sum + getRowSubtotal(item), 0)));
-const calcAdditionalCostsTotal = computed(() => Math.round(form.additional_costs.reduce((sum, c) => sum + (parseFloat(c.amount) || 0), 0)));
+const roundCurrency = (val) => {
+    return form.currency_code === 'IDR' ? Math.round(val) : Number(parseFloat(val).toFixed(2));
+};
+
+const getRowSubtotal = (item) => roundCurrency((item.quantity || 0) * getItemFinalPrice(item));
+const calcSubtotalProducts = computed(() => roundCurrency(form.products.reduce((sum, item) => sum + getRowSubtotal(item), 0)));
+const calcAdditionalCostsTotal = computed(() => roundCurrency(form.additional_costs.reduce((sum, c) => sum + (parseFloat(c.amount) || 0), 0)));
 
 const calcDiscFeeAmount = computed(() => {
     if (!form.apply_disc_fee) return 0;
-    if (form.disc_fee_percent > 0) return Math.round(calcSubtotalProducts.value * (form.disc_fee_percent / 100));
-    return Math.round(form.disc_fee_amount || 0);
+    if (form.disc_fee_percent > 0) return roundCurrency(calcSubtotalProducts.value * (form.disc_fee_percent / 100));
+    return roundCurrency(form.disc_fee_amount || 0);
 });
 
-const calcRoundingDiscount = computed(() => form.apply_rounding_discount ? Math.round(form.rounding_discount_amount || 0) : 0);
+const calcRoundingDiscount = computed(() => form.apply_rounding_discount ? roundCurrency(form.rounding_discount_amount || 0) : 0);
 const calcTaxableBase = computed(() => Math.max(0, calcSubtotalProducts.value - calcDiscFeeAmount.value - calcRoundingDiscount.value));
 
 const calcDpp = computed(() => {
     if (form.use_custom_dpp_factor && form.custom_dpp_factor > 0) {
-        return Math.round(calcTaxableBase.value * form.custom_dpp_factor);
+        return roundCurrency(calcTaxableBase.value * form.custom_dpp_factor);
     }
     return calcTaxableBase.value;
 });
@@ -217,13 +234,22 @@ const calcDpp = computed(() => {
 const calcTaxAmount = computed(() => {
     if (form.tax_id) {
         const tax = props.taxes.find(t => t.id === form.tax_id);
-        if (tax) return Math.round(calcDpp.value * (parseFloat(tax.rate) / 100));
+        if (tax) return roundCurrency(calcDpp.value * (parseFloat(tax.rate) / 100));
     }
     return 0;
 });
 
 const calcGrandTotal = computed(() => calcTaxableBase.value + calcTaxAmount.value + calcAdditionalCostsTotal.value);
-const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
+const formatCurrencyCode = (val, currencyCode = 'IDR') => {
+    const isBase = currencyCode === 'IDR';
+    return new Intl.NumberFormat('id-ID', { 
+        style: 'currency', 
+        currency: currencyCode, 
+        minimumFractionDigits: isBase ? 0 : 2,
+        maximumFractionDigits: isBase ? 0 : 2
+    }).format(val || 0);
+};
+const formatCurrency = (val) => formatCurrencyCode(val, form.currency_code || 'IDR');
 const showAdvanced = ref(false);
 
 const submit = () => {
@@ -644,9 +670,15 @@ const submit = () => {
                         </div>
                     </CardSection>
 
-                    <div class="p-6 bg-white dark:bg-gray-900 border-t-2 border-gray-900 dark:border-gray-500 rounded-b-xl flex justify-between items-center">
-                        <span class="text-base font-black text-gray-900 dark:text-white uppercase tracking-widest">Grand Total</span>
-                        <span class="text-3xl font-black text-blue-600 dark:text-blue-500">{{ formatCurrency(calcGrandTotal) }}</span>
+                    <div class="p-6 bg-white dark:bg-gray-900 border-t-2 border-gray-900 dark:border-gray-500 rounded-b-xl flex flex-col justify-center">
+                        <div class="flex justify-between items-center">
+                            <span class="text-base font-black text-gray-900 dark:text-white uppercase tracking-widest">Grand Total</span>
+                            <span class="text-3xl font-black text-blue-600 dark:text-blue-500">{{ formatCurrency(calcGrandTotal) }}</span>
+                        </div>
+                        <div class="flex justify-between items-center text-sm font-bold mt-2 pt-2 border-t border-gray-200 dark:border-gray-700 text-gray-500">
+                            <span>Grand Total (IDR Base)</span>
+                            <span>{{ formatCurrencyCode(calcGrandTotal * (form.exchange_rate || 1), 'IDR') }}</span>
+                        </div>
                     </div>
                 </CardWrapper>
 
