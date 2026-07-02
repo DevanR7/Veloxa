@@ -183,6 +183,7 @@ Route::middleware(['auth'])->group(function () {
         Route::patch('/{client}/restore', 'restore')->name('restore')->withTrashed();
         Route::get('/{client}/tab-content', 'getTabContent')->name('tab-content');
         Route::post('/{client}/refund-deposit', 'refundDeposit')->name('refund-deposit');
+        Route::post('/toggle-registration', 'toggleRegistration')->name('toggle-registration');
     });
     Route::resource('clients', ClientController::class);
 
@@ -246,6 +247,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/{invoice}/reset-token', 'resetToken')->name('reset-token');
         Route::post('/{invoice}/sync-gateway', [MidtransController::class, 'syncGatewayStatus'])->name('sync-gateway');
         Route::delete('/{invoice}/force-delete', 'forceDestroy')->name('forceDelete');
+        Route::post('/{invoice}/send-email', 'sendEmail')->name('send-email');
     });
     Route::get('invoices/{invoice}/tab/{tab}', [InvoiceController::class, 'getTab'])->name('invoices.tab');
     Route::resource('invoices', InvoiceController::class);
@@ -373,7 +375,8 @@ Route::middleware(['auth'])->group(function () {
     // 6. Loans (Pinjaman)
     // 6. Loans (Pinjaman)
     Route::resource('loans', LoanController::class);
-    Route::post('/loans/{loan}/activate', [LoanController::class, 'activate'])->name('loans.activate'); // <-- TAMBAH INI
+    Route::post('/loans/{loan}/approve', [LoanController::class, 'approve'])->name('loans.approve');
+    Route::post('/loans/{loan}/submit', [LoanController::class, 'submit'])->name('loans.submit');
     Route::delete('/loans/{loan}/cancel', [LoanController::class, 'cancel'])->name('loans.cancel');
     Route::delete('/loans/{loan}/force-delete', [LoanController::class, 'forceDelete'])->name('loans.forceDelete');
     
@@ -399,7 +402,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('manual-journals/{manualJournal}', [ManualJournalController::class, 'show'])->name('manual-journals.show');
 
     // 2.5 Recurring Journals
-    Route::resource('recurring-journals', RecurringJournalController::class)->only(['index', 'create', 'store']);
+    Route::patch('recurring-journals/{recurring_journal}/toggle-status', [RecurringJournalController::class, 'toggleStatus'])->name('recurring-journals.toggleStatus');
+    Route::resource('recurring-journals', RecurringJournalController::class);
     Route::post('recurring-journals/logs/{log}/post', [RecurringJournalController::class, 'postLog'])->name('recurring-journals.postLog');
 
     // 3. Fixed Assets
@@ -481,6 +485,7 @@ Route::middleware(['auth'])->group(function () {
         Route::patch('/{user}/restore', 'restore')->name('restore')->withTrashed();
         Route::delete('/{user}/archive', 'archive')->name('archive');
         Route::patch('/{user}/toggle-lock', 'toggleLock')->name('toggle-lock');
+        Route::post('/toggle-registration', 'toggleRegistration')->name('toggle-registration');
     });
     
     Route::resource('users', UserController::class)->except(['destroy']);

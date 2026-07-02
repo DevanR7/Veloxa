@@ -88,7 +88,7 @@ class RoleController extends Controller implements HasMiddleware
 
     public function update(Request $request, Role $role): RedirectResponse
     {
-        if ($request->has('name') && !in_array($role->name, ['admin', 'superadmin'])) {
+        if ($request->has('name') && !in_array($role->name, ['executive_admin', 'administrator'])) {
             $request->merge(['name' => Str::slug($request->name)]);
         }
 
@@ -105,7 +105,7 @@ class RoleController extends Controller implements HasMiddleware
 
     public function destroy(Role $role): RedirectResponse
     {
-        if ($role->name === 'admin' || $role->name === 'superadmin') {
+        if ($role->name === 'executive_admin' || $role->name === 'administrator') {
             return back()->with('error', 'Role sistem inti tidak boleh dihapus.');
         }
 

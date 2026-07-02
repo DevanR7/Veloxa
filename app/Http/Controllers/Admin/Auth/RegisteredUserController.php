@@ -67,11 +67,8 @@ class RegisteredUserController extends Controller
             'is_approved' => false, // User harus menunggu persetujuan admin
         ]);
 
-        if (Role::where('name', 'sales')->exists()) {
-            $user->assignRole('sales');
-        } else {
-            Log::error("Role 'sales' tidak ditemukan saat user {$user->email} mendaftar. Harap jalankan seeder.");
-        }
+        // User baru tidak diberikan role apa pun sampai Administrator 
+        // memvalidasi dan menentukan posisi (role & cabang) mereka di Portal Admin.
         $otp = rand(100000, 999999);
         \Illuminate\Support\Facades\Cache::put('otp_admin_' . $user->email, $otp, now()->addMinutes(10));
         \Illuminate\Support\Facades\Cache::put('otp_admin_cooldown_' . $user->email, true, now()->addMinutes(1));

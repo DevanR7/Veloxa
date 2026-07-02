@@ -83,10 +83,23 @@ class UserController extends Controller implements HasMiddleware
         // Format Roles & Branches untuk dropdown PrimeVue
         $roles = Role::orderBy('name')->get(['name as value', 'name as label']);
         
+        $allowRegistration = config('app.allow_registration');
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('settings')) {
+                $settingValue = \App\Models\Setting::getValue('allow_admin_registration', null);
+                if ($settingValue !== null) {
+                    $allowRegistration = in_array($settingValue, [true, 'true', '1', 1], true);
+                }
+            }
+        } catch (\Throwable $th) {
+            // Fallback
+        }
+
         return Inertia::render('Users/Index', [
             'users' => $users,
             'roles' => $roles,
-            'filters' => $request->only(['search', 'role', 'status', 'sort'])
+            'filters' => $request->only(['search', 'role', 'status', 'sort']),
+            'allowRegistration' => $allowRegistration
         ]);
     }
 
@@ -204,10 +217,10 @@ class UserController extends Controller implements HasMiddleware
             if ($user->user_id === Auth::id()) {
                 return back()->withErrors(['is_locked' => 'Anda tidak bisa mengubah status kunci akun Anda sendiri.']);
             }
-            if ($user->hasRole('superadmin')) {
+            if ($user->hasRole('administrator')) {
                 return back()->withErrors(['is_locked' => 'Akun dengan role Superadmin tidak dapat dikunci demi keamanan sistem.']);
             }
-            if ($user->hasRole('admin') && !Auth::user()->hasRole('superadmin')) {
+            if ($user->hasRole('executive_admin') && !Auth::user()->hasRole('administrator')) {
                 return back()->withErrors(['is_locked' => 'Hanya Superadmin yang memiliki wewenang untuk menangguhkan atau membuka kunci akun Admin.']);
             }
         }
@@ -257,7 +270,7 @@ class UserController extends Controller implements HasMiddleware
             return back()->with('error', 'Anda tidak bisa menonaktifkan akun Anda sendiri.');
         }
 
-        if ($user->hasRole('superadmin')) {
+        if ($user->hasRole('administrator')) {
             return back()->with('error', 'Sistem menolak! Akun dengan role Superadmin tidak dapat dinonaktifkan.');
         }
 
@@ -288,12 +301,12 @@ class UserController extends Controller implements HasMiddleware
         }
 
         // 1. Superadmin tidak bisa dikunci/ditangguhkan oleh siapa pun
-        if ($user->hasRole('superadmin')) {
+        if ($user->hasRole('administrator')) {
             return back()->with('error', 'Sistem menolak! Akun dengan role Superadmin tidak dapat dikunci.');
         }
 
         // 2. Admin tidak bisa dikunci/ditangguhkan oleh sesama Admin (Hanya Superadmin yang bisa)
-        if ($user->hasRole('admin') && !Auth::user()->hasRole('superadmin')) {
+        if ($user->hasRole('executive_admin') && !Auth::user()->hasRole('administrator')) {
             return back()->with('error', 'Hanya Superadmin yang memiliki wewenang untuk menangguhkan akun Admin.');
         }
 
@@ -303,5 +316,35 @@ class UserController extends Controller implements HasMiddleware
 
         $status = $user->is_locked ? 'dikunci/ditangguhkan' : 'dibuka kuncinya';
         return back()->with('success', "Akun staf {$user->full_name} berhasil {$status}.");
+    }
+
+    /**
+     * Membuka atau menutup pendaftaran admin baru (hanya Superadmin).
+     */
+    public function toggleRegistration(Request $request): RedirectResponse
+    {
+        if (!Auth::user()->hasRole('administrator')) {
+            abort(403, 'Hanya administrator yang dapat mengubah pengaturan pendaftaran.');
+        }
+
+        $current = config('app.allow_registration');
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('settings')) {
+                $settingValue = \App\Models\Setting::getValue('allow_admin_registration', null);
+                if ($settingValue !== null) {
+                    $current = in_array($settingValue, [true, 'true', '1', 1], true);
+                }
+            }
+        } catch (\Throwable $th) {}
+
+        $newVal = $current ? 'false' : 'true';
+
+        \App\Models\Setting::updateOrCreate(
+            ['key' => 'allow_admin_registration'],
+            ['value' => $newVal]
+        );
+
+        $status = $newVal === 'true' ? 'dibuka' : 'ditutup';
+        return back()->with('success', "Pendaftaran admin publik berhasil {$status}.");
     }
 }

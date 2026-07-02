@@ -131,6 +131,93 @@ class RecurringJournalController extends Controller implements HasMiddleware
         }
     }
 
+    public function edit(RecurringJournal $recurringJournal): Response
+    {
+        $recurringJournal->load('items');
+        $accounts = ChartOfAccount::orderBy('account_number')->get();
+        return Inertia::render('RecurringJournals/Edit', [
+            'journal' => $recurringJournal,
+            'accounts' => $accounts
+        ]);
+    }
+
+    public function update(Request $request, RecurringJournal $recurringJournal): RedirectResponse
+    {
+        $request->validate([
+            'name' => 'required|string|max:255',
+            'frequency' => 'required|in:daily,weekly,monthly,yearly',
+            'start_date' => 'required|date',
+            'end_date' => 'nullable|date|after_or_equal:start_date',
+            'items' => 'required|array|min:2',
+            'items.*.chart_of_account_id' => 'required|exists:chart_of_accounts,account_id',
+            'items.*.debit' => 'required|numeric|min:0',
+            'items.*.credit' => 'required|numeric|min:0',
+        ]);
+
+        $totalDebit = collect($request->items)->sum('debit');
+        $totalCredit = collect($request->items)->sum('credit');
+
+        if (round($totalDebit, 2) !== round($totalCredit, 2)) {
+            return back()->with('error', 'Total Debit dan Kredit harus seimbang (Balance).');
+        }
+        if ($totalDebit <= 0) {
+            return back()->with('error', 'Total jurnal tidak boleh nol.');
+        }
+
+        DB::beginTransaction();
+        try {
+            $recurringJournal->update([
+                'name' => $request->name,
+                'description' => $request->description,
+                'frequency' => $request->frequency,
+                'start_date' => $request->start_date,
+                'end_date' => $request->end_date,
+            ]);
+
+            // Sync items (delete old, create new is easier than finding differences)
+            $recurringJournal->items()->delete();
+
+            foreach ($request->items as $item) {
+                RecurringJournalItem::create([
+                    'recurring_journal_id' => $recurringJournal->recurring_journal_id,
+                    'chart_of_account_id' => $item['chart_of_account_id'],
+                    'debit' => $item['debit'],
+                    'credit' => $item['credit'],
+                    'description' => $item['description'] ?? null,
+                ]);
+            }
+
+            DB::commit();
+            return redirect()->route('admin.recurring-journals.index')->with('success', 'Jadwal jurnal rutin berhasil diperbarui.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal memperbarui jadwal: ' . $e->getMessage());
+        }
+    }
+
+    public function toggleStatus(RecurringJournal $recurringJournal): RedirectResponse
+    {
+        $recurringJournal->update([
+            'is_active' => !$recurringJournal->is_active
+        ]);
+        
+        $status = $recurringJournal->is_active ? 'diaktifkan' : 'dinonaktifkan';
+        return back()->with('success', "Jadwal jurnal rutin berhasil {$status}.");
+    }
+
+    public function destroy(RecurringJournal $recurringJournal): RedirectResponse
+    {
+        DB::beginTransaction();
+        try {
+            $recurringJournal->delete();
+            DB::commit();
+            return redirect()->route('admin.recurring-journals.index')->with('success', 'Jadwal jurnal rutin berhasil dihapus.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal menghapus jadwal: ' . $e->getMessage());
+        }
+    }
+
     public function postLog(Request $request, RecurringJournalLog $log): RedirectResponse
     {
         if ($log->status !== 'draft') {
@@ -140,14 +227,16 @@ class RecurringJournalController extends Controller implements HasMiddleware
         $journal = $log->recurringJournal;
         $items = $journal->items;
 
-        $this->validateAccountingPeriod($log->run_date);
+        if ($this->isDateClosed($log->run_date)) {
+            return back()->with('error', 'Gagal: Tahun buku untuk tanggal ' . $log->run_date->format('Y-m-d') . ' sudah ditutup.');
+        }
 
         DB::beginTransaction();
         try {
             $totalDebit = $items->sum('debit');
             $totalCredit = $items->sum('credit');
             
-            $journalNumber = ManualJournal::generateNumber($log->run_date);
+            $journalNumber = ManualJournal::generateJournalNumber($log->run_date);
 
             $manualJournal = ManualJournal::create([
                 'branch_id' => $journal->branch_id,

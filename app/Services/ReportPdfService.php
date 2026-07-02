@@ -796,5 +796,105 @@ class ReportPdfService
 
         return $pdf;
     }
+
+    public function generateReceiptPdf($payment, $settings, $type = 'single')
+    {
+        $title = 'Kuitansi Pembayaran';
+        if ($type === 'bulk') {
+            $title .= ' Massal';
+            $clientName = $payment->client ? $payment->client->client_name : '-';
+            $paymentNumber = $payment->payment_number ?? '-';
+            $amount = $payment->total_amount ?? 0;
+            $paymentMethod = $payment->payment_method ? $payment->payment_method->name : '-';
+            $paymentDate = $payment->payment_date ?? date('Y-m-d');
+            $description = 'Pembayaran massal ' . ($payment->details ? count($payment->details) : 0) . ' faktur';
+        } else {
+            $clientName = $payment->invoice && $payment->invoice->client ? $payment->invoice->client->client_name : '-';
+            $paymentNumber = 'PAY-' . str_pad($payment->payment_id ?? rand(1, 9999), 5, '0', STR_PAD_LEFT);
+            $amount = $payment->amount ?? 0;
+            $paymentMethod = $payment->paymentMethod ? $payment->paymentMethod->name : '-';
+            $paymentDate = $payment->payment_date ?? date('Y-m-d');
+            $description = 'Pembayaran Invoice ' . ($payment->invoice ? $payment->invoice->invoice_number : '-');
+        }
+
+        // Use landscape 9.5" x 5.5" format for receipt
+        $pdf = $this->createDotMatrixPdf($title . ' - ' . $paymentNumber);
+        $pdf->AddPage();
+
+        // Kiri Atas: Informasi Perusahaan
+        $pdf->SetXY(10, 10);
+        $pdf->SetFont('helvetica', 'B', 14);
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->Cell(110, 6, $settings['company_name'] ?? 'VELOXA ERP SYSTEM', 0, 1, 'L');
+        
+        $pdf->SetFont('helvetica', '', 9);
+        $pdf->Cell(110, 5, 'Telp: ' . ($settings['company_phone'] ?? '-'), 0, 1, 'L');
+        $pdf->Cell(110, 5, $settings['company_address'] ?? '', 0, 1, 'L');
+
+        // Kanan Atas: Judul
+        $pdf->SetXY(140, 10);
+        $pdf->SetFont('helvetica', 'B', 20);
+        $pdf->Cell(91.3, 8, strtoupper($title), 0, 1, 'R');
+        
+        $pdf->SetFont('helvetica', '', 9);
+        $startX = 160;
+        $pdf->SetXY($startX, 20);
+        $pdf->Cell(25, 5, 'No. Kuitansi', 0, 0, 'L');
+        $pdf->SetFont('helvetica', 'B', 9);
+        $pdf->Cell(0, 5, ': ' . $paymentNumber, 0, 1, 'L');
+        
+        $pdf->SetX($startX);
+        $pdf->SetFont('helvetica', '', 9);
+        $pdf->Cell(25, 5, 'Tgl. Bayar', 0, 0, 'L');
+        $pdf->Cell(0, 5, ': ' . \Carbon\Carbon::parse($paymentDate)->format('d F Y'), 0, 1, 'L');
+
+        // Garis Pembatas
+        $pdf->SetLineWidth(0.5);
+        $pdf->Line(10, 35, 231.3, 35);
+        $pdf->SetLineWidth(0.2);
+
+        // Konten Kuitansi
+        $pdf->SetXY(10, 45);
+        $pdf->SetFont('helvetica', '', 11);
+        $pdf->Cell(45, 8, 'Telah terima dari', 0, 0, 'L');
+        $pdf->Cell(5, 8, ':', 0, 0, 'C');
+        $pdf->SetFont('helvetica', 'B', 12);
+        $pdf->Cell(0, 8, $clientName, 0, 1, 'L');
+
+        $pdf->SetFont('helvetica', '', 11);
+        $pdf->Cell(45, 8, 'Uang Sejumlah', 0, 0, 'L');
+        $pdf->Cell(5, 8, ':', 0, 0, 'C');
+        $pdf->SetFont('helvetica', 'BI', 12);
+        
+        // Terbilang sederhana (just amount)
+        $amountFmt = 'Rp ' . number_format($amount, 0, ',', '.');
+        $pdf->Cell(0, 8, $amountFmt, 0, 1, 'L');
+
+        $pdf->SetFont('helvetica', '', 11);
+        $pdf->Cell(45, 8, 'Untuk Pembayaran', 0, 0, 'L');
+        $pdf->Cell(5, 8, ':', 0, 0, 'C');
+        $pdf->SetFont('helvetica', '', 11);
+        $pdf->Cell(0, 8, $description, 0, 1, 'L');
+
+        $pdf->Cell(45, 8, 'Metode Bayar', 0, 0, 'L');
+        $pdf->Cell(5, 8, ':', 0, 0, 'C');
+        $pdf->Cell(0, 8, $paymentMethod, 0, 1, 'L');
+
+        // Kotak Nominal
+        $pdf->SetXY(10, 95);
+        $pdf->SetFillColor(230, 230, 230);
+        $pdf->SetFont('helvetica', 'B', 16);
+        $pdf->Cell(80, 15, $amountFmt, 1, 0, 'C', true);
+
+        // Tanda Tangan
+        $pdf->SetXY(180, 90);
+        $pdf->SetFont('helvetica', '', 10);
+        $pdf->Cell(40, 5, 'Penerima,', 0, 1, 'C');
+        $pdf->SetXY(180, 110);
+        $pdf->SetFont('helvetica', 'BU', 10);
+        $pdf->Cell(40, 5, $settings['company_name'] ?? 'Perusahaan', 0, 1, 'C');
+
+        return $pdf;
+    }
 }
 

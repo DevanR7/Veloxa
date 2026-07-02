@@ -71,13 +71,13 @@ const submit = () => {
 <template>
     <Head title="Buat Jadwal Jurnal Berulang" />
     <AuthenticatedLayout>
-        <template #header>
+
             <PageHeader title="Buat Jadwal Jurnal Berulang" subtitle="Definisikan jurnal yang akan di-posting secara otomatis." :icon="History">
                 <template #actions>
                     <BackButton :href="route('admin.recurring-journals.index')" />
                 </template>
             </PageHeader>
-        </template>
+
 
         <div class="p-6 max-w-5xl mx-auto space-y-6">
 
@@ -160,10 +160,12 @@ const submit = () => {
             <!-- Submit -->
             <div class="flex justify-end gap-3">
                 <BackButton :href="route('admin.recurring-journals.index')" />
-                <PrimaryButton @click="submit" :disabled="form.processing">
-                    <Save :size="16" class="mr-2" />
-                    {{ form.processing ? 'Menyimpan...' : 'Simpan Jadwal' }}
-                </PrimaryButton>
+                <PrimaryButton 
+                    @click="submit" 
+                    :disabled="form.processing"
+                    :label="form.processing ? 'Menyimpan...' : 'Simpan Jadwal'"
+                    :icon="Save"
+                />
             </div>
         </div>
     </AuthenticatedLayout>

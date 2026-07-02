@@ -47,7 +47,7 @@ class GoogleAuthController extends Controller implements HasMiddleware
             }
 
             // 2. PENJAGA KEDUA: Tolak jika akun ditangguhkan (is_approved = false)
-            $isAdmin = $user->hasRole(['admin', 'superadmin']);
+            $isAdmin = $user->hasRole(['executive_admin', 'administrator']);
             if (!$user->is_approved && !$isAdmin) {
                 return redirect()->route('admin.login')
                     ->with('error', 'Akun Anda ditemukan, namun masih menunggu persetujuan Administrator.');

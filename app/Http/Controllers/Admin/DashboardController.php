@@ -54,7 +54,7 @@ class DashboardController extends Controller implements HasMiddleware
         $selectedUserId = $request->input('filter_user_id'); 
         $selectedBranchId = $request->input('filter_branch_id'); 
         
-        $isAdmin = $user->hasRole(['admin', 'superadmin']);
+        $isAdmin = $user->hasRole(['executive_admin', 'administrator']);
         $canViewFinancials = $user->can('view-reports'); 
         $canViewInventory = $user->can('view-products');
 

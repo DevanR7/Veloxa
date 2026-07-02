@@ -12,7 +12,7 @@ class AnnouncementPolicy
 
     public function before(User $user, string $ability): bool|null
     {
-        if ($user->hasRole(['admin', 'superadmin'])) {
+        if ($user->hasRole(['executive_admin', 'administrator'])) {
             return true;
         }
         return null; 

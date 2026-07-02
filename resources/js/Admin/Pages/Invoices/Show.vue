@@ -104,10 +104,25 @@ const printPdf = () => {
 };
 const printSuratJalan = () => window.open(route('admin.invoices.surat-jalan', props.invoice.invoice_id), '_blank');
 
+const sendEmail = () => {
+    confirm.require({
+        message: 'Sistem akan memproses (generate) PDF dan mengirimkannya ke email klien secara otomatis di latar belakang. Lanjutkan?',
+        header: 'Kirim Email Invoice',
+        icon: 'pi pi-envelope',
+        acceptClass: 'p-button-primary',
+        accept: () => {
+            router.post(route('admin.invoices.send-email', props.invoice.invoice_id), {}, {
+                preserveScroll: true
+            });
+        }
+    });
+};
+
 const actionMenuItems = computed(() => {
     const items = [];
     items.push({ label: 'Cetak PDF', icon: FileText, command: printPdf });
     items.push({ label: 'Surat Jalan', icon: Truck, command: printSuratJalan });
+    items.push({ label: 'Kirim ke Email', icon: Mail, command: sendEmail });
 
     if (isDraft.value || isPendingApproval.value) {
         items.push({

@@ -135,6 +135,17 @@ class InvoicePaymentController extends Controller implements HasMiddleware
 
             $invoiceLocked->updatePaymentStatus();
             DB::commit();
+
+            // Kirim Email Kuitansi jika email klien tersedia dan pembayaran selesai (bukan pending)
+            $lastPayment = $invoiceLocked->payments()->latest('payment_id')->first();
+            if ($lastPayment && $lastPayment->status === 'completed' && $invoiceLocked->client->email) {
+                $settings = \App\Models\Setting::getAllSettings();
+                $pdfService = app(\App\Services\ReportPdfService::class);
+                $pdf = $pdfService->generateReceiptPdf($lastPayment, $settings, 'single');
+                $pdfOutput = $pdf->Output('', 'S');
+                \Illuminate\Support\Facades\Mail::to($invoiceLocked->client->email)->queue(new \App\Mail\PaymentReceivedNotification($lastPayment, 'single', $pdfOutput));
+            }
+
             return back()->with('success', 'Pembayaran berhasil disimpan.');
 
         } catch (\Exception $e) {

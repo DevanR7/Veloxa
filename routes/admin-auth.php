@@ -14,7 +14,19 @@ use App\Http\Controllers\Admin\Auth\VerifyOtpController;
 
 Route::middleware('guest')->group(function () {
 
-    if (config('app.allow_registration')) {
+    $allowRegistration = config('app.allow_registration');
+    try {
+        if (\Illuminate\Support\Facades\Schema::hasTable('settings')) {
+            $settingValue = \App\Models\Setting::getValue('allow_admin_registration', null);
+            if ($settingValue !== null) {
+                $allowRegistration = in_array($settingValue, [true, 'true', '1', 1], true);
+            }
+        }
+    } catch (\Throwable $th) {
+        // Fallback to config if DB is not accessible
+    }
+
+    if ($allowRegistration) {
         Route::get('register', [RegisteredUserController::class, 'create'])
                     ->name('register');
 

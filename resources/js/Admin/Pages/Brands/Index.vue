@@ -13,6 +13,7 @@ import TableActionButton from '@/Components/UI/TableActionButton.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
+import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import Column from 'primevue/column';
 
 import { ShieldCheck, Search, Plus, Archive, Edit, RefreshCw, XCircle, Award } from 'lucide-vue-next';
@@ -26,14 +27,18 @@ const confirm = useConfirm();
 const search = ref(props.filters.search || '');
 const isTrash = ref(props.filters.status === 'trash');
 
+const tabOptions = [
+    { label: 'Merek Aktif', value: false, icon: Award },
+    { label: 'Arsip', value: true, icon: Archive }
+];
+
 watch(search, throttle((value) => {
     router.get(route('admin.brands.index'), { search: value, status: isTrash.value ? 'trash' : null }, { preserveState: true, replace: true });
 }, 300));
 
-const toggleTrash = () => {
-    isTrash.value = !isTrash.value;
-    router.get(route('admin.brands.index'), { status: isTrash.value ? 'trash' : null }, { preserveState: true });
-};
+watch(isTrash, (newValue) => {
+    router.get(route('admin.brands.index'), { status: newValue ? 'trash' : null, search: search.value }, { preserveState: true });
+});
 
 const onPageChange = (event) => {
     router.get(route('admin.brands.index'), { page: event.page + 1, per_page: event.rows, search: search.value, status: isTrash.value ? 'trash' : null }, { preserveState: true, preserveScroll: true });
@@ -53,8 +58,6 @@ const restoreData = (id) => router.patch(route('admin.brands.restore', id));
 
     <AuthenticatedLayout>
         <PageHeader title="Merek / Brand" subtitle="Kelola nama merek dan logo untuk melengkapi identitas produk.">
-            <SecondaryButton v-if="!isTrash" :icon="Archive" label="Arsip" @click="toggleTrash" />
-            <SecondaryButton v-else :icon="ShieldCheck" label="Merek Aktif" @click="toggleTrash" />
             <Link :href="route('admin.brands.create')" v-if="!isTrash">
                 <PrimaryButton :icon="Plus" label="Tambah Merek" />
             </Link>
@@ -62,11 +65,9 @@ const restoreData = (id) => router.patch(route('admin.brands.restore', id));
 
         <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col md:flex-row gap-4 items-center justify-between rounded-t-2xl">
+                <TabSwitcher v-model="isTrash" :options="tabOptions" />
                 <div class="w-full md:w-80">
                     <TextInput v-model="search" :leftIcon="Search" placeholder="Cari nama merek..." />
-                </div>
-                <div v-if="isTrash" class="text-sm font-semibold text-red-500 bg-red-50 dark:bg-red-900/30 px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-800 flex items-center gap-2">
-                    <Archive :size="16" /> Menampilkan Arsip
                 </div>
             </div>
 

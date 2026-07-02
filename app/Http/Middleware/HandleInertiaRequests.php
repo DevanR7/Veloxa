@@ -26,7 +26,11 @@ class HandleInertiaRequests extends Middleware
             return 'admin.app';
         }
 
-        if ($request->is('client') || $request->is('client/*') || $request->is('partner') || $request->is('partner/*')) {
+        if ($request->is('client') || $request->is('client/*')) {
+            return 'client.app';
+        }
+
+        if ($request->is('partner') || $request->is('partner/*')) {
             return 'partner.app';
         }
 

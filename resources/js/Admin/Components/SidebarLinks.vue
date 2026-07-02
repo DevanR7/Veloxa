@@ -19,8 +19,20 @@ import {
 const props = defineProps({ isCollapsed: Boolean });
 const page = usePage();
 
+const isRouteActive = (item) => {
+    if (item.active) {
+        return item.active.some(pattern => route().current(pattern));
+    }
+    const routeName = item.route;
+    if (routeName.endsWith('.index')) {
+        const base = routeName.replace(/\.index$/, '');
+        return route().current(base + '.*') || route().current(routeName);
+    }
+    return route().current(routeName + '*');
+};
+
 const checkActiveGroup = (children) => {
-    return children.some(child => !child.isHeader && route().current(child.route + '*'));
+    return children.some(child => !child.isHeader && isRouteActive(child));
 };
 
 const menuGroups = [
@@ -281,13 +293,13 @@ onMounted(() => {
                         <template v-for="item in group.items" :key="item.label">
                             
                             <li v-if="!item.children && (!item.permission || $can(item.permission))" class="relative">
-                                <Link :href="route(item.route)" class="relative flex items-center h-11 rounded-lg transition-all duration-300 overflow-hidden group" :class="[ isCollapsed ? 'w-11' : 'w-full', route().current(item.route + '*') ? 'text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white' ]">
-                                    <template v-if="route().current(item.route + '*')">
+                                <Link :href="route(item.route)" class="relative flex items-center h-11 rounded-lg transition-all duration-300 overflow-hidden group" :class="[ isCollapsed ? 'w-11' : 'w-full', isRouteActive(item) ? 'text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white' ]">
+                                    <template v-if="isRouteActive(item)">
                                         <div class="absolute inset-0 bg-slate-800 border border-slate-700/50 z-0"></div>
                                         <div class="absolute left-0 top-2.5 bottom-2.5 w-1 bg-white rounded-r-sm z-10 shadow-[0_0_8px_rgba(255,255,255,0.3)]"></div>
                                     </template>
                                     <div class="w-11 h-11 shrink-0 flex items-center justify-center relative z-10">
-                                        <component :is="item.icon" :size="20" :stroke-width="2" class="transition-colors" :class="route().current(item.route + '*') ? 'text-white' : 'group-hover:text-white'" />
+                                        <component :is="item.icon" :size="20" :stroke-width="2" class="transition-colors" :class="isRouteActive(item) ? 'text-white' : 'group-hover:text-white'" />
                                     </div>
                                     <div class="flex-1 ml-3 flex items-center whitespace-nowrap transition-opacity duration-300 relative z-10" :class="isCollapsed ? 'opacity-0' : 'opacity-100'">
                                         <span class="text-sm font-medium truncate">{{ item.label }}</span>
@@ -322,9 +334,9 @@ onMounted(() => {
                                                     {{ child.label }}
                                                 </div>
 
-                                                <Link v-else-if="$can(child.permission)" :href="route(child.route)" class="relative flex items-center py-2 pr-3 text-[13px] transition-colors rounded-md group whitespace-nowrap" :class="route().current(child.route + '*') ? 'text-white font-medium' : 'text-slate-400 font-normal hover:text-white'">
-                                                    <span v-if="route().current(child.route + '*')" class="absolute -left-[21px] w-2 h-2 rounded-full bg-white ring-4 ring-brand"></span>
-                                                    <component :is="child.icon" :size="16" :stroke-width="2" class="mr-2 transition-colors" :class="route().current(child.route + '*') ? 'text-white' : 'text-slate-500 group-hover:text-slate-300'" />
+                                                <Link v-else-if="$can(child.permission)" :href="route(child.route)" class="relative flex items-center py-2 pr-3 text-[13px] transition-colors rounded-md group whitespace-nowrap" :class="isRouteActive(child) ? 'text-white font-medium' : 'text-slate-400 font-normal hover:text-white'">
+                                                    <span v-if="isRouteActive(child)" class="absolute -left-[21px] w-2 h-2 rounded-full bg-white ring-4 ring-brand"></span>
+                                                    <component :is="child.icon" :size="16" :stroke-width="2" class="mr-2 transition-colors" :class="isRouteActive(child) ? 'text-white' : 'text-slate-500 group-hover:text-slate-300'" />
                                                     <span class="truncate">{{ child.label }}</span>
                                                     <span v-if="child.dot && getBadgeValue(child.dot) > 0" class="ml-auto w-1.5 h-1.5 rounded-full bg-slate-500 animate-pulse"></span>
                                                 </Link>

@@ -24,6 +24,7 @@ const props = defineProps({
     users: Object,
     roles: Array,
     filters: Object,
+    allowRegistration: Boolean,
 });
 
 const page = usePage();
@@ -101,6 +102,18 @@ const approveUser = (id) => router.patch(route('admin.users.approve', id));
 const restoreUser = (id) => router.patch(route('admin.users.restore', id));
 const toggleLockUser = (id) => router.patch(route('admin.users.toggle-lock', id));
 
+const toggleRegistration = () => {
+    confirm.require({
+        message: props.allowRegistration 
+            ? 'Tutup pendaftaran admin baru? Pengguna tidak akan bisa mendaftar secara publik.' 
+            : 'Buka pendaftaran admin baru? Pengguna akan bisa mendaftar secara publik.',
+        header: 'Konfirmasi Pendaftaran',
+        icon: 'pi pi-exclamation-triangle',
+        acceptClass: props.allowRegistration ? 'p-button-danger' : 'p-button-success',
+        accept: () => router.post(route('admin.users.toggle-registration'))
+    });
+};
+
 const handleAvatarError = (event) => {
     if (event.target.dataset.failed) return;
     event.target.dataset.failed = "true";
@@ -114,9 +127,18 @@ const handleAvatarError = (event) => {
 
     <AuthenticatedLayout>
         <PageHeader title="Manajemen Pengguna" subtitle="Kelola akses staf, persetujuan akun, dan penempatan cabang.">
-            <Link :href="route('admin.users.create')" v-if="!isTrash">
-                <PrimaryButton :icon="Plus" label="Daftarkan Staf" />
-            </Link>
+            <div class="flex gap-2">
+                <SecondaryButton 
+                    v-if="currentHasRole('superadmin')"
+                    :icon="props.allowRegistration ? Unlock : Lock" 
+                    :label="props.allowRegistration ? 'Tutup Pendaftaran' : 'Buka Pendaftaran'" 
+                    @click="toggleRegistration"
+                    :severity="props.allowRegistration ? 'warning' : 'success'"
+                />
+                <Link :href="route('admin.users.create')" v-if="!isTrash">
+                    <PrimaryButton :icon="Plus" label="Daftarkan Staf" />
+                </Link>
+            </div>
         </PageHeader>
 
         <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">

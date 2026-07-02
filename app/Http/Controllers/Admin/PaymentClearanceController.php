@@ -261,7 +261,11 @@ class PaymentClearanceController extends Controller implements HasMiddleware
             // Kirim Email Kuitansi ke Klien secara background (queue)
             if ($invoice && $invoice->client->email) {
                 try {
-                    Mail::to($invoice->client->email)->queue(new PaymentReceivedNotification($payment, 'single'));
+                    $settings = \App\Models\Setting::getAllSettings();
+                    $pdfService = app(\App\Services\ReportPdfService::class);
+                    $pdf = $pdfService->generateReceiptPdf($payment, $settings, 'single');
+                    $pdfOutput = $pdf->Output('', 'S');
+                    Mail::to($invoice->client->email)->queue(new PaymentReceivedNotification($payment, 'single', $pdfOutput));
                 } catch (\Exception $e) {
                     Log::error("Gagal mengirim email kuitansi (Manual Single): " . $e->getMessage());
                 }
@@ -549,7 +553,11 @@ class PaymentClearanceController extends Controller implements HasMiddleware
 
             if ($client->email) {
                 try {
-                    Mail::to($client->email)->queue(new PaymentReceivedNotification($bulkInvoicePayment, 'bulk'));
+                    $settings = \App\Models\Setting::getAllSettings();
+                    $pdfService = app(\App\Services\ReportPdfService::class);
+                    $pdf = $pdfService->generateReceiptPdf($bulkInvoicePayment, $settings, 'bulk');
+                    $pdfOutput = $pdf->Output('', 'S');
+                    Mail::to($client->email)->queue(new PaymentReceivedNotification($bulkInvoicePayment, 'bulk', $pdfOutput));
                 } catch (\Exception $e) {
                     Log::error("Gagal mengirim email kuitansi (Manual Bulk): " . $e->getMessage());
                 }

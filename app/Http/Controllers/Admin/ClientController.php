@@ -57,9 +57,22 @@ class ClientController extends Controller implements HasMiddleware
 
         $clients = $query->latest('client_id')->paginate(15)->appends($request->query());
         
+        $allowClientRegistration = true; // Default true if not set
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('settings')) {
+                $settingValue = \App\Models\Setting::getValue('allow_client_registration', null);
+                if ($settingValue !== null) {
+                    $allowClientRegistration = in_array($settingValue, [true, 'true', '1', 1], true);
+                }
+            }
+        } catch (\Throwable $th) {
+            // Fallback
+        }
+
         return Inertia::render('Clients/Index', [
             'clients' => $clients,
-            'filters' => $request->only(['search', 'status'])
+            'filters' => $request->only(['search', 'status']),
+            'allowRegistration' => $allowClientRegistration
         ]);
     }
 
@@ -269,5 +282,35 @@ class ClientController extends Controller implements HasMiddleware
             DB::rollBack();
             return back()->with('error', 'Gagal memproses refund: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Membuka atau menutup pendaftaran klien baru (hanya Superadmin).
+     */
+    public function toggleRegistration(Request $request): RedirectResponse
+    {
+        if (!Auth::user()->hasRole('administrator')) {
+            abort(403, 'Hanya administrator yang dapat mengubah pengaturan pendaftaran.');
+        }
+
+        $current = true;
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('settings')) {
+                $settingValue = \App\Models\Setting::getValue('allow_client_registration', null);
+                if ($settingValue !== null) {
+                    $current = in_array($settingValue, [true, 'true', '1', 1], true);
+                }
+            }
+        } catch (\Throwable $th) {}
+
+        $newVal = $current ? 'false' : 'true';
+
+        \App\Models\Setting::updateOrCreate(
+            ['key' => 'allow_client_registration'],
+            ['value' => $newVal]
+        );
+
+        $status = $newVal === 'true' ? 'dibuka' : 'ditutup';
+        return back()->with('success', "Pendaftaran klien publik berhasil {$status}.");
     }
 }

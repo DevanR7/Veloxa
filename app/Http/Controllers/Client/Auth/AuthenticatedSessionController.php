@@ -15,9 +15,11 @@ class AuthenticatedSessionController extends Controller
     /**
      * Menampilkan halaman login.
      */
-    public function create(): View
+    public function create(): \Inertia\Response
     {
-        return view('client.auth.login');
+        return \Inertia\Inertia::render('Client/Auth/Login', [
+            'allow_registration' => filter_var(\App\Models\Setting::getValue('allow_client_registration', true), FILTER_VALIDATE_BOOLEAN)
+        ]);
     }
 
     /**

@@ -230,7 +230,7 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
                 'processed_by_user_id' => Auth::id(),
                 'payment_date' => $validated['payment_date'],
                 'total_amount' => $danaDariInput, 
-                'notes' => $validated['notes'],
+                'notes' => $validated['notes'] ?? null,
                 'payment_method_id' => $validated['payment_method_id'] ?? null,
                 'company_bank_account_id' => $validated['company_bank_account_id'] ?? null,
                 'status' => $newPaymentStatus,
@@ -578,7 +578,11 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
             // KODE BARU: Kirim Email Bulk Payment
             if ($client->email) {
                 try {
-                    Mail::to($client->email)->queue(new \App\Mail\PaymentReceivedNotification($bulkInvoicePayment, 'bulk'));
+                    $settings = \App\Models\Setting::getAllSettings();
+                    $pdfService = app(\App\Services\ReportPdfService::class);
+                    $pdf = $pdfService->generateReceiptPdf($bulkInvoicePayment, $settings, 'bulk');
+                    $pdfOutput = $pdf->Output('', 'S');
+                    Mail::to($client->email)->queue(new \App\Mail\PaymentReceivedNotification($bulkInvoicePayment, 'bulk', $pdfOutput));
                 } catch (\Exception $e) {
                     Log::error("Gagal mengirim email kuitansi (Manual Bulk): " . $e->getMessage());
                 }

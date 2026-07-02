@@ -8,6 +8,7 @@ export default defineConfig({
         laravel({
             input: [
                 'resources/js/Admin/app.js',     // Entry point untuk Portal Admin
+                'resources/js/Client/app.js',    // Entry point untuk Portal Client B2B
                 'resources/js/Partner/app.js',   // Entry point untuk Portal Partner
             ],
             refresh: true,

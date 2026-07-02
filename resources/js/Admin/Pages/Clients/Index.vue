@@ -14,13 +14,18 @@ import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import Column from 'primevue/column';
+import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 
 import { Search, Plus, Eye, Edit, Trash2, ShieldCheck, Lock, Unlock, RefreshCw, Users, Clock, Archive } from 'lucide-vue-next';
+import { usePermissions } from '@/Admin/Composables/usePermissions';
 
 const props = defineProps({
     clients: Object,
     filters: Object,
+    allowRegistration: Boolean,
 });
+
+const { hasRole: currentHasRole } = usePermissions();
 
 const confirm = useConfirm();
 
@@ -48,6 +53,18 @@ const executeAction = (actionRoute, message, iconStr = 'pi pi-exclamation-triang
     });
 };
 
+const toggleRegistration = () => {
+    confirm.require({
+        message: props.allowRegistration 
+            ? 'Tutup pendaftaran klien baru? Klien tidak akan bisa mendaftar secara publik di portal.' 
+            : 'Buka pendaftaran klien baru? Klien akan bisa mendaftar secara publik di portal.',
+        header: 'Konfirmasi Pendaftaran',
+        icon: 'pi pi-exclamation-triangle',
+        acceptClass: props.allowRegistration ? 'p-button-danger' : 'p-button-success',
+        accept: () => router.post(route('admin.clients.toggle-registration'))
+    });
+};
+
 const getInitials = (name) => {
     if (!name) return '?';
     const words = name.trim().split(/\s+/);
@@ -63,9 +80,18 @@ const getInitials = (name) => {
 
     <AuthenticatedLayout>
         <PageHeader title="Database Klien Resmi" subtitle="Kelola pelanggan perusahaan, pengaturan limit piutang, dan akses portal.">
-            <Link :href="route('admin.clients.create')">
-                <PrimaryButton :icon="Plus" label="Daftarkan Klien Baru" />
-            </Link>
+            <div class="flex gap-2">
+                <SecondaryButton 
+                    v-if="currentHasRole('superadmin')"
+                    :icon="props.allowRegistration ? Unlock : Lock" 
+                    :label="props.allowRegistration ? 'Tutup Pendaftaran' : 'Buka Pendaftaran'" 
+                    @click="toggleRegistration"
+                    :severity="props.allowRegistration ? 'warning' : 'success'"
+                />
+                <Link :href="route('admin.clients.create')">
+                    <PrimaryButton :icon="Plus" label="Daftarkan Klien Baru" />
+                </Link>
+            </div>
         </PageHeader>
 
         <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">

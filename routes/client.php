@@ -40,8 +40,26 @@ Route::prefix('client')->name('client.')->group(function () {
         Route::get('reset-password/{token}', [ResetPasswordController::class, 'showResetForm'])->name('password.reset');
         Route::post('reset-password', [ResetPasswordController::class, 'reset'])->name('password.update');
         
-        Route::get('register', [RegisteredClientController::class, 'create'])->name('register');
-        Route::post('register', [RegisteredClientController::class, 'store']);
+        $allowClientRegistration = true; // Default true if not set
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('settings')) {
+                $settingValue = \App\Models\Setting::getValue('allow_client_registration', null);
+                if ($settingValue !== null) {
+                    $allowClientRegistration = in_array($settingValue, [true, 'true', '1', 1], true);
+                }
+            }
+        } catch (\Throwable $th) {
+            // Fallback
+        }
+
+        if ($allowClientRegistration) {
+            Route::get('register', [RegisteredClientController::class, 'create'])->name('register');
+            Route::post('register', [RegisteredClientController::class, 'store']);
+        } else {
+            Route::get('register', function() {
+                return redirect()->route('client.login')->with('error', 'Pendaftaran klien saat ini ditutup. Silakan hubungi tim kami untuk bantuan.');
+            })->name('register');
+        }
     });
 
     // === AUTHENTICATED ROUTES ===

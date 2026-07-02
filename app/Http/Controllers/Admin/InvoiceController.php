@@ -21,6 +21,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use App\Mail\InvoiceMail;
 
 use App\Services\AccountingService;
 use App\Services\AccountingSettingService;
@@ -444,9 +446,7 @@ class InvoiceController extends Controller implements HasMiddleware
             DB::commit();
             return redirect()->route('admin.invoices.show', $invoice->invoice_id)->with('success', 'Invoice berhasil dibuat (Status: Draft).');
         } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Error creating invoice: ' . $e->getMessage());
-            return back()->with('error', 'Gagal membuat invoice: ' . $e->getMessage())->withInput();
+            dd('STORE ERROR: ' . $e->getMessage());
         }
     }
 
@@ -879,7 +879,7 @@ class InvoiceController extends Controller implements HasMiddleware
 
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Gagal memproses: ' . $e->getMessage());
+            return back()->with('error', $e->getMessage());
         }
     }
 
@@ -959,9 +959,7 @@ class InvoiceController extends Controller implements HasMiddleware
             return redirect()->route('admin.invoices.index')->with('success', 'Invoice berhasil dibatalkan. Nomor dilepaskan dan tersedia kembali.');
 
         } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error("Gagal batalkan invoice #{$invoice->invoice_number}: " . $e->getMessage());
-            return back()->with('error', 'Gagal membatalkan: ' . $e->getMessage());
+            dd('CONFIRM ERROR: ' . $e->getMessage());
         }
     }
 
@@ -1277,6 +1275,31 @@ class InvoiceController extends Controller implements HasMiddleware
         $fileName = 'Surat-Jalan-' . $cleanInvoiceNumber . '.pdf';
 
         $pdf->Output($fileName, 'I'); 
+    }
+
+    public function sendEmail(Invoice $invoice)
+    {
+        Gate::authorize('view', $invoice);
+
+        if (!$invoice->client->email) {
+            return redirect()->back()->with('error', 'Klien belum memiliki alamat email yang terdaftar.');
+        }
+
+        $invoice->load(['client', 'items.product.unit', 'tax', 'sales', 'additionalCosts']);
+
+        $settings = \App\Models\Setting::getAllSettings();
+        $bankAccounts = \App\Models\CompanyBankAccount::where('is_active', true)->get();
+        $documentTitle = 'INVOICE / TAGIHAN';
+
+        $pdfService = app(\App\Services\ReportPdfService::class);
+        $pdf = $pdfService->generateInvoicePdf($invoice, $settings, $bankAccounts, $documentTitle);
+        
+        // Return as string
+        $pdfOutput = $pdf->Output('', 'S'); 
+
+        Mail::to($invoice->client->email)->queue(new InvoiceMail($invoice, $settings, $pdfOutput));
+
+        return redirect()->back()->with('success', 'Email Invoice sedang dikirim ke Klien (via antrean).');
     }
 
     private function reverseAndClearJournal(string $journalGroupId, string $reversalDescription, $referenceModel)

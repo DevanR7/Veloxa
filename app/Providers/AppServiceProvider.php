@@ -284,7 +284,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Superadmin Bypass 
         Gate::before(function ($user, $ability) {
-            if (method_exists($user, 'hasRole') && $user->hasRole(['superadmin', 'admin'])) {
+            if (method_exists($user, 'hasRole') && $user->hasRole(['administrator', 'executive_admin'])) {
                 return true; 
             }
         });

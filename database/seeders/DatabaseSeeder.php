@@ -96,7 +96,7 @@ class DatabaseSeeder extends Seeder
 
             // Level 0 (System Core)
             'model_has_roles', 'model_has_permissions', 'role_has_permissions',
-            'users', 'roles', 'permissions', 'settings', 'chart_of_accounts',
+            'users', 'branches', 'roles', 'permissions', 'settings', 'chart_of_accounts',
             'po_counters', 'invoice_counters', 'client_order_counters', 
             'product_stocks', 'product_histories', 'purchase_return_counters', 'invoice_return_counters', 'bulk_payment_counters'
         ];

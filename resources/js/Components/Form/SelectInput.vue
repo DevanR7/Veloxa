@@ -52,7 +52,12 @@ const onBeforeShow = () => {
             @before-show="onBeforeShow"
             v-bind="{ ...$attrs, class: undefined }"
         >
-            <template #option="slotProps">
+            <!-- Forward all slots to PrimeVue Select -->
+            <template v-for="(_, name) in $slots" #[name]="slotData">
+                <slot :name="name" v-bind="slotData || {}" />
+            </template>
+            <!-- Fallback option slot if none is provided -->
+            <template v-if="!$slots.option" #option="slotProps">
                 <div class="w-full text-sm leading-snug whitespace-normal break-words pr-2">
                     {{ slotProps.option[optionLabel] }}
                 </div>

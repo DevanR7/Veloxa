@@ -14,7 +14,7 @@ use Carbon\Carbon;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): \Inertia\Response
     {
         $client = Auth::guard('client')->user();
         $clientId = $client->client_id;
@@ -155,7 +155,7 @@ class DashboardController extends Controller
             'top_products_data' => $topProducts->pluck('total_qty')->map(fn($v) => (float)$v)->toArray(),
         ];
 
-        return view('client.dashboard', compact(
+        return \Inertia\Inertia::render('Client/Dashboard', compact(
             'client', 'selectedYear', 'availableYears',
             'totalPiutang', 'overdueCount', 'overdueAmount', 'totalPaidYear',
             'availableBalance', 'pendingBalance',

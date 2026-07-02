@@ -48,7 +48,7 @@ class AuthenticatedSessionController extends Controller
                 ->with('error', 'Akun Anda ditangguhkan/dikunci sementara karena sedang dalam peninjauan. Silakan hubungi Superadmin.');
         }
 
-        $isAdmin = $user->hasRole(['admin', 'superadmin']);
+        $isAdmin = $user->hasRole(['executive_admin', 'administrator']);
 
         // Pengecekan status approval
         if (!$user->is_approved && !$isAdmin) {

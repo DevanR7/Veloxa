@@ -32,7 +32,7 @@ class RoleAndPermissionSeeder extends Seeder
 
             // --- Sales Module (Penjualan) ---
             'view-client-orders', 'create-client-orders', 'edit-client-orders', 'delete-client-orders',
-            'view-client-orders', 'approve-client-orders', 'reject-client-orders',
+            'approve-client-orders', 'reject-client-orders',
             'view-order-change-requests', 'process-order-change-requests',
             'view-invoices', 'create-invoices', 'edit-invoices', 'delete-invoices', 'cancel-invoices',
             'view-invoice-returns', 'create-invoice-returns', 'delete-invoice-returns',
@@ -73,7 +73,6 @@ class RoleAndPermissionSeeder extends Seeder
             // --- Cabang & Transfer Internal ---
             'view-branches', 'create-branches', 'edit-branches', 'delete-branches',
             'view-internal-transfers', 'create-internal-transfers', 'delete-internal-transfers',
-            'view-client-order-reviews',
 
             // --- System & Core (Khusus Petinggi) ---
             'view-users', 'create-users', 'edit-users', 'delete-users',
@@ -99,10 +98,17 @@ class RoleAndPermissionSeeder extends Seeder
         // =====================================================================
         // 3. SETUP ROLES BARU
         // =====================================================================
-        $superadmin   = Role::updateOrCreate(['name' => 'superadmin']); 
-        $admin        = Role::updateOrCreate(['name' => 'admin']);      
-        $adminKantor  = Role::updateOrCreate(['name' => 'admin_kantor']);    
-        $sales        = Role::updateOrCreate(['name' => 'sales']);    
+        $administrator = Role::updateOrCreate(['name' => 'administrator']);
+        $executiveAdmin = Role::updateOrCreate(['name' => 'executive_admin']);
+        $generalManager = Role::updateOrCreate(['name' => 'general_manager']);
+        $operationsManager = Role::updateOrCreate(['name' => 'operations_manager']);
+        $financeOperator = Role::updateOrCreate(['name' => 'finance_operator']);
+        $posOperator = Role::updateOrCreate(['name' => 'pos_operator']);
+        $salesExecutive = Role::updateOrCreate(['name' => 'sales_executive']);
+        $branchManager = Role::updateOrCreate(['name' => 'branch_manager']);
+        $branchAdmin = Role::updateOrCreate(['name' => 'branch_admin']);
+        $branchCashier = Role::updateOrCreate(['name' => 'branch_cashier']);
+        $branchSales = Role::updateOrCreate(['name' => 'branch_sales']);
 
         $allPermissions = Permission::pluck('name')->toArray();
 
@@ -110,47 +116,60 @@ class RoleAndPermissionSeeder extends Seeder
         // 4. DISTRIBUSI KEKUASAAN
         // =====================================================================
 
-        // LEVEL 1: Superadmin & Admin (Full Access Global)
-        $superadmin->syncPermissions($allPermissions);
-        $admin->syncPermissions($allPermissions);
+        // LEVEL 1: Support / Bypass & Global Manager
+        $administrator->syncPermissions($allPermissions);
+        $executiveAdmin->syncPermissions($allPermissions);
+        $generalManager->syncPermissions($allPermissions);
+        $operationsManager->syncPermissions($allPermissions);
 
-        // LEVEL 2: Admin Kantor (Kasir, CS, dan Operasional Gudang Dasar)
-        // Mereka bisa transaksi, tapi TIDAK BISA hapus data, ubah setting, atau lihat laporan Laba/Rugi.
-        $adminKantor->syncPermissions([
-            'view-dashboard', 'view-dashboard-inventory',
-            'view-brands', 'view-products', 'view-categories', 'view-units',
-            'view-clients', 'create-clients', 'edit-clients',
-            'view-suppliers', 'create-suppliers', 'edit-suppliers',
-            'view-client-orders', 'create-client-orders', 'edit-client-orders',
-            'view-invoices', 'create-invoices', 'edit-invoices',
-            'view-client-orders', 'approve-client-orders', 'reject-client-orders',
-            'view-order-change-requests', 'process-order-change-requests',
-            'view-purchase-orders', 'create-purchase-orders', 'edit-purchase-orders', 'receive-purchase-orders',
-            'view-stock-opnames', 'create-stock-opnames',
-            'view-stock-transfers', 'create-stock-transfers', 'process-stock-transfers',
-            'view-invoice-returns', 'create-invoice-returns',
-            'view-purchase-returns', 'create-purchase-returns',
-            'view-invoice-adjustments', 'create-invoice-adjustments',
-            'view-purchase-adjustments', 'create-purchase-adjustments',
-            'view-expenses', 'create-expenses',
-            'create-single-payments', // Untuk Menerima Uang Kasir
-            
-            // Presence
+        // LEVEL 2: Finance Operator (HQ)
+        $financeOperator->syncPermissions([
+            'view-dashboard', 'view-dashboard-financials',
+            'view-expenses', 'create-expenses', 'edit-expenses',
+            'view-bank-accounts', 'view-payment-methods',
+            'view-bulk-payments', 'create-bulk-payments', 'process-bulk-payments',
+            'view-payment-clearance', 'process-payment-clearance',
+            'view-reports', 'view-chart-of-accounts', 'view-general-ledger',
             'view-my-presences', 'create-my-presences',
         ]);
 
-        // LEVEL 3: Sales (Khusus Operasional Penjualan di Lapangan/Toko)
-        $sales->syncPermissions([
+        // LEVEL 3: POS Operator (Kasir HQ) & Branch Cashier
+        $posOperator->syncPermissions([
+            'view-dashboard', 'view-brands', 'view-products', 'view-categories', 'view-units',
+            'view-clients', 'create-clients',
+            'view-client-orders', 'create-client-orders',
+            'view-invoices', 'create-invoices',
+            'create-single-payments', 
+            'view-my-presences', 'create-my-presences',
+        ]);
+        $branchCashier->syncPermissions($posOperator->permissions);
+
+        // LEVEL 4: Sales Executive (HQ) & Branch Sales
+        $salesExecutive->syncPermissions([
             'view-dashboard',
             'view-brands', 'view-products', 'view-categories', 'view-units',
             'view-clients', 'create-clients', 'edit-clients',
             'view-client-orders', 'create-client-orders', 'edit-client-orders',
             'view-invoices', 'create-invoices', 'edit-invoices',
-            'view-client-orders', 'approve-client-orders', 'reject-client-orders',
-            'view-invoice-returns', 'create-invoice-returns',
-            
-            // Presence
             'view-my-presences', 'create-my-presences',
         ]);
+        $branchSales->syncPermissions($salesExecutive->permissions);
+
+        // LEVEL 5: Branch Manager (Sub-owner) & Branch Admin
+        $branchManager->syncPermissions([
+            'view-dashboard', 'view-dashboard-inventory', 'view-dashboard-financials',
+            'view-brands', 'view-products', 'view-categories', 'view-units',
+            'view-clients', 'create-clients', 'edit-clients',
+            'view-suppliers', 'create-suppliers',
+            'view-client-orders', 'create-client-orders', 'edit-client-orders', 'approve-client-orders', 'reject-client-orders',
+            'view-invoices', 'create-invoices', 'edit-invoices',
+            'view-purchase-orders', 'create-purchase-orders', 'edit-purchase-orders', 'receive-purchase-orders',
+            'view-stock-opnames', 'create-stock-opnames',
+            'view-stock-transfers', 'create-stock-transfers', 'process-stock-transfers',
+            'view-expenses', 'create-expenses',
+            'create-single-payments',
+            'view-my-presences', 'create-my-presences',
+        ]);
+        $branchAdmin->syncPermissions($branchManager->permissions);
     }
 }

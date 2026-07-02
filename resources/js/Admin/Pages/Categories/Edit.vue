@@ -10,8 +10,8 @@ import CheckboxInput from '@/Components/Form/CheckboxInput.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
 
-import Select from 'primevue/select';
-import { Save, Tags, Settings, AlertCircle } from 'lucide-vue-next';
+import SelectInput from '@/Components/Form/SelectInput.vue';
+import { Save, Tags, Settings } from 'lucide-vue-next';
 import * as LucideIcons from 'lucide-vue-next';
 
 const props = defineProps({
@@ -70,42 +70,33 @@ const submit = () => form.put(route('admin.categories.update', props.category.ca
                         <CardSection title="Pengaturan" :icon="Settings">
                             <div class="space-y-6">
                                 
-                                <div class="flex flex-col gap-1.5 w-full text-left">
-                                    <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
-                                        Ikon Representasi <span class="text-red-500">*</span>
-                                    </label>
+                                <SelectInput 
+                                    label="Ikon Representasi"
+                                    v-model="form.icon" 
+                                    :options="iconOptions" 
+                                    optionLabel="label" 
+                                    optionValue="value" 
+                                    placeholder="Pilih atau cari ikon..." 
+                                    filter 
+                                    :virtualScrollerOptions="{ itemSize: 38 }" 
+                                    required
+                                    :errorMessage="form.errors.icon"
+                                >
+                                    <template #value="slotProps">
+                                        <div v-if="slotProps.value" class="flex items-center gap-3">
+                                            <component :is="LucideIcons[slotProps.value] || LucideIcons.HelpCircle" :size="18" class="text-indigo-600 dark:text-indigo-400" />
+                                            <span class="font-medium">{{ slotProps.value }}</span>
+                                        </div>
+                                        <span v-else>{{ slotProps.placeholder }}</span>
+                                    </template>
                                     
-                                    <Select 
-                                        v-model="form.icon" 
-                                        :options="iconOptions" 
-                                        optionLabel="label" 
-                                        optionValue="value" 
-                                        placeholder="Pilih atau cari ikon..." 
-                                        filter 
-                                        :virtualScrollerOptions="{ itemSize: 38 }" 
-                                        :invalid="!!form.errors.icon"
-                                        class="w-full"
-                                    >
-                                        <template #value="slotProps">
-                                            <div v-if="slotProps.value" class="flex items-center gap-3">
-                                                <component :is="LucideIcons[slotProps.value] || LucideIcons.HelpCircle" :size="18" class="text-indigo-600 dark:text-indigo-400" />
-                                                <span class="font-medium">{{ slotProps.value }}</span>
-                                            </div>
-                                            <span v-else>{{ slotProps.placeholder }}</span>
-                                        </template>
-                                        
-                                        <template #option="slotProps">
-                                            <div class="flex items-center gap-3 py-0.5">
-                                                <component :is="slotProps.option.component" :size="18" class="text-gray-500" />
-                                                <span>{{ slotProps.option.label }}</span>
-                                            </div>
-                                        </template>
-                                    </Select>
-                                    
-                                    <small v-if="form.errors.icon" class="text-red-500 flex items-center gap-1 mt-0.5">
-                                        <AlertCircle :size="14" class="shrink-0" /> {{ form.errors.icon }}
-                                    </small>
-                                </div>
+                                    <template #option="slotProps">
+                                        <div class="flex items-center gap-3 py-0.5">
+                                            <component :is="slotProps.option.component" :size="18" class="text-gray-500" />
+                                            <span>{{ slotProps.option.label }}</span>
+                                        </div>
+                                    </template>
+                                </SelectInput>
                                 <div class="pt-2 border-t border-gray-100 dark:border-gray-800">
                                     <CheckboxInput label="Status Kategori Aktif" v-model="form.is_active" />
                                 </div>

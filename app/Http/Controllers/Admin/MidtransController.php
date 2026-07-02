@@ -359,7 +359,11 @@ class MidtransController extends Controller
             $invoice = $payment->invoice;
             if ($invoice && $invoice->client && $invoice->client->email) {
                 try {
-                    Mail::to($invoice->client->email)->queue(new \App\Mail\PaymentReceivedNotification($payment, 'single'));
+                    $settings = \App\Models\Setting::getAllSettings();
+                    $pdfService = app(\App\Services\ReportPdfService::class);
+                    $pdf = $pdfService->generateReceiptPdf($payment, $settings, 'single');
+                    $pdfOutput = $pdf->Output('', 'S');
+                    Mail::to($invoice->client->email)->queue(new \App\Mail\PaymentReceivedNotification($payment, 'single', $pdfOutput));
                 } catch (\Exception $e) {
                     Log::error("Gagal kirim email Single Midtrans: " . $e->getMessage());
                 }
@@ -507,7 +511,11 @@ class MidtransController extends Controller
         if ($bulkPayment && $bulkPayment->status === 'completed') {
             if ($bulkPayment->client && $bulkPayment->client->email) {
                 try {
-                    Mail::to($bulkPayment->client->email)->queue(new \App\Mail\PaymentReceivedNotification($bulkPayment, 'bulk'));
+                    $settings = \App\Models\Setting::getAllSettings();
+                    $pdfService = app(\App\Services\ReportPdfService::class);
+                    $pdf = $pdfService->generateReceiptPdf($bulkPayment, $settings, 'bulk');
+                    $pdfOutput = $pdf->Output('', 'S');
+                    Mail::to($bulkPayment->client->email)->queue(new \App\Mail\PaymentReceivedNotification($bulkPayment, 'bulk', $pdfOutput));
                 } catch (\Exception $e) {
                     Log::error("Gagal kirim email Bulk Midtrans: " . $e->getMessage());
                 }

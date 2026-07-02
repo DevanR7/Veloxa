@@ -49,12 +49,12 @@
         
         <div class="h-16 flex items-center px-6 border-b border-gray-100 dark:border-gray-700 flex-shrink-0">
             <a href="{{ route('client.dashboard') }}" class="flex items-center gap-3 w-full group">
-                <div class="flex items-center justify-center w-10 h-10 flex-shrink-0 bg-oxblood-800 dark:bg-oxblood-600 rounded-xl shadow-sm transition-opacity duration-300 group-hover:opacity-80">
+                <div class="flex items-center justify-center w-10 h-10 flex-shrink-0 bg-skybrand-800 dark:bg-skybrand-600 rounded-xl shadow-sm transition-opacity duration-300 group-hover:opacity-80">
                     <x-application-logo class="w-6 h-6 object-contain text-white" />
                 </div>
                 <div class="flex flex-col min-w-0">
                     <span class="text-base font-bold text-gray-900 dark:text-white leading-none truncate">Trois Dinamika</span>
-                    <span class="text-[10px] uppercase tracking-widest text-oxblood-600 dark:text-oxblood-400 mt-1 transition-colors truncate">Portal Klien</span>
+                    <span class="text-[10px] uppercase tracking-widest text-skybrand-600 dark:text-skybrand-400 mt-1 transition-colors truncate">Portal Klien</span>
                 </div>
             </a>
         </div>
@@ -67,13 +67,13 @@
         <div class="p-4 pb-6 sm:pb-4 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 flex-shrink-0">
             <div x-data="{ open: false }" class="relative">
                 <button @click="open = !open" type="button" class="flex items-center gap-3 w-full hover:bg-gray-200 dark:hover:bg-gray-700 p-2 rounded-lg transition-colors text-left group">
-                    <div class="relative w-9 h-9 overflow-hidden bg-oxblood-100 rounded-full dark:bg-oxblood-900/50 ring-2 ring-oxblood-200 dark:ring-oxblood-800 group-hover:ring-oxblood-400 transition-all">
-                        <span class="absolute w-auto h-auto text-oxblood-700 dark:text-oxblood-300 font-bold top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-sm">
+                    <div class="relative w-9 h-9 overflow-hidden bg-skybrand-100 rounded-full dark:bg-skybrand-900/50 ring-2 ring-skybrand-200 dark:ring-skybrand-800 group-hover:ring-skybrand-400 transition-all">
+                        <span class="absolute w-auto h-auto text-skybrand-700 dark:text-skybrand-300 font-bold top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-sm">
                              {{ substr(auth()->guard('client')->user()->client_name ?? 'C', 0, 1) }}
                         </span>
                     </div>
                     <div class="flex-1 min-w-0">
-                        <p class="text-sm font-bold text-gray-900 truncate dark:text-white group-hover:text-oxblood-600 transition-colors">
+                        <p class="text-sm font-bold text-gray-900 truncate dark:text-white group-hover:text-skybrand-600 transition-colors">
                             {{ auth()->guard('client')->user()->client_name ?? 'Client' }}
                         </p>
                         <div class="text-[9px] font-bold tracking-widest uppercase mt-0.5 flex items-center gap-1 text-green-600 dark:text-green-400">
@@ -140,19 +140,19 @@
                             fetchAnnouncements() {
                                 this.loading = true;
                                 fetch('{{ route('client.api.announcements') }}')
-                                    .then(res => res.json())
-                                    .then(data => {
-                                        this.items = data.data;
-                                        this.count = data.count;
-                                        this.loading = false;
-                                    })
-                                    .catch(err => { console.error(err); this.loading = false; });
+                                     .then(res => res.json())
+                                     .then(data => {
+                                         this.items = data.data;
+                                         this.count = data.count;
+                                         this.loading = false;
+                                     })
+                                     .catch(err => { console.error(err); this.loading = false; });
                             }
                         }" 
                          class="relative">
                         
                         {{-- Tombol Lonceng --}}
-                        <button @click="isOpen = !isOpen" type="button" class="relative group flex items-center justify-center w-10 h-10 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-oxblood-600 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white transition-colors focus:outline-none">
+                        <button @click="isOpen = !isOpen" type="button" class="relative group flex items-center justify-center w-10 h-10 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-skybrand-600 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white transition-colors focus:outline-none">
                             <span class="material-icons-round text-[22px] group-hover:animate-wiggle">notifications</span>
                             {{-- Notifikasi Merah berkedip jika ada pengumuman --}}
                             <span x-show="count > 0" style="display: none;" class="absolute top-2 right-2 flex h-2.5 w-2.5">
@@ -175,9 +175,9 @@
                             {{-- Header --}}
                             <div class="px-4 py-3 bg-gray-50 dark:bg-gray-700/50 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
                                 <h3 class="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-2">
-                                    <span class="material-icons-round text-oxblood-600 dark:text-oxblood-400 text-lg">campaign</span> Pengumuman
+                                    <span class="material-icons-round text-skybrand-600 dark:text-skybrand-400 text-lg">campaign</span> Pengumuman
                                 </h3>
-                                <span x-show="count > 0" class="bg-oxblood-100 text-oxblood-800 text-[10px] font-bold px-2 py-0.5 rounded-full dark:bg-oxblood-900/50 dark:text-oxblood-300" x-text="count + ' Baru'"></span>
+                                <span x-show="count > 0" class="bg-skybrand-100 text-skybrand-800 text-[10px] font-bold px-2 py-0.5 rounded-full dark:bg-skybrand-900/50 dark:text-skybrand-300" x-text="count + ' Baru'"></span>
                             </div>
 
                             {{-- Body (Scrollable) --}}
@@ -221,12 +221,12 @@
                     </div>
                     
                     {{-- TOMBOL BANTUAN GLOBAL KLIEN --}}
-                    <button @click="$dispatch('open-client-help')" type="button" class="group flex items-center justify-center p-2 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-oxblood-600 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-oxblood-400 focus:outline-none transition-colors w-10 h-10" title="Bantuan Halaman Ini">
+                    <button @click="$dispatch('open-client-help')" type="button" class="group flex items-center justify-center p-2 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-skybrand-600 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-skybrand-400 focus:outline-none transition-colors w-10 h-10" title="Bantuan Halaman Ini">
                         <span class="material-icons-round text-xl transform transition-transform duration-300 group-hover:scale-110">help_outline</span>
                     </button>
 
                     {{-- Theme Switcher --}}
-                    <button @click="$store.theme.toggle()" type="button" class="group flex items-center justify-center p-2 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-oxblood-600 dark:text-gray-400 dark:hover:bg-gray-700 focus:outline-none transition-colors w-10 h-10">
+                    <button @click="$store.theme.toggle()" type="button" class="group flex items-center justify-center p-2 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-skybrand-600 dark:text-gray-400 dark:hover:bg-gray-700 focus:outline-none transition-colors w-10 h-10">
                         <span x-show="!$store.theme.dark" class="material-icons-round text-xl transform transition-transform duration-300 group-hover:rotate-12">dark_mode</span>
                         <span x-show="$store.theme.dark" style="display: none;" class="material-icons-round text-xl text-yellow-400 transform transition-transform duration-300 group-hover:rotate-90">light_mode</span>
                     </button>
