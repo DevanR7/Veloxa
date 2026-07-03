@@ -149,7 +149,7 @@ const getLogStatusLabel = (status) => {
                     </div>
                 </div>
                 <div class="w-full sm:w-80 shrink-0">
-                    <TextInput v-model="search" :leftIcon="Search" placeholder="Cari nama user..." />
+                    <TextInput v-model="search" :leftIcon="Search" placeholder="Cari nama karyawan..." />
                 </div>
             </div>
 
@@ -157,9 +157,9 @@ const getLogStatusLabel = (status) => {
             <ResponsiveTable :items="logs.data">
                 <template #desktop>
                     <DataTable :value="logs.data" dataKey="id" :paginator="false" hoverableRows>
-                        <Column header="User / Staf">
+                        <Column header="Karyawan / Staf">
                             <template #body="{ data }">
-                                <div class="font-medium text-gray-900 dark:text-gray-100">{{ data.user?.full_name ?? 'Unknown' }}</div>
+                                <div class="font-medium text-gray-900 dark:text-gray-100">{{ data.employee ? `${data.employee.first_name} ${data.employee.last_name || ''}`.trim() : 'Unknown' }}</div>
                             </template>
                         </Column>
                         <Column header="Sesi">
@@ -193,7 +193,7 @@ const getLogStatusLabel = (status) => {
 
                 <template #mobile="{ item }">
                     <div class="p-4 space-y-1">
-                        <p class="font-semibold text-gray-900 dark:text-white">{{ item.user?.full_name ?? 'Unknown' }}</p>
+                        <p class="font-semibold text-gray-900 dark:text-white">{{ item.employee ? `${item.employee.first_name} ${item.employee.last_name || ''}`.trim() : 'Unknown' }}</p>
                         <p class="text-sm text-gray-500">{{ item.session?.name ?? '-' }}</p>
                         <p class="text-xs text-gray-400">{{ formatDateTime(item.attended_at) }}</p>
                         <Tag :value="getLogStatusLabel(item.status)" :severity="getLogStatusSeverity(item.status)" class="mt-1" />

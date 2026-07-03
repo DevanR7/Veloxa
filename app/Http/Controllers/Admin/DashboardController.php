@@ -377,7 +377,7 @@ class DashboardController extends Controller implements HasMiddleware
         }
 
         // RECENT TRANSACTIONS
-        $recentInvoices = (clone $baseSalesQuery)->with(['client', 'sales'])->latest('order_date')->take(5)->get();
+        $recentInvoices = (clone $baseSalesQuery)->with(['client', 'salesperson'])->latest('order_date')->take(5)->get();
         
         $recentPurchases = PurchaseOrder::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
             ->when($selectedUserId, fn($q) => $q->where('requester_user_id', $selectedUserId))
@@ -385,7 +385,7 @@ class DashboardController extends Controller implements HasMiddleware
             ->latest('order_date')->take(5)->get();
 
         $recentClientOrders = ClientOrder::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
-            ->with(['client', 'sales'])
+            ->with(['client', 'salesperson'])
             ->latest('order_date')->take(5)->get();
 
         $recentStockTransfers = StockTransfer::when($selectedBranchId, function($q) use ($selectedBranchId) {
@@ -429,6 +429,17 @@ class DashboardController extends Controller implements HasMiddleware
             'prev_year' => Carbon::now()->subYear()->year
         ];
 
+        // 10. EMPLOYEE CONTRACTS REMINDERS (<= 45 days)
+        $expiringContracts = [];
+        if ($isAdmin) {
+            $expiringContracts = \App\Models\EmployeeContract::with('employee')
+                ->where('status', 'active')
+                ->whereNotNull('end_date')
+                ->where('end_date', '<=', Carbon::now()->addDays(45)->endOfDay())
+                ->orderBy('end_date', 'asc')
+                ->get();
+        }
+
         return Inertia::render('Dashboard/Index', [
             'user' => $user,
             'availableYears' => $availableYears,
@@ -450,7 +461,8 @@ class DashboardController extends Controller implements HasMiddleware
             'forecast' => $forecast,
             'branches' => $branches,
             'selectedBranchId' => $selectedBranchId,
-            'systemAlerts' => $systemAlerts
+            'systemAlerts' => $systemAlerts,
+            'expiringContracts' => $expiringContracts
         ]);
     }
 }

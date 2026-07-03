@@ -144,6 +144,21 @@
     animation-fill-mode: forwards;
 }
 
+@keyframes toast-progress-vertical {
+    from {
+        height: 100%;
+    }
+    to {
+        height: 0%;
+    }
+}
+
+.animate-toast-progress-vertical {
+    animation-name: toast-progress-vertical;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+}
+
 /* ==========================================================
    PRIMEVUE TOAST CUSTOM LAYOUT RESET
    ========================================================== */

@@ -363,7 +363,7 @@ const tabOptions = computed(() => [
                             </div>
                             <div class="flex justify-between">
                                 <span class="text-gray-500">Diminta Oleh (Admin):</span>
-                                <span class="font-semibold text-gray-800 dark:text-gray-200">{{ purchaseOrder.requester?.full_name || 'Sistem Default' }}</span>
+                                <span class="font-semibold text-gray-800 dark:text-gray-200">{{ purchaseOrder.requester ? `${purchaseOrder.requester.first_name} ${purchaseOrder.requester.last_name || ''}`.trim() : 'Sistem Default' }}</span>
                             </div>
                         </div>
 

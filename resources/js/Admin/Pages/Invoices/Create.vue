@@ -79,7 +79,7 @@ const form = useForm({
     client_id: props.order ? props.order.client_id : null,
     order_date: props.order ? new Date(props.order.order_date) : today,
     due_date: defaultDueDate,
-    user_id_sales: props.order ? props.order.user_id_sales : null,
+    salesperson_employee_id: props.order ? props.order.salesperson_employee_id : null,
     total_coly: 1,
     notes: props.order ? `Berdasarkan SO #${props.order.order_number}:\n${props.order.notes || ''}` : '',
     products: initialProducts,
@@ -139,7 +139,7 @@ watch(() => form.exchange_rate, (newRate, oldRate) => {
 const clientOptions = computed(() => props.clients.map(c => ({ label: c.client_name, value: c.client_id })));
 const salesOptions = computed(() => [
     { label: '— Sistem Default —', value: null },
-    ...props.salesUsers.map(s => ({ label: s.full_name, value: s.user_id }))
+    ...props.salesUsers.map(s => ({ label: `${s.first_name} ${s.last_name || ''}`.trim(), value: s.id }))
 ]);
 const productOptions = computed(() => props.products.map(p => ({ label: `[${p.product_code || '-'}] ${p.product_name}`, value: p.product_id })));
 const taxOptions = computed(() => props.taxes.map(t => ({ label: `${t.name} (${t.rate}%)`, value: t.id })));
@@ -330,11 +330,11 @@ const submit = () => {
                             :errorMessage="form.errors.client_id"
                         />
                         <SelectInput 
-                            v-model="form.user_id_sales" 
+                            v-model="form.salesperson_employee_id" 
                             :options="salesOptions" 
                             label="Sales Lapangan" 
                             placeholder="Sistem Default" 
-                            :errorMessage="form.errors.user_id_sales" 
+                            :errorMessage="form.errors.salesperson_employee_id" 
                         />
                         <DateInput 
                             v-model="form.order_date" 

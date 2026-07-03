@@ -137,7 +137,7 @@ const actionMenuItems = computed(() => {
                             </div>
                             <div class="flex justify-between border-b pb-2 border-gray-100 dark:border-gray-800">
                                 <span class="text-gray-400">Sales Lapangan:</span>
-                                <span class="font-medium text-gray-800 dark:text-gray-200">{{ order.sales?.full_name || 'Input Sistem Default' }}</span>
+                                <span class="font-medium text-gray-800 dark:text-gray-200">{{ order.salesperson ? `${order.salesperson.first_name} ${order.salesperson.last_name || ''}`.trim() : 'Input Sistem Default' }}</span>
                             </div>
                         </div>
 

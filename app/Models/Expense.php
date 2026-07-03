@@ -19,7 +19,7 @@ class Expense extends Model
     protected $fillable = [
         'branch_id', 'expense_number', 'reference_number', 'status',
         'expense_date', 'category', 'description', 'amount',
-        'user_id', 'approved_by', 'approved_at', // Tambahan Jejak Audit
+        'employee_id', 'approved_by', 'approved_at', // Tambahan Jejak Audit
         'chart_of_account_id', 'cash_bank_account_id',
         'cost_center_id', 'attachment_path'
     ];
@@ -30,7 +30,7 @@ class Expense extends Model
         'approved_at' => 'datetime',
     ];
 
-    public function user(): BelongsTo { return $this->belongsTo(User::class, 'user_id', 'user_id'); }
+    public function claimant(): BelongsTo { return $this->belongsTo(Employee::class, 'employee_id'); }
     
     // Relasi untuk menarik data penyetuju
     public function approver(): BelongsTo { return $this->belongsTo(User::class, 'approved_by', 'user_id'); }

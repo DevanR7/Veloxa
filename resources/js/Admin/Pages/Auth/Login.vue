@@ -10,9 +10,11 @@ import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import Password from 'primevue/password';
 import Message from 'primevue/message';
 import Button from 'primevue/button';
+import { useToast } from 'primevue/usetoast';
 import { Lock, AlertCircle } from 'lucide-vue-next';
 
 const page = usePage();
+const toast = useToast();
 const flashError = computed(() => page.props.flash?.error || page.props.error);
 const flashSuccess = computed(() => page.props.flash?.success || page.props.status);
 
@@ -38,7 +40,10 @@ const submit = () => {
     }
 
     // Jika ada yang kosong, hentikan proses (jangan kirim ke backend)
-    if (hasError) return;
+    if (hasError) {
+        toast.add({ severity: 'warn', summary: 'Peringatan Form', detail: 'Silakan lengkapi data formulir yang bertanda merah.', life: 5000 });
+        return;
+    }
 
     // 3. Jika aman, kirim ke backend Laravel
     form.post(route('admin.login'), {

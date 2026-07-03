@@ -161,7 +161,7 @@ const submit = () => {
                                     </div>
                                     <div>
                                         <p class="text-[10px] text-gray-500 uppercase tracking-widest font-bold mb-0.5">Sales Lapangan</p>
-                                        <p class="text-xs font-medium">{{ invoice.sales?.full_name || '-' }}</p>
+                                        <p class="text-xs font-medium">{{ invoice.salesperson ? `${invoice.salesperson.first_name} ${invoice.salesperson.last_name || ''}`.trim() : '-' }}</p>
                                     </div>
                                 </div>
                                 

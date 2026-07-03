@@ -12,6 +12,7 @@ use App\Models\Tax;
 use App\Models\PaymentMethod;
 use App\Models\CompanyBankAccount;
 use App\Models\User;
+use App\Models\Employee;
 use App\Models\InvoiceReturn;
 use App\Models\InvoiceAdjustment;
 use App\Models\ClientLedger;
@@ -99,7 +100,8 @@ class InvoiceController extends Controller implements HasMiddleware
 
             $bulkPayments = $bpQuery->paginate(15)->withQueryString();
         } else {
-            $query = Invoice::with(['client', 'sales', 'returns', 'items.product', 'adjustments', 'deductingReturns', 'payments']);
+            // Optimize query by eager loading relationships used in the list
+            $query = Invoice::with(['client', 'salesperson', 'returns', 'items.product', 'adjustments', 'deductingReturns', 'payments']);
 
             if ($request->filled('search')) {
                 $search = $request->search;
@@ -197,7 +199,7 @@ class InvoiceController extends Controller implements HasMiddleware
         Gate::authorize('view', $invoice);
         
         $invoice->load([
-            'client', 'sales', 'payments.receivedBy', 'payments.paymentMethod', 'payments.bulkPayment', 'payments.companyBankAccount',
+            'client', 'salesperson', 'payments.receivedBy', 'payments.paymentMethod', 'payments.bulkPayment', 'payments.companyBankAccount',
             'items.product' => fn($query) => $query->withTrashed(),
             'tax', 'adjustments', 'returns', 'additionalCosts'
         ]);
@@ -267,7 +269,7 @@ class InvoiceController extends Controller implements HasMiddleware
         $clients = Client::orderBy('client_name')->get();
         $products = Product::where('is_active', true)->orderBy('product_name')->get()->each->append(['selling_price']);
         $taxes = Tax::where('is_active', true)->get();
-        $salesUsers = User::getAvailableSales();
+        $salesUsers = Employee::where('status', 'active')->orderBy('first_name')->get();
         $currencies = \App\Models\Currency::where('is_active', true)->get();
         
         return Inertia::render('Invoices/Create', [
@@ -288,7 +290,7 @@ class InvoiceController extends Controller implements HasMiddleware
         $clients = Client::all();
         $products = Product::where('is_active', true)->orderBy('product_name')->get()->each->append(['selling_price']);
         $taxes = Tax::where('is_active', true)->get();
-        $salesUsers = User::getAvailableSales();
+        $salesUsers = Employee::where('status', 'active')->orderBy('first_name')->get();
         
         return Inertia::render('Invoices/Create', [
             'clients' => $clients,
@@ -386,13 +388,13 @@ class InvoiceController extends Controller implements HasMiddleware
 
             $calcResult = \App\Services\InvoiceCalculator::calculate($calcOptions);
 
-            $salesUserId = $validated['user_id_sales'] ?? null;
+            $salesUserId = $validated['salesperson_employee_id'] ?? null;
             $orderSource = 'sales';
             
             if ($originOrder) {
                 $orderSource = $originOrder->order_source;
-                if (!array_key_exists('user_id_sales', $validated) && $originOrder->user_id_sales) {
-                    $salesUserId = $originOrder->user_id_sales;
+                if (!array_key_exists('salesperson_employee_id', $validated) && $originOrder->salesperson_employee_id) {
+                    $salesUserId = $originOrder->salesperson_employee_id;
                 }
             }
 
@@ -423,7 +425,7 @@ class InvoiceController extends Controller implements HasMiddleware
                 'total_amount' => $calcResult['grand_total'],
                 'delivery_status' => $validated['delivery_status'] ?? 'pending',
                 'status' => 'draft',
-                'user_id_sales' => $salesUserId,
+                'salesperson_employee_id' => $salesUserId,
                 'amount_paid' => 0,
                 'notes' => $validated['notes'] ?? null,
                 'currency_code' => $validated['currency_code'] ?? 'IDR',
@@ -463,7 +465,7 @@ class InvoiceController extends Controller implements HasMiddleware
         $clients = Client::orderBy('client_name')->get();
         $products = Product::where('is_active', true)->orderBy('product_name')->get()->each->append(['selling_price']);
         $taxes = Tax::where('is_active', true)->get();
-        $salesUsers = User::getAvailableSales();
+        $salesUsers = Employee::where('status', 'active')->orderBy('first_name')->get();
         $currencies = \App\Models\Currency::where('is_active', true)->get();
 
         return Inertia::render('Invoices/Edit', [
@@ -490,7 +492,7 @@ class InvoiceController extends Controller implements HasMiddleware
 
         $validated = $request->validate([
             'client_id' => 'required|exists:clients,client_id',
-            'user_id_sales' => 'nullable|exists:users,user_id',
+            'salesperson_employee_id' => 'nullable|exists:employees,id',
             'order_date' => 'required|date',
             'due_date' => 'required|date',
             'total_coly' => 'nullable|integer|min:0',
@@ -520,8 +522,8 @@ class InvoiceController extends Controller implements HasMiddleware
             // =======================================================================
             // FIX BUG 1062: GENERATE ULANG NOMOR FAKTUR JIKA SALES BERUBAH
             // =======================================================================
-            $newSalesId = $validated['user_id_sales'] ?? null;
-            $oldSalesId = $invoice->user_id_sales;
+            $newSalesId = $validated['salesperson_employee_id'] ?? null;
+            $oldSalesId = $invoice->salesperson_employee_id;
 
             $oldOrderDate = \Carbon\Carbon::parse($invoice->order_date);
             $newOrderDate = \Carbon\Carbon::parse($validated['order_date']);
@@ -663,7 +665,6 @@ class InvoiceController extends Controller implements HasMiddleware
                 'invoice_number' => $newInvoiceNumber,
                 'client_id' => $validated['client_id'],
                 'tax_id' => $validated['tax_id'] ?? null,
-                'user_id_sales' => $newSalesId,
                 'order_date' => $validated['order_date'],
                 'due_date' => $validated['due_date'],
                 'total_coly' => $request->input('total_coly', 1), 
@@ -681,11 +682,12 @@ class InvoiceController extends Controller implements HasMiddleware
                 'dpp' => $calcResult['dpp'],
                 'ppn' => $calcResult['ppn'],
                 'total_amount' => $calcResult['grand_total'],
-                'delivery_status' => $validated['delivery_status'] ?? $invoice->delivery_status ?? 'pending',
-                'status' => $newStatus,
+                'delivery_status' => $validated['delivery_status'] ?? $invoice->delivery_status,
+                'salesperson_employee_id' => $newSalesId,
                 'notes' => $validated['notes'] ?? null,
                 'currency_code' => $validated['currency_code'] ?? $invoice->currency_code,
                 'exchange_rate' => $validated['exchange_rate'] ?? $invoice->exchange_rate,
+                'status' => $newStatus,
             ]);
 
             // taxes()->sync has been removed as we use single tax_id
@@ -1245,7 +1247,7 @@ class InvoiceController extends Controller implements HasMiddleware
     {
         Gate::authorize('view', $invoice);
         
-        $invoice->load(['client', 'items.product.unit', 'tax', 'sales', 'additionalCosts']);
+        $invoice->load(['client', 'items.product.unit', 'tax', 'salesperson', 'additionalCosts']);
 
         $settings = \App\Models\Setting::getAllSettings();
         $bankAccounts = \App\Models\CompanyBankAccount::where('is_active', true)->get();
@@ -1285,7 +1287,7 @@ class InvoiceController extends Controller implements HasMiddleware
             return redirect()->back()->with('error', 'Klien belum memiliki alamat email yang terdaftar.');
         }
 
-        $invoice->load(['client', 'items.product.unit', 'tax', 'sales', 'additionalCosts']);
+        $invoice->load(['client', 'items.product.unit', 'tax', 'salesperson', 'additionalCosts']);
 
         $settings = \App\Models\Setting::getAllSettings();
         $bankAccounts = \App\Models\CompanyBankAccount::where('is_active', true)->get();

@@ -219,7 +219,7 @@ const getStatusLabel = (status) => {
                             </td>
                             <td class="px-5 py-3">
                                 <span class="font-semibold text-slate-800 dark:text-zinc-200 block">{{ so.client?.client_name || '-' }}</span>
-                                <span class="text-[10px] text-gray-400 dark:text-zinc-500 block">Sales: {{ so.sales?.full_name || '-' }}</span>
+                                <span class="text-[10px] text-gray-400 dark:text-zinc-500 block">Sales: {{ so.salesperson ? `${so.salesperson.first_name} ${so.salesperson.last_name || ''}`.trim() : '-' }}</span>
                             </td>
                             <td class="px-5 py-3 text-right font-bold text-slate-900 dark:text-white font-mono">
                                 {{ formatCurrency(so.total_amount) }}
@@ -272,7 +272,7 @@ const getStatusLabel = (status) => {
                             </td>
                             <td class="px-5 py-3">
                                 <span class="font-semibold text-slate-800 dark:text-zinc-200 block">{{ inv.client?.client_name || '-' }}</span>
-                                <span class="text-[10px] text-gray-400 dark:text-zinc-500 block">Sales: {{ inv.sales?.full_name || '-' }}</span>
+                                <span class="text-[10px] text-gray-400 dark:text-zinc-500 block">Sales: {{ inv.salesperson ? `${inv.salesperson.first_name} ${inv.salesperson.last_name || ''}`.trim() : '-' }}</span>
                             </td>
                             <td class="px-5 py-3 text-right font-bold text-slate-900 dark:text-white font-mono">
                                 {{ formatCurrency(inv.total_amount) }}

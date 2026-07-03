@@ -53,7 +53,7 @@ class SalesPlacedOrderController extends Controller
             return redirect()->route('client.sales-orders.index')->with('error', 'Pesanan tidak ditemukan.');
         }
 
-        $order->load(['items.product', 'sales', 'changeRequests']);
+        $order->load(['items.product', 'salesperson', 'changeRequests']);
         return view('client.client_orders.show', compact('order'));
     }
 }

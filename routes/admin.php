@@ -22,6 +22,12 @@ use App\Http\Controllers\Admin\PresenceSessionController;
 use App\Http\Controllers\Admin\PresenceLogController;
 use App\Http\Controllers\Admin\MyPresenceController;
 
+// Import Human Resources Controllers
+use App\Http\Controllers\Admin\DepartmentController;
+use App\Http\Controllers\Admin\JobTitleController;
+use App\Http\Controllers\Admin\EmployeeController;
+use App\Http\Controllers\Admin\EmployeeContractController;
+
 // Import Master Data Controllers
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\ProductSupplierController;
@@ -443,8 +449,14 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/stock-card', [StockCardController::class, 'index'])->name('stock-card');
     });
 
-    // --- G. SETTINGS & SYSTEM ---
+    // --- G. SETTINGS, HR & SYSTEM ---
     
+    // --- HUMAN RESOURCES (HR) ---
+    Route::resource('departments', DepartmentController::class)->except(['show', 'create', 'edit']);
+    Route::resource('job-titles', JobTitleController::class)->except(['show', 'create', 'edit']);
+    Route::resource('employees', EmployeeController::class);
+    Route::resource('employee-contracts', EmployeeContractController::class);
+
     // --- PRESENCE (PRESENSI) ---
     Route::resource('presence-schedules', PresenceScheduleController::class)->except(['show']);
     Route::resource('presence-sessions', PresenceSessionController::class)->except(['show']);

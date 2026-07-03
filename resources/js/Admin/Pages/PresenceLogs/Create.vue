@@ -13,15 +13,15 @@ import SelectInput from '@/Components/Form/SelectInput.vue';
 
 const props = defineProps({
     sessions: Array,
-    users: Array,
+    employees: Array,
 });
 
 // Build SelectInput-compatible options
 const sessionOptions = computed(() =>
     (props.sessions ?? []).map(s => ({ label: `${s.name} (${s.date})`, value: s.id }))
 );
-const userOptions = computed(() =>
-    (props.users ?? []).map(u => ({ label: u.full_name ?? u.name, value: u.user_id ?? u.id }))
+const employeeOptions = computed(() =>
+    (props.employees ?? []).map(e => ({ label: `${e.first_name} ${e.last_name || ''}`.trim(), value: e.id }))
 );
 const statusOptions = [
     { label: 'Hadir Tepat Waktu', value: 'on_time' },
@@ -31,7 +31,7 @@ const statusOptions = [
 
 const form = useForm({
     presence_session_id: null,
-    user_id: null,
+    employee_id: null,
     attended_at: new Date(),
     status: 'on_time',
     notes: '',
@@ -66,13 +66,13 @@ const submit = () => {
                 />
 
                 <SelectInput
-                    v-model="form.user_id"
-                    label="User / Staf"
-                    :options="userOptions"
+                    v-model="form.employee_id"
+                    label="Karyawan / Staf"
+                    :options="employeeOptions"
                     optionLabel="label"
                     optionValue="value"
-                    placeholder="Pilih Staf..."
-                    :errorMessage="form.errors.user_id"
+                    placeholder="Pilih Karyawan..."
+                    :errorMessage="form.errors.employee_id"
                     required
                 />
 

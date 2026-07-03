@@ -49,10 +49,21 @@ onMounted(() => {
     removeErrorListener = router.on('error', (errors) => {
         if (errors && Object.keys(errors).length > 0) {
             const firstError = Object.values(errors)[0];
+            
+            // Cek apakah pesan khusus otentikasi (kredensial salah)
+            const isAuthError = typeof firstError === 'string' && (
+                firstError.toLowerCase().includes('sesuai') || 
+                firstError.toLowerCase().includes('kredensial') ||
+                firstError.toLowerCase().includes('sandi') ||
+                firstError.toLowerCase().includes('password')
+            );
+
             toast.add({ 
                 severity: 'warn', 
-                summary: 'Peringatan Form', 
-                detail: firstError ? `${firstError} (Cek isian form bertanda merah)` : 'Silakan lengkapi data formulir yang bertanda merah.', 
+                summary: isAuthError ? 'Gagal Login' : 'Peringatan Form', 
+                detail: firstError 
+                    ? (isAuthError ? firstError : `${firstError} (Silakan cek isian form bertanda merah)`) 
+                    : 'Silakan lengkapi data formulir yang bertanda merah.', 
                 life: 5000 
             });
         }
@@ -91,19 +102,32 @@ router.on('success', (event) => {
 <template>
     <Toast position="top-right" :pt="{ 
         root: { class: '!top-4 !right-4 md:!top-6 md:!right-6 !z-[9999]' },
-        message: { class: '!bg-transparent !border-0 !shadow-none !p-0 !mb-3 overflow-visible' }
+        message: { class: '!bg-transparent !border-0 !shadow-none !p-0 !mb-3 overflow-visible origin-top-right' },
+        transition: {
+            enterFromClass: 'opacity-0 scale-75',
+            enterActiveClass: 'transition-all duration-300 ease-out',
+            leaveActiveClass: 'transition-all duration-300 ease-in',
+            leaveToClass: 'opacity-0 scale-75'
+        }
     }">
         <template #container="{ message, closeCallback }">
             <div 
-                class="flex flex-col relative w-full max-w-sm rounded-xl border border-gray-200/80 dark:border-gray-800/80 bg-white dark:bg-slate-900 shadow-2xl p-4 overflow-hidden group transition-all duration-300 animate-fade-in"
-                :class="{
-                    'border-l-4 border-l-emerald-500': message.severity === 'success',
-                    'border-l-4 border-l-rose-500': message.severity === 'error',
-                    'border-l-4 border-l-amber-500': message.severity === 'warn',
-                    'border-l-4 border-l-blue-500': message.severity === 'info'
-                }"
+                class="flex relative w-full max-w-sm rounded-lg border border-gray-200/80 dark:border-gray-800/80 bg-white dark:bg-slate-900 shadow-xl p-4 pl-7 overflow-hidden group transition-all duration-300"
             >
-                <div class="flex items-start gap-3">
+                <!-- Indicator / Timer Bar (Vertical) -->
+                <div class="absolute left-3 top-3 bottom-3 w-1.5 rounded-full overflow-hidden bg-gray-100 dark:bg-gray-800">
+                     <div class="absolute bottom-0 left-0 w-full animate-toast-progress-vertical rounded-full"
+                          :class="{
+                              'bg-emerald-500': message.severity === 'success',
+                              'bg-rose-500': message.severity === 'error',
+                              'bg-amber-500': message.severity === 'warn',
+                              'bg-blue-500': message.severity === 'info'
+                          }"
+                          :style="{ animationDuration: (message.life || 3000) + 'ms' }"
+                     ></div>
+                </div>
+
+                <div class="flex items-start gap-3 w-full ml-1">
                     <!-- Icon -->
                     <div class="flex-shrink-0 mt-0.5">
                         <CheckCircle2 v-if="message.severity === 'success'" class="w-5 h-5 text-emerald-500" />
@@ -125,24 +149,12 @@ router.on('success', (event) => {
                     <!-- Close button -->
                     <button 
                         type="button" 
-                        class="flex-shrink-0 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800" 
+                        class="flex-shrink-0 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors p-1 rounded-md hover:bg-gray-100 dark:hover:bg-slate-800" 
                         @click="closeCallback"
                     >
                         <X class="w-4 h-4" />
                     </button>
                 </div>
-
-                <!-- Loading Bar / Timer -->
-                <div 
-                    class="absolute bottom-0 left-0 h-[3px] animate-toast-progress" 
-                    :class="{
-                        'bg-emerald-500': message.severity === 'success',
-                        'bg-rose-500': message.severity === 'error',
-                        'bg-amber-500': message.severity === 'warn',
-                        'bg-blue-500': message.severity === 'info'
-                    }"
-                    :style="{ animationDuration: (message.life || 3000) + 'ms' }"
-                ></div>
             </div>
         </template>
     </Toast>

@@ -8,6 +8,7 @@ use App\Models\PurchaseOrderItem;
 use App\Models\Supplier;
 use App\Models\Product;
 use App\Models\User;
+use App\Models\Employee;
 use App\Models\Setting;
 use App\Models\PaymentMethod;
 use App\Models\CompanyBankAccount;
@@ -188,11 +189,11 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             ->where('is_active', true)
             ->orderBy('product_name')
             ->get();
-        $users      = User::orderBy('full_name')->get();
+        $employees  = Employee::where('status', 'active')->orderBy('first_name')->get();
         $taxes      = \App\Models\Tax::where('is_active', true)->get();
         $currencies = \App\Models\Currency::where('is_active', true)->orderBy('code')->get();
         
-        return Inertia::render('PurchaseOrders/Create', compact('suppliers', 'products', 'users', 'taxes', 'currencies'));
+        return Inertia::render('PurchaseOrders/Create', compact('suppliers', 'products', 'employees', 'taxes', 'currencies'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -206,7 +207,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             'order_date' => 'required|date',
             'due_date' => 'nullable|date|after_or_equal:order_date',
             'supplier_invoice_number' => 'nullable|string|max:100',
-            'requester_user_id' => 'nullable|exists:users,user_id',
+            'requester_employee_id' => 'nullable|exists:employees,id',
             'notes' => 'nullable|string',
             'products' => 'required|array|min:1',
             'products.*.product_id' => 'required|exists:products,product_id',
@@ -269,7 +270,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
                 'supplier_invoice_number' => $request->input('supplier_invoice_number'),
                 'order_date' => $validated['order_date'],
                 'due_date' => $request->input('due_date'),
-                'requester_user_id' => $request->input('requester_user_id'),
+                'requester_employee_id' => $request->input('requester_employee_id'),
                 'user_id_admin' => Auth::id(),
                 'notes' => $request->input('notes'),
                 'status' => 'draft',
@@ -519,11 +520,11 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             ->where('is_active', true)
             ->orderBy('product_name')
             ->get();
-        $users      = User::orderBy('full_name')->get();
+        $employees  = Employee::where('status', 'active')->orderBy('first_name')->get();
         $taxes      = \App\Models\Tax::where('is_active', true)->get();
         $currencies = \App\Models\Currency::where('is_active', true)->orderBy('code')->get();
 
-        return Inertia::render('PurchaseOrders/Edit', compact('purchaseOrder', 'suppliers', 'products', 'users', 'taxes', 'currencies'));
+        return Inertia::render('PurchaseOrders/Edit', compact('purchaseOrder', 'suppliers', 'products', 'employees', 'taxes', 'currencies'));
     }
 
     public function update(Request $request, PurchaseOrder $purchaseOrder): RedirectResponse
@@ -543,7 +544,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             'order_date' => 'required|date',
             'due_date' => 'nullable|date|after_or_equal:order_date',
             'supplier_invoice_number' => 'nullable|string|max:100',
-            'requester_user_id' => 'nullable|exists:users,user_id',
+            'requester_employee_id' => 'nullable|exists:employees,id',
             'notes' => 'nullable|string',
             'products' => 'required|array|min:1',
             'products.*.product_id' => 'required|exists:products,product_id',
@@ -679,7 +680,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
                 'supplier_invoice_number' => $request->input('supplier_invoice_number'),
                 'order_date' => $validated['order_date'],
                 'due_date' => $request->input('due_date'),
-                'requester_user_id' => $request->input('requester_user_id'),
+                'requester_employee_id' => $request->input('requester_employee_id'),
                 'notes' => $request->input('notes'),
                 'tax_id' => $request->input('tax_id'),
                 'subtotal' => $calc['subtotal'],

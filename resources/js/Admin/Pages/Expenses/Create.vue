@@ -20,7 +20,8 @@ import { Save, ReceiptText, Tag, Banknote, Building2, Clock, CheckCircle2, Paper
 const props = defineProps({
     expenseAccounts: Array,
     cashAccounts: Array,
-    costCenters: Array
+    costCenters: Array,
+    employees: Array
 });
 
 const canBypass = computed(() => {
@@ -36,6 +37,7 @@ const form = useForm({
     cash_bank_account_id: null,
     cost_center_id: null,
     reference_number: '',
+    employee_id: usePage().props.auth.user.employee_id || null,
     attachment: null, // Akan otomatis diisi objek File (Blob) dari Cropper
     submit_action: 'draft'
 });
@@ -67,6 +69,9 @@ const submit = (actionType) => {
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <DateInput v-model="form.expense_date" label="Tanggal Pengeluaran *" required :errorMessage="form.errors.expense_date" />
                         <TextInput v-model="form.reference_number" label="Nomor Referensi Struk/Nota" placeholder="Cth: INV-PLN-99" :leftIcon="Tag" :errorMessage="form.errors.reference_number" />
+                        <div class="sm:col-span-2">
+                            <SelectInput v-model="form.employee_id" :options="employees.map(e => ({ value: e.id, label: `${e.first_name} ${e.last_name || ''}`.trim() }))" label="Karyawan Pengaju (Claimant)" placeholder="Pilih Karyawan..." filter :errorMessage="form.errors.employee_id" />
+                        </div>
                         <div class="sm:col-span-2">
                             <CurrencyInput v-model="form.amount" label="Nominal Pengeluaran *" required :errorMessage="form.errors.amount" class="!text-xl font-bold text-gray-900" />
                         </div>

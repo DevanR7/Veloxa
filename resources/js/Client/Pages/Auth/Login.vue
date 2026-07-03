@@ -9,6 +9,7 @@ import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 
 import Password from 'primevue/password';
 import Message from 'primevue/message';
+import { useToast } from 'primevue/usetoast';
 import { Lock, AlertCircle } from 'lucide-vue-next';
 
 const props = defineProps({
@@ -19,6 +20,7 @@ const props = defineProps({
 });
 
 const page = usePage();
+const toast = useToast();
 const flashError = computed(() => page.props.flash?.error || page.props.error);
 const flashSuccess = computed(() => page.props.flash?.success || page.props.status);
 const flashWarning = computed(() => page.props.flash?.warning);
@@ -42,7 +44,10 @@ const submit = () => {
         hasError = true;
     }
 
-    if (hasError) return;
+    if (hasError) {
+        toast.add({ severity: 'warn', summary: 'Peringatan Form', detail: 'Silakan lengkapi data formulir yang bertanda merah.', life: 5000 });
+        return;
+    }
 
     form.post(route('client.login'), {
         onFinish: () => form.reset('password'),

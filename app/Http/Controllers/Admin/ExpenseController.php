@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Expense;
 use App\Models\ChartOfAccount;
 use App\Models\CostCenter;
+use App\Models\Employee;
 use App\Services\AccountingService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -100,10 +101,13 @@ class ExpenseController extends Controller implements HasMiddleware
             ->filter(fn($account) => str_contains(strtolower($account->account_name), 'kas') || str_contains(strtolower($account->account_name), 'bank'))->values();
         $costCenters = CostCenter::where('is_active', true)->orderBy('name')->get();
 
+        $employees = Employee::where('status', 'active')->orderBy('first_name')->get();
+
         return Inertia::render('Expenses/Create', [
             'expenseAccounts' => $expenseAccounts,
             'cashAccounts' => $cashAccounts,
-            'costCenters' => $costCenters
+            'costCenters' => $costCenters,
+            'employees' => $employees,
         ]);
     }
 
@@ -117,6 +121,7 @@ class ExpenseController extends Controller implements HasMiddleware
             'cash_bank_account_id' => 'required|exists:chart_of_accounts,account_id',
             'cost_center_id' => 'nullable|exists:cost_centers,id',
             'reference_number' => 'nullable|string|max:255',
+            'employee_id' => 'nullable|exists:employees,id',
             'attachment' => 'nullable|file|mimes:jpeg,png,jpg,webp,pdf|max:5120', 
         ]);
 
@@ -151,7 +156,7 @@ class ExpenseController extends Controller implements HasMiddleware
                 'amount' => $validated['amount'],
                 'description' => $validated['description'],
                 'reference_number' => $validated['reference_number'] ?? null,
-                'user_id' => Auth::id(),
+                'employee_id' => $validated['employee_id'] ?? (Auth::user()->employee ? Auth::user()->employee->id : null),
                 'approved_by' => $approvedBy,
                 'approved_at' => $approvedAt,
                 'chart_of_account_id' => $validated['chart_of_account_id'],
@@ -262,11 +267,14 @@ class ExpenseController extends Controller implements HasMiddleware
             ->filter(fn($account) => str_contains(strtolower($account->account_name), 'kas') || str_contains(strtolower($account->account_name), 'bank'))->values();
         $costCenters = CostCenter::where('is_active', true)->orderBy('name')->get();
 
+        $employees = Employee::where('status', 'active')->orderBy('first_name')->get();
+
         return Inertia::render('Expenses/Edit', [
             'expense' => $expense,
             'expenseAccounts' => $expenseAccounts,
             'cashAccounts' => $cashAccounts,
-            'costCenters' => $costCenters
+            'costCenters' => $costCenters,
+            'employees' => $employees,
         ]);
     }
 
@@ -282,6 +290,7 @@ class ExpenseController extends Controller implements HasMiddleware
             'cash_bank_account_id' => 'required|exists:chart_of_accounts,account_id',
             'cost_center_id' => 'nullable|exists:cost_centers,id',
             'reference_number' => 'nullable|string|max:255',
+            'employee_id' => 'nullable|exists:employees,id',
             'attachment' => 'nullable|file|mimes:jpeg,png,jpg,pdf|max:5120', 
         ]);
 
@@ -304,6 +313,7 @@ class ExpenseController extends Controller implements HasMiddleware
                 'chart_of_account_id' => $validated['chart_of_account_id'],
                 'cash_bank_account_id' => $validated['cash_bank_account_id'],
                 'cost_center_id' => $validated['cost_center_id'] ?? null,
+                'employee_id' => $validated['employee_id'] ?? $expense->employee_id ?? (Auth::user()->employee ? Auth::user()->employee->id : null),
                 'category' => $expenseAccount->account_name, 
                 'status' => $newStatus
             ]);

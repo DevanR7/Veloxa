@@ -35,7 +35,7 @@ import {
 const props = defineProps({
     suppliers: Array,
     products: Array,
-    users: Array,
+    employees: Array,
     taxes: Array,
     currencies: { type: Array, default: () => [] },
 });
@@ -47,7 +47,7 @@ const form = useForm({
     supplier_invoice_number: null,
     order_date: new Date(),
     due_date: new Date(new Date().setDate(new Date().getDate() + 14)), 
-    requester_user_id: null,
+    requester_employee_id: null,
     notes: '',
     products: [{
         product_id: null, quantity: 1, price_per_unit: 0, discounts: [], update_master_price: false, selected: false
@@ -132,7 +132,7 @@ const productOptions = computed(() =>
 
 const userOptions = computed(() => [
     { label: '— Sistem Default —', value: null },
-    ...props.users.map(u => ({ label: u.full_name, value: u.user_id }))
+    ...props.employees.map(e => ({ label: `${e.first_name} ${e.last_name || ''}`.trim(), value: e.id }))
 ]);
 
 const taxOptions = computed(() => [
@@ -338,7 +338,7 @@ const submit = () => {
                         <TextInput v-model="form.supplier_invoice_number" label="No. Faktur/Nota" placeholder="Cth: E5703" :errorMessage="form.errors.supplier_invoice_number" />
                         <DateInput v-model="form.order_date" label="Tanggal Pesan" required :errorMessage="form.errors.order_date" />
                         <DateInput v-model="form.due_date" label="Jatuh Tempo" :errorMessage="form.errors.due_date" />
-                        <SelectInput v-model="form.requester_user_id" :options="userOptions" label="Diminta Oleh" placeholder="Sistem Default" :errorMessage="form.errors.requester_user_id" />
+                        <SelectInput v-model="form.requester_employee_id" :options="userOptions" label="Diminta Oleh" placeholder="Sistem Default" :errorMessage="form.errors.requester_employee_id" />
                         <SelectInput 
                             v-model="form.currency_code" 
                             :options="(currencies ?? []).map(c => ({ value: c.code, label: `${c.code} — ${c.name}` }))" 

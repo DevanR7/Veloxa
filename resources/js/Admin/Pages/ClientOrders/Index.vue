@@ -148,7 +148,7 @@ const sortOptions = [
                             <template #body="{ data }">
                                 <div class="flex flex-col gap-0.5">
                                     <span class="font-bold text-gray-900 dark:text-white">{{ data.client?.client_name }}</span>
-                                    <span class="text-xs text-gray-500 flex items-center gap-1"><User :size="12"/> Sales: {{ data.sales?.full_name || 'Sistem' }}</span>
+                                     <span class="text-xs text-gray-500 flex items-center gap-1"><User :size="12"/> Sales: {{ data.salesperson ? `${data.salesperson.first_name} ${data.salesperson.last_name || ''}`.trim() : 'Sistem' }}</span>
                                 </div>
                             </template>
                         </Column>

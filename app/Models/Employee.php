@@ -1,0 +1,62 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class Employee extends Model
+{
+    use HasFactory, SoftDeletes;
+
+    protected $fillable = [
+        'user_id',
+        'employee_code',
+        'first_name',
+        'last_name',
+        'email',
+        'phone',
+        'gender',
+        'birth_place',
+        'birth_date',
+        'address',
+        'hire_date',
+        'department_id',
+        'job_title_id',
+        'branch_id',
+        'status',
+        'employment_status',
+        'resignation_date',
+        'bank_name',
+        'bank_account_number',
+        'npwp',
+    ];
+
+    protected $casts = [
+        'birth_date' => 'date',
+        'hire_date' => 'date',
+        'resignation_date' => 'date',
+    ];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function department()
+    {
+        return $this->belongsTo(Department::class);
+    }
+
+    public function jobTitle()
+    {
+        return $this->belongsTo(JobTitle::class);
+    }
+
+    public function branch()
+    {
+        return $this->belongsTo(Branch::class); // Assuming Branch model exists
+    }
+}

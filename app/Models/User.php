@@ -78,6 +78,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->belongsTo(Branch::class, 'branch_id');
     }
 
+    public function employee(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Employee::class, 'user_id', 'user_id');
+    }
+
     // Helper untuk mengecek apakah ini User Pusat (HQ)
     public function isGlobal(): bool
     {

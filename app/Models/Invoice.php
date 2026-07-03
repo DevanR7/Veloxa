@@ -20,7 +20,7 @@ class Invoice extends Model
     protected $primaryKey = 'invoice_id';
 
     protected $fillable = [
-        'branch_id', 'client_id', 'user_id_sales', 'invoice_number',
+        'branch_id', 'client_id', 'salesperson_employee_id', 'invoice_number',
         'order_date', 'due_date', 'subtotal', 'discount_percentage',
         'discount_amount', 'total_amount', 'amount_paid', 'status', 
         'delivery_status', 'pending_snap_token', 'pending_snap_order_id', 'pending_snap_expires_at',
@@ -57,7 +57,7 @@ class Invoice extends Model
 
     // --- RELASI ---
     public function client(): BelongsTo { return $this->belongsTo(Client::class, 'client_id', 'client_id'); }
-    public function sales(): BelongsTo { return $this->belongsTo(User::class, 'user_id_sales', 'user_id'); }
+    public function salesperson(): BelongsTo { return $this->belongsTo(Employee::class, 'salesperson_employee_id'); }
     public function items(): HasMany { return $this->hasMany(InvoiceItem::class, 'invoice_id', 'invoice_id'); }
     
     // GANTI RELASI TAX MENJADI BELONGS TO SINGLE
@@ -142,9 +142,9 @@ class Invoice extends Model
         $invoiceSuffix = '';
 
         if ($salesUserId) {
-            $sales = User::find($salesUserId);
+            $sales = Employee::find($salesUserId);
             if ($sales && !empty($sales->sales_code)) {
-                $code = strtoupper($sales->sales_code);
+                $code = strtoupper($sales->sales_code ?? $sales->employee_code);
                 $counterGroup = $code;
                 $invoiceSuffix = '/' . $code;
             }

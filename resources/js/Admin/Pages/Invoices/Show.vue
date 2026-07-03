@@ -374,7 +374,7 @@ const tabs = computed(() => [
                             <span class="font-bold text-gray-900 dark:text-white text-right truncate">{{ creatorName || 'Sistem' }}</span>
 
                             <span class="text-gray-500">Salesman:</span>
-                            <span class="font-bold text-gray-900 dark:text-white text-right truncate">{{ invoice.sales?.full_name || 'Sistem' }}</span>
+                            <span class="font-bold text-gray-900 dark:text-white text-right truncate">{{ invoice.salesperson ? `${invoice.salesperson.first_name} ${invoice.salesperson.last_name || ''}`.trim() : 'Sistem' }}</span>
                             
                             <span class="text-gray-500">Pengiriman:</span>
                             <span class="font-bold text-gray-900 dark:text-white text-right">{{ invoice.total_coly }} Koli</span>

@@ -3,7 +3,7 @@ import { Link } from '@inertiajs/vue3';
 import { 
     AlertTriangle, Lock, Package, BadgeAlert, FileEdit,
     ClipboardList, RefreshCw, Layers, CircleCheckBig,
-    ChevronDown, ChevronUp, BellRing
+    ChevronDown, ChevronUp, BellRing, Timer
 } from 'lucide-vue-next';
 
 const props = defineProps({
@@ -12,6 +12,7 @@ const props = defineProps({
     lowStockProducts: Array,
     canViewFinancials: Boolean,
     canViewInventory: Boolean,
+    expiringContracts: { type: Array, default: () => [] },
     totalPendingCount: { type: Number, default: 0 },
     isOpen: { type: Boolean, default: true },
 });
@@ -19,6 +20,16 @@ const props = defineProps({
 const emit = defineEmits(['update:isOpen']);
 
 const toggle = () => emit('update:isOpen', !props.isOpen);
+
+const getDaysRemaining = (endDate) => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const end = new Date(endDate);
+    end.setHours(0, 0, 0, 0);
+    const diffTime = end - today;
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays;
+};
 </script>
 
 <template>
@@ -219,6 +230,31 @@ const toggle = () => emit('update:isOpen', !props.isOpen);
                                     PO →
                                 </Link>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- 9. Expiring Employee Contracts (Reminders) -->
+                    <div v-if="expiringContracts && expiringContracts.length > 0"
+                        class="p-4 bg-orange-50/60 dark:bg-orange-950/10 border border-orange-200 dark:border-orange-900/30 rounded-xl flex items-start gap-3 hover:shadow-sm transition-all">
+                        <div class="w-8 h-8 rounded-lg bg-orange-100 dark:bg-orange-900/40 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
+                            <Timer :size="16" />
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-xs font-bold text-orange-900 dark:text-orange-400 leading-tight">Kontrak Karyawan</p>
+                            <p class="text-[11px] text-orange-700 dark:text-orange-400/80 mt-1 leading-normal">
+                                Terdapat <b>{{ expiringContracts.length }} kontrak</b> yang mendekati kedaluwarsa (≤ 45 hari).
+                            </p>
+                            <!-- Countdown Preview for the nearest one -->
+                            <div class="mt-1.5 p-1.5 bg-white/60 dark:bg-black/20 rounded border border-orange-100 dark:border-orange-900/20">
+                                <p class="text-[10px] font-medium text-orange-800 dark:text-orange-300">
+                                    <span class="truncate block">{{ expiringContracts[0].employee?.first_name }} {{ expiringContracts[0].employee?.last_name || '' }}</span>
+                                    <span v-if="getDaysRemaining(expiringContracts[0].end_date) > 0">Sisa <b>{{ getDaysRemaining(expiringContracts[0].end_date) }} Hari</b></span>
+                                    <span v-else class="text-red-600 dark:text-red-400 font-bold">Telah Kedaluwarsa!</span>
+                                </p>
+                            </div>
+                            <Link :href="route('admin.employee-contracts.index', { status: 'active' })" class="text-[11px] font-bold text-orange-800 dark:text-orange-500 mt-1.5 hover:underline inline-flex items-center gap-0.5">
+                                Cek Kontrak →
+                            </Link>
                         </div>
                     </div>
 

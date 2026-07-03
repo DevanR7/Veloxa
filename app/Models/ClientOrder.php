@@ -28,7 +28,7 @@ class ClientOrder extends Model
         'branch_id', 
         'client_id',        
         'order_number',     
-        'user_id_sales',    
+        'salesperson_employee_id',    
         'invoice_id',       
         'order_date',
         'total_amount',
@@ -73,9 +73,9 @@ class ClientOrder extends Model
 
         $salesCode = '';
         if ($salesUserId) {
-            $sales = User::find($salesUserId);
-            if ($sales && $sales->sales_code) {
-                $salesCode = '/' . strtoupper($sales->sales_code);
+            $sales = Employee::find($salesUserId);
+            if ($sales && $sales->sales_code) { // assuming sales_code or similar holds salesperson code, we can read from employee or use employee_code
+                $salesCode = '/' . strtoupper($sales->sales_code ?? $sales->employee_code);
             }
         }
 
@@ -98,9 +98,9 @@ class ClientOrder extends Model
         return $this->belongsTo(Client::class, 'client_id', 'client_id');
     }
 
-    public function sales(): BelongsTo
+    public function salesperson(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'user_id_sales', 'user_id');
+        return $this->belongsTo(Employee::class, 'salesperson_employee_id');
     }
 
     public function items(): HasMany

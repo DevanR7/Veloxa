@@ -118,7 +118,7 @@ const steps = computed(() => {
 
 const timelineEvents = computed(() => {
     const events = [];
-    events.push({ title: 'Draft Pengeluaran Dibuat', date: formatDateTime(props.expense.created_at), description: `Voucher kas operasional dibuat oleh ${props.expense.user?.full_name || 'System'}.`, icon: FileText, color: 'bg-gray-500' });
+    events.push({ title: 'Draft Pengeluaran Dibuat', date: formatDateTime(props.expense.created_at), description: `Voucher kas operasional dibuat oleh ${props.expense.claimant ? `${props.expense.claimant.first_name} ${props.expense.claimant.last_name || ''}`.trim() : 'System'}.`, icon: FileText, color: 'bg-gray-500' });
     if (props.expense.approved_at) {
         events.push({ title: 'Pengeluaran Disetujui (Posted)', date: formatDateTime(props.expense.approved_at), description: `Di-approve oleh ${props.expense.approver?.full_name || '-'}. Saldo kas terpotong.`, icon: ShieldCheck, color: 'bg-green-500' });
     }

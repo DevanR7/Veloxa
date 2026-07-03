@@ -33,7 +33,7 @@ const isSales = hasRole('sales');
 const form = useForm({
     client_id: props.order.client_id,
     order_date: new Date(props.order.order_date),
-    sales_id: isSales ? page.props.auth.user.user_id : props.order.user_id_sales,
+    sales_id: isSales ? page.props.auth.user.employee_id : props.order.salesperson_employee_id,
     notes: props.order.notes || '',
     products: props.order.items.map(item => ({
         product_id: item.product_id,
@@ -44,17 +44,17 @@ const form = useForm({
 });
 
 watch(() => form.sales_id, (newVal) => {
-    if (isSales && newVal !== page.props.auth.user.user_id) {
-        form.sales_id = page.props.auth.user.user_id;
+    if (isSales && newVal !== page.props.auth.user.employee_id) {
+        form.sales_id = page.props.auth.user.employee_id;
     }
 }, { immediate: true });
 
 const clientOptions = computed(() => props.clients.map(c => ({ label: c.client_name, value: c.client_id })));
 const salesOptions = computed(() => {
-    const list = props.salesUsers.map(s => ({ label: s.full_name, value: s.user_id }));
+    const list = props.salesUsers.map(s => ({ label: `${s.first_name} ${s.last_name || ''}`.trim(), value: s.id }));
     const currentUser = page.props.auth.user;
-    if (isSales && currentUser && !list.some(s => s.value === currentUser.user_id)) {
-        list.push({ label: currentUser.full_name, value: currentUser.user_id });
+    if (isSales && currentUser && currentUser.employee_id && !list.some(s => s.value === currentUser.employee_id)) {
+        list.push({ label: currentUser.full_name, value: currentUser.employee_id });
     }
     return list;
 });

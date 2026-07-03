@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\ClientOrder;
 use App\Models\ClientOrderItem;
 use App\Models\User;
+use App\Models\Employee;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -35,7 +36,7 @@ class ClientOrderController extends Controller implements HasMiddleware
         Gate::authorize('viewAny', ClientOrder::class);
         $user = Auth::user();
 
-        $query = ClientOrder::with(['client', 'sales'])->where('order_source', 'sales');
+        $query = ClientOrder::with(['client', 'salesperson'])->where('order_source', 'sales');
 
         $tab = $request->get('tab', 'active');
         if ($tab === 'cancelled') {
@@ -45,7 +46,8 @@ class ClientOrderController extends Controller implements HasMiddleware
         }
 
         if ($user->hasRole('sales')) {
-            $query->where('user_id_sales', $user->user_id);
+            $employeeId = $user->employee ? $user->employee->id : null;
+            $query->where('salesperson_employee_id', $employeeId);
         }
 
         $uniqueDatesQuery = ClientOrder::where('order_source', 'sales');
@@ -56,7 +58,8 @@ class ClientOrderController extends Controller implements HasMiddleware
         }
         
         if ($user->hasRole('sales')) {
-            $uniqueDatesQuery->where('user_id_sales', $user->user_id);
+            $employeeId = $user->employee ? $user->employee->id : null;
+            $uniqueDatesQuery->where('salesperson_employee_id', $employeeId);
         }
 
         $uniqueDates = $uniqueDatesQuery
@@ -125,7 +128,7 @@ class ClientOrderController extends Controller implements HasMiddleware
         Gate::authorize('create', ClientOrder::class);
         $clients = Client::orderBy('client_name')->get();
         $products = Product::with(['unit'])->where('is_active', true)->orderBy('product_name')->get()->each->append(['selling_price']); 
-        $salesUsers = User::getAvailableSales(); 
+        $salesUsers = Employee::where('status', 'active')->orderBy('first_name')->get(); 
 
         return Inertia::render('ClientOrders/Create', [
             'clients' => $clients,
@@ -141,7 +144,7 @@ class ClientOrderController extends Controller implements HasMiddleware
         $validated = $request->validate([
             'client_id' => 'required|exists:clients,client_id',
             'order_date' => 'required|date',
-            'sales_id' => 'nullable|exists:users,user_id',
+            'sales_id' => 'nullable|exists:employees,id',
             'notes' => 'nullable|string',
             'products' => 'required|array|min:1', 
             'products.*.product_id' => 'required|exists:products,product_id',
@@ -159,11 +162,11 @@ class ClientOrderController extends Controller implements HasMiddleware
             $order->notes = $validated['notes'] ?? null;
             
             if (Auth::user()->hasRole('sales')) {
-                $order->user_id_sales = Auth::id();
+                $order->salesperson_employee_id = Auth::user()->employee ? Auth::user()->employee->id : null;
             } else {
-                $order->user_id_sales = $validated['sales_id'] ?? null;
+                $order->salesperson_employee_id = $validated['sales_id'] ?? null;
             }
-            $order->order_number = ClientOrder::generateOrderNumber($order->user_id_sales, $order->order_date);
+            $order->order_number = ClientOrder::generateOrderNumber($order->salesperson_employee_id, $order->order_date);
             
             $order->status = 'pending';
             $order->order_source = 'sales';
@@ -228,7 +231,7 @@ class ClientOrderController extends Controller implements HasMiddleware
         
         $clients = Client::all();
         $products = Product::with(['unit'])->where('is_active', true)->get()->each->append(['selling_price']);
-        $salesUsers = User::getAvailableSales();
+        $salesUsers = Employee::where('status', 'active')->orderBy('first_name')->get();
         
         return Inertia::render('ClientOrders/Edit', [
             'order' => $order,
@@ -249,7 +252,7 @@ class ClientOrderController extends Controller implements HasMiddleware
         $validated = $request->validate([
             'client_id' => 'required|exists:clients,client_id',
             'order_date' => 'required|date',
-            'sales_id' => 'nullable|exists:users,user_id',
+            'sales_id' => 'nullable|exists:employees,id',
             'notes' => 'nullable|string',
             'products' => 'required|array|min:1', 
             'products.*.product_id' => 'required|exists:products,product_id',
@@ -260,11 +263,11 @@ class ClientOrderController extends Controller implements HasMiddleware
             DB::beginTransaction();
             
             if (Auth::user()->hasRole('sales')) {
-                $newSalesId = Auth::id();
+                $newSalesId = Auth::user()->employee ? Auth::user()->employee->id : null;
             } else {
                 $newSalesId = $validated['sales_id'] ?? null;
             }
-            $oldSalesId = $order->user_id_sales;
+            $oldSalesId = $order->salesperson_employee_id;
 
             $newOrderDate = \Carbon\Carbon::parse($validated['order_date']);
             $oldOrderDate = \Carbon\Carbon::parse($order->order_date);
@@ -290,7 +293,7 @@ class ClientOrderController extends Controller implements HasMiddleware
             $updateData = [
                 'order_number' => $newOrderNumber,
                 'client_id' => $validated['client_id'],
-                'user_id_sales' => $newSalesId, 
+                'salesperson_employee_id' => $newSalesId, 
                 'order_date' => $validated['order_date'],
                 'notes' => trim($finalNotes),
             ];

@@ -13,7 +13,7 @@ import {
     WalletCards, LineChart, ShieldCheck, CreditCard, FileBarChart, 
     BookCopy, CalendarClock, LockKeyhole, Settings, Building, Store, Images,
     Ruler, Landmark, UsersRound, Shield, Megaphone, HardDriveDownload, 
-    ChevronDown, FileOutput, Banknote, ClipboardList
+    ChevronDown, FileOutput, Banknote, ClipboardList, FileSignature
 } from 'lucide-vue-next';
 
 const props = defineProps({ isCollapsed: Boolean });
@@ -164,6 +164,21 @@ const menuGroups = [
                     { label: 'Buku Besar (General Ledger)', icon: BookCopy, route: 'admin.reports.general-ledger', permission: 'view-reports' },
                     { label: 'Umur Piutang (Aging)', icon: CalendarClock, route: 'admin.reports.aging-schedule', permission: 'view-reports' },
                     { label: 'Tutup Buku (Closing)', icon: LockKeyhole, route: 'admin.closing-book.index', permission: 'view-closing-book' }
+                ]
+            }
+        ]
+    },
+    {
+        section: 'Human Resources',
+        permission: ['view-departments', 'view-job-titles', 'view-employees', 'view-employee-contracts'],
+        items: [
+            {
+                label: 'Data Karyawan', icon: UsersRound, key: 'human-resources',
+                children: [
+                    { label: 'Daftar Karyawan', icon: UserSquare, route: 'admin.employees.index', permission: 'view-employees' },
+                    { label: 'Kontrak Kerja', icon: FileSignature, route: 'admin.employee-contracts.index', permission: 'view-employee-contracts' },
+                    { label: 'Jabatan', icon: BadgeCheck, route: 'admin.job-titles.index', permission: 'view-job-titles' },
+                    { label: 'Departemen', icon: Building, route: 'admin.departments.index', permission: 'view-departments' }
                 ]
             }
         ]
@@ -334,11 +349,11 @@ onMounted(() => {
                                                     {{ child.label }}
                                                 </div>
 
-                                                <Link v-else-if="$can(child.permission)" :href="route(child.route)" class="relative flex items-center py-2 pr-3 text-[13px] transition-colors rounded-md group whitespace-nowrap" :class="isRouteActive(child) ? 'text-white font-medium' : 'text-slate-400 font-normal hover:text-white'">
-                                                    <span v-if="isRouteActive(child)" class="absolute -left-[21px] w-2 h-2 rounded-full bg-white ring-4 ring-brand"></span>
-                                                    <component :is="child.icon" :size="16" :stroke-width="2" class="mr-2 transition-colors" :class="isRouteActive(child) ? 'text-white' : 'text-slate-500 group-hover:text-slate-300'" />
-                                                    <span class="truncate">{{ child.label }}</span>
-                                                    <span v-if="child.dot && getBadgeValue(child.dot) > 0" class="ml-auto w-1.5 h-1.5 rounded-full bg-slate-500 animate-pulse"></span>
+                                                <Link v-else-if="$can(child.permission)" :href="route(child.route)" class="relative flex items-start py-2 pr-3 text-[13px] transition-colors rounded-md group" :class="isRouteActive(child) ? 'text-white font-medium' : 'text-slate-400 font-normal hover:text-white'">
+                                                    <span v-if="isRouteActive(child)" class="absolute -left-[21px] top-3 w-2 h-2 rounded-full bg-white ring-4 ring-brand"></span>
+                                                    <component :is="child.icon" :size="16" :stroke-width="2" class="mr-2 mt-0.5 shrink-0 transition-colors" :class="isRouteActive(child) ? 'text-white' : 'text-slate-500 group-hover:text-slate-300'" />
+                                                    <span class="leading-snug break-words">{{ child.label }}</span>
+                                                    <span v-if="child.dot && getBadgeValue(child.dot) > 0" class="ml-auto mt-1 w-1.5 h-1.5 shrink-0 rounded-full bg-slate-500 animate-pulse"></span>
                                                 </Link>
 
                                             </template>

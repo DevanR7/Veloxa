@@ -37,7 +37,8 @@ const props = defineProps({
     forecast: Object,
     branches: Array,
     selectedBranchId: [String, Number],
-    systemAlerts: Object
+    systemAlerts: Object,
+    expiringContracts: { type: Array, default: () => [] }
 });
 
 // ==========================================
@@ -98,6 +99,7 @@ const totalPendingCount = computed(() => {
     if (pa.stock_transfers_pending > 0) count++;
     if (pa.stock_opnames_draft > 0) count++;
     if (pa.invoice_draft > 0 || pa.po_draft > 0) count++;
+    if ((props.expiringContracts?.length || 0) > 0) count++;
     return count;
 });
 
@@ -199,6 +201,7 @@ const tabOptions = computed(() => {
                 :systemAlerts="systemAlerts"
                 :pendingActions="pendingActions"
                 :lowStockProducts="lowStockProducts"
+                :expiringContracts="expiringContracts"
                 :canViewFinancials="canViewFinancials"
                 :canViewInventory="canViewInventory"
                 :totalPendingCount="totalPendingCount"

@@ -20,7 +20,8 @@ const props = defineProps({
     expense: Object,
     expenseAccounts: Array,
     cashAccounts: Array,
-    costCenters: Array
+    costCenters: Array,
+    employees: Array
 });
 
 const formattedDate = props.expense.expense_date ? props.expense.expense_date.split('T')[0] : '';
@@ -34,6 +35,7 @@ const form = useForm({
     cash_bank_account_id: props.expense.cash_bank_account_id || null,
     cost_center_id: props.expense.cost_center_id || null,
     reference_number: props.expense.reference_number || '',
+    employee_id: props.expense.employee_id || null,
     attachment: null, 
 });
 
@@ -64,6 +66,9 @@ const submit = () => {
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <DateInput v-model="form.expense_date" label="Tanggal Pengeluaran *" required :errorMessage="form.errors.expense_date" />
                         <TextInput v-model="form.reference_number" label="Nomor Referensi Struk/Nota" :leftIcon="Tag" :errorMessage="form.errors.reference_number" />
+                        <div class="sm:col-span-2">
+                            <SelectInput v-model="form.employee_id" :options="employees.map(e => ({ value: e.id, label: `${e.first_name} ${e.last_name || ''}`.trim() }))" label="Karyawan Pengaju (Claimant)" placeholder="Pilih Karyawan..." filter :errorMessage="form.errors.employee_id" />
+                        </div>
                         <div class="sm:col-span-2">
                             <CurrencyInput v-model="form.amount" label="Nominal Pengeluaran *" required :errorMessage="form.errors.amount" class="!text-xl font-bold text-gray-900" />
                         </div>

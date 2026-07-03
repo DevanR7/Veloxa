@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use App\Models\PresenceLog;
 use App\Models\PresenceSession;
-use App\Models\User;
+use App\Models\Employee;
 use Illuminate\Support\Facades\Validator;
 use Carbon\Carbon;
 
@@ -18,7 +18,7 @@ class PresenceLogController extends Controller
     {
         Gate::authorize('view-presence-logs');
 
-        $query = PresenceLog::with(['session', 'user']);
+        $query = PresenceLog::with(['session', 'employee']);
 
         if ($request->filled('session_id')) {
             $query->where('presence_session_id', $request->session_id);
@@ -29,8 +29,9 @@ class PresenceLogController extends Controller
         }
 
         if ($request->filled('search')) {
-            $query->whereHas('user', function($q) use ($request) {
-                $q->where('name', 'like', '%' . $request->search . '%');
+            $query->whereHas('employee', function($q) use ($request) {
+                $q->where('first_name', 'like', '%' . $request->search . '%')
+                  ->orWhere('last_name', 'like', '%' . $request->search . '%');
             });
         }
 
@@ -48,12 +49,11 @@ class PresenceLogController extends Controller
     {
         Gate::authorize('manage-presence-logs');
         $sessions = PresenceSession::orderBy('date', 'desc')->orderBy('start_time', 'desc')->limit(50)->get();
-        // Only load users who have an admin profile (approved staff)
-        $users = User::where('is_approved', true)->select('user_id', 'full_name')->orderBy('full_name')->get();
+        $employees = Employee::where('status', 'active')->orderBy('first_name')->get();
 
         return Inertia::render('PresenceLogs/Create', [
             'sessions' => $sessions,
-            'users'    => $users
+            'employees' => $employees
         ]);
     }
 
@@ -63,7 +63,7 @@ class PresenceLogController extends Controller
 
         $validator = Validator::make($request->all(), [
             'presence_session_id' => 'required|exists:presence_sessions,id',
-            'user_id' => 'required|exists:users,user_id',
+            'employee_id' => 'required|exists:employees,id',
             'attended_at' => 'required|date',
             'status' => 'required|in:on_time,late,cancelled',
             'notes' => 'nullable|string|max:255',
@@ -77,11 +77,11 @@ class PresenceLogController extends Controller
         $data = $validator->validated();
         if ($data['status'] !== 'cancelled') {
             $exists = PresenceLog::where('presence_session_id', $data['presence_session_id'])
-                ->where('user_id', $data['user_id'])
+                ->where('employee_id', $data['employee_id'])
                 ->where('status', '!=', 'cancelled')
                 ->exists();
             if ($exists) {
-                return redirect()->back()->withErrors(['user_id' => 'User ini sudah memiliki data presensi aktif di sesi ini.'])->withInput();
+                return redirect()->back()->withErrors(['employee_id' => 'Karyawan ini sudah memiliki data presensi aktif di sesi ini.'])->withInput();
             }
         }
 
@@ -94,15 +94,14 @@ class PresenceLogController extends Controller
     public function edit(PresenceLog $presence_log)
     {
         Gate::authorize('manage-presence-logs');
-        $presence_log->load(['session', 'user']);
+        $presence_log->load(['session', 'employee']);
         $sessions = PresenceSession::orderBy('date', 'desc')->orderBy('start_time', 'desc')->limit(50)->get();
-        // Only load users who have an admin profile (approved staff)
-        $users = User::where('is_approved', true)->select('user_id', 'full_name')->orderBy('full_name')->get();
+        $employees = Employee::where('status', 'active')->orderBy('first_name')->get();
 
         return Inertia::render('PresenceLogs/Edit', [
             'log'      => $presence_log,
             'sessions' => $sessions,
-            'users'    => $users
+            'employees' => $employees
         ]);
     }
 
@@ -112,7 +111,7 @@ class PresenceLogController extends Controller
 
         $validator = Validator::make($request->all(), [
             'presence_session_id' => 'required|exists:presence_sessions,id',
-            'user_id' => 'required|exists:users,user_id',
+            'employee_id' => 'required|exists:employees,id',
             'attended_at' => 'required|date',
             'status' => 'required|in:on_time,late,cancelled',
             'notes' => 'nullable|string|max:255',
@@ -126,12 +125,12 @@ class PresenceLogController extends Controller
 
         if ($data['status'] !== 'cancelled') {
             $exists = PresenceLog::where('presence_session_id', $data['presence_session_id'])
-                ->where('user_id', $data['user_id'])
+                ->where('employee_id', $data['employee_id'])
                 ->where('status', '!=', 'cancelled')
                 ->where('id', '!=', $presence_log->id)
                 ->exists();
             if ($exists) {
-                return redirect()->back()->withErrors(['user_id' => 'User ini sudah memiliki data presensi aktif di sesi ini.'])->withInput();
+                return redirect()->back()->withErrors(['employee_id' => 'Karyawan ini sudah memiliki data presensi aktif di sesi ini.'])->withInput();
             }
         }
 

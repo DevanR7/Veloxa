@@ -11,7 +11,7 @@ class PresenceLog extends Model
 
     protected $fillable = [
         'presence_session_id',
-        'user_id',
+        'employee_id',
         'attended_at',
         'status',
         'notes',
@@ -26,8 +26,8 @@ class PresenceLog extends Model
         return $this->belongsTo(PresenceSession::class, 'presence_session_id');
     }
 
-    public function user()
+    public function employee()
     {
-        return $this->belongsTo(User::class, 'user_id', 'user_id');
+        return $this->belongsTo(Employee::class);
     }
 }

@@ -22,3 +22,25 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Laravel IDE Helper
+_ide_helper.php
+_ide_helper_models.php
+.phpstorm.meta.php
+
+# Local Scratch, Scripts & Output
+/scratch*
+*_diff.txt
+test_output.txt
+/export_*.txt
+/export_*.ps1
+/generate_vue_*.ps1
+/fix_orders.cjs
+/generate_policies.php
+/global_replace.php
+/rename_files.php
+test_tcpdf_layout.php
+
+# Databases (Local SQLite)
+/database/*.sqlite
+/database/*.sqlite3

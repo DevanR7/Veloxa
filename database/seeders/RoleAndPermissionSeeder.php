@@ -84,6 +84,12 @@ class RoleAndPermissionSeeder extends Seeder
             'view-audit-logs',
             'process-data-migration',
 
+            // --- Human Resources (HR) ---
+            'view-departments', 'create-departments', 'edit-departments', 'delete-departments',
+            'view-job-titles', 'create-job-titles', 'edit-job-titles', 'delete-job-titles',
+            'view-employees', 'create-employees', 'edit-employees', 'delete-employees',
+            'view-employee-contracts', 'create-employee-contracts', 'edit-employee-contracts', 'delete-employee-contracts',
+
             // --- Presence / Presensi Module ---
             'view-presence-schedules', 'create-presence-schedules', 'edit-presence-schedules', 'delete-presence-schedules',
             'view-presence-sessions', 'manage-presence-sessions',

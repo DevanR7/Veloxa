@@ -18,9 +18,14 @@ class MyPresenceController extends Controller
         Gate::authorize('view-my-presences');
 
         $user = Auth::user();
+        $employee = $user->employee;
 
-        // Get logs for the current user
-        $logs = PresenceLog::with('session')->where('user_id', $user->user_id)
+        if (!$employee) {
+            return redirect()->route('admin.dashboard')->with('error', 'Akun login Anda belum terhubung dengan data Karyawan. Hubungi HR untuk penyetelan.');
+        }
+
+        // Get logs for the current user's employee profile
+        $logs = PresenceLog::with('session')->where('employee_id', $employee->id)
             ->orderBy('attended_at', 'desc')
             ->paginate(10);
 
@@ -31,9 +36,9 @@ class MyPresenceController extends Controller
             ->get();
 
         // Attach user's status for each active session
-        $sessionsData = $activeSessions->map(function ($session) use ($user) {
+        $sessionsData = $activeSessions->map(function ($session) use ($employee) {
             $log = PresenceLog::where('presence_session_id', $session->id)
-                ->where('user_id', $user->user_id)
+                ->where('employee_id', $employee->id)
                 ->where('status', '!=', 'cancelled')
                 ->first();
 
@@ -85,8 +90,13 @@ class MyPresenceController extends Controller
 
         // Check if user already attended
         $user = Auth::user();
+        $employee = $user->employee;
+        if (!$employee) {
+            return redirect()->back()->with('error', 'Akun login Anda belum terhubung dengan data Karyawan.');
+        }
+
         $exists = PresenceLog::where('presence_session_id', $session->id)
-            ->where('user_id', $user->user_id)
+            ->where('employee_id', $employee->id)
             ->where('status', '!=', 'cancelled')
             ->exists();
 
@@ -102,7 +112,7 @@ class MyPresenceController extends Controller
 
         PresenceLog::create([
             'presence_session_id' => $session->id,
-            'user_id' => $user->user_id,
+            'employee_id' => $employee->id,
             'attended_at' => $now,
             'status' => $status,
         ]);

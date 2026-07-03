@@ -97,6 +97,7 @@ class HandleInertiaRequests extends Middleware
                     'branch'      => $request->user()->branch,
                     'roles'       => $request->user()->getRoleNames(),
                     'permissions' => $request->user()->getAllPermissions()->pluck('name'),
+                    'employee_id' => $request->user()->employee ? $request->user()->employee->id : null,
                 ] : null,
             ],
         ];
