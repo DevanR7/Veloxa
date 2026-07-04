@@ -67,7 +67,7 @@ const form = useForm({
     client_id: props.invoice.client_id,
     order_date: new Date(props.invoice.order_date),
     due_date: new Date(props.invoice.due_date),
-    user_id_sales: props.invoice.user_id_sales,
+    salesperson_employee_id: props.invoice.salesperson_employee_id,
     total_coly: props.invoice.total_coly || 1,
 
     products: initialProducts,
@@ -236,7 +236,7 @@ const hasHeaderChanges = computed(() => {
         return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
     };
     return form.client_id !== props.invoice.client_id || 
-           form.user_id_sales !== props.invoice.user_id_sales || 
+           form.salesperson_employee_id !== props.invoice.salesperson_employee_id || 
            formatDt(form.order_date) !== formatDt(props.invoice.order_date) || 
            formatDt(form.due_date) !== formatDt(props.invoice.due_date) || 
            parseInt(form.total_coly) !== parseInt(props.invoice.total_coly) ||
@@ -328,11 +328,11 @@ const submit = () => {
                             :errorMessage="form.errors.client_id"
                         />
                         <SelectInput 
-                            v-model="form.user_id_sales" 
+                            v-model="form.salesperson_employee_id" 
                             :options="salesOptions" 
                             label="Sales Lapangan" 
                             placeholder="Sistem Default" 
-                            :errorMessage="form.errors.user_id_sales" 
+                            :errorMessage="form.errors.salesperson_employee_id" 
                         />
                         <DateInput 
                             v-model="form.order_date" 

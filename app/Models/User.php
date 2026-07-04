@@ -52,16 +52,6 @@ class User extends Authenticatable implements MustVerifyEmail
         'avatar_url',
     ];
 
-    public function invoices(): HasMany
-    {
-        return $this->hasMany(Invoice::class, 'user_id_sales', 'user_id');
-    }
-
-    public function purchaseOrders(): HasMany
-    {
-        return $this->hasMany(PurchaseOrder::class, 'user_id_admin', 'user_id');
-    }
-
     public function getAvatarUrlAttribute()
     {
         if ($this->avatar_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($this->avatar_path)) {
@@ -89,25 +79,6 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->branch_id === null;
     }
 
-    /**
-     * HELPER FASE 1: Mengambil daftar Referal/Salesman
-     * Kuncian Role dilepas, tapi Isolasi Cabang dipertahankan!
-     */
-    public static function getAvailableSales()
-    {
-        // Ambil SEMUA user yang sudah disetujui (Karena semua karyawan punya sales_code)
-        $query = self::where('is_approved', true)->orderBy('full_name', 'asc');
-        
-        if (\Illuminate\Support\Facades\Auth::check()) {
-            $user = \Illuminate\Support\Facades\Auth::user();
-            // Jika bukan orang pusat, hanya tampilkan karyawan dari cabangnya saja
-            if (!$user->isGlobal()) {   
-                $query->where('branch_id', $user->branch_id);
-            }
-        }
-        
-        return $query->get();
-    }
 
     /**
      * Override fungsi bawaan untuk email reset password

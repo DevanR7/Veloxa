@@ -153,7 +153,7 @@ class ClientOnlineOrderController extends Controller
             $order = $client->orders()->create([
                 'branch_id' => $hqBranchId, // DIJAMIN TIDAK NULL AGAR TERBACA ADMIN
                 'order_number' => ClientOrder::generateOrderNumber(null), 
-                'user_id_sales' => null,
+                'salesperson_employee_id' => null,
                 'order_date' => $validated['order_date'],
                 'notes' => $validated['notes'],
                 'total_amount' => $totalAmount,

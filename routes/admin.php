@@ -124,6 +124,27 @@ Route::middleware(['auth'])->group(function () {
 
     // --- A. DASHBOARD & PROFILE ---
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard/export', [DashboardController::class, 'export'])->name('dashboard.export');
+
+    Route::prefix('dashboard/api')->name('dashboard.api.')->controller(App\Http\Controllers\Admin\DashboardApiController::class)->group(function () {
+        Route::get('/alerts', 'getSystemAlerts')->name('alerts');
+        Route::get('/finance', 'getFinanceData')->name('finance');
+        Route::get('/sales', 'getSalesData')->name('sales');
+        Route::get('/invoices', 'getInvoiceData')->name('invoices');
+        Route::get('/purchases', 'getPurchaseData')->name('purchases');
+        Route::get('/inventory', 'getInventoryData')->name('inventory');
+        Route::get('/drilldown', 'getDrilldownData')->name('drilldown');
+    });
+    
+    Route::controller(SettingController::class)->group(function () {
+        Route::get('/settings', 'index')->name('settings.index');
+        Route::post('/settings', 'update')->name('settings.update');
+    });
+
+    Route::controller(App\Http\Controllers\Admin\SalesTargetController::class)->group(function () {
+        Route::get('/settings/sales-targets', 'index')->name('sales-targets.index');
+        Route::post('/settings/sales-targets', 'store')->name('sales-targets.store');
+    });
     
     Route::controller(ProfileController::class)->group(function () {
         Route::get('/profile', 'edit')->name('profile.edit');

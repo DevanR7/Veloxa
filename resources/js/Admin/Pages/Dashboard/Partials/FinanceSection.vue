@@ -1,8 +1,10 @@
 <script setup>
-import { computed } from 'vue';
-import { Link } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import { Link, router } from '@inertiajs/vue3';
+import axios from 'axios';
 import StatCard from '@/Components/Dashboard/StatCard.vue';
 import ChartCard from '@/Components/Dashboard/ChartCard.vue';
+import DrilldownModal from '@/Admin/Pages/Dashboard/Partials/DrilldownModal.vue';
 import { 
     Wallet, ShieldAlert, Landmark,
     TrendingUp, PiggyBank, FileText, Banknote, Building2, CreditCard, RotateCcw, LineChart
@@ -16,7 +18,8 @@ const props = defineProps({
 });
 
 const formatCurrency = (val) => {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
+    const num = Number(val) || 0;
+    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(num);
 };
 
 const formatShortAmount = (v) => {
@@ -89,6 +92,7 @@ const expensePieOption = computed(() => ({
         type: 'pie',
         radius: ['38%', '68%'],
         center: ['50%', '45%'],
+        minAngle: 15,
         avoidLabelOverlap: false,
         itemStyle: { borderRadius: 8, borderColor: '#fff', borderWidth: 2 },
         label: { show: false },
@@ -103,6 +107,165 @@ const expensePieOption = computed(() => ({
         ]
     }]
 }));
+// --------------------------------------------------------
+// DUAL-AXIS: Gross & Net Margin Trend
+// --------------------------------------------------------
+const marginTrendOption = computed(() => {
+    const revenue = props.charts.trend_data_income || [];
+    const expense = props.charts.trend_data_expense || [];
+    const cogs = props.charts.trend_data_cogs || [];
+    
+    const grossMarginData = revenue.map((rev, i) => {
+        if (rev === 0) return 0;
+        return (((rev - (cogs[i] || 0)) / rev) * 100).toFixed(1);
+    });
+    
+    const netMarginData = revenue.map((rev, i) => {
+        if (rev === 0) return 0;
+        return (((rev - (expense[i] || 0)) / rev) * 100).toFixed(1);
+    });
+
+    return {
+        tooltip: {
+            trigger: 'axis',
+            axisPointer: { type: 'cross' },
+            formatter: (params) => {
+                let html = `<div class="font-bold mb-1">${params[0]?.axisValue}</div>`;
+                params.forEach(p => {
+                    if (p.seriesType === 'bar') {
+                        const val = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(p.value || 0);
+                        html += `<div>${p.marker} ${p.seriesName}: <strong>${val}</strong></div>`;
+                    } else {
+                        html += `<div>${p.marker} ${p.seriesName}: <strong>${p.value}%</strong></div>`;
+                    }
+                });
+                return html;
+            }
+        },
+        legend: { data: ['Pendapatan', 'HPP (COGS)', 'Gross Margin %', 'Net Margin %'], top: 4, left: 'center' },
+        grid: { left: '3%', right: '3%', bottom: '15%', top: '15%', containLabel: true },
+        xAxis: { type: 'category', data: props.charts.months, axisPointer: { type: 'shadow' } },
+        yAxis: [
+            { type: 'value', name: 'Nominal', axisLabel: { formatter: formatShortAmount }, splitLine: { lineStyle: { type: 'dashed' } } },
+            { type: 'value', name: 'Margin (%)', min: 0, max: 100, axisLabel: { formatter: '{value} %' }, splitLine: { show: false } }
+        ],
+        series: [
+            { name: 'Pendapatan', type: 'bar', data: revenue, itemStyle: { color: '#3b82f6', borderRadius: [4, 4, 0, 0] } },
+            { name: 'HPP (COGS)', type: 'bar', data: cogs, itemStyle: { color: '#f59e0b', borderRadius: [4, 4, 0, 0] } },
+            { name: 'Gross Margin %', type: 'line', yAxisIndex: 1, data: grossMarginData, itemStyle: { color: '#10b981' }, smooth: true, lineStyle: { width: 3 } },
+            { name: 'Net Margin %', type: 'line', yAxisIndex: 1, data: netMarginData, itemStyle: { color: '#8b5cf6' }, smooth: true, lineStyle: { width: 3, type: 'dashed' } }
+        ]
+    };
+});
+
+// --------------------------------------------------------
+// RADAR: Financial Health
+// --------------------------------------------------------
+const healthRadarOption = computed(() => {
+    return {
+        tooltip: { trigger: 'item' },
+        radar: {
+            indicator: [
+                { name: 'Liquidity', max: 100 },
+                { name: 'Profitability', max: 100 },
+                { name: 'Growth', max: 100 },
+                { name: 'Efficiency', max: 100 },
+                { name: 'Solvency', max: 100 }
+            ],
+            center: ['50%', '55%'],
+            radius: '55%',
+            splitArea: { areaStyle: { color: ['rgba(59,130,246, 0.1)', 'rgba(59,130,246, 0.05)', 'rgba(59,130,246, 0.02)', 'transparent', 'transparent'] } },
+            axisLine: { lineStyle: { color: 'rgba(59,130,246, 0.2)' } },
+            splitLine: { lineStyle: { color: 'rgba(59,130,246, 0.2)' } }
+        },
+        series: [{
+            name: 'Kesehatan Finansial',
+            type: 'radar',
+            data: [
+                {
+                    value: props.charts.financial_health || [0, 0, 0, 0, 0],
+                    name: 'Bulan Ini',
+                    symbol: 'circle',
+                    symbolSize: 6,
+                    itemStyle: { color: '#3b82f6' },
+                    areaStyle: { color: 'rgba(59, 130, 246, 0.4)' },
+                    lineStyle: { color: '#3b82f6', width: 2 }
+                }
+            ]
+        }]
+    };
+});
+
+// --------------------------------------------------------
+// BUBBLE/SCATTER: AR Aging Analysis
+// --------------------------------------------------------
+const arAgingOption = computed(() => {
+    const data = (props.charts.ar_aging || []).map(client => {
+        return [
+            client.total_revenue,      // X: Kontribusi Belanja
+            client.avg_aging_days,     // Y: Lama Tunggakan (Hari)
+            client.outstanding_ar,     // Size: Nominal AR
+            client.client_name,        // Name
+        ];
+    });
+
+    return {
+        tooltip: {
+            formatter: function (params) {
+                const p = params.value;
+                const rev = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(p[0]);
+                const ar = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(p[2]);
+                return `<div class="font-bold mb-1">${p[3]}</div>
+                        <div>Total Belanja: <strong>${rev}</strong></div>
+                        <div>Rata-rata Menunggak: <strong>${p[1]} Hari</strong></div>
+                        <div>Total Piutang (AR): <strong><span class="text-red-500">${ar}</span></strong></div>`;
+            }
+        },
+        grid: { left: '12%', right: '12%', bottom: '15%', top: '15%', containLabel: true },
+        xAxis: { 
+            name: 'Kontribusi Belanja (Rp)', 
+            nameLocation: 'middle', 
+            nameGap: 30,
+            type: 'value', 
+            scale: true,
+            splitLine: { lineStyle: { type: 'dashed' } },
+            axisLabel: { formatter: formatShortAmount }
+        },
+        yAxis: { 
+            name: 'Lama Menunggak (Hari)', 
+            nameLocation: 'middle', 
+            nameGap: 40,
+            type: 'value', 
+            scale: true,
+            splitLine: { lineStyle: { type: 'dashed' } }
+        },
+        series: [{
+            name: 'Klien',
+            data: data,
+            type: 'scatter',
+            symbolSize: function (data) {
+                // Skala bubble, max 45px. Minimal 10px supaya tetap kelihatan.
+                const maxSize = 45;
+                const minSize = 10;
+                // Kita cari max AR untuk normalisasi.
+                const maxAr = Math.max(...(props.charts.ar_aging || []).map(c => c.outstanding_ar), 1);
+                return Math.max(minSize, Math.min((data[2] / maxAr) * maxSize, maxSize));
+            },
+            itemStyle: {
+                color: function (params) {
+                    // Merah jika menunggak > 30 hari
+                    if (params.value[1] > 30) return 'rgba(239, 68, 68, 0.7)';
+                    // Kuning jika > 14 hari
+                    if (params.value[1] > 14) return 'rgba(245, 158, 11, 0.7)';
+                    // Hijau jika lancar
+                    return 'rgba(16, 185, 129, 0.7)';
+                },
+                borderColor: '#fff',
+                borderWidth: 1,
+            }
+        }]
+    };
+});
 
 // C. Line Chart: Pergerakan Pinjaman (Full-width)
 const loanOption = computed(() => ({
@@ -121,39 +284,61 @@ const loanOption = computed(() => ({
     ]
 }));
 
-// D. Bar Chart: AR Aging (Piutang) — disandingkan dengan AP
-const arAgingOption = computed(() => ({
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-    grid: { left: '3%', right: '4%', bottom: '16%', top: '8%', containLabel: true },
-    xAxis: { type: 'category', data: ['< 30 Hari', '30 - 60 Hari', '> 60 Hari'] },
-    yAxis: { 
-        type: 'value', 
-        axisLabel: { formatter: formatShortAmount },
-        splitLine: { lineStyle: { type: 'dashed' } }
-    },
-    series: [{ 
-        name: 'Nilai Piutang', type: 'bar', barWidth: '45%', 
-        data: props.charts.ar_aging, 
-        itemStyle: { color: '#0ea5e9', borderRadius: [4, 4, 0, 0] } 
-    }]
-}));
+const handleExpensePieClick = (params) => {
+    let categoryMap = {
+        'Beban Ops': 'operational',
+        'Beli Barang (PO)': 'purchase',
+        'Beli Aset': 'asset',
+        'Cicilan Pinjaman': 'loan',
+        'Prive/Modal': 'equity'
+    };
+    let category = categoryMap[params.name];
+    if (category) {
+        router.visit(route('expenses.index', { filter_category: category }));
+    }
+};
 
-// E. Bar Chart: AP Aging (Hutang) — disandingkan dengan AR
-const apAgingOption = computed(() => ({
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-    grid: { left: '3%', right: '4%', bottom: '16%', top: '8%', containLabel: true },
-    xAxis: { type: 'category', data: ['< 30 Hari', '30 - 60 Hari', '> 60 Hari'] },
-    yAxis: { 
-        type: 'value', 
-        axisLabel: { formatter: formatShortAmount },
-        splitLine: { lineStyle: { type: 'dashed' } }
-    },
-    series: [{ 
-        name: 'Nilai Hutang', type: 'bar', barWidth: '45%', 
-        data: props.charts.ap_aging, 
-        itemStyle: { color: '#f97316', borderRadius: [4, 4, 0, 0] } 
-    }]
-}));
+const cashflowChartRef = ref(null);
+const drilldown = ref({
+    show: false,
+    loading: false,
+    data: [],
+    title: 'Rincian Data'
+});
+
+const handleCashflowClick = async (params) => {
+    // Determine type and month based on click
+    const type = params.seriesName === 'Pemasukan' ? 'income' : 'expense';
+    const monthName = params.name; // e.g. "Jun"
+    
+    // Convert monthName to month index (1-12)
+    const monthIndex = props.charts.months.indexOf(monthName) + 1;
+    if (monthIndex === 0) return; // Invalid month
+
+    // Assume current year for now, or derive from global filters if we had them
+    const year = new Date().getFullYear();
+
+    drilldown.value.title = `Rincian ${params.seriesName} - ${monthName} ${year}`;
+    drilldown.value.show = true;
+    drilldown.value.loading = true;
+    drilldown.value.data = [];
+
+    try {
+        const response = await axios.get(route('dashboard.api.drilldown'), {
+            params: {
+                type: type,
+                month: monthIndex,
+                year: year,
+                filter_branch_id: new URLSearchParams(window.location.search).get('filter_branch_id') || ''
+            }
+        });
+        drilldown.value.data = response.data.data || [];
+    } catch (error) {
+        console.error('Failed to fetch drilldown data', error);
+    } finally {
+        drilldown.value.loading = false;
+    }
+};
 </script>
 
 <template>
@@ -201,7 +386,7 @@ const apAgingOption = computed(() => ({
         <!-- ================================================================
              ROW 2: Financial Stat Cards (4 utama)
         ================================================================ -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-2 gap-4">
             <StatCard 
                 title="Total Pemasukan" 
                 :value="stats.revenue" 
@@ -239,7 +424,7 @@ const apAgingOption = computed(() => ({
         <!-- ================================================================
              ROW 3: Financial Stat Cards (4 sekunder)
         ================================================================ -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-2 gap-4">
             <StatCard 
                 title="Nilai Aset Tetap" 
                 :value="stats.assets" 
@@ -271,16 +456,50 @@ const apAgingOption = computed(() => ({
         </div>
 
         <!-- ================================================================
+             ROW 3.5: Margin Trend — FULL WIDTH dual-axis chart
+        ================================================================ -->
+        <ChartCard 
+            title="Tren Margin (Gross vs Net Margin)" 
+            subtitle="Persentase Laba Kotor dan Laba Bersih terhadap Pendapatan"
+            :option="marginTrendOption" 
+            height="380px"
+
+            :showDataZoom="true"
+        />
+
+        <!-- ================================================================
+             ROW 3.6: Enterprise Analytics — 2 Columns (Radar & Bubble)
+        ================================================================ -->
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            <ChartCard 
+                title="Kesehatan Finansial (Financial Health)" 
+                subtitle="Rasio vital perusahaan saat ini"
+                :option="healthRadarOption" 
+                height="400px"
+
+            />
+            
+            <ChartCard 
+                title="Analisis Debitur (AR Aging vs Revenue)" 
+                subtitle="Top 15 Klien berdasarkan total piutang dan lama menunggak"
+                :option="arAgingOption" 
+                height="400px"
+
+            />
+        </div>
+
+        <!-- ================================================================
              ROW 4: Arus Kas Operasional — FULL WIDTH line chart
         ================================================================ -->
         <ChartCard 
-            title="Arus Kas Operasional" 
-            subtitle="Tren pemasukan & pengeluaran sepanjang tahun"
-            :option="cashflowOption" 
-            height="400px" 
-            :showToolbox="true"
+            ref="cashflowChartRef"
+            title="Tren Arus Kas Operasional (12 Bulan)" 
+            :option="cashflowOption"
+            height="380px"
             :showDataZoom="true"
-        />
+            @chart-click="handleCashflowClick"
+        >
+        </ChartCard>
 
         <!-- ================================================================
              ROW 5: Pergerakan Pinjaman — FULL WIDTH line chart
@@ -290,41 +509,20 @@ const apAgingOption = computed(() => ({
             subtitle="Pencairan vs cicilan yang dibayarkan"
             :option="loanOption" 
             height="380px"
-            :showToolbox="true"
+
             :showDataZoom="true"
         />
 
-        <!-- ================================================================
-             ROW 6: Aging Schedule — AR & AP DISANDINGKAN (pie-sized)
-        ================================================================ -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <ChartCard 
-                title="Umur Piutang (AR Aging)" 
-                subtitle="Distribusi piutang berdasarkan jatuh tempo"
-                :option="arAgingOption" 
-                height="320px"
-                :showToolbox="true"
-            />
-            <ChartCard 
-                title="Umur Hutang (AP Aging)" 
-                subtitle="Distribusi hutang dagang berdasarkan jatuh tempo"
-                :option="apAgingOption" 
-                height="320px"
-                :showToolbox="true"
-            />
-        </div>
 
         <!-- ================================================================
              ROW 7: Komposisi Beban — Donut DISANDINGKAN dengan info card
         ================================================================ -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <ChartCard 
-                title="Komposisi Beban" 
-                subtitle="Breakdown pengeluaran berdasarkan kategori"
-                :option="expensePieOption" 
-                height="300px"
-                :showToolbox="true"
-            />
+            <ChartCard title="Komposisi Pengeluaran" :option="expensePieOption" height="260px" @chart-click="handleExpensePieClick">
+                <template #header-actions>
+                    <span class="text-xs text-gray-500 bg-gray-100 dark:bg-zinc-800 px-2 py-1 rounded">M-T-D</span>
+                </template>
+            </ChartCard>
 
             <!-- Ringkasan Pertumbuhan -->
             <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-gray-100 dark:border-zinc-800 p-5 shadow-sm flex flex-col justify-between">
@@ -352,12 +550,7 @@ const apAgingOption = computed(() => ({
                                 {{ stats.growth_profit >= 0 ? '+' : '' }}{{ stats.growth_profit }}%
                             </span>
                         </div>
-                        <div class="flex justify-between items-center py-2.5 border-b border-gray-100 dark:border-zinc-800">
-                            <span class="text-xs text-slate-500 dark:text-zinc-400">Rasio Pelunasan Invoice</span>
-                            <span class="text-sm font-bold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-2.5 py-1 rounded-lg">
-                                {{ stats.success_rate }}%
-                            </span>
-                        </div>
+
                         <div class="flex justify-between items-center py-2.5">
                             <span class="text-xs text-slate-500 dark:text-zinc-400">Target Penjualan Bulan Ini</span>
                             <span class="text-sm font-bold px-2.5 py-1 rounded-lg"
@@ -372,10 +565,17 @@ const apAgingOption = computed(() => ({
                     </div>
                 </div>
                 <div class="mt-4 pt-4 border-t border-gray-100 dark:border-zinc-800">
-                    <p class="text-[11px] text-slate-400 dark:text-zinc-500">Dibanding tahun {{ stats.prev_year_label }}</p>
+                    <p class="text-[11px] text-slate-400 dark:text-zinc-500">Dibanding tahun {{ stats.prevYear }}</p>
                 </div>
             </div>
         </div>
 
+        <DrilldownModal 
+            :show="drilldown.show"
+            :title="drilldown.title"
+            :loading="drilldown.loading"
+            :data="drilldown.data"
+            @close="drilldown.show = false"
+        />
     </div>
 </template>

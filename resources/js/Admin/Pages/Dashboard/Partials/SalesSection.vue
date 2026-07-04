@@ -3,20 +3,19 @@ import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import ChartCard from '@/Components/Dashboard/ChartCard.vue';
 import { 
-    ShoppingCart, Users, Trophy, Percent, Receipt, ChevronRight, ArrowUpRight
+    ShoppingCart, Users, ChevronRight, CheckCircle, Clock, Check
 } from 'lucide-vue-next';
 
 const props = defineProps({
     stats: Object,
     charts: Object,
-    topClients: Array,
-    recentInvoices: Array,
     recentClientOrders: Array,
     user: Object,
 });
 
 const formatCurrency = (val) => {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
+    const num = Number(val) || 0;
+    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(num);
 };
 
 const formatDate = (dateString) => {
@@ -31,13 +30,13 @@ const topProductsOption = computed(() => ({
     xAxis: { type: 'value', splitLine: { lineStyle: { type: 'dashed' } } },
     yAxis: { 
         type: 'category', 
-        data: [...props.charts.top_products_labels].reverse(), 
+        data: [...(props.charts?.top_products_labels || [])].reverse(), 
         axisLabel: { width: 150, overflow: 'truncate', fontSize: 11 } 
     },
     series: [{ 
         name: 'Kuantitas Terjual', 
         type: 'bar', 
-        data: [...props.charts.top_products_data].reverse(), 
+        data: [...(props.charts?.top_products_data || [])].reverse(), 
         itemStyle: { color: '#3b82f6', borderRadius: [0, 4, 4, 0] },
         label: { show: true, position: 'right', fontSize: 11, fontWeight: 'bold' }
     }]
@@ -74,7 +73,7 @@ const getStatusLabel = (status) => {
         <!-- ================================================================
              ROW 1: Sales Summary Stat Cards
         ================================================================ -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-4">
             <div class="bg-blue-50/60 dark:bg-blue-950/10 border border-blue-200 dark:border-blue-900/30 rounded-2xl p-5 flex items-center gap-4">
                 <div class="w-11 h-11 rounded-xl bg-blue-500/10 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                     <ShoppingCart :size="22" />
@@ -88,77 +87,52 @@ const getStatusLabel = (status) => {
 
             <div class="bg-indigo-50/60 dark:bg-indigo-950/10 border border-indigo-200 dark:border-indigo-900/30 rounded-2xl p-5 flex items-center gap-4">
                 <div class="w-11 h-11 rounded-xl bg-indigo-500/10 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-                    <Receipt :size="22" />
+                    <Clock :size="22" />
                 </div>
                 <div>
-                    <p class="text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-widest">Total Invoice</p>
-                    <p class="text-2xl font-black text-slate-900 dark:text-white font-mono mt-0.5">{{ stats.total_invoices }}</p>
-                    <p class="text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold mt-0.5">{{ formatCurrency(stats.total_sales_value) }}</p>
+                    <p class="text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-widest">SO Diproses</p>
+                    <p class="text-2xl font-black text-slate-900 dark:text-white font-mono mt-0.5">{{ stats.so_breakdown.processing }}</p>
+                    <p class="text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold mt-0.5">Sedang Berjalan</p>
+                </div>
+            </div>
+
+            <div class="bg-yellow-50/60 dark:bg-yellow-950/10 border border-yellow-200 dark:border-yellow-900/30 rounded-2xl p-5 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-xl bg-yellow-500/10 dark:bg-yellow-900/30 text-yellow-600 dark:text-yellow-400 flex items-center justify-center shrink-0">
+                    <Check :size="22" />
+                </div>
+                <div>
+                    <p class="text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-widest">SO Disetujui</p>
+                    <p class="text-2xl font-black text-slate-900 dark:text-white font-mono mt-0.5">{{ stats.so_breakdown.approved }}</p>
+                    <p class="text-[11px] text-yellow-600 dark:text-yellow-400 font-semibold mt-0.5">Siap Proses</p>
                 </div>
             </div>
 
             <div class="bg-green-50/60 dark:bg-green-950/10 border border-green-200 dark:border-green-900/30 rounded-2xl p-5 flex items-center gap-4">
                 <div class="w-11 h-11 rounded-xl bg-green-500/10 dark:bg-green-900/30 text-green-600 dark:text-green-400 flex items-center justify-center shrink-0">
-                    <Trophy :size="22" />
+                    <CheckCircle :size="22" />
                 </div>
                 <div>
-                    <p class="text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-widest">Invoice Lunas</p>
-                    <p class="text-2xl font-black text-slate-900 dark:text-white font-mono mt-0.5">{{ stats.invoice_breakdown.paid }}</p>
-                    <p class="text-[11px] text-green-600 dark:text-green-400 font-semibold mt-0.5">Berhasil Diterima</p>
-                </div>
-            </div>
-
-            <div class="bg-orange-50/60 dark:bg-orange-950/10 border border-orange-200 dark:border-orange-900/30 rounded-2xl p-5 flex items-center gap-4">
-                <div class="w-11 h-11 rounded-xl bg-orange-500/10 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
-                    <Percent :size="22" />
-                </div>
-                <div>
-                    <p class="text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-widest">Rasio Pelunasan</p>
-                    <p class="text-2xl font-black text-slate-900 dark:text-white font-mono mt-0.5">{{ stats.success_rate }}%</p>
-                    <p class="text-[11px] text-orange-600 dark:text-orange-400 font-semibold mt-0.5">Keberhasilan Tagihan</p>
+                    <p class="text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-widest">SO Selesai</p>
+                    <p class="text-2xl font-black text-slate-900 dark:text-white font-mono mt-0.5">{{ stats.so_breakdown.completed }}</p>
+                    <p class="text-[11px] text-green-600 dark:text-green-400 font-semibold mt-0.5">Dikirim & Diterima</p>
                 </div>
             </div>
         </div>
 
         <!-- ================================================================
-             ROW 2: Top Products Chart — FULL WIDTH horizontal bar
+             ROW 2: Top Products Chart & Breakdown
         ================================================================ -->
-        <ChartCard 
-            title="Top 15 Produk Terjual (Kuantitas)" 
-            subtitle="Produk terlaris berdasarkan total unit terjual"
-            :option="topProductsOption" 
-            height="480px"
-            :showToolbox="true"
-            :showDataZoom="false"
-        />
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+            
+            <div class="xl:col-span-2">
+                <ChartCard 
+                    title="Top 15 Produk Terjual (Kuantitas)" 
+                    subtitle="Produk terlaris berdasarkan total unit terjual"
+                    :option="topProductsOption" 
+                    height="480px"
 
-        <!-- ================================================================
-             ROW 3: Top Clients + SO Status — 2 kolom disandingkan
-        ================================================================ -->
-        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
-            <!-- Top 5 Clients -->
-            <div class="bg-white dark:bg-zinc-900 border border-gray-150 dark:border-zinc-800 p-5 rounded-2xl shadow-sm">
-                <div class="flex items-center gap-2 border-b border-gray-100 dark:border-zinc-800 pb-3 mb-4">
-                    <Trophy :size="16" class="text-yellow-500 shrink-0" />
-                    <h4 class="font-bold text-gray-900 dark:text-white text-sm">Top 5 Klien (By Value)</h4>
-                </div>
-                <ul v-if="topClients.length > 0" class="space-y-3">
-                    <li v-for="(client, idx) in topClients" :key="client.client_id" class="flex items-center gap-3">
-                        <div class="w-8 h-8 rounded-full flex items-center justify-center font-bold text-[11px] shrink-0 font-mono"
-                            :class="idx === 0 ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400' 
-                                : idx === 1 ? 'bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300'
-                                : idx === 2 ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400'
-                                : 'bg-gray-100 text-gray-500 dark:bg-zinc-800 dark:text-zinc-400'">
-                            #{{ idx + 1 }}
-                        </div>
-                        <div class="flex-1 min-w-0">
-                            <p class="text-xs font-bold text-slate-900 dark:text-white truncate">{{ client.client?.client_name || '-' }}</p>
-                            <p class="text-[11px] text-green-600 dark:text-green-400 font-bold font-mono mt-0.5">{{ formatCurrency(client.total_spent) }}</p>
-                        </div>
-                        <ArrowUpRight :size="14" class="text-slate-300 dark:text-zinc-600 shrink-0" />
-                    </li>
-                </ul>
-                <p v-else class="text-xs text-gray-500 text-center py-6">Belum ada data penjualan.</p>
+                    :showDataZoom="false"
+                />
             </div>
 
             <!-- SO Status Breakdown -->
@@ -198,9 +172,9 @@ const getStatusLabel = (status) => {
                     Semua SO <ChevronRight :size="14" />
                 </Link>
             </div>
-            <div class="overflow-x-auto">
+            <div class="overflow-auto max-h-[320px]">
                 <table class="w-full text-xs text-left text-gray-500 dark:text-zinc-400">
-                    <thead class="text-[10px] text-gray-600 uppercase bg-gray-50 dark:bg-zinc-800/60 dark:text-zinc-400">
+                    <thead class="sticky top-0 z-10 text-[10px] text-gray-600 uppercase bg-gray-50/95 dark:bg-zinc-800/95 backdrop-blur-sm dark:text-zinc-400">
                         <tr>
                             <th class="px-5 py-3">No. SO & Tanggal</th>
                             <th class="px-5 py-3">Klien & Sales</th>
@@ -230,61 +204,8 @@ const getStatusLabel = (status) => {
                                 </span>
                             </td>
                         </tr>
-                        <tr v-if="recentClientOrders.length === 0">
+                        <tr v-if="!recentClientOrders || recentClientOrders.length === 0">
                             <td colspan="4" class="px-5 py-8 text-center text-gray-400 dark:text-zinc-500">Belum ada pesanan penjualan.</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <!-- ================================================================
-             ROW 5: Recent Invoices Table — FULL WIDTH
-        ================================================================ -->
-        <div class="bg-white dark:bg-zinc-900 border border-gray-150 dark:border-zinc-800 rounded-2xl shadow-sm overflow-hidden">
-            <div class="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 dark:border-zinc-800">
-                <div class="flex items-center gap-2">
-                    <span class="w-1.5 h-4 bg-indigo-500 rounded-full"></span>
-                    <h4 class="font-bold text-gray-900 dark:text-white text-sm">Faktur Penjualan Terakhir (Invoice)</h4>
-                </div>
-                <Link :href="route('admin.invoices.index')" class="text-xs font-bold text-indigo-600 hover:underline inline-flex items-center gap-0.5">
-                    Semua Invoice <ChevronRight :size="14" />
-                </Link>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-xs text-left text-gray-500 dark:text-zinc-400">
-                    <thead class="text-[10px] text-gray-600 uppercase bg-gray-50 dark:bg-zinc-800/60 dark:text-zinc-400">
-                        <tr>
-                            <th class="px-5 py-3">No. Invoice & Tanggal</th>
-                            <th class="px-5 py-3">Klien & Sales</th>
-                            <th class="px-5 py-3 text-right">Nilai Tagihan</th>
-                            <th class="px-5 py-3 text-center">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="inv in recentInvoices" :key="inv.invoice_id"
-                            class="border-b border-gray-100 dark:border-zinc-800 hover:bg-gray-50/50 dark:hover:bg-zinc-800/30 transition-colors">
-                            <td class="px-5 py-3">
-                                <Link :href="route('admin.invoices.show', inv.invoice_id)" class="font-bold text-slate-900 dark:text-white hover:underline font-mono text-[11px]">
-                                    {{ inv.invoice_number }}
-                                </Link>
-                                <span class="text-[10px] text-gray-400 font-mono mt-0.5 block">{{ formatDate(inv.order_date) }}</span>
-                            </td>
-                            <td class="px-5 py-3">
-                                <span class="font-semibold text-slate-800 dark:text-zinc-200 block">{{ inv.client?.client_name || '-' }}</span>
-                                <span class="text-[10px] text-gray-400 dark:text-zinc-500 block">Sales: {{ inv.salesperson ? `${inv.salesperson.first_name} ${inv.salesperson.last_name || ''}`.trim() : '-' }}</span>
-                            </td>
-                            <td class="px-5 py-3 text-right font-bold text-slate-900 dark:text-white font-mono">
-                                {{ formatCurrency(inv.total_amount) }}
-                            </td>
-                            <td class="px-5 py-3 text-center">
-                                <span class="px-2 py-0.5 rounded border text-[10px] font-bold uppercase" :class="getStatusClass(inv.status)">
-                                    {{ getStatusLabel(inv.status) }}
-                                </span>
-                            </td>
-                        </tr>
-                        <tr v-if="recentInvoices.length === 0">
-                            <td colspan="4" class="px-5 py-8 text-center text-gray-400 dark:text-zinc-500">Belum ada faktur penjualan.</td>
                         </tr>
                     </tbody>
                 </table>

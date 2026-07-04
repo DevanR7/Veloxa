@@ -15,7 +15,7 @@ class ClientOrderPolicy
 
     public function view(User $user, ClientOrder $order): bool
     {
-        return $user->can('view-client-orders') || $user->user_id === $order->user_id_sales;
+        return $user->can('view-client-orders') || ($user->employee && $user->employee->id === $order->salesperson_employee_id);
     }
 
     public function create(User $user): bool
@@ -29,7 +29,7 @@ class ClientOrderPolicy
             return false;
         }
 
-        return $user->can('edit-client-orders') || $user->user_id === $order->user_id_sales;
+        return $user->can('edit-client-orders') || ($user->employee && $user->employee->id === $order->salesperson_employee_id);
     }
 
     public function delete(User $user, ClientOrder $order): bool

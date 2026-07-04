@@ -200,7 +200,7 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
                 'discount_amount' => $discountAmount,
                 'total_amount' => $totalAmountInvoice,
                 'status' => 'unpaid',
-                'user_id_sales' => null,
+                'salesperson_employee_id' => null,
                 'amount_paid' => 0,
                 'notes' => $order->notes
                     ? "Berdasarkan Pesanan Klien #{$order->order_number}:\n{$order->notes}"

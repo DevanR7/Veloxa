@@ -128,7 +128,7 @@ class ClientOrderController extends Controller implements HasMiddleware
         Gate::authorize('create', ClientOrder::class);
         $clients = Client::orderBy('client_name')->get();
         $products = Product::with(['unit'])->where('is_active', true)->orderBy('product_name')->get()->each->append(['selling_price']); 
-        $salesUsers = Employee::where('status', 'active')->orderBy('first_name')->get(); 
+        $salesUsers = Employee::getAvailableSales();
 
         return Inertia::render('ClientOrders/Create', [
             'clients' => $clients,
@@ -231,7 +231,7 @@ class ClientOrderController extends Controller implements HasMiddleware
         
         $clients = Client::all();
         $products = Product::with(['unit'])->where('is_active', true)->get()->each->append(['selling_price']);
-        $salesUsers = Employee::where('status', 'active')->orderBy('first_name')->get();
+        $salesUsers = Employee::getAvailableSales();
         
         return Inertia::render('ClientOrders/Edit', [
             'order' => $order,

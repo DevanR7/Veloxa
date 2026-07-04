@@ -128,7 +128,7 @@ const getTransferStatusLabel = (status) => {
             subtitle="Visualisasi level stok kritis — merah ≤5, oranye ≤10, kuning ≤14"
             :option="lowStockChartOption" 
             height="360px"
-            :showToolbox="true"
+
         />
 
         <!-- ================================================================
@@ -146,9 +146,9 @@ const getTransferStatusLabel = (status) => {
                         Lihat Produk <ChevronRight :size="14" />
                     </Link>
                 </div>
-                <div class="overflow-x-auto">
+                <div class="overflow-auto max-h-[320px]">
                     <table class="w-full text-xs text-left text-gray-500 dark:text-zinc-400">
-                        <thead class="text-[10px] text-gray-600 uppercase bg-gray-50 dark:bg-zinc-800/60 dark:text-zinc-400">
+                        <thead class="sticky top-0 z-10 text-[10px] text-gray-600 uppercase bg-gray-50/95 dark:bg-zinc-800/95 backdrop-blur-sm dark:text-zinc-400">
                             <tr>
                                 <th class="px-5 py-3">Nama Produk</th>
                                 <th class="px-5 py-3 text-center">Unit</th>
@@ -192,9 +192,9 @@ const getTransferStatusLabel = (status) => {
                         Lihat Mutasi <ChevronRight :size="14" />
                     </Link>
                 </div>
-                <div class="overflow-x-auto">
+                <div class="overflow-auto max-h-[320px]">
                     <table class="w-full text-xs text-left text-gray-500 dark:text-zinc-400">
-                        <thead class="text-[10px] text-gray-600 uppercase bg-gray-50 dark:bg-zinc-800/60 dark:text-zinc-400">
+                        <thead class="sticky top-0 z-10 text-[10px] text-gray-600 uppercase bg-gray-50/95 dark:bg-zinc-800/95 backdrop-blur-sm dark:text-zinc-400">
                             <tr>
                                 <th class="px-5 py-3">No. Mutasi & Tanggal</th>
                                 <th class="px-5 py-3">Asal → Tujuan</th>

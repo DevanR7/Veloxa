@@ -19,7 +19,10 @@ class RoleAndPermissionSeeder extends Seeder
         $permissions = [
             // --- Dashboard Metrik Khusus ---
             'view-dashboard',             
-            'view-dashboard-financials',  
+            'view-dashboard-finance',  
+            'view-dashboard-sales',
+            'view-dashboard-invoices',
+            'view-dashboard-purchases',
             'view-dashboard-inventory',   
 
             // --- Master Data ---
@@ -130,7 +133,7 @@ class RoleAndPermissionSeeder extends Seeder
 
         // LEVEL 2: Finance Operator (HQ)
         $financeOperator->syncPermissions([
-            'view-dashboard', 'view-dashboard-financials',
+            'view-dashboard', 'view-dashboard-finance', 'view-dashboard-invoices', 'view-dashboard-purchases',
             'view-expenses', 'create-expenses', 'edit-expenses',
             'view-bank-accounts', 'view-payment-methods',
             'view-bulk-payments', 'create-bulk-payments', 'process-bulk-payments',
@@ -141,7 +144,8 @@ class RoleAndPermissionSeeder extends Seeder
 
         // LEVEL 3: POS Operator (Kasir HQ) & Branch Cashier
         $posOperator->syncPermissions([
-            'view-dashboard', 'view-brands', 'view-products', 'view-categories', 'view-units',
+            'view-dashboard', 'view-dashboard-sales', 'view-dashboard-invoices',
+            'view-brands', 'view-products', 'view-categories', 'view-units',
             'view-clients', 'create-clients',
             'view-client-orders', 'create-client-orders',
             'view-invoices', 'create-invoices',
@@ -152,7 +156,7 @@ class RoleAndPermissionSeeder extends Seeder
 
         // LEVEL 4: Sales Executive (HQ) & Branch Sales
         $salesExecutive->syncPermissions([
-            'view-dashboard',
+            'view-dashboard', 'view-dashboard-sales', 'view-dashboard-invoices',
             'view-brands', 'view-products', 'view-categories', 'view-units',
             'view-clients', 'create-clients', 'edit-clients',
             'view-client-orders', 'create-client-orders', 'edit-client-orders',
@@ -163,7 +167,7 @@ class RoleAndPermissionSeeder extends Seeder
 
         // LEVEL 5: Branch Manager (Sub-owner) & Branch Admin
         $branchManager->syncPermissions([
-            'view-dashboard', 'view-dashboard-inventory', 'view-dashboard-financials',
+            'view-dashboard', 'view-dashboard-finance', 'view-dashboard-sales', 'view-dashboard-invoices', 'view-dashboard-purchases', 'view-dashboard-inventory',
             'view-brands', 'view-products', 'view-categories', 'view-units',
             'view-clients', 'create-clients', 'edit-clients',
             'view-suppliers', 'create-suppliers',

@@ -11,6 +11,7 @@ use App\Models\ClientLedger;
 use App\Models\InvoiceItem;
 use App\Models\InvoiceAdditionalCost;
 use App\Models\Client;
+use App\Models\Employee;
 use App\Models\User;
 use App\Services\InvoiceCalculator;
 use Illuminate\Http\Request;
@@ -186,7 +187,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
         $products = Product::where('is_active', true)->orderBy('product_name')->get();
         $taxes = Tax::where('is_active', true)->get();
         $clients = Client::orderBy('client_name')->get();
-        $salesUsers = User::getAvailableSales();
+        $salesUsers = Employee::getAvailableSales();
         $currencies = \App\Models\Currency::where('is_active', true)->get();
 
         return Inertia::render('InvoiceAdjustments/CreateAuto', [
@@ -212,7 +213,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
         
         $validated = $request->validate([
             'client_id' => 'required|exists:clients,client_id',
-            'user_id_sales' => 'nullable|exists:users,user_id',
+            'salesperson_employee_id' => 'nullable|exists:employees,id',
             'order_date' => 'required|date',
             'due_date' => 'required|date',
             'total_coly' => 'nullable|integer|min:0',
@@ -247,7 +248,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
             
             $oldHeaderSnapshot = [
                 'client_id' => $invoice->client_id,
-                'user_id_sales' => $invoice->user_id_sales,
+                'salesperson_employee_id' => $invoice->salesperson_employee_id,
                 'order_date' => $invoice->order_date,
                 'due_date' => $invoice->due_date,
                 'total_coly' => $invoice->total_coly,
@@ -344,7 +345,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
             }
 
             if ($invoice->client_id != $validated['client_id']) $changeLogs[] = "Pelanggan diubah";
-            if ($invoice->user_id_sales != ($validated['user_id_sales'] ?? null)) $changeLogs[] = "Sales diubah";
+            if ($invoice->salesperson_employee_id != ($validated['salesperson_employee_id'] ?? null)) $changeLogs[] = "Sales diubah";
             if (\Carbon\Carbon::parse($invoice->order_date)->format('Y-m-d') != \Carbon\Carbon::parse($validated['order_date'])->format('Y-m-d')) $changeLogs[] = "Tanggal Faktur diubah";
             if ($invoice->notes != ($validated['document_notes'] ?? null)) $changeLogs[] = "Catatan Dokumen diubah";
 
@@ -406,7 +407,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
 
             $invoice->update([
                 'client_id' => $validated['client_id'],
-                'user_id_sales' => $validated['user_id_sales'] ?? null,
+                'salesperson_employee_id' => $validated['salesperson_employee_id'] ?? null,
                 'order_date' => $validated['order_date'],
                 'due_date' => $validated['due_date'],
                 'total_coly' => $validated['total_coly'] ?? 1,
@@ -595,7 +596,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
 
                     if (isset($oldHeaderSnapshot['client_id'])) {
                         $restoreFields['client_id']      = $oldHeaderSnapshot['client_id'];
-                        $restoreFields['user_id_sales']  = $oldHeaderSnapshot['user_id_sales'] ?? null;
+                        $restoreFields['salesperson_employee_id']  = $oldHeaderSnapshot['salesperson_employee_id'] ?? null;
                         $restoreFields['order_date']     = $oldHeaderSnapshot['order_date'] ?? null;
                         $restoreFields['due_date']       = $oldHeaderSnapshot['due_date'] ?? null;
                         $restoreFields['total_coly']     = $oldHeaderSnapshot['total_coly'] ?? null;

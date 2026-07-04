@@ -101,7 +101,6 @@ if ($invoice->client_id !== Auth::guard('client')->id()) abort(403);
             ],
             'payment_amount'    => 'required|numeric|min:0',
             'use_credit'        => 'nullable|boolean',
-            'user_id_sales'     => 'nullable|exists:users,user_id',
             'notes'             => 'nullable|string',
         ]);
         $paymentMethod = null;

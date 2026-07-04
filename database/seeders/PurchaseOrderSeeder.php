@@ -84,7 +84,7 @@ class PurchaseOrderSeeder extends Seeder
                 
                 'supplier_id'             => $supplier->supplier_id,
                 'user_id_admin'           => $admin->user_id,
-                'requester_user_id'       => $admin->user_id, // Opsional, disamakan saja
+                'requester_employee_id'   => \App\Models\Employee::where('user_id', $admin->user_id)->value('id') ?? 1,
                 
                 'order_date'              => $orderDate,
                 'due_date'                => $orderDate, // Jatuh tempo sama dgn tgl nota (tunai/tempo)

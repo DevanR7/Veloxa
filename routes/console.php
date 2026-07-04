@@ -14,3 +14,6 @@ Schedule::command('presence:generate-sessions')->daily();
 
 // Check for and auto-close sessions every 5 minutes
 Schedule::command('presence:close-sessions')->everyFiveMinutes();
+
+// Generate daily dashboard snapshots at 1 AM
+Schedule::command('dashboard:snapshot')->dailyAt('01:00');

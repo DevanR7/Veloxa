@@ -269,7 +269,7 @@ class InvoiceController extends Controller implements HasMiddleware
         $clients = Client::orderBy('client_name')->get();
         $products = Product::where('is_active', true)->orderBy('product_name')->get()->each->append(['selling_price']);
         $taxes = Tax::where('is_active', true)->get();
-        $salesUsers = Employee::where('status', 'active')->orderBy('first_name')->get();
+        $salesUsers = Employee::getAvailableSales();
         $currencies = \App\Models\Currency::where('is_active', true)->get();
         
         return Inertia::render('Invoices/Create', [
@@ -290,7 +290,7 @@ class InvoiceController extends Controller implements HasMiddleware
         $clients = Client::all();
         $products = Product::where('is_active', true)->orderBy('product_name')->get()->each->append(['selling_price']);
         $taxes = Tax::where('is_active', true)->get();
-        $salesUsers = Employee::where('status', 'active')->orderBy('first_name')->get();
+        $salesUsers = Employee::getAvailableSales();
         
         return Inertia::render('Invoices/Create', [
             'clients' => $clients,
@@ -465,7 +465,7 @@ class InvoiceController extends Controller implements HasMiddleware
         $clients = Client::orderBy('client_name')->get();
         $products = Product::where('is_active', true)->orderBy('product_name')->get()->each->append(['selling_price']);
         $taxes = Tax::where('is_active', true)->get();
-        $salesUsers = Employee::where('status', 'active')->orderBy('first_name')->get();
+        $salesUsers = Employee::getAvailableSales();
         $currencies = \App\Models\Currency::where('is_active', true)->get();
 
         return Inertia::render('Invoices/Edit', [

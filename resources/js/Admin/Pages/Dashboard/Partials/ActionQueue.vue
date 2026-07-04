@@ -67,15 +67,12 @@ const getDaysRemaining = (endDate) => {
         <!-- ================================================================
              PANEL BODY — Collapsible Content
         ================================================================ -->
-        <Transition
-            enter-active-class="transition-all duration-200 ease-out overflow-hidden"
-            enter-from-class="max-h-0 opacity-0"
-            enter-to-class="max-h-[900px] opacity-100"
-            leave-active-class="transition-all duration-150 ease-in overflow-hidden"
-            leave-from-class="max-h-[900px] opacity-100"
-            leave-to-class="max-h-0 opacity-0"
+        <div 
+            class="grid transition-all duration-300 ease-in-out"
+            :class="isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
         >
-            <div v-if="isOpen" class="border-t border-gray-100 dark:border-zinc-800">
+            <div class="overflow-hidden">
+                <div class="border-t border-gray-100 dark:border-zinc-800">
 
                 <!-- Empty State -->
                 <div v-if="totalPendingCount === 0" class="flex flex-col items-center justify-center py-10">
@@ -257,9 +254,9 @@ const getDaysRemaining = (endDate) => {
                             </Link>
                         </div>
                     </div>
-
                 </div>
             </div>
-        </Transition>
+        </div>
+        </div>
     </div>
 </template>

@@ -222,7 +222,7 @@ class RepostJournals extends Command
             $debitEntries,
             $creditEntries,
             $invoice,
-            $invoice->user_id_sales
+            null
         );
     }
 

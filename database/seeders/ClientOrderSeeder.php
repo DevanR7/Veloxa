@@ -6,7 +6,7 @@ use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use App\Models\ClientOrder;
 use App\Models\Client;
-use App\Models\User;
+use App\Models\Employee;
 use App\Models\Product;
 use App\Models\ClientOrderItem;
 use Carbon\Carbon;
@@ -20,11 +20,11 @@ class ClientOrderSeeder extends Seeder
     public function run(): void
     {
         $clients = Client::all();
-        $salesUsers = User::role('sales')->get();
+        $employees = Employee::all();
         $products = Product::all();
 
-        if ($clients->isEmpty() || $salesUsers->isEmpty() || $products->isEmpty()) {
-            $this->command->warn('Clients, Sales Users, or Products table is empty. Skipping ClientOrderSeeder.');
+        if ($clients->isEmpty() || $employees->isEmpty() || $products->isEmpty()) {
+            $this->command->warn('Clients, Employees, or Products table is empty. Skipping ClientOrderSeeder.');
             return;
         }
 
@@ -35,11 +35,11 @@ class ClientOrderSeeder extends Seeder
         try {
             for ($i = 1; $i <= 10; $i++) {
                 $client = $clients->random();
-                $sales = $salesUsers->random();
+                $sales = $employees->random();
                 
                 // Set temporary Auth user so generateOrderNumber knows the branch if needed
                 // But it's okay without Auth, it will default to HQ.
-                $orderNumber = ClientOrder::generateOrderNumber($sales->user_id);
+                $orderNumber = ClientOrder::generateOrderNumber($sales->id);
 
                 $status = $statuses[array_rand($statuses)];
                 // Use current month/year for order_date so generateOrderNumber() increments correctly
@@ -48,7 +48,7 @@ class ClientOrderSeeder extends Seeder
                 $order = ClientOrder::create([
                     'client_id' => $client->client_id,
                     'order_number' => $orderNumber,
-                    'user_id_sales' => $sales->user_id,
+                    'salesperson_employee_id' => $sales->id,
                     'invoice_id' => null,
                     'order_date' => $orderDate,
                     'total_amount' => 0, // Will be updated later

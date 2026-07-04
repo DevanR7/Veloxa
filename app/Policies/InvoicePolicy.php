@@ -25,7 +25,7 @@ class InvoicePolicy
     {
         if ($user instanceof User) {
             if ($user->hasRole('sales')) {
-                return $invoice->user_id_sales === $user->user_id;
+                return $invoice->salesperson_employee_id === $user->employee?->id;
             }
             return $user->can('view-invoices');
         }

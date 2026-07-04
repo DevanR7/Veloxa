@@ -1,6 +1,7 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
+import axios from 'axios';
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import SelectInput from '@/Components/Form/SelectInput.vue';
@@ -9,11 +10,12 @@ import SelectInput from '@/Components/Form/SelectInput.vue';
 import ActionQueue from './Partials/ActionQueue.vue';
 import FinanceSection from './Partials/FinanceSection.vue';
 import SalesSection from './Partials/SalesSection.vue';
+import InvoiceSection from './Partials/InvoiceSection.vue';
 import PurchasesSection from './Partials/PurchasesSection.vue';
 import InventorySection from './Partials/InventorySection.vue';
 
 import { 
-    LayoutDashboard, DollarSign, ShoppingCart, Truck, Package,
+    LayoutDashboard, DollarSign, ShoppingCart, Truck, Package, FileText
 } from 'lucide-vue-next';
 
 const props = defineProps({
@@ -22,30 +24,17 @@ const props = defineProps({
     allUsers: Array,
     selectedYear: [String, Number],
     selectedUserId: [String, Number],
-    isAdmin: Boolean,
-    stats: Object,
-    charts: Object,
-    pendingActions: Object,
-    recentInvoices: Array,
-    recentPurchases: Array,
-    recentClientOrders: Array,
-    recentStockTransfers: Array,
-    lowStockProducts: Array,
-    canViewFinancials: Boolean,
-    canViewInventory: Boolean,
-    topClients: Array,
-    forecast: Object,
-    branches: Array,
     selectedBranchId: [String, Number],
-    systemAlerts: Object,
-    expiringContracts: { type: Array, default: () => [] }
+    isAdmin: Boolean,
+    branches: Array,
+    permissions: Object
 });
 
 // ==========================================
 // 1. FILTER & STATE MANAGEMENT
 // ==========================================
 const filters = ref({
-    year: props.selectedYear,
+    period: props.selectedYear ? 'YTD' : 'YTD', // Default to YTD
     filter_branch_id: props.selectedBranchId || '',
     filter_user_id: props.selectedUserId || ''
 });
@@ -54,10 +43,14 @@ const applyFilters = () => {
     router.get(route('admin.dashboard'), filters.value, { preserveState: true, preserveScroll: true });
 };
 
-// Watch changes on SelectInput (they emit update:modelValue, we apply on change)
 const onFilterChange = () => applyFilters();
 
-// Computed options for SelectInput components
+const exportData = () => {
+    const queryParams = new URLSearchParams(filters.value).toString();
+    window.location.href = route('admin.dashboard.export') + '?' + queryParams;
+};
+
+// Computed options
 const branchOptions = computed(() =>
     props.branches.map(b => ({
         label: (b.is_hq ? '[HQ] ' : '') + b.name,
@@ -72,54 +65,104 @@ const userOptions = computed(() =>
     }))
 );
 
-const yearOptions = computed(() =>
-    (props.availableYears || []).map(y => ({
-        label: `Tahun ${y}`,
-        value: y,
-    }))
-);
+const periodOptions = computed(() => [
+    { label: 'Tahun Ini (YTD)', value: 'YTD' },
+    { label: '30 Hari Terakhir', value: '30D' },
+    { label: 'Kuartal Ini (QTD)', value: 'QTD' },
+    { label: 'Tahun Lalu', value: 'LAST_YEAR' },
+    { label: 'Semua Waktu', value: 'ALL' }
+]);
 
-// Set default active tab based on permissions
-const activeTab = ref(props.canViewFinancials ? 'finance' : 'sales');
+// Switcher Tab Options based on permissions
+const tabOptions = computed(() => {
+    const options = [];
+    if (props.permissions.finance) {
+        options.push({ label: 'Finansial & Kas', value: 'finance', icon: DollarSign });
+    }
+    if (props.permissions.sales) {
+        options.push({ label: 'Sales Orders', value: 'sales', icon: ShoppingCart });
+    }
+    if (props.permissions.invoices) {
+        options.push({ label: 'Invoices & AR', value: 'invoices', icon: FileText });
+    }
+    if (props.permissions.purchases) {
+        options.push({ label: 'Pembelian (PO)', value: 'purchases', icon: Truck });
+    }
+    if (props.permissions.inventory) {
+        options.push({ label: 'Gudang & Stok', value: 'inventory', icon: Package });
+    }
+    return options;
+});
+
+// Set default active tab
+const activeTab = ref(tabOptions.value.length > 0 ? tabOptions.value[0].value : '');
 const isLoaded = ref(false);
-
-// ActionQueue collapse state
 const isActionQueueOpen = ref(true);
 
-// Count total pending actions for badge
+// State for fetched data
+const dashboardData = ref({
+    finance: null,
+    sales: null,
+    invoices: null,
+    purchases: null,
+    inventory: null
+});
+const alertsData = ref(null);
+
+// Fetch Data Functions
+const fetchTabContent = async (tab) => {
+    if (!tab || dashboardData.value[tab]) return; // already fetched
+    isLoaded.value = false;
+    
+    try {
+        const queryParams = new URLSearchParams(filters.value).toString();
+        const response = await axios.get(route(`admin.dashboard.api.${tab}`) + '?' + queryParams);
+        dashboardData.value[tab] = response.data;
+    } catch (error) {
+        console.error(`Failed to fetch ${tab} data:`, error);
+    } finally {
+        isLoaded.value = true;
+    }
+};
+
+const fetchAlerts = async () => {
+    try {
+        const queryParams = new URLSearchParams(filters.value).toString();
+        const response = await axios.get(route('admin.dashboard.api.alerts') + '?' + queryParams);
+        alertsData.value = response.data;
+    } catch (error) {
+        console.error("Failed to fetch alerts:", error);
+    }
+};
+
+watch(activeTab, (newTab) => {
+    fetchTabContent(newTab);
+});
+
+onMounted(() => {
+    fetchAlerts();
+    if (activeTab.value) {
+        fetchTabContent(activeTab.value);
+    }
+});
+
 const totalPendingCount = computed(() => {
-    const pa = props.pendingActions || {};
-    const sa = props.systemAlerts || {};
+    if (!alertsData.value) return 0;
+    const pa = alertsData.value.pendingActions || {};
+    const sa = alertsData.value.systemAlerts || {};
     let count = 0;
     if (sa.needs_recon) count++;
     if (sa.needs_closing) count++;
-    if ((props.lowStockProducts?.length || 0) > 0) count++;
+    if ((dashboardData.value.inventory?.lowStockProducts?.length || 0) > 0) count++;
     if (pa.pending_clearance_count > 0) count++;
     if (pa.so_change_requests_pending > 0) count++;
     if (pa.stock_transfers_pending > 0) count++;
     if (pa.stock_opnames_draft > 0) count++;
     if (pa.invoice_draft > 0 || pa.po_draft > 0) count++;
-    if ((props.expiringContracts?.length || 0) > 0) count++;
+    if ((alertsData.value.expiringContracts?.length || 0) > 0) count++;
     return count;
 });
 
-onMounted(() => {
-    setTimeout(() => { isLoaded.value = true; }, 300);
-});
-
-// Switcher Tab Options
-const tabOptions = computed(() => {
-    const options = [];
-    if (props.canViewFinancials) {
-        options.push({ label: 'Finansial & Kas', value: 'finance', icon: DollarSign });
-    }
-    options.push({ label: 'Penjualan (SO & Invoice)', value: 'sales', icon: ShoppingCart });
-    options.push({ label: 'Pembelian (PO)', value: 'purchases', icon: Truck });
-    if (props.canViewInventory) {
-        options.push({ label: 'Gudang & Stok', value: 'inventory', icon: Package });
-    }
-    return options;
-});
 </script>
 
 <template>
@@ -144,15 +187,14 @@ const tabOptions = computed(() => {
                         <div>
                             <h2 class="text-base font-black text-slate-900 dark:text-white leading-none tracking-tight">Command Center Dashboard</h2>
                             <p class="text-[11px] font-medium text-slate-400 dark:text-zinc-500 leading-none mt-1">
-                                {{ user.full_name }} &middot; {{ user.branch?.name || 'Pusat' }}
+                                {{ user.full_name }} &middot; {{ branches.find(b => b.id == user.branch_id)?.name || 'Pusat' }}
                             </p>
                         </div>
                     </div>
 
                     <!-- Right: Filters -->
                     <div class="flex flex-wrap items-end gap-3 w-full lg:w-auto">
-                        <!-- Branch Filter -->
-                        <div v-if="user.isGlobal && branches.length > 0" class="w-full sm:w-52">
+                        <div v-if="isAdmin && branches.length > 0" class="w-full sm:w-52">
                             <SelectInput
                                 v-model="filters.filter_branch_id"
                                 :options="[{ label: '🌍 Semua Cabang (HQ)', value: '' }, ...branchOptions]"
@@ -163,7 +205,6 @@ const tabOptions = computed(() => {
                             />
                         </div>
 
-                        <!-- User / Sales Filter -->
                         <div v-if="isAdmin" class="w-full sm:w-52">
                             <SelectInput
                                 v-model="filters.filter_user_id"
@@ -174,44 +215,49 @@ const tabOptions = computed(() => {
                             />
                         </div>
 
-                        <!-- Year Filter -->
-                        <div class="w-full sm:w-40">
+                        <div class="w-full sm:w-48">
                             <SelectInput
-                                v-model="filters.year"
-                                :options="yearOptions"
+                                v-model="filters.period"
+                                :options="periodOptions"
                                 :filter="false"
                                 :showClear="false"
-                                placeholder="Pilih tahun"
+                                placeholder="Pilih Periode"
                                 @change="onFilterChange"
                             />
                         </div>
+
+                        <!-- Export Button -->
+                        <button @click="exportData" class="shrink-0 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-2 h-[38px]">
+                            Export PDF/Excel
+                        </button>
                     </div>
                 </div>
 
                 <!-- Tab Navigation -->
-                <div class="mt-4 pt-4 border-t border-gray-100 dark:border-zinc-800">
+                <div class="mt-4 pt-4 border-t border-gray-100 dark:border-zinc-800" v-if="tabOptions.length > 0">
                     <TabSwitcher v-model="activeTab" :options="tabOptions" />
                 </div>
             </div>
 
             <!-- ============================================================
-                 ACTION QUEUE — Full Width Collapsible Panel
+                 ACTION QUEUE
             ============================================================ -->
             <ActionQueue
-                :systemAlerts="systemAlerts"
-                :pendingActions="pendingActions"
-                :lowStockProducts="lowStockProducts"
-                :expiringContracts="expiringContracts"
-                :canViewFinancials="canViewFinancials"
-                :canViewInventory="canViewInventory"
+                v-if="alertsData"
+                :systemAlerts="alertsData.systemAlerts"
+                :pendingActions="alertsData.pendingActions"
+                :lowStockProducts="dashboardData.inventory?.lowStockProducts"
+                :expiringContracts="alertsData.expiringContracts"
+                :canViewFinancials="permissions.finance"
+                :canViewInventory="permissions.inventory"
                 :totalPendingCount="totalPendingCount"
                 v-model:isOpen="isActionQueueOpen"
             />
 
             <!-- ============================================================
-                 MAIN TAB CONTENT (Full Width)
+                 MAIN TAB CONTENT
             ============================================================ -->
-            <div class="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-150 dark:border-zinc-800 p-5 md:p-6">
+            <div class="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-150 dark:border-zinc-800 p-5 md:p-6" v-if="tabOptions.length > 0">
 
                 <!-- Skeleton Loader -->
                 <div v-if="!isLoaded" class="space-y-5 animate-pulse">
@@ -225,7 +271,7 @@ const tabOptions = computed(() => {
                     <div class="h-[360px] bg-gray-100 dark:bg-zinc-800 rounded-xl"></div>
                 </div>
 
-                <!-- Real Content with Tab Transition -->
+                <!-- Real Content -->
                 <Transition
                     enter-active-class="transition-opacity duration-200"
                     enter-from-class="opacity-0"
@@ -235,37 +281,46 @@ const tabOptions = computed(() => {
                     leave-to-class="opacity-0"
                     mode="out-in"
                 >
-                    <div v-if="isLoaded" :key="activeTab">
+                    <div v-if="isLoaded && activeTab" :key="activeTab">
+                        
                         <FinanceSection
-                            v-if="activeTab === 'finance' && canViewFinancials"
-                            :stats="stats"
-                            :charts="charts"
-                            :forecast="forecast"
-                            :pendingActions="pendingActions"
+                            v-if="activeTab === 'finance' && dashboardData.finance"
+                            :stats="dashboardData.finance.stats"
+                            :charts="dashboardData.finance.charts"
+                            :forecast="dashboardData.finance.forecast"
+                            :pendingActions="alertsData?.pendingActions || {}"
                         />
 
                         <SalesSection
-                            v-if="activeTab === 'sales'"
-                            :stats="stats"
-                            :charts="charts"
-                            :topClients="topClients"
-                            :recentInvoices="recentInvoices"
-                            :recentClientOrders="recentClientOrders"
+                            v-if="activeTab === 'sales' && dashboardData.sales"
+                            :stats="dashboardData.sales.stats"
+                            :charts="dashboardData.sales.charts"
+                            :recentClientOrders="dashboardData.sales.recent"
+                            :user="user"
+                        />
+                        
+                        <InvoiceSection
+                            v-if="activeTab === 'invoices' && dashboardData.invoices"
+                            :stats="dashboardData.invoices.stats"
+                            :charts="dashboardData.invoices.charts"
+                            :recentInvoices="dashboardData.invoices.recent"
+                            :topClients="dashboardData.invoices.topClients"
                             :user="user"
                         />
 
                         <PurchasesSection
-                            v-if="activeTab === 'purchases'"
-                            :stats="stats"
-                            :pendingActions="pendingActions"
-                            :recentPurchases="recentPurchases"
+                            v-if="activeTab === 'purchases' && dashboardData.purchases"
+                            :stats="dashboardData.purchases.stats"
+                            :charts="dashboardData.purchases.charts"
+                            :pendingActions="alertsData?.pendingActions || {}"
+                            :recentPurchases="dashboardData.purchases.recent"
                         />
 
                         <InventorySection
-                            v-if="activeTab === 'inventory' && canViewInventory"
-                            :pendingActions="pendingActions"
-                            :lowStockProducts="lowStockProducts"
-                            :recentStockTransfers="recentStockTransfers"
+                            v-if="activeTab === 'inventory' && dashboardData.inventory"
+                            :pendingActions="alertsData?.pendingActions || {}"
+                            :lowStockProducts="dashboardData.inventory.lowStockProducts"
+                            :recentStockTransfers="dashboardData.inventory.recentStockTransfers"
                         />
                     </div>
                 </Transition>

@@ -69,7 +69,7 @@ const form = useForm({
     supplier_invoice_number: props.purchaseOrder.supplier_invoice_number || '',
     order_date: new Date(props.purchaseOrder.order_date),
     due_date: props.purchaseOrder.due_date ? new Date(props.purchaseOrder.due_date) : null,
-    requester_user_id: props.purchaseOrder.requester_user_id,
+    requester_employee_id: props.purchaseOrder.requester_employee_id,
     notes: '', // Wajib diisi untuk alasan revisi
     products: props.purchaseOrder.items.map(item => ({
         product_id: item.product_id,
@@ -348,7 +348,7 @@ const confirmSubmit = () => {
                         <TextInput v-model="form.supplier_invoice_number" label="No. Faktur / Nota Vendor" placeholder="Cth: E5703" :errorMessage="form.errors.supplier_invoice_number" />
                         <DateInput v-model="form.order_date" label="Tanggal Pesan *" required :errorMessage="form.errors.order_date" />
                         <DateInput v-model="form.due_date" label="Jatuh Tempo" :errorMessage="form.errors.due_date" />
-                        <SelectInput v-model="form.requester_user_id" :options="userOptions" label="Diminta Oleh" placeholder="Sistem Default" :errorMessage="form.errors.requester_user_id" />
+                        <SelectInput v-model="form.requester_employee_id" :options="userOptions" label="Diminta Oleh" placeholder="Sistem Default" :errorMessage="form.errors.requester_employee_id" />
                         <div class="grid grid-cols-2 gap-2 col-span-1 lg:col-span-2">
                             <SelectInput 
                                 v-model="form.currency_code" 

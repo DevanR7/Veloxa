@@ -23,6 +23,7 @@ class InvoiceSeeder extends Seeder
             $client1 = Client::first(); 
             $client2 = Client::orderBy('client_id', 'desc')->first();
             $salesUser = User::role('sales')->first() ?? User::first();
+            $salesEmployeeId = \App\Models\Employee::where('user_id', $salesUser->user_id)->value('id') ?? 1;
             $adminUser = User::role('admin')->first() ?? User::first();
             
             if (!$client1 || !$client2) return;
@@ -46,8 +47,8 @@ class InvoiceSeeder extends Seeder
 
             $inv1 = Invoice::create([
                 'client_id' => $client1->client_id,
-                'user_id_sales' => $salesUser->user_id,
-                'invoice_number' => Invoice::generateInvoiceNumber($salesUser->user_id),
+                'salesperson_employee_id' => $salesEmployeeId,
+                'invoice_number' => Invoice::generateInvoiceNumber(Carbon::now(), $salesEmployeeId),
                 'order_date' => Carbon::now(),
                 'due_date' => Carbon::now()->addDays(14),
                 'subtotal' => $subtotal1,
@@ -90,8 +91,8 @@ class InvoiceSeeder extends Seeder
             
             $inv2 = Invoice::create([
                 'client_id' => $client2->client_id,
-                'user_id_sales' => $salesUser->user_id,
-                'invoice_number' => Invoice::generateInvoiceNumber($salesUser->user_id),
+                'salesperson_employee_id' => $salesEmployeeId,
+                'invoice_number' => Invoice::generateInvoiceNumber(Carbon::now()->subDays(5), $salesEmployeeId),
                 'order_date' => Carbon::now()->subDays(5),
                 'due_date' => Carbon::now()->addDays(25),
                 'subtotal' => $subtotal2,
@@ -132,8 +133,8 @@ class InvoiceSeeder extends Seeder
             
             $inv3 = Invoice::create([
                 'client_id' => $client1->client_id,
-                'user_id_sales' => $salesUser->user_id,
-                'invoice_number' => Invoice::generateInvoiceNumber($salesUser->user_id),
+                'salesperson_employee_id' => $salesEmployeeId,
+                'invoice_number' => Invoice::generateInvoiceNumber(Carbon::now()->subDays(10), $salesEmployeeId),
                 'order_date' => Carbon::now()->subDays(10),
                 'due_date' => Carbon::now()->subDays(1), 
                 'subtotal' => $subtotal3,

@@ -43,7 +43,7 @@ class ExpenseController extends Controller implements HasMiddleware
     public function index(Request $request): Response
     {
         $user = Auth::user();
-        $query = Expense::with(['user', 'approver', 'expenseAccount', 'cashBankAccount', 'costCenter']); 
+        $query = Expense::with(['claimant', 'approver', 'expenseAccount', 'cashBankAccount', 'costCenter']); 
 
         if (!$user->isGlobal()) {
             $query->where('branch_id', $user->branch_id);
@@ -250,7 +250,7 @@ class ExpenseController extends Controller implements HasMiddleware
 
     public function show(Expense $expense): Response
     {
-        $expense->load(['expenseAccount', 'cashBankAccount', 'costCenter', 'user', 'approver']);
+        $expense->load(['expenseAccount', 'cashBankAccount', 'costCenter', 'claimant', 'approver']);
         if ($expense->status === 'cancelled') $expense->load('cancellationLog.user');
 
         return Inertia::render('Expenses/Show', ['expense' => $expense]);
@@ -391,7 +391,7 @@ class ExpenseController extends Controller implements HasMiddleware
 
     public function exportPdf(Expense $expense)
     {
-        $expense->load(['expenseAccount', 'cashBankAccount', 'costCenter', 'user', 'approver']);
+        $expense->load(['expenseAccount', 'cashBankAccount', 'costCenter', 'claimant', 'approver']);
 
         $pdf = new \TCPDF('L', 'mm', 'A5', true, 'UTF-8', false);
         
@@ -489,7 +489,7 @@ class ExpenseController extends Controller implements HasMiddleware
         $pdf->Ln(15); 
         
         $pdf->SetFont('helvetica', '', 9);
-        $pdf->Cell(60, 6, $expense->user->full_name ?? 'System', 0, 0, 'C');
+        $pdf->Cell(60, 6, $expense->claimant->first_name ?? 'System', 0, 0, 'C');
         
         // Menutup Celah: Tanda tangan PDF sekarang dinamis (Bukan lagi hardcode "Manajer Keuangan")
         $approverName = $expense->approver ? $expense->approver->full_name : '....................................';
