@@ -15,8 +15,10 @@ import PurchasesSection from './Partials/PurchasesSection.vue';
 import InventorySection from './Partials/InventorySection.vue';
 
 import { 
-    LayoutDashboard, DollarSign, ShoppingCart, Truck, Package, FileText
+    LayoutDashboard, DollarSign, ShoppingCart, Truck, Package, FileText, MoreVertical, Download, Settings
 } from 'lucide-vue-next';
+import Menu from 'primevue/menu';
+import Button from 'primevue/button';
 
 const props = defineProps({
     user: Object,
@@ -48,6 +50,19 @@ const onFilterChange = () => applyFilters();
 const exportData = () => {
     const queryParams = new URLSearchParams(filters.value).toString();
     window.location.href = route('admin.dashboard.export') + '?' + queryParams;
+};
+
+const exportMenu = ref();
+const exportMenuItems = ref([
+    {
+        label: 'Download Laporan PDF',
+        icon: Download,
+        command: () => { exportData(); }
+    }
+]);
+
+const toggleExportMenu = (event) => {
+    exportMenu.value.toggle(event);
 };
 
 // Computed options
@@ -174,14 +189,14 @@ const totalPendingCount = computed(() => {
             <!-- ============================================================
                  COMMAND CENTER HEADER CARD
             ============================================================ -->
-            <div class="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-150 dark:border-zinc-800 p-4 md:p-5">
+            <div class="bg-white dark:bg-zinc-900 rounded-lg shadow-sm border border-gray-150 dark:border-zinc-800 p-4 md:p-5">
 
                 <!-- Top: Branding + Quick Filters -->
                 <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
 
                     <!-- Left: Identity -->
                     <div class="flex items-center gap-3 shrink-0">
-                        <div class="w-10 h-10 rounded-xl bg-slate-900 dark:bg-zinc-800 text-white flex items-center justify-center shrink-0 border border-slate-700 dark:border-zinc-700 shadow-sm">
+                        <div class="w-10 h-10 rounded-lg bg-slate-900 dark:bg-zinc-800 text-white flex items-center justify-center shrink-0 border border-slate-700 dark:border-zinc-700 shadow-sm">
                             <LayoutDashboard :size="20" />
                         </div>
                         <div>
@@ -226,10 +241,22 @@ const totalPendingCount = computed(() => {
                             />
                         </div>
 
-                        <!-- Export Button -->
-                        <button @click="exportData" class="shrink-0 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-2 h-[38px]">
-                            Export PDF/Excel
-                        </button>
+                        <!-- Export Action Menu -->
+                        <div class="relative shrink-0">
+                            <Button outlined severity="secondary" @click="toggleExportMenu" aria-haspopup="true" aria-controls="export_menu" class="h-10 w-10 p-0 flex items-center justify-center !rounded-lg text-gray-600 hover:bg-gray-100">
+                                <template #icon>
+                                    <Settings :size="18" />
+                                </template>
+                            </Button>
+                            <Menu ref="exportMenu" id="export_menu" :model="exportMenuItems" :popup="true" class="w-56 mt-2 shadow-lg rounded-lg border border-gray-200">
+                                <template #item="{ item, props }">
+                                    <a class="flex items-center px-4 py-2.5 cursor-pointer text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors" v-bind="props.action" @click="item.command ? item.command() : null">
+                                        <component :is="item.icon" :size="16" class="mr-3 text-gray-500 shrink-0" />
+                                        <span class="font-medium">{{ item.label }}</span>
+                                    </a>
+                                </template>
+                            </Menu>
+                        </div>
                     </div>
                 </div>
 
@@ -257,18 +284,18 @@ const totalPendingCount = computed(() => {
             <!-- ============================================================
                  MAIN TAB CONTENT
             ============================================================ -->
-            <div class="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-150 dark:border-zinc-800 p-5 md:p-6" v-if="tabOptions.length > 0">
+            <div class="bg-white dark:bg-zinc-900 rounded-lg shadow-sm border border-gray-150 dark:border-zinc-800 p-5 md:p-6" v-if="tabOptions.length > 0">
 
                 <!-- Skeleton Loader -->
                 <div v-if="!isLoaded" class="space-y-5 animate-pulse">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div class="h-28 bg-gray-100 dark:bg-zinc-800 rounded-xl"></div>
-                        <div class="h-28 bg-gray-100 dark:bg-zinc-800 rounded-xl"></div>
+                        <div class="h-28 bg-gray-100 dark:bg-zinc-800 rounded-lg"></div>
+                        <div class="h-28 bg-gray-100 dark:bg-zinc-800 rounded-lg"></div>
                     </div>
                     <div class="grid grid-cols-2 xl:grid-cols-4 gap-4">
-                        <div v-for="i in 4" :key="i" class="h-28 bg-gray-100 dark:bg-zinc-800 rounded-xl"></div>
+                        <div v-for="i in 4" :key="i" class="h-28 bg-gray-100 dark:bg-zinc-800 rounded-lg"></div>
                     </div>
-                    <div class="h-[360px] bg-gray-100 dark:bg-zinc-800 rounded-xl"></div>
+                    <div class="h-[360px] bg-gray-100 dark:bg-zinc-800 rounded-lg"></div>
                 </div>
 
                 <!-- Real Content -->
@@ -321,6 +348,7 @@ const totalPendingCount = computed(() => {
                             :pendingActions="alertsData?.pendingActions || {}"
                             :lowStockProducts="dashboardData.inventory.lowStockProducts"
                             :recentStockTransfers="dashboardData.inventory.recentStockTransfers"
+                            :deadStockProducts="dashboardData.inventory.deadStockProducts"
                         />
                     </div>
                 </Transition>
@@ -329,3 +357,4 @@ const totalPendingCount = computed(() => {
         </div>
     </AuthenticatedLayout>
 </template>
+

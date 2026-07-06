@@ -65,7 +65,7 @@ const submit = () => {
                 <div class="xl:col-span-2 space-y-6">
                     <CardWrapper>
                         <CardSection title="Keterangan Nota" :icon="Calculator">
-                            <div class="p-4 bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800/50 rounded-xl mb-6 flex items-start gap-3">
+                            <div class="p-4 bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800/50 rounded-lg mb-6 flex items-start gap-3">
                                 <Info :size="20" class="text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
                                 <div class="text-sm text-blue-800 dark:text-blue-300">
                                     Modul ini <strong>hanya mengubah hutang akuntansi</strong> dan tidak akan menyentuh kuantitas atau HPP barang di gudang. Cocok untuk mencatat diskon promosi susulan atau biaya bongkar muat tambahan.
@@ -146,12 +146,12 @@ const submit = () => {
                                     <p class="font-bold text-gray-900 dark:text-white mt-0.5">{{ purchaseOrder.supplier?.supplier_name }}</p>
                                 </div>
                                 
-                                <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mt-4">
+                                <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg border border-gray-200 dark:border-gray-700 mt-4">
                                     <p class="text-xs text-gray-500 flex items-center gap-1.5 mb-1"><Receipt :size="14" /> Total Tagihan Asli</p>
                                     <p class="text-2xl font-black text-gray-900 dark:text-white">{{ formatCurrency(purchaseOrder.total_amount) }}</p>
                                 </div>
 
-                                <div class="bg-gradient-to-r from-gray-900 to-gray-800 p-4 rounded-xl text-white mt-4 shadow-md">
+                                <div class="bg-gradient-to-r from-gray-900 to-gray-800 p-4 rounded-lg text-white mt-4 shadow-md">
                                     <p class="text-xs text-gray-400 mb-1">Simulasi Total Akhir (Estimasi)</p>
                                     <p class="text-2xl font-black" :class="form.type === 'credit_note' ? 'text-red-400' : 'text-blue-400'">
                                         {{ formatCurrency(form.type === 'credit_note' ? (purchaseOrder.total_amount - form.amount) : (purchaseOrder.total_amount + form.amount)) }}
@@ -180,3 +180,4 @@ const submit = () => {
 
     </AuthenticatedLayout>
 </template>
+

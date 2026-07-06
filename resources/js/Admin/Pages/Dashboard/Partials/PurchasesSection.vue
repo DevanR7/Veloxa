@@ -107,8 +107,8 @@ const getPaymentStatusLabel = (status) => {
              ROW 1: PO Stat Cards
         ================================================================ -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-4">
-            <div class="bg-indigo-50/60 dark:bg-indigo-950/10 border border-indigo-200 dark:border-indigo-900/30 rounded-2xl p-5 flex items-center gap-4">
-                <div class="w-11 h-11 rounded-xl bg-indigo-500/10 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+            <div class="bg-indigo-50/60 dark:bg-indigo-950/10 border border-indigo-200 dark:border-indigo-900/30 rounded-lg p-5 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-lg bg-indigo-500/10 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
                     <Store :size="22" />
                 </div>
                 <div>
@@ -118,8 +118,8 @@ const getPaymentStatusLabel = (status) => {
                 </div>
             </div>
 
-            <div class="bg-green-50/60 dark:bg-green-950/10 border border-green-200 dark:border-green-900/30 rounded-2xl p-5 flex items-center gap-4">
-                <div class="w-11 h-11 rounded-xl bg-green-500/10 dark:bg-green-900/30 text-green-600 dark:text-green-400 flex items-center justify-center shrink-0">
+            <div class="bg-green-50/60 dark:bg-green-950/10 border border-green-200 dark:border-green-900/30 rounded-lg p-5 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-lg bg-green-500/10 dark:bg-green-900/30 text-green-600 dark:text-green-400 flex items-center justify-center shrink-0">
                     <CheckCircle2 :size="22" />
                 </div>
                 <div>
@@ -129,8 +129,8 @@ const getPaymentStatusLabel = (status) => {
                 </div>
             </div>
 
-            <div class="bg-orange-50/60 dark:bg-orange-950/10 border border-orange-200 dark:border-orange-900/30 rounded-2xl p-5 flex items-center gap-4">
-                <div class="w-11 h-11 rounded-xl bg-orange-500/10 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
+            <div class="bg-orange-50/60 dark:bg-orange-950/10 border border-orange-200 dark:border-orange-900/30 rounded-lg p-5 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-lg bg-orange-500/10 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
                     <Percent :size="22" />
                 </div>
                 <div>
@@ -140,8 +140,8 @@ const getPaymentStatusLabel = (status) => {
                 </div>
             </div>
 
-            <div class="bg-red-50/60 dark:bg-red-950/10 border border-red-200 dark:border-red-900/30 rounded-2xl p-5 flex items-center gap-4">
-                <div class="w-11 h-11 rounded-xl bg-red-500/10 dark:bg-red-900/30 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+            <div class="bg-red-50/60 dark:bg-red-950/10 border border-red-200 dark:border-red-900/30 rounded-lg p-5 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-lg bg-red-500/10 dark:bg-red-900/30 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
                     <BarChart :size="22" />
                 </div>
                 <div>
@@ -157,7 +157,7 @@ const getPaymentStatusLabel = (status) => {
         ================================================================ -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <!-- Status Alokasi PO -->
-            <div class="bg-white dark:bg-zinc-900 border border-gray-150 dark:border-zinc-800 p-5 rounded-2xl shadow-sm">
+            <div class="bg-white dark:bg-zinc-900 border border-gray-150 dark:border-zinc-800 p-5 rounded-lg shadow-sm">
                 <div class="flex items-center gap-2 border-b border-gray-100 dark:border-zinc-800 pb-3 mb-4">
                     <Store :size="16" class="text-indigo-500 shrink-0" />
                     <h4 class="font-bold text-gray-900 dark:text-white text-sm">Status Alokasi & Nominal PO</h4>
@@ -207,7 +207,7 @@ const getPaymentStatusLabel = (status) => {
             </div>
 
             <!-- Status Jatuh Tempo -->
-            <div class="bg-white dark:bg-zinc-900 border border-gray-150 dark:border-zinc-800 p-5 rounded-2xl shadow-sm">
+            <div class="bg-white dark:bg-zinc-900 border border-gray-150 dark:border-zinc-800 p-5 rounded-lg shadow-sm">
                 <div class="flex items-center gap-2 border-b border-gray-100 dark:border-zinc-800 pb-3 mb-4">
                     <Clock :size="16" class="text-orange-500 shrink-0" />
                     <h4 class="font-bold text-gray-900 dark:text-white text-sm">Status Kelancaran (Jatuh Tempo)</h4>
@@ -272,7 +272,7 @@ const getPaymentStatusLabel = (status) => {
         <!-- ================================================================
              ROW 3: Recent Purchases Table — FULL WIDTH
         ================================================================ -->
-        <div class="bg-white dark:bg-zinc-900 border border-gray-150 dark:border-zinc-800 rounded-2xl shadow-sm overflow-hidden">
+        <div class="bg-white dark:bg-zinc-900 border border-gray-150 dark:border-zinc-800 rounded-lg shadow-sm overflow-hidden">
             <div class="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 dark:border-zinc-800">
                 <div class="flex items-center gap-2">
                     <span class="w-1.5 h-4 bg-orange-500 rounded-full"></span>
@@ -324,3 +324,4 @@ const getPaymentStatusLabel = (status) => {
 
     </div>
 </template>
+

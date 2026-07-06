@@ -5,7 +5,7 @@ import { Info } from 'lucide-vue-next';
 <template>
     <div class="space-y-6">
         <p>Urat nadi dan pondasi tak tergantikan dari seluruh sistem ERP Akuntansi Anda. Struktur ini mendukung hierarki bertingkat (Akun Induk dan Sub-Akun anak). Setiap akun tunduk pada Kategori dan aturan Saldo Normal (Debit/Kredit)-nya.</p>
-        <div class="bg-orange-50 dark:bg-orange-900/20 p-4 rounded-xl border border-orange-200 dark:border-orange-800/50 shadow-inner">
+        <div class="bg-orange-50 dark:bg-orange-900/20 p-4 rounded-lg border border-orange-200 dark:border-orange-800/50 shadow-inner">
             <h5 class="font-bold text-orange-800 dark:text-orange-400 flex items-center gap-1.5 mb-1.5">
                 <Info :size="16" /> Proteksi Sabuk Pengaman Akun
             </h5>
@@ -13,3 +13,4 @@ import { Info } from 'lucide-vue-next';
         </div>
     </div>
 </template>
+

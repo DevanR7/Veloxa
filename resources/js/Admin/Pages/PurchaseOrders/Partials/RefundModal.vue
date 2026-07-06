@@ -93,7 +93,7 @@ const close = () => {
         <form @submit.prevent="submit" class="p-4 sm:p-6 space-y-5">
             
             <!-- Informasi Saldo Tersedia -->
-            <div class="bg-amber-50 dark:bg-amber-900/20 p-4 rounded-xl border border-amber-200 dark:border-amber-800 flex justify-between items-center">
+            <div class="bg-amber-50 dark:bg-amber-900/20 p-4 rounded-lg border border-amber-200 dark:border-amber-800 flex justify-between items-center">
                 <span class="text-sm font-semibold text-amber-800 dark:text-amber-400">Total Saldo Refund Tersedia:</span>
                 <span class="text-xl font-black text-amber-600">{{ formatCurrency(availableOverpayment) }}</span>
             </div>
@@ -155,3 +155,4 @@ const close = () => {
         </form>
     </Modal>
 </template>
+

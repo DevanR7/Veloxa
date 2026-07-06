@@ -19,14 +19,14 @@ const formatCurrency = (val) => {
 </script>
 
 <template>
-    <div class="bg-white dark:bg-zinc-900 p-5 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-800 flex flex-col relative overflow-hidden group">
+    <div class="bg-white dark:bg-zinc-900 p-5 rounded-lg shadow-sm border border-gray-100 dark:border-zinc-800 flex flex-col relative overflow-hidden group">
         <!-- Large background icon -->
         <div class="absolute -right-6 -bottom-6 opacity-[0.03] dark:opacity-[0.05] group-hover:scale-110 transition-transform duration-500" :class="`text-${color}-500`">
             <component :is="icon" :size="120" :stroke-width="1.5" />
         </div>
 
         <div class="flex items-start justify-between mb-4">
-            <div class="w-12 h-12 rounded-xl flex items-center justify-center transition-colors" 
+            <div class="w-12 h-12 rounded-lg flex items-center justify-center transition-colors" 
                 :class="[
                     color === 'primary' ? 'bg-primary-50 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400' : '',
                     color === 'blue' ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400' : '',
@@ -54,3 +54,4 @@ const formatCurrency = (val) => {
         </div>
     </div>
 </template>
+

@@ -93,7 +93,7 @@ const actionMenuItems = computed(() => {
             </div>
         </PageHeader>
 
-        <div v-if="isCancelled" class="mb-6 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-4 rounded-xl flex flex-col md:flex-row items-start gap-4">
+        <div v-if="isCancelled" class="mb-6 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-4 rounded-lg flex flex-col md:flex-row items-start gap-4">
             <div class="flex items-start gap-3 flex-1">
                 <XCircle class="text-red-500 shrink-0 mt-0.5" />
                 <div>
@@ -120,7 +120,7 @@ const actionMenuItems = computed(() => {
             
             <div class="lg:col-span-1 space-y-6">
                 
-                <div class="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl flex items-start gap-3 shadow-sm">
+                <div class="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg flex items-start gap-3 shadow-sm">
                     <Info class="text-blue-500 shrink-0 mt-0.5" :size="20" />
                     <div>
                         <h4 class="text-sm font-bold text-blue-800 dark:text-blue-400">Informasi Jurnal Otomatis</h4>
@@ -175,7 +175,7 @@ const actionMenuItems = computed(() => {
                     </p>
                 </CardWrapper>
 
-                <div v-if="stockOpname.notes" class="p-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-xl">
+                <div v-if="stockOpname.notes" class="p-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
                     <p class="text-xs font-bold text-yellow-700 dark:text-yellow-500 uppercase tracking-widest mb-1 flex items-center gap-1.5"><AlertTriangle :size="14" /> Catatan Auditor</p>
                     <p class="text-sm text-yellow-800 dark:text-yellow-400 leading-relaxed">{{ stockOpname.notes }}</p>
                 </div>
@@ -189,7 +189,7 @@ const actionMenuItems = computed(() => {
                         </h3>
                     </div>
 
-                    <div v-if="discrepancyItems.length === 0" class="flex flex-col items-center justify-center py-16 text-center border border-dashed rounded-xl border-green-300 bg-green-50 dark:bg-green-900/10 dark:border-green-800">
+                    <div v-if="discrepancyItems.length === 0" class="flex flex-col items-center justify-center py-16 text-center border border-dashed rounded-lg border-green-300 bg-green-50 dark:bg-green-900/10 dark:border-green-800">
                         <ClipboardCheck :size="48" class="text-green-400 mb-3" />
                         <h4 class="font-bold text-green-700 dark:text-green-400">Pengecekan Sempurna!</h4>
                         <p class="text-sm text-green-600 dark:text-green-500 mt-1">Tidak ditemukan selisih barang pada proses opname ini.</p>
@@ -273,3 +273,4 @@ const actionMenuItems = computed(() => {
 
     </AuthenticatedLayout>
 </template>
+

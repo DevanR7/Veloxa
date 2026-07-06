@@ -60,7 +60,7 @@ const handleLogout = () => router.post(route('admin.logout'));
         </div>
 
         <div class="p-4 border-t border-white/10 bg-white/5 flex-shrink-0">
-            <button @click="isProfileOpen = !isProfileOpen" class="flex items-center w-full rounded-xl hover:bg-white/10 transition-colors focus:outline-none overflow-hidden">
+            <button @click="isProfileOpen = !isProfileOpen" class="flex items-center w-full rounded-lg hover:bg-white/10 transition-colors focus:outline-none overflow-hidden">
                 <div class="w-11 h-11 shrink-0 flex items-center justify-center">
                     <img :src="user?.avatar_url" alt="Avatar" class="w-9 h-9 rounded-full ring-2 ring-slate-700 hover:ring-blue-500 transition-all object-cover">
                 </div>
@@ -74,7 +74,7 @@ const handleLogout = () => router.post(route('admin.logout'));
 
             <Teleport to="body">
                 <div v-if="isProfileOpen" @click="isProfileOpen = false" class="fixed inset-0 z-[100]"></div>
-                <div v-if="isProfileOpen" class="fixed bottom-20 left-4 w-56 bg-white divide-y divide-gray-100 dark:divide-gray-800 rounded-xl shadow-2xl border border-gray-100 dark:bg-gray-800 dark:border-gray-700 z-[101] overflow-hidden transition-all duration-300 ease-in-out">
+                <div v-if="isProfileOpen" class="fixed bottom-20 left-4 w-56 bg-white divide-y divide-gray-100 dark:divide-gray-800 rounded-lg shadow-2xl border border-gray-100 dark:bg-gray-800 dark:border-gray-700 z-[101] overflow-hidden transition-all duration-300 ease-in-out">
                     <div class="py-1">
                         <Link :href="route('admin.profile.edit')" @click="isProfileOpen = false" class="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700 font-medium whitespace-nowrap">
                             <UserCog :size="18" class="text-gray-400" /> Edit Profil
@@ -90,3 +90,4 @@ const handleLogout = () => router.post(route('admin.logout'));
         </div>
     </aside>
 </template>
+

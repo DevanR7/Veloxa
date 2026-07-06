@@ -150,7 +150,7 @@ const printPDF = () => {
                         <StatCard title="Total Piutang" :value="arAging.total"      :icon="Landmark"        color="primary" isCurrency />
                     </div>
 
-                    <div class="rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden text-sm overflow-x-auto">
+                    <div class="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden text-sm overflow-x-auto">
                         <table class="min-w-full">
                             <thead class="bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-gray-700">
                                 <tr>
@@ -214,7 +214,7 @@ const printPDF = () => {
                         <StatCard title="Total Hutang"  :value="apAging.total"      :icon="Landmark"        color="primary" isCurrency />
                     </div>
 
-                    <div class="rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden text-sm overflow-x-auto">
+                    <div class="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden text-sm overflow-x-auto">
                         <table class="min-w-full">
                             <thead class="bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-gray-700">
                                 <tr>
@@ -328,3 +328,4 @@ const printPDF = () => {
         </div>
     </Modal>
 </template>
+

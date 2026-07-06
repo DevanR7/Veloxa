@@ -6,7 +6,7 @@ import { NotebookPen } from 'lucide-vue-next';
     <div class="space-y-6">
         <p>Sistem ini dilindungi gembok standar perbankan dengan menerapkan Role-Based Access Control (RBAC). Daftarkan Staf, pasang mereka di titik Cabang (Branch) tertentu, dan kalungkan Jabatan (Role) pada leher mereka untuk melumpuhkan menu-menu yang tidak berhak mereka akses.</p>
         
-        <div class="bg-gray-100 dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
+        <div class="bg-gray-100 dark:bg-gray-800 p-4 rounded-lg border border-gray-200 dark:border-gray-700">
             <h5 class="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5 mb-2">
                 <NotebookPen :size="16" /> Perekam Jejak Audit (Audit Logs)
             </h5>
@@ -14,3 +14,4 @@ import { NotebookPen } from 'lucide-vue-next';
         </div>
     </div>
 </template>
+

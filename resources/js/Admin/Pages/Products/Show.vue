@@ -136,7 +136,7 @@ const menuItems = computed(() => {
                 <div class="flex flex-col lg:flex-row gap-8">
                     
                     <div class="shrink-0 mx-auto lg:mx-0 w-full sm:w-64">
-                        <div class="w-full aspect-square rounded-2xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 flex items-center justify-center overflow-hidden shadow-inner relative group">
+                        <div class="w-full aspect-square rounded-lg bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 flex items-center justify-center overflow-hidden shadow-inner relative group">
                             <img v-if="product.image_path" :src="'/storage/' + product.image_path" class="w-full h-full object-contain p-2 transition-transform duration-500 group-hover:scale-110" />
                             <div v-else class="text-center text-gray-400 dark:text-gray-600 flex flex-col items-center">
                                 <Package :size="48" class="mb-2 opacity-50" />
@@ -170,7 +170,7 @@ const menuItems = computed(() => {
                                 </div>
                             </div>
 
-                            <div class="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm flex flex-col items-center shrink-0 w-full sm:w-auto">
+                            <div class="bg-white dark:bg-gray-800 p-4 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm flex flex-col items-center shrink-0 w-full sm:w-auto">
                                 <div class="bg-white px-2 py-1 rounded w-full flex justify-center" v-html="barcodeSVG"></div>
                                 <span class="text-xs font-mono tracking-[0.2em] font-bold mt-2 text-gray-900 dark:text-gray-200">{{ product.product_code }}</span>
                                 <div class="flex gap-2 mt-3 w-full">
@@ -186,19 +186,19 @@ const menuItems = computed(() => {
                                 <span class="text-[11px] font-bold uppercase tracking-widest">Data Gudang / Cabang Saat Ini</span>
                             </div>
                             <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                                <div class="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-700">
+                                <div class="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-700">
                                     <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Harga Beli</p>
                                     <p class="text-lg font-bold text-gray-700 dark:text-gray-300">{{ formatCurrency(product.purchase_price) }}</p>
                                 </div>
-                                <div class="p-4 bg-green-50 dark:bg-green-900/10 rounded-xl border border-green-100 dark:border-green-900/30">
+                                <div class="p-4 bg-green-50 dark:bg-green-900/10 rounded-lg border border-green-100 dark:border-green-900/30">
                                     <p class="text-[10px] font-bold text-green-600 dark:text-green-500 uppercase tracking-widest mb-1">Harga Jual</p>
                                     <p class="text-lg font-black text-green-700 dark:text-green-400">{{ formatCurrency(product.selling_price) }}</p>
                                 </div>
-                                <div class="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-700">
+                                <div class="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-700">
                                     <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">HPP Aktual</p>
                                     <p class="text-lg font-bold text-blue-600 dark:text-blue-400">{{ formatCurrency(product.average_cost) }}</p>
                                 </div>
-                                <div class="p-4 rounded-xl border shadow-sm" :class="product.stock_quantity <= (product.reorder_point ?? 5) ? 'bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800' : 'bg-gray-50 border-gray-100 dark:bg-gray-800/50 dark:border-gray-700'">
+                                <div class="p-4 rounded-lg border shadow-sm" :class="product.stock_quantity <= (product.reorder_point ?? 5) ? 'bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800' : 'bg-gray-50 border-gray-100 dark:bg-gray-800/50 dark:border-gray-700'">
                                     <p class="text-[10px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1" :class="product.stock_quantity <= (product.reorder_point ?? 5) ? 'text-red-600 dark:text-red-400' : 'text-gray-400'">
                                         Stok Fisik
                                         <span v-if="product.stock_quantity <= (product.reorder_point ?? 5)" class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
@@ -208,7 +208,7 @@ const menuItems = computed(() => {
                                     </p>
                                     <p v-if="product.stock_quantity <= (product.reorder_point ?? 5)" class="text-[10px] text-red-500 dark:text-red-400 mt-1 font-semibold">⚠ Di bawah Reorder Point</p>
                                 </div>
-                                <div class="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-700">
+                                <div class="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-700">
                                     <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Reorder Point (Min. Stok)</p>
                                     <p class="text-lg font-black text-gray-900 dark:text-white">
                                         {{ product.reorder_point ?? 0 }} <span class="text-xs font-medium opacity-70">{{ product.unit?.name }}</span>
@@ -228,7 +228,7 @@ const menuItems = computed(() => {
                 </div>
                 
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <div class="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 flex items-start gap-4 shadow-sm">
+                    <div class="p-4 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 flex items-start gap-4 shadow-sm">
                         <div class="w-10 h-10 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center shrink-0 dark:bg-teal-900/30 dark:text-teal-400"><Package :size="20"/></div>
                         <div>
                             <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Total Terjual</p>
@@ -236,7 +236,7 @@ const menuItems = computed(() => {
                         </div>
                     </div>
                     
-                    <div class="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 flex items-start gap-4 shadow-sm">
+                    <div class="p-4 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 flex items-start gap-4 shadow-sm">
                         <div class="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 dark:bg-blue-900/30 dark:text-blue-400"><DollarSign :size="20"/></div>
                         <div>
                             <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Pendapatan Kotor</p>
@@ -244,7 +244,7 @@ const menuItems = computed(() => {
                         </div>
                     </div>
 
-                    <div class="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 flex items-start gap-4 shadow-sm">
+                    <div class="p-4 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 flex items-start gap-4 shadow-sm">
                         <div class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0" :class="marginPerUnit > 0 ? 'bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400'">
                             <component :is="marginPerUnit > 0 ? TrendingUp : TrendingDown" :size="20" />
                         </div>
@@ -255,7 +255,7 @@ const menuItems = computed(() => {
                         </div>
                     </div>
 
-                    <div class="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 flex items-start gap-4 shadow-sm">
+                    <div class="p-4 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 flex items-start gap-4 shadow-sm">
                         <div class="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0 dark:bg-indigo-900/30 dark:text-indigo-400"><ActivityIcon :size="20"/></div>
                         <div>
                             <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Potensi Laba (Sisa Stok)</p>
@@ -278,7 +278,7 @@ const menuItems = computed(() => {
                 <div class="xl:col-span-2 space-y-6">
                     <CardWrapper class="p-6">
                         <h3 class="text-sm font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wider mb-4 border-b pb-2 dark:border-gray-700">Spesifikasi & Deskripsi</h3>
-                        <div class="prose dark:prose-invert max-w-none text-gray-600 dark:text-gray-400 text-sm leading-relaxed p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-700 whitespace-pre-wrap">
+                        <div class="prose dark:prose-invert max-w-none text-gray-600 dark:text-gray-400 text-sm leading-relaxed p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-700 whitespace-pre-wrap">
                             {{ product.description || 'Tidak ada keterangan tertulis mengenai produk ini.' }}
                         </div>
                     </CardWrapper>
@@ -289,7 +289,7 @@ const menuItems = computed(() => {
                             <h3 class="text-sm font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wider">Riwayat Stok Opname Terakhir</h3>
                         </div>
                         
-                        <DataTable :value="product.stock_opname_items.slice(0, 5)" dataKey="id" :paginator="false" class="text-sm border rounded-xl overflow-hidden dark:border-gray-700">
+                        <DataTable :value="product.stock_opname_items.slice(0, 5)" dataKey="id" :paginator="false" class="text-sm border rounded-lg overflow-hidden dark:border-gray-700">
                             <Column header="Tanggal">
                                 <template #body="{ data }">{{ formatDate(data.opname?.opname_date).split(',')[0] }}</template>
                             </Column>
@@ -338,3 +338,4 @@ const menuItems = computed(() => {
         </div>
     </AuthenticatedLayout>
 </template>
+

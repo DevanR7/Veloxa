@@ -105,7 +105,7 @@ const requestApproval = (id) => {
             <StatCard title="Antrean Berkas" :value="transactions.total + ' Dokumen'" :icon="FilePlus" color="blue" :isCurrency="false" />
         </div>
 
-        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+        <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col md:flex-row items-start md:items-center gap-4 rounded-t-2xl justify-between">
                 <div class="w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
                     <TabSwitcher v-model="activeTab" :options="tabOptions" />
@@ -182,7 +182,7 @@ const requestApproval = (id) => {
 
                 <template #mobile="{ item: data }">
                     <div class="p-3">
-                        <div class="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm flex flex-col gap-3 relative overflow-hidden" :class="{'opacity-60': data.status === 'cancelled'}">
+                        <div class="bg-white dark:bg-gray-800 p-4 rounded-lg border border-gray-100 dark:border-gray-700 shadow-sm flex flex-col gap-3 relative overflow-hidden" :class="{'opacity-60': data.status === 'cancelled'}">
                             <div class="flex justify-between items-start">
                                 <div class="flex items-center gap-2">
                                     <div class="w-8 h-8 rounded flex items-center justify-center" :class="data.type === 'investment' ? 'bg-green-50 text-green-600' : 'bg-orange-50 text-orange-600'">
@@ -238,7 +238,7 @@ const requestApproval = (id) => {
 
         <Modal :show="showCancelModal" header="Batalkan Transaksi Modal (Void)" maxWidth="md" @close="showCancelModal = false">
             <form @submit.prevent="submitCancel" class="p-2">
-                <div class="mb-4 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl text-sm">
+                <div class="mb-4 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg text-sm">
                     <p class="font-bold text-amber-800 mb-1">Perhatian Akuntansi!</p>
                     <p class="text-amber-700 text-xs">Jurnal balik penyesuaian kas dan ekuitas akan dibentuk otomatis oleh sistem. Nomor dokumen <span class="font-mono font-bold">{{ selectedTx?.transaction_number }}</span> akan dilepas agar gapless.</p>
                 </div>

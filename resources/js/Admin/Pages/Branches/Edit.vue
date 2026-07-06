@@ -55,7 +55,7 @@ const submit = () => {
                             <TextInput label="Nama Cabang" v-model="form.name" required :errorMessage="form.errors.name" />
                             <TextInput label="Kode Cabang (Singkatan)" v-model="form.code" required :errorMessage="form.errors.code" />
 
-                            <div class="p-3 mt-4 rounded-xl border" :class="form.is_hq ? 'bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800' : 'bg-gray-50 border-gray-200 dark:bg-gray-800/50 dark:border-gray-700'">
+                            <div class="p-3 mt-4 rounded-lg border" :class="form.is_hq ? 'bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800' : 'bg-gray-50 border-gray-200 dark:bg-gray-800/50 dark:border-gray-700'">
                                 <CheckboxInput label="Jadikan Sebagai Cabang Pusat (HQ)" v-model="form.is_hq" :errorMessage="form.errors.is_hq" />
                                 <p v-if="form.is_hq && !branch.is_hq" class="text-xs text-blue-600 dark:text-blue-400 mt-2 font-medium">
                                     Peringatan: Jika Anda menyimpan ini, cabang Pusat sebelumnya otomatis akan turun status.
@@ -91,3 +91,4 @@ const submit = () => {
         </form>
     </AuthenticatedLayout>
 </template>
+

@@ -70,7 +70,7 @@ const forceDeleteJournal = (id, number) => {
         </PageHeader>
 
         <!-- Cancelled Banner -->
-        <div v-if="manualJournal.is_cancelled" class="mb-6 p-4 max-w-5xl mx-auto bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-red-800 dark:text-red-400 rounded-xl flex items-center gap-3">
+        <div v-if="manualJournal.is_cancelled" class="mb-6 p-4 max-w-5xl mx-auto bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-red-800 dark:text-red-400 rounded-lg flex items-center gap-3">
             <ShieldAlert :size="24" class="shrink-0" />
             <div>
                 <p class="font-bold text-sm">DOKUMEN DIBATALKAN</p>
@@ -79,7 +79,7 @@ const forceDeleteJournal = (id, number) => {
         </div>
 
         <!-- Lock Banner -->
-        <div v-else-if="manualJournal.is_locked" class="mb-6 p-4 max-w-5xl mx-auto bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-400 rounded-xl flex items-center gap-3">
+        <div v-else-if="manualJournal.is_locked" class="mb-6 p-4 max-w-5xl mx-auto bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-400 rounded-lg flex items-center gap-3">
             <Lock :size="20" class="shrink-0" />
             <div>
                 <p class="font-bold text-sm">Dokumen Terkunci</p>
@@ -90,8 +90,8 @@ const forceDeleteJournal = (id, number) => {
         <!-- Info Cards Grid -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto mb-6">
             <!-- Card 1: Nomor Jurnal -->
-            <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm flex items-center gap-4">
-                <div class="w-12 h-12 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+            <div class="bg-white dark:bg-gray-900 p-5 rounded-lg border border-gray-100 dark:border-gray-800 shadow-sm flex items-center gap-4">
+                <div class="w-12 h-12 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
                     <Activity :size="24" />
                 </div>
                 <div>
@@ -101,8 +101,8 @@ const forceDeleteJournal = (id, number) => {
             </div>
 
             <!-- Card 2: Tanggal Input -->
-            <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm flex items-center gap-4">
-                <div class="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+            <div class="bg-white dark:bg-gray-900 p-5 rounded-lg border border-gray-100 dark:border-gray-800 shadow-sm flex items-center gap-4">
+                <div class="w-12 h-12 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                     <Calendar :size="24" />
                 </div>
                 <div>
@@ -112,8 +112,8 @@ const forceDeleteJournal = (id, number) => {
             </div>
 
             <!-- Card 3: Pembuat -->
-            <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm flex items-center gap-4">
-                <div class="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <div class="bg-white dark:bg-gray-900 p-5 rounded-lg border border-gray-100 dark:border-gray-800 shadow-sm flex items-center gap-4">
+                <div class="w-12 h-12 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                     <User :size="24" />
                 </div>
                 <div>
@@ -124,7 +124,7 @@ const forceDeleteJournal = (id, number) => {
         </div>
 
         <!-- Deskripsi Transaksi -->
-        <div class="bg-white dark:bg-gray-900 p-6 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm max-w-5xl mx-auto mb-6">
+        <div class="bg-white dark:bg-gray-900 p-6 rounded-lg border border-gray-100 dark:border-gray-800 shadow-sm max-w-5xl mx-auto mb-6">
             <div class="flex items-center gap-2 mb-3">
                 <FileText :size="18" class="text-gray-400" />
                 <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest">Deskripsi & Keterangan Transaksi</h3>
@@ -135,7 +135,7 @@ const forceDeleteJournal = (id, number) => {
         </div>
 
         <!-- Entries Table Wrapper -->
-        <CardWrapper class="mb-6 overflow-hidden bg-white dark:bg-gray-900 max-w-5xl mx-auto shadow-lg border border-gray-100 dark:border-gray-800 rounded-2xl">
+        <CardWrapper class="mb-6 overflow-hidden bg-white dark:bg-gray-900 max-w-5xl mx-auto shadow-lg border border-gray-100 dark:border-gray-800 rounded-lg">
             <div class="p-6 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30">
                 <h3 class="text-sm font-bold text-gray-700 dark:text-gray-300 flex items-center gap-2">
                     <ListTodo :size="18" class="text-indigo-600" />

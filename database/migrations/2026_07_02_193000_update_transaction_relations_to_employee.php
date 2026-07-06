@@ -15,21 +15,21 @@ return new class extends Migration
         Schema::table('orders', function (Blueprint $table) {
             $table->dropForeign(['user_id_sales']);
             $table->dropColumn('user_id_sales');
-            $table->foreignId('salesperson_employee_id')->nullable()->after('client_id')->constrained('employees')->nullOnDelete();
+            $table->foreignId('pic_employee_id')->nullable()->after('client_id')->constrained('employees')->nullOnDelete();
         });
 
         // 2. Integrasi Modul Sales: Invoices
         Schema::table('invoices', function (Blueprint $table) {
             $table->dropForeign(['user_id_sales']);
             $table->dropColumn('user_id_sales');
-            $table->foreignId('salesperson_employee_id')->nullable()->after('client_id')->constrained('employees')->nullOnDelete();
+            $table->foreignId('pic_employee_id')->nullable()->after('client_id')->constrained('employees')->nullOnDelete();
         });
 
         // 3. Integrasi Modul Purchasing: Purchase Orders
         Schema::table('purchase_orders', function (Blueprint $table) {
             $table->dropForeign(['requester_user_id']);
             $table->dropColumn('requester_user_id');
-            $table->foreignId('requester_employee_id')->nullable()->after('supplier_id')->constrained('employees')->nullOnDelete();
+            $table->foreignId('pic_employee_id')->nullable()->after('supplier_id')->constrained('employees')->nullOnDelete();
         });
 
         // 4. Integrasi Modul Finance: Expenses
@@ -52,20 +52,20 @@ return new class extends Migration
         });
 
         Schema::table('purchase_orders', function (Blueprint $table) {
-            $table->dropForeign(['requester_employee_id']);
-            $table->dropColumn('requester_employee_id');
+            $table->dropForeign(['pic_employee_id']);
+            $table->dropColumn('pic_employee_id');
             $table->foreignId('requester_user_id')->nullable()->constrained('users', 'user_id')->nullOnDelete();
         });
 
         Schema::table('invoices', function (Blueprint $table) {
-            $table->dropForeign(['salesperson_employee_id']);
-            $table->dropColumn('salesperson_employee_id');
+            $table->dropForeign(['pic_employee_id']);
+            $table->dropColumn('pic_employee_id');
             $table->foreignId('user_id_sales')->nullable()->constrained('users', 'user_id')->nullOnDelete();
         });
 
         Schema::table('orders', function (Blueprint $table) {
-            $table->dropForeign(['salesperson_employee_id']);
-            $table->dropColumn('salesperson_employee_id');
+            $table->dropForeign(['pic_employee_id']);
+            $table->dropColumn('pic_employee_id');
             $table->foreignId('user_id_sales')->nullable()->constrained('users', 'user_id')->nullOnDelete();
         });
     }

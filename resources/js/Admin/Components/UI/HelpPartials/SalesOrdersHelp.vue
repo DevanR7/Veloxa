@@ -6,7 +6,7 @@ import { Info, X, CheckCircle } from 'lucide-vue-next';
     <div class="space-y-6">
         <p>Buku catatan pesanan awal (Booking/PO Klien) sebelum dicetak menjadi tagihan pasti (Invoice).</p>
         
-        <div class="bg-gray-100 dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
+        <div class="bg-gray-100 dark:bg-gray-800 p-4 rounded-lg border border-gray-200 dark:border-gray-700">
             <h5 class="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5 mb-2">
                 <Info :size="16" /> Karakteristik SO di Sistem Ini
             </h5>
@@ -19,3 +19,4 @@ import { Info, X, CheckCircle } from 'lucide-vue-next';
         </div>
     </div>
 </template>
+

@@ -33,7 +33,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div v-if="variant === 'boxed'" class="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-skybrand-900/40 border border-skybrand-800/30 backdrop-blur-sm shadow-inner">
+    <div v-if="variant === 'boxed'" class="flex items-center gap-3 px-4 py-2.5 rounded-lg bg-skybrand-900/40 border border-skybrand-800/30 backdrop-blur-sm shadow-inner">
         <div class="flex flex-col">
             <div class="text-xl font-mono font-bold tracking-tight text-white">{{ clockTime }} WIB</div>
             <div class="text-[10px] text-slate-400 mt-0.5 uppercase tracking-widest font-medium">{{ clockDate }}</div>
@@ -46,3 +46,4 @@ onUnmounted(() => {
         <span class="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">{{ clockDate }}</span>
     </div>
 </template>
+

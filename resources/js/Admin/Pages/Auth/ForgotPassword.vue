@@ -36,7 +36,7 @@ const submit = () => {
         <Head title="Lupa Password" />
 
         <div class="text-center lg:text-left mb-8">
-            <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-800 text-blue-600 dark:text-blue-400 mb-5 shadow-sm">
+            <div class="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-blue-50 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-800 text-blue-600 dark:text-blue-400 mb-5 shadow-sm">
                 <KeyRound :size="26" />
             </div>
             <h2 class="text-2xl lg:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">Lupa Password?</h2>
@@ -88,3 +88,4 @@ const submit = () => {
         </form>
     </GuestLayout>
 </template>
+

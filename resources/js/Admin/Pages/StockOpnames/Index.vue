@@ -86,7 +86,7 @@ const executePrint = () => {
             </Link>
         </PageHeader>
 
-        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+        <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex rounded-t-2xl">
                 <div class="w-full md:w-80">
                     <TextInput v-model="search" :leftIcon="Search" placeholder="Cari nomor referensi..." />
@@ -176,7 +176,7 @@ const executePrint = () => {
 
         <Modal :show="isPrintModalOpen" header="Setup Cetak Lembar Kerja" maxWidth="2xl" @close="isPrintModalOpen = false">
             <div class="p-6">
-                <div class="mb-5 flex items-start gap-3 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800 rounded-xl text-blue-800 dark:text-blue-300">
+                <div class="mb-5 flex items-start gap-3 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800 rounded-lg text-blue-800 dark:text-blue-300">
                     <Filter class="shrink-0 mt-0.5" :size="20" />
                     <div>
                         <h4 class="font-bold text-sm">Metode Cycle Counting</h4>
@@ -208,3 +208,4 @@ const executePrint = () => {
 
     </AuthenticatedLayout>
 </template>
+

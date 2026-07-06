@@ -94,7 +94,7 @@ const submit = () => {
         <div class="p-6">
             <!-- Header -->
             <div class="flex items-center gap-3 mb-6">
-                <div class="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+                <div class="w-10 h-10 rounded-lg bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
                     <Truck :size="20" />
                 </div>
                 <div>
@@ -121,13 +121,13 @@ const submit = () => {
                 />
 
                 <!-- Info Supplier (saat edit, tampilkan nama) -->
-                <div v-else class="px-4 py-3 rounded-xl bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800">
+                <div v-else class="px-4 py-3 rounded-lg bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800">
                     <p class="text-xs text-indigo-500 dark:text-indigo-400 font-semibold uppercase tracking-wider mb-1">Supplier</p>
                     <p class="font-bold text-indigo-800 dark:text-indigo-200">{{ editingLink?.supplier?.supplier_name }}</p>
                 </div>
 
                 <!-- Flags Bisnis Penting -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-200 dark:border-gray-700">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-200 dark:border-gray-700">
                     <div>
                         <p class="text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-1">
                             <AlertTriangle :size="11" class="text-orange-400" />
@@ -232,7 +232,7 @@ const submit = () => {
                             v-model="form.notes"
                             rows="2"
                             placeholder="Catatan khusus mengenai pemasok ini (opsional)..."
-                            class="w-full pl-9 pr-4 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                            class="w-full pl-9 pr-4 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
                         ></textarea>
                     </div>
                 </div>
@@ -251,3 +251,4 @@ const submit = () => {
         </div>
     </Modal>
 </template>
+

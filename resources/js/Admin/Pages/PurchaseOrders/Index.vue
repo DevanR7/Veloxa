@@ -193,7 +193,7 @@ const handlePaymentSuccess = () => {
         </PageHeader>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-5 shadow-sm flex items-center gap-4">
+            <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-5 shadow-sm flex items-center gap-4">
                 <div class="w-12 h-12 rounded-full bg-green-50 dark:bg-green-900/20 text-green-600 flex items-center justify-center shrink-0">
                     <Banknote :size="24" />
                 </div>
@@ -202,7 +202,7 @@ const handlePaymentSuccess = () => {
                     <p class="text-xl font-black text-gray-900 dark:text-white font-mono">{{ formatCurrency(stats.purchase_paid) }}</p>
                 </div>
             </div>
-            <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-5 shadow-sm flex items-center gap-4">
+            <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-5 shadow-sm flex items-center gap-4">
                 <div class="w-12 h-12 rounded-full bg-amber-50 dark:bg-amber-900/20 text-amber-600 flex items-center justify-center shrink-0">
                     <Receipt :size="24" />
                 </div>
@@ -212,7 +212,7 @@ const handlePaymentSuccess = () => {
                     <p class="text-[10px] text-amber-600 font-bold mt-0.5">Terdapat {{ stats.unpaid_count }} PO Aktif</p>
                 </div>
             </div>
-            <div class="bg-white dark:bg-gray-900 border border-red-200 dark:border-red-900/50 rounded-2xl p-5 shadow-sm flex items-center gap-4 relative overflow-hidden">
+            <div class="bg-white dark:bg-gray-900 border border-red-200 dark:border-red-900/50 rounded-lg p-5 shadow-sm flex items-center gap-4 relative overflow-hidden">
                 <div class="absolute right-0 top-0 w-16 h-16 bg-red-500/10 rounded-bl-full"></div>
                 <div class="w-12 h-12 rounded-full bg-red-50 dark:bg-red-900/20 text-red-600 flex items-center justify-center shrink-0">
                     <AlertCircle :size="24" />
@@ -222,7 +222,7 @@ const handlePaymentSuccess = () => {
                     <p class="text-2xl font-black text-red-600 font-mono">{{ stats.overdue_count }} <span class="text-sm font-bold text-red-400">Berkas</span></p>
                 </div>
             </div>
-            <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-5 shadow-sm flex items-center gap-4">
+            <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-5 shadow-sm flex items-center gap-4">
                 <div class="w-12 h-12 rounded-full bg-blue-50 dark:bg-blue-900/20 text-blue-600 flex items-center justify-center shrink-0">
                     <Clock :size="24" />
                 </div>
@@ -233,7 +233,7 @@ const handlePaymentSuccess = () => {
             </div>
         </div>
 
-        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800" :class="{ 'mb-24': selectedPOs.length > 0 }">
+        <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800" :class="{ 'mb-24': selectedPOs.length > 0 }">
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col gap-4 rounded-t-2xl">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <TabSwitcher v-model="activeTab" :options="tabOptions" />
@@ -430,3 +430,4 @@ const handlePaymentSuccess = () => {
         
     </AuthenticatedLayout>
 </template>
+

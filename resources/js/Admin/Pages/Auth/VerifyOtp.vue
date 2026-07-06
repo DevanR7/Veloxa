@@ -56,7 +56,7 @@ const resendOtp = () => {
         <Head title="Verifikasi OTP" />
 
         <div class="text-center mb-8">
-            <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-800 text-blue-600 dark:text-blue-400 mb-6 shadow-sm">
+            <div class="inline-flex items-center justify-center w-14 h-14 rounded-lg bg-blue-50 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-800 text-blue-600 dark:text-blue-400 mb-6 shadow-sm">
                 <Hash :size="32" class="animate-pulse" />
             </div>
             <h2 class="text-2xl lg:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">Verifikasi Email</h2>
@@ -79,7 +79,7 @@ const resendOtp = () => {
                     class="gap-2 sm:gap-3"
                     :pt="{
                         input: {
-                            class: 'w-10 h-12 sm:w-12 sm:h-14 text-center text-xl sm:text-2xl font-bold rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all shadow-sm'
+                            class: 'w-10 h-12 sm:w-12 sm:h-14 text-center text-xl sm:text-2xl font-bold rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all shadow-sm'
                         }
                     }"
                 />
@@ -117,3 +117,4 @@ const resendOtp = () => {
 
     </GuestLayout>
 </template>
+

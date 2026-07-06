@@ -42,6 +42,56 @@ const topProductsOption = computed(() => ({
     }]
 }));
 
+// Pareto Chart (80/20 Clients)
+const paretoOption = computed(() => {
+    return {
+        tooltip: {
+            trigger: 'axis',
+            axisPointer: { type: 'cross' },
+            formatter: function (params) {
+                let s = `<b>${params[0].name}</b><br/>`;
+                params.forEach(p => {
+                    if (p.seriesName === 'Total Revenue') {
+                        s += `${p.marker} ${p.seriesName}: Rp ${p.value.toLocaleString('id-ID')}<br/>`;
+                    } else {
+                        s += `${p.marker} ${p.seriesName}: ${p.value}%<br/>`;
+                    }
+                });
+                return s;
+            }
+        },
+        legend: { data: ['Total Revenue', 'Kumulatif %'], bottom: 0 },
+        grid: { left: '3%', right: '3%', bottom: '15%', top: '10%', containLabel: true },
+        xAxis: {
+            type: 'category',
+            data: props.charts?.pareto_labels || [],
+            axisLabel: { width: 80, overflow: 'truncate', interval: 0, rotate: 30, fontSize: 10 }
+        },
+        yAxis: [
+            { type: 'value', name: 'Pendapatan', splitLine: { lineStyle: { type: 'dashed' } }, axisLabel: { formatter: (v) => (v/1000000 >= 1 ? (v/1000000)+'Jt' : v) } },
+            { type: 'value', name: '%', min: 0, max: 100, axisLabel: { formatter: '{value} %' }, splitLine: { show: false } }
+        ],
+        series: [
+            {
+                name: 'Total Revenue',
+                type: 'bar',
+                data: props.charts?.pareto_data || [],
+                itemStyle: { color: '#8b5cf6', borderRadius: [4, 4, 0, 0] }
+            },
+            {
+                name: 'Kumulatif %',
+                type: 'line',
+                yAxisIndex: 1,
+                data: props.charts?.pareto_cumulative || [],
+                itemStyle: { color: '#ec4899' },
+                lineStyle: { width: 3 },
+                symbol: 'circle',
+                symbolSize: 8
+            }
+        ]
+    };
+});
+
 // Status badge helper
 const getStatusClass = (status) => {
     const map = {
@@ -74,8 +124,8 @@ const getStatusLabel = (status) => {
              ROW 1: Sales Summary Stat Cards
         ================================================================ -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-4">
-            <div class="bg-blue-50/60 dark:bg-blue-950/10 border border-blue-200 dark:border-blue-900/30 rounded-2xl p-5 flex items-center gap-4">
-                <div class="w-11 h-11 rounded-xl bg-blue-500/10 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+            <div class="bg-blue-50/60 dark:bg-blue-950/10 border border-blue-200 dark:border-blue-900/30 rounded-lg p-5 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-lg bg-blue-500/10 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                     <ShoppingCart :size="22" />
                 </div>
                 <div>
@@ -85,8 +135,8 @@ const getStatusLabel = (status) => {
                 </div>
             </div>
 
-            <div class="bg-indigo-50/60 dark:bg-indigo-950/10 border border-indigo-200 dark:border-indigo-900/30 rounded-2xl p-5 flex items-center gap-4">
-                <div class="w-11 h-11 rounded-xl bg-indigo-500/10 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+            <div class="bg-indigo-50/60 dark:bg-indigo-950/10 border border-indigo-200 dark:border-indigo-900/30 rounded-lg p-5 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-lg bg-indigo-500/10 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
                     <Clock :size="22" />
                 </div>
                 <div>
@@ -96,8 +146,8 @@ const getStatusLabel = (status) => {
                 </div>
             </div>
 
-            <div class="bg-yellow-50/60 dark:bg-yellow-950/10 border border-yellow-200 dark:border-yellow-900/30 rounded-2xl p-5 flex items-center gap-4">
-                <div class="w-11 h-11 rounded-xl bg-yellow-500/10 dark:bg-yellow-900/30 text-yellow-600 dark:text-yellow-400 flex items-center justify-center shrink-0">
+            <div class="bg-yellow-50/60 dark:bg-yellow-950/10 border border-yellow-200 dark:border-yellow-900/30 rounded-lg p-5 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-lg bg-yellow-500/10 dark:bg-yellow-900/30 text-yellow-600 dark:text-yellow-400 flex items-center justify-center shrink-0">
                     <Check :size="22" />
                 </div>
                 <div>
@@ -107,8 +157,8 @@ const getStatusLabel = (status) => {
                 </div>
             </div>
 
-            <div class="bg-green-50/60 dark:bg-green-950/10 border border-green-200 dark:border-green-900/30 rounded-2xl p-5 flex items-center gap-4">
-                <div class="w-11 h-11 rounded-xl bg-green-500/10 dark:bg-green-900/30 text-green-600 dark:text-green-400 flex items-center justify-center shrink-0">
+            <div class="bg-green-50/60 dark:bg-green-950/10 border border-green-200 dark:border-green-900/30 rounded-lg p-5 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-lg bg-green-500/10 dark:bg-green-900/30 text-green-600 dark:text-green-400 flex items-center justify-center shrink-0">
                     <CheckCircle :size="22" />
                 </div>
                 <div>
@@ -136,7 +186,7 @@ const getStatusLabel = (status) => {
             </div>
 
             <!-- SO Status Breakdown -->
-            <div class="bg-white dark:bg-zinc-900 border border-gray-150 dark:border-zinc-800 p-5 rounded-2xl shadow-sm">
+            <div class="bg-white dark:bg-zinc-900 border border-gray-150 dark:border-zinc-800 p-5 rounded-lg shadow-sm">
                 <div class="flex items-center gap-2 border-b border-gray-100 dark:border-zinc-800 pb-3 mb-4">
                     <Users :size="16" class="text-blue-500 shrink-0" />
                     <h4 class="font-bold text-gray-900 dark:text-white text-sm">Status Alokasi Sales Order</h4>
@@ -162,7 +212,7 @@ const getStatusLabel = (status) => {
         <!-- ================================================================
              ROW 4: Recent Sales Orders Table — FULL WIDTH
         ================================================================ -->
-        <div class="bg-white dark:bg-zinc-900 border border-gray-150 dark:border-zinc-800 rounded-2xl shadow-sm overflow-hidden">
+        <div class="bg-white dark:bg-zinc-900 border border-gray-150 dark:border-zinc-800 rounded-lg shadow-sm overflow-hidden">
             <div class="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 dark:border-zinc-800">
                 <div class="flex items-center gap-2">
                     <span class="w-1.5 h-4 bg-blue-500 rounded-full"></span>
@@ -214,3 +264,4 @@ const getStatusLabel = (status) => {
 
     </div>
 </template>
+

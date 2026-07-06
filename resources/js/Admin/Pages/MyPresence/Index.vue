@@ -73,7 +73,7 @@ const submitPresence = (sessionId) => {
                     <div
                         v-for="session in active_sessions"
                         :key="session.id"
-                        class="bg-gray-50 dark:bg-gray-800 rounded-xl p-5 border border-gray-100 dark:border-gray-700 flex flex-col justify-between gap-4"
+                        class="bg-gray-50 dark:bg-gray-800 rounded-lg p-5 border border-gray-100 dark:border-gray-700 flex flex-col justify-between gap-4"
                     >
                         <div>
                             <div class="flex items-start justify-between gap-2 mb-1">
@@ -166,4 +166,5 @@ const submitPresence = (sessionId) => {
         </CardWrapper>
     </AuthenticatedLayout>
 </template>
+
 

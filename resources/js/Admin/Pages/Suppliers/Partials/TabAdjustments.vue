@@ -16,7 +16,7 @@ const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-I
 
 <template>
     <div v-if="data.length === 0" class="text-center py-10 text-gray-400 italic text-sm">Tidak ada penerbitan Debit/Credit Note.</div>
-    <div v-else class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-xl">
+    <div v-else class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg">
         <table class="w-full text-left text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
             <thead class="bg-gray-50 dark:bg-gray-800/50 text-[11px] uppercase tracking-wider text-gray-500">
                 <tr><th class="p-4 border-b dark:border-gray-700">Tanggal</th><th class="p-4 border-b dark:border-gray-700">Tipe Dokumen</th><th class="p-4 border-b dark:border-gray-700">Ref PO & Alasan Keterangan</th><th class="p-4 border-b dark:border-gray-700 text-right">Nominal Mutasi PO</th></tr>
@@ -44,3 +44,4 @@ const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-I
         </table>
     </div>
 </template>
+

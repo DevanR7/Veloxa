@@ -60,7 +60,7 @@ const goBack = () => {
 
             <!-- Icon -->
             <div class="mb-5">
-                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-slate-800/80 border border-slate-700/50 shadow-xl">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-lg bg-slate-800/80 border border-slate-700/50 shadow-xl">
                     <svg class="w-8 h-8 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
@@ -73,7 +73,7 @@ const goBack = () => {
             </p>
 
             <!-- URL hint box -->
-            <div class="bg-slate-900/60 border border-slate-800 rounded-xl px-4 py-3 mb-8 text-left">
+            <div class="bg-slate-900/60 border border-slate-800 rounded-lg px-4 py-3 mb-8 text-left">
                 <p class="text-xs text-slate-500 font-mono mb-1">URL yang dicoba:</p>
                 <p class="text-sm text-slate-300 font-mono truncate">{{ $page.url }}</p>
             </div>
@@ -82,7 +82,7 @@ const goBack = () => {
             <div class="flex flex-col sm:flex-row gap-3 justify-center">
                 <button
                     @click="goBack"
-                    class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-slate-600 text-slate-300 hover:text-white font-semibold text-sm transition-all duration-200"
+                    class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-slate-600 text-slate-300 hover:text-white font-semibold text-sm transition-all duration-200"
                 >
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -92,7 +92,7 @@ const goBack = () => {
                 
                 <a
                     :href="route('admin.dashboard')"
-                    class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-semibold text-sm text-white transition-all duration-200 hover:-translate-y-0.5"
+                    class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg font-semibold text-sm text-white transition-all duration-200 hover:-translate-y-0.5"
                     style="background: linear-gradient(135deg, #4f46e5, #0284c7); box-shadow: 0 4px 15px rgba(79, 70, 229, 0.4);"
                 >
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -171,3 +171,4 @@ const goBack = () => {
     75% { transform: translateX(-3px); }
 }
 </style>
+

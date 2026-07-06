@@ -170,9 +170,9 @@ const actionMenuItems = computed(() => {
         <TransferStatusTracker :status="transfer.status" class="mb-6" />
 
         <div class="mb-6 space-y-3">
-            <div v-if="isDraft" class="bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-800/80 dark:to-gray-900/50 border border-gray-200 dark:border-gray-700/50 p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm ring-1 ring-black/5 dark:ring-white/5">
+            <div v-if="isDraft" class="bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-800/80 dark:to-gray-900/50 border border-gray-200 dark:border-gray-700/50 p-5 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm ring-1 ring-black/5 dark:ring-white/5">
                 <div class="flex items-start gap-4">
-                    <div class="p-3 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 text-gray-500">
+                    <div class="p-3 bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-100 dark:border-gray-700 text-gray-500">
                         <FileEdit :size="24" />
                     </div>
                     <div>
@@ -185,9 +185,9 @@ const actionMenuItems = computed(() => {
                 </div>
             </div>
 
-            <div v-if="isInTransit" class="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/10 border border-blue-200/50 dark:border-blue-800/50 p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm ring-1 ring-blue-500/10">
+            <div v-if="isInTransit" class="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/10 border border-blue-200/50 dark:border-blue-800/50 p-5 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm ring-1 ring-blue-500/10">
                 <div class="flex items-start gap-4">
-                    <div class="p-3 bg-white/60 dark:bg-gray-800/60 rounded-xl shadow-sm border border-blue-100 dark:border-blue-800 text-blue-600">
+                    <div class="p-3 bg-white/60 dark:bg-gray-800/60 rounded-lg shadow-sm border border-blue-100 dark:border-blue-800 text-blue-600">
                         <Truck :size="24" class="animate-pulse" />
                     </div>
                     <div>
@@ -200,9 +200,9 @@ const actionMenuItems = computed(() => {
                 </div>
             </div>
 
-            <div v-if="isCancelled" class="bg-gradient-to-r from-red-50 to-rose-50 dark:from-red-950/30 dark:to-rose-900/20 border border-red-200 dark:border-red-800/50 p-5 rounded-2xl flex items-start gap-4 shadow-sm">
+            <div v-if="isCancelled" class="bg-gradient-to-r from-red-50 to-rose-50 dark:from-red-950/30 dark:to-rose-900/20 border border-red-200 dark:border-red-800/50 p-5 rounded-lg flex items-start gap-4 shadow-sm">
                 <div class="flex items-start gap-4">
-                    <div class="p-3 bg-white/60 dark:bg-gray-800/60 rounded-xl shadow-sm border border-red-100 dark:border-red-800 text-red-600 shrink-0">
+                    <div class="p-3 bg-white/60 dark:bg-gray-800/60 rounded-lg shadow-sm border border-red-100 dark:border-red-800 text-red-600 shrink-0">
                         <XCircle :size="24" />
                     </div>
                     <div>
@@ -213,7 +213,7 @@ const actionMenuItems = computed(() => {
             </div>
         </div>
 
-        <CardWrapper class="mb-20 relative bg-white dark:bg-gray-900 max-w-5xl mx-auto shadow-2xl shadow-indigo-900/5 ring-1 ring-gray-200 dark:ring-gray-800 rounded-3xl overflow-hidden">
+        <CardWrapper class="mb-20 relative bg-white dark:bg-gray-900 max-w-5xl mx-auto shadow-2xl shadow-indigo-900/5 ring-1 ring-gray-200 dark:ring-gray-800 rounded-lg overflow-hidden">
             
             <!-- STAMP EFFECT -->
             <div v-if="isCompleted" class="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-12 opacity-[0.03] dark:opacity-[0.02] pointer-events-none select-none flex flex-col items-center justify-center mix-blend-multiply dark:mix-blend-lighten">
@@ -230,7 +230,7 @@ const actionMenuItems = computed(() => {
                     </div>
                 </div>
                 
-                <div class="bg-white dark:bg-gray-800/80 p-5 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm min-w-[280px]">
+                <div class="bg-white dark:bg-gray-800/80 p-5 rounded-lg border border-gray-100 dark:border-gray-700 shadow-sm min-w-[280px]">
                     <div class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                         <span class="text-gray-400 font-bold uppercase text-[10px] tracking-widest self-center">No. Dokumen</span>
                         <span class="font-black text-indigo-600 dark:text-indigo-400 font-mono text-base text-right">{{ transfer.transfer_number }}</span>
@@ -246,7 +246,7 @@ const actionMenuItems = computed(() => {
 
             <div class="p-8 md:p-10 pb-6 grid grid-cols-1 md:grid-cols-7 gap-6 md:gap-8 items-center relative">
                 <!-- PENGIRIM -->
-                <div class="md:col-span-3 p-6 bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800/40 dark:to-gray-800/80 rounded-2xl border border-gray-200/80 dark:border-gray-700 text-center shadow-inner relative overflow-hidden group">
+                <div class="md:col-span-3 p-6 bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800/40 dark:to-gray-800/80 rounded-lg border border-gray-200/80 dark:border-gray-700 text-center shadow-inner relative overflow-hidden group">
                     <div class="absolute -right-4 -top-4 text-gray-200 dark:text-gray-700/30 rotate-12 transition-transform group-hover:scale-110"><Package :size="80" /></div>
                     <div class="relative z-10">
                         <div class="w-10 h-10 mx-auto bg-white dark:bg-gray-700 rounded-full shadow-sm flex items-center justify-center text-gray-500 mb-3 border border-gray-100 dark:border-gray-600">
@@ -267,7 +267,7 @@ const actionMenuItems = computed(() => {
                 </div>
 
                 <!-- PENERIMA -->
-                <div class="md:col-span-3 p-6 bg-gradient-to-br from-indigo-50 to-blue-50 dark:from-indigo-900/10 dark:to-blue-900/10 rounded-2xl border border-indigo-200/60 dark:border-indigo-800/60 text-center shadow-inner relative overflow-hidden group">
+                <div class="md:col-span-3 p-6 bg-gradient-to-br from-indigo-50 to-blue-50 dark:from-indigo-900/10 dark:to-blue-900/10 rounded-lg border border-indigo-200/60 dark:border-indigo-800/60 text-center shadow-inner relative overflow-hidden group">
                     <div class="absolute -right-4 -top-4 text-indigo-100 dark:text-indigo-900/20 -rotate-12 transition-transform group-hover:scale-110"><CheckSquare :size="80" /></div>
                     <div class="relative z-10">
                         <div class="w-10 h-10 mx-auto bg-white dark:bg-gray-800 rounded-full shadow-sm flex items-center justify-center text-indigo-500 mb-3 border border-indigo-100 dark:border-indigo-800">
@@ -282,7 +282,7 @@ const actionMenuItems = computed(() => {
             </div>
 
             <div v-if="transfer.notes" class="px-8 md:px-10 pb-6">
-                <div class="p-4 rounded-xl bg-amber-50/50 dark:bg-amber-900/10 border border-amber-100 dark:border-amber-900/30 border-dashed">
+                <div class="p-4 rounded-lg bg-amber-50/50 dark:bg-amber-900/10 border border-amber-100 dark:border-amber-900/30 border-dashed">
                     <p class="text-[10px] font-bold text-amber-600/70 uppercase tracking-widest mb-1 flex items-center gap-1.5"><FileEdit :size="12"/> Catatan Logistik / Ekspedisi</p>
                     <p class="text-sm font-semibold text-gray-800 dark:text-gray-200 leading-relaxed">{{ transfer.notes }}</p>
                 </div>
@@ -291,7 +291,7 @@ const actionMenuItems = computed(() => {
             <div class="px-8 md:px-10 pb-10">
                 <h4 class="text-xs font-black text-gray-500 uppercase tracking-widest mb-4 flex items-center gap-2"><Package :size="14"/> Muatan Komoditas</h4>
                 
-                <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden shadow-sm">
+                <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden shadow-sm">
                     <table class="w-full text-left text-sm whitespace-nowrap">
                         <thead class="bg-gray-50 dark:bg-gray-900/50 text-[10px] font-black text-gray-500 uppercase tracking-widest border-b border-gray-200 dark:border-gray-700">
                             <tr>
@@ -342,7 +342,7 @@ const actionMenuItems = computed(() => {
 
         <Modal :show="showCancelModal" header="Tarik/Batalkan Mutasi Stok" maxWidth="md" @close="showCancelModal = false">
             <form @submit.prevent="executeCancel" class="p-2">
-                <div v-if="isInTransit" class="mb-4 p-3 bg-amber-50 border border-amber-200 text-amber-700 text-xs rounded-xl flex items-start gap-2">
+                <div v-if="isInTransit" class="mb-4 p-3 bg-amber-50 border border-amber-200 text-amber-700 text-xs rounded-lg flex items-start gap-2">
                     <AlertTriangle :size="16" class="shrink-0 mt-0.5" /> 
                     <span>Barang sedang dalam perjalanan. Jika dibatalkan, barang akan otomatis ditarik dan dimasukkan kembali ke stok gudang asal pengirim.</span>
                 </div>

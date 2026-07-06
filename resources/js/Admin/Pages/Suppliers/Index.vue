@@ -60,7 +60,7 @@ const statusOptions = [
             </Link>
         </PageHeader>
 
-        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+        <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col md:flex-row gap-4 items-center justify-between rounded-t-2xl">
                 <div class="w-full md:w-1/2">
                     <TextInput v-model="search" :leftIcon="Search" placeholder="Cari Nama, Kode, PIC, atau Telp..." />
@@ -142,3 +142,4 @@ const statusOptions = [
         </div>
     </AuthenticatedLayout>
 </template>
+

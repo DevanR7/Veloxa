@@ -84,7 +84,7 @@ const closeDetailModal = () => {
             </div>
         </div>
 
-        <div v-if="purchaseOrder.adjustments && purchaseOrder.adjustments.length > 0" class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-xl custom-scrollbar">
+        <div v-if="purchaseOrder.adjustments && purchaseOrder.adjustments.length > 0" class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg custom-scrollbar">
             <table class="w-full text-left text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
                 <thead class="text-[11px] text-gray-700 uppercase bg-gray-100 dark:bg-gray-800 dark:text-gray-300">
                     <tr>
@@ -161,7 +161,7 @@ const closeDetailModal = () => {
                         <!-- Collapsible Detail Section for Adjustment Items -->
                         <tr v-if="expandedAdjustments[adj.adjustment_id]" class="bg-gray-50/40 dark:bg-gray-800/10">
                             <td colspan="6" class="px-6 py-4 border-b dark:border-gray-800">
-                                <div class="bg-white dark:bg-gray-950 rounded-xl border border-gray-100 dark:border-gray-850 p-4 shadow-sm space-y-4 whitespace-normal">
+                                <div class="bg-white dark:bg-gray-950 rounded-lg border border-gray-100 dark:border-gray-850 p-4 shadow-sm space-y-4 whitespace-normal">
                                     
                                     <!-- SUMMARY GRID -->
                                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 border-b border-gray-150 dark:border-gray-850 pb-3 text-xs">
@@ -228,7 +228,7 @@ const closeDetailModal = () => {
                 </tbody>
             </table>
         </div>
-        <div v-else class="text-center py-8 text-gray-500 text-sm italic border border-dashed rounded-xl dark:border-gray-700">
+        <div v-else class="text-center py-8 text-gray-500 text-sm italic border border-dashed rounded-lg dark:border-gray-700">
             <Calculator :size="48" class="mx-auto mb-3 opacity-20" />
             <p>Belum ada data penyesuaian (adjustment) untuk PO ini.</p>
         </div>
@@ -240,3 +240,4 @@ const closeDetailModal = () => {
         />
     </div>
 </template>
+

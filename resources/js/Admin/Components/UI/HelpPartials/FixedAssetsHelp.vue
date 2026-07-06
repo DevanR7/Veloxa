@@ -10,7 +10,7 @@ import { TrendingDown } from 'lucide-vue-next';
             <h4 class="font-bold text-indigo-600 dark:text-indigo-400 text-base mb-2 flex items-center gap-2">
                 <TrendingDown :size="18" /> Otomatisasi Beban Penyusutan
             </h4>
-            <div class="bg-indigo-50 dark:bg-indigo-900/20 p-4 rounded-xl border border-indigo-200 dark:border-indigo-800/50">
+            <div class="bg-indigo-50 dark:bg-indigo-900/20 p-4 rounded-lg border border-indigo-200 dark:border-indigo-800/50">
                 <p class="text-indigo-700 dark:text-indigo-300 text-xs mb-2">Aset Anda dibeli hari ini, nilainya tidak akan sama di tahun depan. Aset Tetap tidak boleh dibiarkan menggelembung utuh di Neraca. Atur umur pakainya, dan robot sistem akan:</p>
                 <ul class="list-disc list-inside text-indigo-800 dark:text-indigo-300 text-xs space-y-1.5">
                     <li>Mengkalkulasi secara algoritmik.</li>
@@ -18,7 +18,7 @@ import { TrendingDown } from 'lucide-vue-next';
                     <li>Menggerus Nilai Buku aset sedikit demi sedikit hingga menyentuh Nilai Sisa (Salvage Value) di akhir umurnya.</li>
                 </ul>
             </div>
-            <div class="mt-4 bg-gray-50 dark:bg-gray-900/30 p-4 rounded-xl border border-gray-200 dark:border-gray-800">
+            <div class="mt-4 bg-gray-50 dark:bg-gray-900/30 p-4 rounded-lg border border-gray-200 dark:border-gray-800">
                 <h4 class="font-bold text-gray-700 dark:text-gray-300 text-sm mb-2 flex items-center gap-2">
                     Fitur Baru
                 </h4>
@@ -30,3 +30,4 @@ import { TrendingDown } from 'lucide-vue-next';
         </div>
     </div>
 </template>
+

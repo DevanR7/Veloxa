@@ -7,7 +7,7 @@
             </p>
         </div>
         
-        <div class="bg-emerald-50 dark:bg-emerald-900/30 p-4 rounded-xl border border-emerald-100 dark:border-emerald-800">
+        <div class="bg-emerald-50 dark:bg-emerald-900/30 p-4 rounded-lg border border-emerald-100 dark:border-emerald-800">
             <h5 class="font-bold text-emerald-800 dark:text-emerald-400 mb-2">Cara Kerja:</h5>
             <ol class="list-decimal list-inside text-sm text-emerald-700 dark:text-emerald-300 space-y-2">
                 <li>Buat Jurnal Berulang dengan menentukan frekuensi (Bulanan, Tahunan) dan batas akhir.</li>
@@ -18,3 +18,4 @@
         </div>
     </div>
 </template>
+

@@ -89,7 +89,7 @@ const close = () => {
     <Modal :show="show" header="Tarik Tunai Deposit Klien (Refund)" maxWidth="40rem" @close="close">
         <form @submit.prevent="submit" class="p-4 sm:p-6 space-y-5">
             
-            <div class="bg-emerald-50 dark:bg-emerald-900/20 p-4 rounded-xl border border-emerald-200 dark:border-emerald-800 flex justify-between items-center">
+            <div class="bg-emerald-50 dark:bg-emerald-900/20 p-4 rounded-lg border border-emerald-200 dark:border-emerald-800 flex justify-between items-center">
                 <span class="text-sm font-semibold text-emerald-800 dark:text-emerald-400">Total Saldo Bisa Ditarik:</span>
                 <span class="text-xl font-black text-emerald-600">{{ formatCurrency(availableBalance) }}</span>
             </div>
@@ -123,3 +123,4 @@ const close = () => {
         </form>
     </Modal>
 </template>
+

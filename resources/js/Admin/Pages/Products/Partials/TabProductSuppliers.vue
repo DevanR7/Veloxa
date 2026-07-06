@@ -99,7 +99,7 @@ const confirmDelete = (link) => {
 
         <!-- Empty State -->
         <div v-if="!product.supplier_links || product.supplier_links.length === 0"
-            class="flex flex-col items-center justify-center py-16 text-center text-gray-400 dark:text-gray-600 bg-gray-50 dark:bg-gray-800/30 rounded-xl border border-dashed border-gray-200 dark:border-gray-700">
+            class="flex flex-col items-center justify-center py-16 text-center text-gray-400 dark:text-gray-600 bg-gray-50 dark:bg-gray-800/30 rounded-lg border border-dashed border-gray-200 dark:border-gray-700">
             <Truck :size="48" class="mb-3 opacity-30" />
             <p class="text-sm font-medium">Belum ada supplier terdaftar</p>
             <p class="text-xs mt-1 opacity-70">Klik "Tambah Pemasok" untuk mendaftarkan pemasok pertama produk ini.</p>
@@ -110,7 +110,7 @@ const confirmDelete = (link) => {
             <div
                 v-for="link in product.supplier_links"
                 :key="link.id"
-                class="relative rounded-xl border transition-all duration-200"
+                class="relative rounded-lg border transition-all duration-200"
                 :class="link.is_primary
                     ? 'border-indigo-300 bg-indigo-50/50 dark:border-indigo-700 dark:bg-indigo-900/10 shadow-md shadow-indigo-100/50 dark:shadow-none'
                     : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800/50 hover:shadow-sm'"
@@ -250,3 +250,4 @@ const confirmDelete = (link) => {
         @close="onModalClose"
     />
 </template>
+

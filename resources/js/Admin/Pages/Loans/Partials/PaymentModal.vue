@@ -67,7 +67,7 @@ const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currenc
     <Modal :show="show" header="Catat Pembayaran / Cicilan Pinjaman" maxWidth="2xl" @close="$emit('close')">
         <form @submit.prevent="submit" class="p-2 pb-4">
             
-            <div class="mb-6 bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800 rounded-xl p-4 flex items-center justify-between shadow-sm">
+            <div class="mb-6 bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800 rounded-lg p-4 flex items-center justify-between shadow-sm">
                 <div>
                     <p class="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-widest mb-0.5">Sisa Hutang Saat Ini</p>
                     <p class="text-3xl font-black text-indigo-700 dark:text-indigo-300 font-mono tracking-tight">
@@ -90,7 +90,7 @@ const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currenc
                     :errorMessage="form.errors.cash_bank_account_id" 
                 />
 
-                <div class="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-5 p-5 bg-gray-50 dark:bg-gray-800/40 rounded-xl border border-gray-100 dark:border-gray-800">
+                <div class="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-5 p-5 bg-gray-50 dark:bg-gray-800/40 rounded-lg border border-gray-100 dark:border-gray-800">
                     <div class="flex flex-col gap-1.5 w-full">
                         <div class="flex items-center justify-between">
                             <label class="text-sm font-medium text-gray-700 dark:text-gray-300">Bayar Pokok Hutang *</label>

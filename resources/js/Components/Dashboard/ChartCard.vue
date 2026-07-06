@@ -141,7 +141,7 @@ const mergedOption = computed(() => {
 </script>
 
 <template>
-    <div class="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 flex flex-col w-full overflow-hidden">
+    <div class="bg-white dark:bg-zinc-900 rounded-lg shadow-sm border border-gray-100 dark:border-zinc-800 flex flex-col w-full overflow-hidden">
         <!-- Card Header (HTML layer — always visible) -->
         <div class="flex items-start justify-between px-5 pt-4 pb-3 border-b border-gray-100 dark:border-zinc-800 shrink-0">
             <div>
@@ -174,3 +174,4 @@ const mergedOption = computed(() => {
         </div>
     </div>
 </template>
+

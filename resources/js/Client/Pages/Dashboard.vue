@@ -23,7 +23,7 @@ defineProps({
             </div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6 flex items-center justify-center min-h-[300px]">
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-100 dark:border-gray-700 p-6 flex items-center justify-center min-h-[300px]">
             <div class="text-center">
                 <div class="w-16 h-16 bg-blue-100 dark:bg-blue-900/50 rounded-full flex items-center justify-center mx-auto mb-4">
                     <LayoutDashboard class="w-8 h-8 text-blue-600 dark:text-blue-400" />
@@ -35,3 +35,4 @@ defineProps({
 
     </AuthenticatedLayout>
 </template>
+

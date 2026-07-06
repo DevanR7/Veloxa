@@ -98,7 +98,7 @@ const actionMenuItems = computed(() => {
         <!-- STEPPER TRACKER: Alur Berkas Client Order (Sangat Premium & ERP Standard) -->
         <SOStatusTracker :status="order.status" class="mb-6" />
 
-        <div v-if="isCancelled" class="mb-6 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-4 rounded-xl flex flex-col md:flex-row items-start gap-4">
+        <div v-if="isCancelled" class="mb-6 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-4 rounded-lg flex flex-col md:flex-row items-start gap-4">
             <div class="flex items-start gap-3 flex-1">
                 <XCircle class="text-red-500 shrink-0 mt-0.5" />
                 <div>
@@ -142,7 +142,7 @@ const actionMenuItems = computed(() => {
                         </div>
 
                         <!-- Profil Detail Pelanggan Premium -->
-                        <div class="p-4 bg-blue-50 dark:bg-blue-900/10 rounded-xl border border-blue-200 dark:border-blue-800 flex flex-col gap-2 text-xs leading-snug">
+                        <div class="p-4 bg-blue-50 dark:bg-blue-900/10 rounded-lg border border-blue-200 dark:border-blue-800 flex flex-col gap-2 text-xs leading-snug">
                             <span class="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center gap-1.5 mb-1">
                                 <Contact :size="12"/> Profil Pelanggan / Klien
                             </span>
@@ -186,7 +186,7 @@ const actionMenuItems = computed(() => {
                 
                 <ResponsiveTable :items="order.items">
                     <template #desktop>
-                        <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-xl mt-2">
+                        <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg mt-2">
                             <table class="w-full text-left text-sm text-gray-600 whitespace-nowrap">
                                 <thead class="text-[11px] text-gray-500 uppercase bg-gray-50 dark:bg-gray-800 dark:text-gray-300">
                                     <tr>
@@ -246,7 +246,7 @@ const actionMenuItems = computed(() => {
 
         <CardWrapper>
             <CardSection title="Catatan Memo Tambahan" :icon="FileText">
-                <div class="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-800 text-sm text-gray-700 dark:text-gray-300 min-h-[80px] whitespace-pre-wrap leading-relaxed">
+                <div class="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-800 text-sm text-gray-700 dark:text-gray-300 min-h-[80px] whitespace-pre-wrap leading-relaxed">
                     {{ order.notes || 'Tidak ada instruksi khusus yang dilampirkan.' }}
                 </div>
             </CardSection>
@@ -291,3 +291,4 @@ const actionMenuItems = computed(() => {
         </div>
     </Modal>
 </template>
+

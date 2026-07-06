@@ -402,7 +402,7 @@ const toggleTheme = () => {
         <div class="max-w-6xl mx-auto space-y-8">
             
             <!-- HEADER PLAYGROUND -->
-            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800">
+            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-zinc-900 p-6 rounded-lg shadow-sm border border-gray-100 dark:border-zinc-800">
                 <div>
                     <h1 class="text-2xl font-extrabold flex items-center gap-2">
                         <span class="material-symbols-rounded text-primary-600 dark:text-primary-400 text-3xl">science</span> 
@@ -430,7 +430,7 @@ const toggleTheme = () => {
                 <!-- KOLOM KIRI: FORM INPUTS -->
                 <div class="space-y-8">
                     <!-- INPUT TEXT & AREA -->
-                    <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 space-y-6">
+                    <div class="bg-white dark:bg-zinc-900 p-6 rounded-lg shadow-sm border border-gray-100 dark:border-zinc-800 space-y-6">
                         <h3 class="font-bold text-lg border-b dark:border-zinc-800 pb-3 flex items-center gap-2">
                             <span class="material-symbols-rounded text-primary-500 dark:text-primary-400">text_fields</span> 
                             Text & Area Inputs
@@ -465,7 +465,7 @@ const toggleTheme = () => {
                     </div>
 
                     <!-- ERP & DATA INPUTS -->
-                    <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 space-y-6">
+                    <div class="bg-white dark:bg-zinc-900 p-6 rounded-lg shadow-sm border border-gray-100 dark:border-zinc-800 space-y-6">
                         <h3 class="font-bold text-lg border-b dark:border-zinc-800 pb-3 flex items-center gap-2">
                             <span class="material-symbols-rounded text-indigo-500">inventory_2</span> 
                             ERP & Data Selection
@@ -493,7 +493,7 @@ const toggleTheme = () => {
                                 />
                             </div>
 
-                            <div class="bg-gray-50 dark:bg-zinc-800/50 p-4 rounded-xl border border-gray-100 dark:border-zinc-800 border-l-4 border-l-yellow-500">
+                            <div class="bg-gray-50 dark:bg-zinc-800/50 p-4 rounded-lg border border-gray-100 dark:border-zinc-800 border-l-4 border-l-yellow-500">
                                 <h4 class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-3">Input Checkbox</h4>
                                 <CheckboxInput 
                                     v-model="form.is_aktif" 
@@ -502,7 +502,7 @@ const toggleTheme = () => {
                                 <p class="text-[10px] text-gray-400 mt-2 font-mono">Nilai (Boolean): {{ form.is_aktif }}</p>
                             </div>
 
-                            <div class="bg-gray-50 dark:bg-zinc-800/50 p-4 rounded-xl border border-gray-100 dark:border-zinc-800 border-l-4 border-l-orange-500">
+                            <div class="bg-gray-50 dark:bg-zinc-800/50 p-4 rounded-lg border border-gray-100 dark:border-zinc-800 border-l-4 border-l-orange-500">
                                 <h4 class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-3">Input Multi Select</h4>
                                 <MultiSelectInput 
                                     v-model="form.kategori_dipilih"
@@ -520,7 +520,7 @@ const toggleTheme = () => {
                 <!-- KOLOM KANAN: ACTIONS & STATE MONITOR -->
                 <div class="space-y-8">
                     <!-- BUTTON VARIANTS -->
-                    <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 space-y-6">
+                    <div class="bg-white dark:bg-zinc-900 p-6 rounded-lg shadow-sm border border-gray-100 dark:border-zinc-800 space-y-6">
                         <h3 class="font-bold text-lg border-b dark:border-zinc-800 pb-3 flex items-center gap-2">
                             <span class="material-symbols-rounded text-orange-500">smart_button</span> 
                             Action Buttons
@@ -536,7 +536,7 @@ const toggleTheme = () => {
                                 </div>
                             </div>
 
-                            <div class="p-4 bg-gray-50 dark:bg-zinc-800/50 rounded-xl border border-gray-100 dark:border-zinc-800">
+                            <div class="p-4 bg-gray-50 dark:bg-zinc-800/50 rounded-lg border border-gray-100 dark:border-zinc-800">
                                 <h4 class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-3">Varian Outlined</h4>
                                 <div class="flex flex-wrap gap-3 items-center">
                                     <PrimaryButton outlined icon="add" label="Tambah Baris Baru" />
@@ -545,7 +545,7 @@ const toggleTheme = () => {
                                 </div>
                             </div>
 
-                            <div class="p-4 bg-gray-50 dark:bg-zinc-800/50 rounded-xl border border-gray-100 dark:border-zinc-800">
+                            <div class="p-4 bg-gray-50 dark:bg-zinc-800/50 rounded-lg border border-gray-100 dark:border-zinc-800">
                                 <h4 class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-3">Tombol Aksi (Dropdown)</h4>
                                 <ActionMenu 
                                     label="Opsi Transaksi" 
@@ -554,7 +554,7 @@ const toggleTheme = () => {
                                 <p class="text-[10px] text-gray-400 mt-2">*Klik tombol di atas untuk melihat menu melayang (pop-up).</p>
                             </div>
 
-                            <div class="p-4 bg-gray-50 dark:bg-zinc-800/50 rounded-xl border border-gray-100 dark:border-zinc-800">
+                            <div class="p-4 bg-gray-50 dark:bg-zinc-800/50 rounded-lg border border-gray-100 dark:border-zinc-800">
                                 <h4 class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-3">Tombol Navigasi Cerdas</h4>
                                 <div class="flex flex-wrap gap-4 items-center">
                                     
@@ -568,7 +568,7 @@ const toggleTheme = () => {
                                 </div>
                             </div>
 
-                            <div class="p-4 bg-primary-50 dark:bg-primary-900/20 rounded-xl border border-primary-100 dark:border-primary-800/30">
+                            <div class="p-4 bg-primary-50 dark:bg-primary-900/20 rounded-lg border border-primary-100 dark:border-primary-800/30">
                                 <h4 class="text-xs font-semibold text-primary-600 dark:text-primary-400 uppercase tracking-widest mb-3">Simulasi Proses (Loading)</h4>
                                 <div class="flex items-center gap-4">
                                     <PrimaryButton 
@@ -584,7 +584,7 @@ const toggleTheme = () => {
                     </div>
 
                     <!-- STATE MONITOR -->
-                    <div class="bg-slate-900 text-green-400 p-6 rounded-2xl shadow-lg border border-slate-800 font-mono text-sm relative overflow-hidden">
+                    <div class="bg-slate-900 text-green-400 p-6 rounded-lg shadow-lg border border-slate-800 font-mono text-sm relative overflow-hidden">
                         <div class="absolute top-0 right-0 p-4 opacity-5 pointer-events-none">
                             <span class="material-symbols-rounded text-8xl text-white">data_object</span>
                         </div>
@@ -595,7 +595,7 @@ const toggleTheme = () => {
                         <pre class="overflow-x-auto whitespace-pre-wrap">{{ JSON.stringify(form, null, 2) }}</pre>
                     </div>
 
-                    <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 mt-6">
+                    <div class="bg-white dark:bg-zinc-900 p-6 rounded-lg shadow-sm border border-gray-100 dark:border-zinc-800 mt-6">
                         <h3 class="font-bold text-lg border-b dark:border-zinc-800 pb-3 mb-6 dark:text-white flex items-center gap-2">
                             <span class="material-symbols-rounded text-gray-400">info</span> 
                             Smart Tooltip
@@ -622,7 +622,7 @@ const toggleTheme = () => {
                 </div>
 
                 <!-- DATATABLE SECTION (Full Width) -->
-                <div class="col-span-1 lg:col-span-2 bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800">
+                <div class="col-span-1 lg:col-span-2 bg-white dark:bg-zinc-900 p-6 rounded-lg shadow-sm border border-gray-100 dark:border-zinc-800">
                     <div class="flex items-center justify-between border-b dark:border-zinc-800 pb-3 mb-5">
                         <h3 class="font-bold text-lg dark:text-white flex items-center gap-2">
                             <span class="material-symbols-rounded text-gray-400">table_chart</span> 
@@ -734,7 +734,7 @@ const toggleTheme = () => {
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-10">
                 
-                <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800">
+                <div class="bg-white dark:bg-zinc-900 p-6 rounded-lg shadow-sm border border-gray-100 dark:border-zinc-800">
                     <h3 class="font-bold text-lg mb-5 dark:text-white flex items-center gap-2">
                         <span class="material-symbols-rounded text-purple-500">crop</span>
                         Image Cropper (Avatar)
@@ -752,7 +752,7 @@ const toggleTheme = () => {
                     </div>
                 </div>
 
-                <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800">
+                <div class="bg-white dark:bg-zinc-900 p-6 rounded-lg shadow-sm border border-gray-100 dark:border-zinc-800">
                     <h3 class="font-bold text-lg mb-5 dark:text-white flex items-center gap-2">
                         <span class="material-symbols-rounded text-blue-500">cloud_upload</span>
                         Dropzone (Advanced)
@@ -765,7 +765,7 @@ const toggleTheme = () => {
                     />
                 </div>
 
-                <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800">
+                <div class="bg-white dark:bg-zinc-900 p-6 rounded-lg shadow-sm border border-gray-100 dark:border-zinc-800">
                     <h3 class="font-bold text-lg mb-5 dark:text-white flex items-center gap-2">
                         <span class="material-symbols-rounded text-green-500">attach_file</span>
                         File Input (Basic)
@@ -784,7 +784,7 @@ const toggleTheme = () => {
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-10">
                 
-                <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800">
+                <div class="bg-white dark:bg-zinc-900 p-6 rounded-lg shadow-sm border border-gray-100 dark:border-zinc-800">
                     <h3 class="font-bold text-lg border-b dark:border-zinc-800 pb-3 mb-6 dark:text-white flex items-center gap-2">
                         <span class="material-symbols-rounded text-gray-400">history</span> 
                         Riwayat Transaksi (Timeline)
@@ -793,7 +793,7 @@ const toggleTheme = () => {
                     <ActivityTimeline :events="timelineEvents" />
                 </div>
 
-                <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800">
+                <div class="bg-white dark:bg-zinc-900 p-6 rounded-lg shadow-sm border border-gray-100 dark:border-zinc-800">
                     <h3 class="font-bold text-lg border-b dark:border-zinc-800 pb-3 mb-6 dark:text-white flex items-center gap-2">
                         <span class="material-symbols-rounded text-gray-400">linear_scale</span> 
                         Wizard Form (Stepper)
@@ -807,14 +807,14 @@ const toggleTheme = () => {
                         </StepList>
                         <StepPanels>
                             <StepPanel v-slot="{ activateCallback }" value="1">
-                                <div class="py-6 border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-xl mt-4 flex flex-col items-center justify-center min-h-[150px]">
+                                <div class="py-6 border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-lg mt-4 flex flex-col items-center justify-center min-h-[150px]">
                                     <p class="text-sm text-gray-500 mb-4">Isi Data Informasi Umum di sini...</p>
                                     <PrimaryButton label="Selanjutnya" icon="arrow_forward" @click="activateCallback('2')" />
                                 </div>
                             </StepPanel>
                             
                             <StepPanel v-slot="{ activateCallback }" value="2">
-                                <div class="py-6 border-2 border-dashed border-primary-200 dark:border-primary-900/50 rounded-xl mt-4 flex flex-col items-center justify-center min-h-[150px] bg-primary-50/30 dark:bg-primary-900/10">
+                                <div class="py-6 border-2 border-dashed border-primary-200 dark:border-primary-900/50 rounded-lg mt-4 flex flex-col items-center justify-center min-h-[150px] bg-primary-50/30 dark:bg-primary-900/10">
                                     <p class="text-sm text-gray-500 mb-4">Pilih pengaturan faktur pajak...</p>
                                     <div class="flex gap-2">
                                         <SecondaryButton label="Kembali" icon="arrow_back" @click="activateCallback('1')" />
@@ -824,7 +824,7 @@ const toggleTheme = () => {
                             </StepPanel>
 
                             <StepPanel v-slot="{ activateCallback }" value="3">
-                                <div class="py-6 border-2 border-dashed border-green-200 dark:border-green-900/50 rounded-xl mt-4 flex flex-col items-center justify-center min-h-[150px] bg-green-50/30 dark:bg-green-900/10">
+                                <div class="py-6 border-2 border-dashed border-green-200 dark:border-green-900/50 rounded-lg mt-4 flex flex-col items-center justify-center min-h-[150px] bg-green-50/30 dark:bg-green-900/10">
                                     <span class="material-symbols-rounded text-4xl text-green-500 mb-2">task_alt</span>
                                     <p class="text-sm font-medium text-green-700 dark:text-green-400 mb-4">Data siap disimpan!</p>
                                     <SecondaryButton label="Edit Ulang" icon="arrow_back" @click="activateCallback('2')" />
@@ -876,3 +876,4 @@ const toggleTheme = () => {
         </div>
     </div>
 </template>
+

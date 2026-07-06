@@ -63,7 +63,7 @@ const submitClosing = () => {
                                 Tidak ada tahun pembukuan yang tersedia untuk ditutup.
                             </div>
                             <div v-for="year in availableYears" :key="year"
-                                 class="p-6 bg-white border border-gray-200 rounded-xl shadow-sm hover:shadow-md transition-shadow">
+                                 class="p-6 bg-white border border-gray-200 rounded-lg shadow-sm hover:shadow-md transition-shadow">
                                 <div class="flex items-center justify-between">
                                     <div>
                                         <p class="text-sm font-medium text-gray-500">Tahun Buku</p>
@@ -154,3 +154,4 @@ const submitClosing = () => {
         </div>
     </AdminLayout>
 </template>
+

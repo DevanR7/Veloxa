@@ -6,7 +6,7 @@ import { SlidersHorizontal } from 'lucide-vue-next';
     <div class="space-y-6">
         <p>Ritual wajib tim gudang. Proses audit penghitungan fisik untuk mencocokkan stok nyata dengan angka ilusi di sistem komputer.</p>
         
-        <div class="bg-green-50 dark:bg-green-900/20 p-4 rounded-xl border border-green-200 dark:border-green-800/50">
+        <div class="bg-green-50 dark:bg-green-900/20 p-4 rounded-lg border border-green-200 dark:border-green-800/50">
             <h5 class="font-bold text-green-800 dark:text-green-400 flex items-center gap-1.5 mb-2">
                 <SlidersHorizontal :size="16" /> Rekayasa Jurnal Penyesuaian
             </h5>
@@ -26,3 +26,4 @@ import { SlidersHorizontal } from 'lucide-vue-next';
         </div>
     </div>
 </template>
+

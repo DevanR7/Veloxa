@@ -182,7 +182,7 @@ const submitApproval = () => {
             <TabSwitcher :modelValue="viewMode" @update:modelValue="changeTab" :options="tabOptions" />
         </div>
 
-        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+        <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
             <!-- FILTERS BAR -->
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 grid grid-cols-1 md:grid-cols-3 gap-4 rounded-t-2xl">
                 <TextInput v-model="search" :leftIcon="Search" placeholder="Cari No. Bukti, Pelanggan, atau Ref..." />
@@ -295,7 +295,7 @@ const submitApproval = () => {
         <Modal :show="isDetailModalOpen" header="Detail Rincian Pembayaran" maxWidth="42rem" @close="isDetailModalOpen = false">
             <div v-if="selectedPayment" class="p-6 space-y-6 text-left">
                 <!-- Header Summary Card -->
-                <div class="bg-slate-950 text-white rounded-2xl p-5 shadow-lg relative overflow-hidden flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border border-slate-800">
+                <div class="bg-slate-950 text-white rounded-lg p-5 shadow-lg relative overflow-hidden flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border border-slate-800">
                     <div class="absolute inset-0 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 z-0"></div>
                     <div class="relative z-10 flex flex-col">
                         <span class="text-xs text-slate-400 font-mono tracking-wider uppercase">Nomor Bukti Transaksi</span>
@@ -310,7 +310,7 @@ const submitApproval = () => {
                 <!-- Detail Grid -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <!-- Data Transaksi -->
-                    <div class="border border-gray-150 dark:border-gray-800 rounded-xl p-4 space-y-3 bg-gray-50/50 dark:bg-gray-800/10">
+                    <div class="border border-gray-150 dark:border-gray-800 rounded-lg p-4 space-y-3 bg-gray-50/50 dark:bg-gray-800/10">
                         <h4 class="text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 flex items-center gap-2">
                             <FileText :size="14" /> Informasi Transaksi
                         </h4>
@@ -333,7 +333,7 @@ const submitApproval = () => {
                     </div>
 
                     <!-- Metode & Akun -->
-                    <div class="border border-gray-150 dark:border-gray-800 rounded-xl p-4 space-y-3 bg-gray-50/50 dark:bg-gray-800/10">
+                    <div class="border border-gray-150 dark:border-gray-800 rounded-lg p-4 space-y-3 bg-gray-50/50 dark:bg-gray-800/10">
                         <h4 class="text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 flex items-center gap-2">
                             <CreditCard :size="14" /> Metode & Rekening
                         </h4>
@@ -362,12 +362,12 @@ const submitApproval = () => {
                         <FileText :size="14" /> Alokasi Pembayaran Faktur
                     </h4>
                     
-                    <div v-if="isBulkDetailLoading" class="py-10 flex flex-col items-center justify-center gap-2 border border-dashed rounded-xl dark:border-gray-800">
+                    <div v-if="isBulkDetailLoading" class="py-10 flex flex-col items-center justify-center gap-2 border border-dashed rounded-lg dark:border-gray-800">
                         <Loader2 class="w-8 h-8 text-indigo-600 animate-spin" />
                         <span class="text-xs text-gray-500">Mengambil alokasi faktur...</span>
                     </div>
 
-                    <div v-else-if="bulkDetailData" class="border border-gray-150 dark:border-gray-800 rounded-xl overflow-hidden shadow-sm">
+                    <div v-else-if="bulkDetailData" class="border border-gray-150 dark:border-gray-800 rounded-lg overflow-hidden shadow-sm">
                         <table class="w-full text-sm">
                             <thead class="bg-gray-50 dark:bg-gray-800/50 text-gray-500 dark:text-gray-400 font-semibold border-b border-gray-150 dark:border-gray-800">
                                 <tr>
@@ -398,7 +398,7 @@ const submitApproval = () => {
                 </div>
 
                 <!-- Notes / Keterangan -->
-                <div v-if="selectedPayment.notes" class="bg-gray-50 dark:bg-gray-800/40 p-4 rounded-xl border border-gray-150 dark:border-gray-800 text-sm">
+                <div v-if="selectedPayment.notes" class="bg-gray-50 dark:bg-gray-800/40 p-4 rounded-lg border border-gray-150 dark:border-gray-800 text-sm">
                     <span class="text-xs uppercase font-bold tracking-widest text-gray-400 dark:text-gray-500 block mb-1">Catatan User</span>
                     <p class="text-gray-700 dark:text-gray-300 leading-relaxed">{{ selectedPayment.notes }}</p>
                 </div>
@@ -406,9 +406,9 @@ const submitApproval = () => {
                 <!-- Bukti Pembayaran -->
                 <div v-if="selectedPayment.proof_of_payment_url || bulkDetailData?.proof_of_payment_url" class="space-y-2">
                     <span class="text-xs uppercase font-bold tracking-widest text-gray-400 dark:text-gray-500 block">Bukti Transfer</span>
-                    <div class="relative group cursor-pointer border border-gray-150 dark:border-gray-800 rounded-2xl overflow-hidden bg-gray-50 dark:bg-gray-800/50 flex items-center justify-center p-2 max-h-48" @click="isZoomed = true">
+                    <div class="relative group cursor-pointer border border-gray-150 dark:border-gray-800 rounded-lg overflow-hidden bg-gray-50 dark:bg-gray-800/50 flex items-center justify-center p-2 max-h-48" @click="isZoomed = true">
                         <img :src="selectedPayment.proof_of_payment_url || bulkDetailData?.proof_of_payment_url" class="h-44 max-w-full rounded-lg object-contain transition-transform duration-300 group-hover:scale-105" alt="Bukti Transfer">
-                        <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white gap-2 font-bold text-sm rounded-2xl">
+                        <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white gap-2 font-bold text-sm rounded-lg">
                             <ZoomIn :size="20" /> Zoom Bukti
                         </div>
                     </div>
@@ -430,7 +430,7 @@ const submitApproval = () => {
             <button class="absolute top-4 right-4 bg-white/10 text-white rounded-full p-2.5 hover:bg-white/20 transition-colors focus:outline-none z-[10000]" @click.stop="isZoomed = false">
                 <X :size="24" />
             </button>
-            <img :src="selectedPayment?.proof_of_payment_url || bulkDetailData?.proof_of_payment_url" class="max-h-full max-w-full rounded-2xl object-contain shadow-2xl animate-scale-up" alt="Bukti Transfer Zoomed" @click.stop>
+            <img :src="selectedPayment?.proof_of_payment_url || bulkDetailData?.proof_of_payment_url" class="max-h-full max-w-full rounded-lg object-contain shadow-2xl animate-scale-up" alt="Bukti Transfer Zoomed" @click.stop>
         </div>
 
         <!-- REJECT DIALOG -->
@@ -455,7 +455,7 @@ const submitApproval = () => {
         <!-- APPROVE DIALOG -->
         <Modal :show="isApproveDialogOpen" header="Persetujuan Pembayaran" maxWidth="32rem" @close="isApproveDialogOpen = false">
             <div v-if="activeApprovePayment" class="p-6 space-y-5 text-left">
-                <div class="flex items-start gap-3 text-xs bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl p-3.5 dark:bg-emerald-950/20 dark:border-emerald-900 dark:text-emerald-400">
+                <div class="flex items-start gap-3 text-xs bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-lg p-3.5 dark:bg-emerald-950/20 dark:border-emerald-900 dark:text-emerald-400">
                     <CheckCircle2 :size="18" class="shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" />
                     <div>
                         <p class="font-bold text-sm mb-0.5">Konfirmasi Approval</p>
@@ -503,3 +503,4 @@ const submitApproval = () => {
     to { transform: scale(1); opacity: 1; }
 }
 </style>
+

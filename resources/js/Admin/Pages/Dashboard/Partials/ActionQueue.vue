@@ -33,7 +33,7 @@ const getDaysRemaining = (endDate) => {
 </script>
 
 <template>
-    <div class="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden">
+    <div class="bg-white dark:bg-zinc-900 rounded-lg shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden">
 
         <!-- ================================================================
              PANEL HEADER — Always Visible (Collapsible Trigger)
@@ -88,7 +88,7 @@ const getDaysRemaining = (endDate) => {
 
                     <!-- 1. Bank Reconciliation Warning -->
                     <div v-if="canViewFinancials && systemAlerts.needs_recon"
-                        class="p-4 bg-yellow-50/60 dark:bg-yellow-950/10 border border-yellow-200 dark:border-yellow-900/30 rounded-xl flex items-start gap-3 hover:shadow-sm transition-all">
+                        class="p-4 bg-yellow-50/60 dark:bg-yellow-950/10 border border-yellow-200 dark:border-yellow-900/30 rounded-lg flex items-start gap-3 hover:shadow-sm transition-all">
                         <div class="w-8 h-8 rounded-lg bg-yellow-100 dark:bg-yellow-900/40 text-yellow-600 dark:text-yellow-400 flex items-center justify-center shrink-0">
                             <AlertTriangle :size="16" />
                         </div>
@@ -105,7 +105,7 @@ const getDaysRemaining = (endDate) => {
 
                     <!-- 2. Closing Book Warning -->
                     <div v-if="canViewFinancials && systemAlerts.needs_closing"
-                        class="p-4 bg-rose-50/60 dark:bg-rose-950/10 border border-rose-200 dark:border-rose-900/30 rounded-xl flex items-start gap-3 hover:shadow-sm transition-all">
+                        class="p-4 bg-rose-50/60 dark:bg-rose-950/10 border border-rose-200 dark:border-rose-900/30 rounded-lg flex items-start gap-3 hover:shadow-sm transition-all">
                         <div class="w-8 h-8 rounded-lg bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
                             <Lock :size="16" />
                         </div>
@@ -122,7 +122,7 @@ const getDaysRemaining = (endDate) => {
 
                     <!-- 3. Low Stock Alert -->
                     <div v-if="canViewInventory && lowStockProducts.length > 0"
-                        class="p-4 bg-red-50/60 dark:bg-red-950/10 border border-red-200 dark:border-red-900/30 rounded-xl flex items-start gap-3 hover:shadow-sm transition-all">
+                        class="p-4 bg-red-50/60 dark:bg-red-950/10 border border-red-200 dark:border-red-900/30 rounded-lg flex items-start gap-3 hover:shadow-sm transition-all">
                         <div class="w-8 h-8 rounded-lg bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
                             <Package :size="16" />
                         </div>
@@ -139,7 +139,7 @@ const getDaysRemaining = (endDate) => {
 
                     <!-- 4. Pending Clearance -->
                     <div v-if="pendingActions.pending_clearance_count > 0"
-                        class="p-4 bg-amber-50/60 dark:bg-amber-950/10 border border-amber-200 dark:border-amber-900/30 rounded-xl flex items-start gap-3 hover:shadow-sm transition-all">
+                        class="p-4 bg-amber-50/60 dark:bg-amber-950/10 border border-amber-200 dark:border-amber-900/30 rounded-lg flex items-start gap-3 hover:shadow-sm transition-all">
                         <div class="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
                             <BadgeAlert :size="16" />
                         </div>
@@ -156,7 +156,7 @@ const getDaysRemaining = (endDate) => {
 
                     <!-- 5. SO Change Requests -->
                     <div v-if="pendingActions.so_change_requests_pending > 0"
-                        class="p-4 bg-blue-50/60 dark:bg-blue-950/10 border border-blue-200 dark:border-blue-900/30 rounded-xl flex items-start gap-3 hover:shadow-sm transition-all">
+                        class="p-4 bg-blue-50/60 dark:bg-blue-950/10 border border-blue-200 dark:border-blue-900/30 rounded-lg flex items-start gap-3 hover:shadow-sm transition-all">
                         <div class="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                             <RefreshCw :size="16" />
                         </div>
@@ -173,7 +173,7 @@ const getDaysRemaining = (endDate) => {
 
                     <!-- 6. Pending Stock Transfers -->
                     <div v-if="pendingActions.stock_transfers_pending > 0"
-                        class="p-4 bg-purple-50/60 dark:bg-purple-950/10 border border-purple-200 dark:border-purple-900/30 rounded-xl flex items-start gap-3 hover:shadow-sm transition-all">
+                        class="p-4 bg-purple-50/60 dark:bg-purple-950/10 border border-purple-200 dark:border-purple-900/30 rounded-lg flex items-start gap-3 hover:shadow-sm transition-all">
                         <div class="w-8 h-8 rounded-lg bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
                             <Layers :size="16" />
                         </div>
@@ -190,7 +190,7 @@ const getDaysRemaining = (endDate) => {
 
                     <!-- 7. Draft Stock Opnames -->
                     <div v-if="pendingActions.stock_opnames_draft > 0"
-                        class="p-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl flex items-start gap-3 hover:shadow-sm transition-all">
+                        class="p-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg flex items-start gap-3 hover:shadow-sm transition-all">
                         <div class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
                             <ClipboardList :size="16" />
                         </div>
@@ -207,7 +207,7 @@ const getDaysRemaining = (endDate) => {
 
                     <!-- 8. Draft Invoices / POs -->
                     <div v-if="pendingActions.invoice_draft > 0 || pendingActions.po_draft > 0"
-                        class="p-4 bg-zinc-50 dark:bg-zinc-800/30 border border-zinc-200 dark:border-zinc-700/80 rounded-xl flex items-start gap-3 hover:shadow-sm transition-all">
+                        class="p-4 bg-zinc-50 dark:bg-zinc-800/30 border border-zinc-200 dark:border-zinc-700/80 rounded-lg flex items-start gap-3 hover:shadow-sm transition-all">
                         <div class="w-8 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 flex items-center justify-center shrink-0">
                             <FileEdit :size="16" />
                         </div>
@@ -232,7 +232,7 @@ const getDaysRemaining = (endDate) => {
 
                     <!-- 9. Expiring Employee Contracts (Reminders) -->
                     <div v-if="expiringContracts && expiringContracts.length > 0"
-                        class="p-4 bg-orange-50/60 dark:bg-orange-950/10 border border-orange-200 dark:border-orange-900/30 rounded-xl flex items-start gap-3 hover:shadow-sm transition-all">
+                        class="p-4 bg-orange-50/60 dark:bg-orange-950/10 border border-orange-200 dark:border-orange-900/30 rounded-lg flex items-start gap-3 hover:shadow-sm transition-all">
                         <div class="w-8 h-8 rounded-lg bg-orange-100 dark:bg-orange-900/40 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
                             <Timer :size="16" />
                         </div>
@@ -260,3 +260,4 @@ const getDaysRemaining = (endDate) => {
         </div>
     </div>
 </template>
+

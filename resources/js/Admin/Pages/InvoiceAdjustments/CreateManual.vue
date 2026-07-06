@@ -65,7 +65,7 @@ const submit = () => {
                 <div class="xl:col-span-2 space-y-6">
                     <CardWrapper>
                         <CardSection title="Keterangan Nota" :icon="Calculator">
-                            <div class="p-4 bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800/50 rounded-xl mb-6 flex items-start gap-3">
+                            <div class="p-4 bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800/50 rounded-lg mb-6 flex items-start gap-3">
                                 <Info :size="20" class="text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
                                 <div class="text-sm text-blue-800 dark:text-blue-300">
                                     Modul ini <strong>hanya mengubah piutang akuntansi</strong> dan tidak akan menyentuh kuantitas persediaan di gudang. Cocok untuk mencatat potongan harga tambahan atau denda keterlambatan pembayaran.
@@ -165,12 +165,12 @@ const submit = () => {
                                     </div>
                                 </div>
                                 
-                                <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mt-4">
+                                <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg border border-gray-200 dark:border-gray-700 mt-4">
                                     <p class="text-xs text-gray-500 flex items-center gap-1.5 mb-1"><Receipt :size="14" /> Total Tagihan Asli</p>
                                     <p class="text-2xl font-black text-gray-900 dark:text-white">{{ formatCurrency(invoice.total_amount) }}</p>
                                 </div>
 
-                                <div class="bg-gradient-to-r from-gray-900 to-gray-800 p-4 rounded-xl text-white mt-4 shadow-md">
+                                <div class="bg-gradient-to-r from-gray-900 to-gray-800 p-4 rounded-lg text-white mt-4 shadow-md">
                                     <p class="text-xs text-gray-400 mb-1">Simulasi Total Tagihan Akhir (Estimasi)</p>
                                     <p class="text-2xl font-black" :class="form.type === 'credit_note' ? 'text-red-400' : 'text-blue-400'">
                                         {{ formatCurrency(form.type === 'credit_note' ? (invoice.total_amount - form.amount) : (parseFloat(invoice.total_amount) + parseFloat(form.amount))) }}
@@ -186,7 +186,7 @@ const submit = () => {
             <!-- Spacer to prevent content from being hidden behind sticky footer -->
             <div class="h-10"></div>
 
-            <div class="sticky bottom-0 z-40 p-4 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border border-gray-200 dark:border-gray-700 rounded-2xl shadow-[0_-8px_30px_rgba(0,0,0,0.12)] dark:shadow-[0_-8px_30px_rgba(0,0,0,0.4)] flex flex-col md:flex-row justify-between items-center gap-4 transition-all">
+            <div class="sticky bottom-0 z-40 p-4 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border border-gray-200 dark:border-gray-700 rounded-lg shadow-[0_-8px_30px_rgba(0,0,0,0.12)] dark:shadow-[0_-8px_30px_rgba(0,0,0,0.4)] flex flex-col md:flex-row justify-between items-center gap-4 transition-all">
                 <div class="flex items-center gap-3 w-full md:w-auto justify-center md:justify-start">
                     <div class="hidden sm:block">
                         <p class="text-sm font-bold text-gray-800 dark:text-gray-200">Terbitkan Nota Finansial</p>

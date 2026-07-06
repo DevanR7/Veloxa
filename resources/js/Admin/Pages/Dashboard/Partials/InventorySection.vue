@@ -10,11 +10,16 @@ const props = defineProps({
     pendingActions: Object,
     lowStockProducts: Array,
     recentStockTransfers: Array,
+    deadStockProducts: Array,
 });
 
 const formatDate = (dateString) => {
     if (!dateString) return '-';
     return new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+};
+
+const formatCurrency = (value) => {
+    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
 };
 
 // Bar chart: Low Stock level visualization
@@ -84,8 +89,8 @@ const getTransferStatusLabel = (status) => {
              ROW 1: Inventory Stat Cards
         ================================================================ -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div class="bg-purple-50/60 dark:bg-purple-950/10 border border-purple-200 dark:border-purple-900/30 rounded-2xl p-5 flex items-center gap-4">
-                <div class="w-11 h-11 rounded-xl bg-purple-500/10 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+            <div class="bg-purple-50/60 dark:bg-purple-950/10 border border-purple-200 dark:border-purple-900/30 rounded-lg p-5 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-lg bg-purple-500/10 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
                     <Layers :size="22" />
                 </div>
                 <div>
@@ -95,8 +100,8 @@ const getTransferStatusLabel = (status) => {
                 </div>
             </div>
 
-            <div class="bg-slate-50 dark:bg-zinc-800/40 border border-slate-200 dark:border-zinc-700 rounded-2xl p-5 flex items-center gap-4">
-                <div class="w-11 h-11 rounded-xl bg-slate-200/60 dark:bg-zinc-700/50 text-slate-500 dark:text-zinc-400 flex items-center justify-center shrink-0">
+            <div class="bg-slate-50 dark:bg-zinc-800/40 border border-slate-200 dark:border-zinc-700 rounded-lg p-5 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-lg bg-slate-200/60 dark:bg-zinc-700/50 text-slate-500 dark:text-zinc-400 flex items-center justify-center shrink-0">
                     <ClipboardList :size="22" />
                 </div>
                 <div>
@@ -106,9 +111,9 @@ const getTransferStatusLabel = (status) => {
                 </div>
             </div>
 
-            <div class="bg-red-50/60 dark:bg-red-950/10 border border-red-200 dark:border-red-900/30 rounded-2xl p-5 flex items-center gap-4 relative overflow-hidden">
+            <div class="bg-red-50/60 dark:bg-red-950/10 border border-red-200 dark:border-red-900/30 rounded-lg p-5 flex items-center gap-4 relative overflow-hidden">
                 <div class="absolute right-0 top-0 w-10 h-10 bg-red-500/10 rounded-bl-full pointer-events-none"></div>
-                <div class="w-11 h-11 rounded-xl bg-red-500/10 dark:bg-red-900/30 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                <div class="w-11 h-11 rounded-lg bg-red-500/10 dark:bg-red-900/30 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
                     <AlertTriangle :size="22" />
                 </div>
                 <div>
@@ -136,7 +141,7 @@ const getTransferStatusLabel = (status) => {
         ================================================================ -->
         <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <!-- Low Stock Products Table -->
-            <div class="bg-white dark:bg-zinc-900 border border-gray-150 dark:border-zinc-800 rounded-2xl shadow-sm overflow-hidden">
+            <div class="bg-white dark:bg-zinc-900 border border-gray-150 dark:border-zinc-800 rounded-lg shadow-sm overflow-hidden">
                 <div class="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 dark:border-zinc-800">
                     <div class="flex items-center gap-2">
                         <span class="w-1.5 h-4 bg-red-500 rounded-full"></span>
@@ -182,7 +187,7 @@ const getTransferStatusLabel = (status) => {
             </div>
 
             <!-- Recent Stock Transfers Table -->
-            <div class="bg-white dark:bg-zinc-900 border border-gray-150 dark:border-zinc-800 rounded-2xl shadow-sm overflow-hidden">
+            <div class="bg-white dark:bg-zinc-900 border border-gray-150 dark:border-zinc-800 rounded-lg shadow-sm overflow-hidden">
                 <div class="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 dark:border-zinc-800">
                     <div class="flex items-center gap-2">
                         <span class="w-1.5 h-4 bg-purple-500 rounded-full"></span>
@@ -230,5 +235,54 @@ const getTransferStatusLabel = (status) => {
             </div>
         </div>
 
+        <!-- ================================================================
+             ROW 3: Dead Stock Alert
+        ================================================================ -->
+        <div class="bg-white dark:bg-zinc-900 border border-gray-150 dark:border-zinc-800 rounded-lg shadow-sm overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 dark:border-zinc-800 bg-red-50/50 dark:bg-red-900/10">
+                <div class="flex items-center gap-2">
+                    <span class="w-1.5 h-4 bg-red-600 rounded-full animate-pulse"></span>
+                    <h4 class="font-bold text-red-900 dark:text-red-400 text-sm">⚠️ Peringatan Dead Stock (> 90 Hari Tanpa Penjualan)</h4>
+                </div>
+            </div>
+            <div class="overflow-auto max-h-[320px]">
+                <table class="w-full text-xs text-left text-gray-500 dark:text-zinc-400">
+                    <thead class="sticky top-0 z-10 text-[10px] text-gray-600 uppercase bg-gray-50/95 dark:bg-zinc-800/95 backdrop-blur-sm dark:text-zinc-400">
+                        <tr>
+                            <th class="px-5 py-3">Kode / Nama Produk</th>
+                            <th class="px-5 py-3 text-right">Stok Tertahan</th>
+                            <th class="px-5 py-3 text-right">Nilai Modal Tertahan</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="product in deadStockProducts" :key="product.product_code"
+                            class="border-b border-gray-100 dark:border-zinc-800 hover:bg-gray-50/50 dark:hover:bg-zinc-800/30 transition-colors">
+                            <td class="px-5 py-3">
+                                <span class="font-bold text-slate-900 dark:text-white block">{{ product.product_name }}</span>
+                                <span class="text-[10px] text-gray-400 font-mono mt-0.5 block">SKU: {{ product.product_code || '-' }}</span>
+                            </td>
+                            <td class="px-5 py-3 text-right font-mono font-bold text-slate-700 dark:text-zinc-300">
+                                {{ product.stock }}
+                            </td>
+                            <td class="px-5 py-3 text-right">
+                                <span class="font-bold font-mono text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 px-2 py-1 rounded">
+                                    {{ formatCurrency(product.held_value) }}
+                                </span>
+                            </td>
+                        </tr>
+                        <tr v-if="!deadStockProducts || deadStockProducts.length === 0">
+                            <td colspan="3" class="px-5 py-8 text-center text-gray-400 dark:text-zinc-500">
+                                <div class="flex flex-col items-center justify-center">
+                                    <span class="text-3xl mb-2">🎉</span>
+                                    <span>Luar biasa! Tidak ada indikasi dead stock.</span>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
     </div>
 </template>
+

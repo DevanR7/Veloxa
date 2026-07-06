@@ -6,7 +6,7 @@ import { Network, AlertTriangle } from 'lucide-vue-next';
     <div class="space-y-6">
         <p>Pusat definisi entitas barang dagangan sebelum digunakan pada siklus transaksi (PO, SO, Invoice).</p>
         
-        <div class="bg-purple-50 dark:bg-purple-900/20 p-4 rounded-xl border border-purple-200 dark:border-purple-800/50 space-y-3">
+        <div class="bg-purple-50 dark:bg-purple-900/20 p-4 rounded-lg border border-purple-200 dark:border-purple-800/50 space-y-3">
             <h5 class="font-bold text-purple-800 dark:text-purple-400 flex items-center gap-1.5">
                 <Network :size="16" /> Arsitektur Stok Multi-Cabang
             </h5>
@@ -17,7 +17,7 @@ import { Network, AlertTriangle } from 'lucide-vue-next';
             </ul>
         </div>
 
-        <div class="bg-red-50 dark:bg-red-900/20 p-4 rounded-xl border border-red-200 dark:border-red-800/50">
+        <div class="bg-red-50 dark:bg-red-900/20 p-4 rounded-lg border border-red-200 dark:border-red-800/50">
             <h5 class="font-bold text-red-800 dark:text-red-400 flex items-center gap-1.5 mb-1.5">
                 <AlertTriangle :size="16" /> Dilarang Ubah Stok Manual
             </h5>
@@ -25,3 +25,4 @@ import { Network, AlertTriangle } from 'lucide-vue-next';
         </div>
     </div>
 </template>
+

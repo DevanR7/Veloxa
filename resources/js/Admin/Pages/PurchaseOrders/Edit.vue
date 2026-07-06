@@ -373,7 +373,7 @@ const submit = () => {
                 </CardSection>
 
                 <div v-if="selectedSupplier" class="p-6 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 rounded-b-xl">
-                    <div class="p-4 bg-purple-50 dark:bg-purple-900/10 rounded-xl border border-purple-200 dark:border-purple-800 shadow-sm text-sm">
+                    <div class="p-4 bg-purple-50 dark:bg-purple-900/10 rounded-lg border border-purple-200 dark:border-purple-800 shadow-sm text-sm">
                         <p class="text-purple-600 dark:text-purple-400 text-[10px] font-bold uppercase tracking-widest mb-3 flex items-center gap-1.5">
                             <Contact :size="14" /> Info Kontak & Rekening Supplier
                         </p>
@@ -412,7 +412,7 @@ const submit = () => {
                         </div>
                     </div>
 
-                    <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-xl custom-scrollbar hidden md:block">
+                    <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg custom-scrollbar hidden md:block">
                         <table class="w-full text-left text-sm text-gray-600 dark:text-gray-400">
                             <thead class="text-[11px] text-gray-700 uppercase bg-gray-100 dark:bg-gray-800 dark:text-gray-300 whitespace-nowrap">
                                 <tr>
@@ -507,7 +507,7 @@ const submit = () => {
                     </div>
 
                     <div class="space-y-4 md:hidden mt-4">
-                        <div v-for="(item, index) in form.products" :key="index" class="p-4 border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-gray-800/30 overflow-hidden w-full">
+                        <div v-for="(item, index) in form.products" :key="index" class="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-800/30 overflow-hidden w-full">
                             
                             <div class="flex justify-between items-center mb-3">
                                 <div class="flex items-center gap-2">
@@ -597,7 +597,7 @@ const submit = () => {
                                     </button>
                                 </div>
                             </template>
-                            <div v-if="form.additional_costs.length === 0" class="text-center py-6 text-xs text-gray-400 italic bg-gray-50 dark:bg-gray-800/30 rounded-xl border border-dashed border-gray-200 dark:border-gray-700">
+                            <div v-if="form.additional_costs.length === 0" class="text-center py-6 text-xs text-gray-400 italic bg-gray-50 dark:bg-gray-800/30 rounded-lg border border-dashed border-gray-200 dark:border-gray-700">
                                 Belum ada biaya tambahan. Klik tombol "Tambah" di atas untuk menambah ongkir/lainnya.
                             </div>
                             <div v-else class="space-y-3">
@@ -723,7 +723,7 @@ const submit = () => {
             <!-- Spacer to prevent content from being hidden behind sticky footer -->
             <div class="h-10"></div>
 
-            <div class="sticky bottom-0 z-40 p-4 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border border-gray-200 dark:border-gray-700 rounded-2xl shadow-[0_-8px_30px_rgba(0,0,0,0.12)] dark:shadow-[0_-8px_30px_rgba(0,0,0,0.4)] flex flex-col md:flex-row justify-between items-center gap-4 transition-all mt-6">
+            <div class="sticky bottom-0 z-40 p-4 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border border-gray-200 dark:border-gray-700 rounded-lg shadow-[0_-8px_30px_rgba(0,0,0,0.12)] dark:shadow-[0_-8px_30px_rgba(0,0,0,0.4)] flex flex-col md:flex-row justify-between items-center gap-4 transition-all mt-6">
                 <div class="w-full md:w-auto"></div>
                 <div class="flex items-center gap-3 w-full md:w-auto">
                     <PrimaryButton type="submit" :icon="Save" label="Update Purchase Order" :isLoading="form.processing" :disabled="calcGrandTotal <= 0 || form.products.length === 0" class="w-full md:w-auto justify-center" />
@@ -733,3 +733,4 @@ const submit = () => {
         </form>
     </AuthenticatedLayout>
 </template>
+

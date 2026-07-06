@@ -14,6 +14,8 @@ class Employee extends Model
     protected $fillable = [
         'user_id',
         'employee_code',
+        'agent_code',
+        'nik',
         'first_name',
         'last_name',
         'email',
@@ -77,5 +79,20 @@ class Employee extends Model
         }
         
         return $query->get();
+    }
+
+    public function invoices()
+    {
+        return $this->hasMany(Invoice::class, 'pic_employee_id');
+    }
+
+    public function purchaseOrders()
+    {
+        return $this->hasMany(PurchaseOrder::class, 'pic_employee_id');
+    }
+
+    public function clientOrders()
+    {
+        return $this->hasMany(Order::class, 'pic_employee_id');
     }
 }

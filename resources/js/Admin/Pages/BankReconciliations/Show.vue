@@ -112,7 +112,7 @@ const isEditable = computed(() => props.bankReconciliation.status === 'draft');
             </div>
         </PageHeader>
 
-        <div v-if="bankReconciliation.status === 'cancelled'" class="mb-6 bg-red-50 border border-red-200 rounded-2xl p-4 flex items-start gap-4 shadow-sm">
+        <div v-if="bankReconciliation.status === 'cancelled'" class="mb-6 bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-4 shadow-sm">
             <div class="mt-0.5 bg-red-100 text-red-600 p-2 rounded-full shrink-0"><XCircle :size="20" /></div>
             <div>
                 <h3 class="text-red-800 font-bold text-base mb-1">Dokumen Dibatalkan (Void)</h3>
@@ -120,7 +120,7 @@ const isEditable = computed(() => props.bankReconciliation.status === 'draft');
             </div>
         </div>
         
-        <div v-if="bankReconciliation.status === 'reconciled'" class="mb-6 bg-green-50 border border-green-200 rounded-2xl p-4 flex items-start gap-4 shadow-sm">
+        <div v-if="bankReconciliation.status === 'reconciled'" class="mb-6 bg-green-50 border border-green-200 rounded-lg p-4 flex items-start gap-4 shadow-sm">
             <div class="mt-0.5 bg-green-100 text-green-600 p-2 rounded-full shrink-0"><CheckCircle2 :size="20" /></div>
             <div>
                 <h3 class="text-green-800 font-bold text-base mb-1">Rekonsiliasi Selesai</h3>
@@ -243,7 +243,7 @@ const isEditable = computed(() => props.bankReconciliation.status === 'draft');
                     </div>
                 </CardWrapper>
 
-                <div v-if="bankReconciliation.status === 'draft'" class="text-xs text-amber-700 bg-amber-50 flex items-start gap-2 p-3 border border-amber-200 rounded-xl shadow-sm leading-relaxed">
+                <div v-if="bankReconciliation.status === 'draft'" class="text-xs text-amber-700 bg-amber-50 flex items-start gap-2 p-3 border border-amber-200 rounded-lg shadow-sm leading-relaxed">
                     <ShieldAlert :size="18" class="shrink-0 mt-0.5"/> 
                     Peringatan: Seluruh data centangan akan disimpan ke dalam database. Pastikan tidak ada jurnal penting yang terlewat.
                 </div>
@@ -258,7 +258,7 @@ const isEditable = computed(() => props.bankReconciliation.status === 'draft');
 
         <Modal :show="showCancelModal" header="Batalkan Dokumen Rekonsiliasi (Void)" maxWidth="md" @close="showCancelModal = false">
             <form @submit.prevent="submitCancel" class="p-2">
-                <div class="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-xl text-sm">
+                <div class="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm">
                     <p class="font-bold text-amber-800 mb-1">Pelepasan Tanda Jurnal!</p>
                     <p class="text-amber-700 text-xs">Seluruh jurnal buku besar yang sebelumnya telah ditandai (reconciled) di dalam dokumen ini akan <strong>dilepaskan kembali</strong> ke antrean Unreconciled. Nomor dokumen akan dilepas (Gapless).</p>
                 </div>

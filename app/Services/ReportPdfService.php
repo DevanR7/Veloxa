@@ -896,5 +896,168 @@ class ReportPdfService
 
         return $pdf;
     }
-}
 
+    public function generateDashboardPdf($financeData, $salesData, $inventoryData, $branchName, $periodName)
+    {
+        $pdf = $this->createPdf('P', 'Dashboard Report');
+        $pdf->AddPage();
+
+        // Subtitle
+        $subtitle = 'Periode: ' . $periodName;
+        $this->drawHeader($pdf, 'LAPORAN DASHBOARD COMMAND CENTER', $subtitle, $branchName);
+
+        // Styling HTML
+        $style = '
+            <style>
+                h2 { color: #1e293b; font-size: 14pt; margin-bottom: 5px; }
+                .box { border: 1px solid #cbd5e1; background-color: #f8fafc; padding: 10px; margin-bottom: 15px; }
+                .tbl { border-collapse: collapse; width: 100%; }
+                .tbl th { background-color: #334155; color: #ffffff; font-weight: bold; padding: 8px; border: 1px solid #475569; text-align: left; }
+                .tbl td { padding: 6px; border: 1px solid #cbd5e1; }
+                .val { text-align: right; font-weight: bold; }
+                .hl { background-color: #e2e8f0; font-weight: bold; }
+            </style>
+        ';
+
+        // Helper Format
+        $fmt = function($val) {
+            return 'Rp ' . number_format((float)($val ?? 0), 0, ',', '.');
+        };
+
+        // Extrak Data
+        $fs = $financeData['stats'] ?? [];
+        $ss = $salesData['stats'] ?? [];
+        $ls = $inventoryData['lowStockProducts'] ?? [];
+        $ds = $inventoryData['deadStockProducts'] ?? [];
+        
+        $f_revenue = $fmt($fs['revenue'] ?? 0);
+        $f_expense = $fmt($fs['expense'] ?? 0);
+        $f_profit = $fmt($fs['net_profit'] ?? 0);
+        $f_liquidity = $fmt($fs['liquidity_balance'] ?? 0);
+
+        $k_cr = ($fs['current_ratio'] ?? 0) . ' %';
+        $k_ccc = ($fs['cash_conversion_cycle'] ?? 0) . ' Hari';
+        $k_dio = round($fs['dio'] ?? 0, 1) . ' Hari';
+        $k_dso = round($fs['dso'] ?? 0, 1) . ' Hari';
+        $k_dpo = round($fs['dpo'] ?? 0, 1) . ' Hari';
+
+        $s_tgt = $fmt($fs['monthly_target'] ?? 0);
+        $s_pct = ($fs['target_percentage'] ?? 0) . ' %';
+        $s_ar = $fmt($fs['receivables'] ?? 0);
+        $s_ap = $fmt($fs['payables'] ?? 0);
+
+        $html = $style . '
+        <h2>1. RINGKASAN FINANSIAL</h2>
+        <table class="tbl">
+            <tr>
+                <th width="50%">Indikator</th>
+                <th width="50%" style="text-align: right;">Nilai</th>
+            </tr>
+            <tr>
+                <td>Total Pendapatan (Revenue)</td>
+                <td class="val">' . $f_revenue . '</td>
+            </tr>
+            <tr>
+                <td>Total Pengeluaran (Expense)</td>
+                <td class="val">' . $f_expense . '</td>
+            </tr>
+            <tr class="hl">
+                <td>Laba Bersih (Net Profit)</td>
+                <td class="val">' . $f_profit . '</td>
+            </tr>
+            <tr>
+                <td>Total Likuiditas (Kas/Bank Aktif)</td>
+                <td class="val">' . $f_liquidity . '</td>
+            </tr>
+        </table>
+        <br><br>
+
+        <h2>2. KESEHATAN FINANSIAL (KPI)</h2>
+        <table class="tbl">
+            <tr>
+                <th width="50%">Indikator KPI</th>
+                <th width="50%" style="text-align: right;">Nilai</th>
+            </tr>
+            <tr>
+                <td>Current Ratio</td>
+                <td class="val">' . $k_cr . '</td>
+            </tr>
+            <tr>
+                <td>Cash Conversion Cycle (CCC)</td>
+                <td class="val">' . $k_ccc . '</td>
+            </tr>
+            <tr>
+                <td>Days Inventory Outstanding (DIO)</td>
+                <td class="val">' . $k_dio . '</td>
+            </tr>
+            <tr>
+                <td>Days Sales Outstanding (DSO)</td>
+                <td class="val">' . $k_dso . '</td>
+            </tr>
+            <tr>
+                <td>Days Payable Outstanding (DPO)</td>
+                <td class="val">' . $k_dpo . '</td>
+            </tr>
+        </table>
+        <br><br>
+
+        <h2>3. PERFORMA PENJUALAN & TARGET</h2>
+        <table class="tbl">
+            <tr>
+                <th width="50%">Indikator</th>
+                <th width="50%" style="text-align: right;">Nilai</th>
+            </tr>
+            <tr>
+                <td>Target Penjualan Bulanan</td>
+                <td class="val">' . $s_tgt . '</td>
+            </tr>
+            <tr>
+                <td>Ketercapaian Target</td>
+                <td class="val">' . $s_pct . '</td>
+            </tr>
+            <tr>
+                <td>Total Piutang (AR)</td>
+                <td class="val">' . $s_ar . '</td>
+            </tr>
+            <tr>
+                <td>Total Hutang Pembelian (AP)</td>
+                <td class="val">' . $s_ap . '</td>
+            </tr>
+        </table>
+        <br><br>
+        ';
+
+        // Peringatan Gudang
+        if (count($ls) > 0 || count($ds) > 0) {
+            $html .= '<h2>4. PERINGATAN GUDANG & STOK</h2>';
+            if (count($ds) > 0) {
+                $html .= '<strong>Dead Stock (> 90 Hari):</strong><br>';
+                $html .= '<table class="tbl">';
+                $html .= '<tr><th width="40%">Produk</th><th width="30%">Sisa Stok</th><th width="30%" style="text-align:right;">Nilai Modal</th></tr>';
+                foreach(array_slice($ds, 0, 10) as $d) {
+                    $html .= '<tr>';
+                    $html .= '<td>' . ($d['product_name'] ?? '-') . '</td>';
+                    $html .= '<td>' . ($d['stock'] ?? 0) . '</td>';
+                    $html .= '<td class="val">' . $fmt($d['held_value'] ?? 0) . '</td>';
+                    $html .= '</tr>';
+                }
+                $html .= '</table><br>';
+            }
+            if (count($ls) > 0) {
+                $html .= '<strong>Stok Rendah / Kritis:</strong><br>';
+                $html .= '<table class="tbl">';
+                $html .= '<tr><th width="70%">Produk</th><th width="30%">Sisa Stok</th></tr>';
+                foreach(array_slice($ls, 0, 10) as $l) {
+                    $html .= '<tr>';
+                    $html .= '<td>' . ($l['product_name'] ?? '-') . '</td>';
+                    $html .= '<td>' . ($l['current_stock'] ?? 0) . '</td>';
+                    $html .= '</tr>';
+                }
+                $html .= '</table><br>';
+            }
+        }
+
+        $pdf->writeHTML($html, true, false, false, false, '');
+        return $pdf;
+    }
+}

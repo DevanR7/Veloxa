@@ -179,10 +179,10 @@ const formatDate = (dateStr) => {
             <!-- KOLOM KIRI: Profil & Kontak -->
             <CardWrapper class="xl:col-span-2 p-0 overflow-hidden flex flex-col">
                 <div class="bg-gray-50 dark:bg-gray-800/50 p-6 border-b border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row gap-5 items-start">
-                    <div v-if="!client.avatar_url" class="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center font-black text-xl select-none shadow-sm border border-blue-400 shrink-0">
+                    <div v-if="!client.avatar_url" class="w-16 h-16 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center font-black text-xl select-none shadow-sm border border-blue-400 shrink-0">
                         {{ getInitials(client.client_name) }}
                     </div>
-                    <img v-else :src="client.avatar_url" class="w-16 h-16 rounded-2xl border border-gray-200 shadow-sm object-cover shrink-0" @error="client.avatar_url = null" />
+                    <img v-else :src="client.avatar_url" class="w-16 h-16 rounded-lg border border-gray-200 shadow-sm object-cover shrink-0" @error="client.avatar_url = null" />
                     <div class="flex-1">
                         <div class="flex flex-wrap items-center gap-2 mb-1 group">
                             <h2 class="text-2xl font-black text-gray-900 dark:text-white uppercase tracking-tight">{{ client.client_name }}</h2>
@@ -366,3 +366,4 @@ const formatDate = (dateStr) => {
 
     </AuthenticatedLayout>
 </template>
+

@@ -130,10 +130,6 @@ class UserController extends Controller implements HasMiddleware
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
             'role' => ['required', 'string', 'exists:roles,name'],
             'branch_id' => ['nullable', 'exists:branches,id'],
-            'sales_code' => ['nullable', 'string', 'max:10', 'unique:users,sales_code'],
-            'nik' => ['nullable', 'string', 'max:20', Rule::unique('users')],
-            'address' => ['nullable', 'string'],
-            'phone_number' => ['nullable', 'string', 'max:20'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
             'permissions' => ['nullable', 'array'],
             'permissions.*' => ['string', 'exists:permissions,name'],
@@ -150,12 +146,8 @@ class UserController extends Controller implements HasMiddleware
             'email' => $request->email,
             'password' => Hash::make($request->password),
             'branch_id' => $request->branch_id, 
-            'sales_code' => $request->sales_code,
             'is_approved' => true,
             'email_verified_at' => now(), 
-            'nik' => $request->nik,
-            'address' => $request->address,
-            'phone_number' => $request->phone_number,
             'avatar_path' => $avatarPath,
         ]);
 
@@ -169,6 +161,8 @@ class UserController extends Controller implements HasMiddleware
     {
         $roles = Role::orderBy('name')->get(['name as value', 'name as label']);
         $branches = Branch::orderBy('name')->get(['id as value', 'name as label']); 
+        
+        $user->load('employee');
         
         // Ambil role pertama (karena 1 user biasanya 1 role utama di sistem ini)
         $userRole = $user->roles->first()->name ?? null;
@@ -201,10 +195,6 @@ class UserController extends Controller implements HasMiddleware
             'password' => ['nullable', 'confirmed', Rules\Password::defaults()],
             'role' => ['required', 'string', 'exists:roles,name'],
             'branch_id' => ['nullable', 'exists:branches,id'],
-            'sales_code' => ['nullable', 'string', 'max:10', Rule::unique('users')->ignore($user->user_id, 'user_id')],
-            'nik' => ['nullable', 'string', 'max:20', Rule::unique('users')->ignore($user->user_id, 'user_id')],
-            'address' => ['nullable', 'string'],
-            'phone_number' => ['nullable', 'string', 'max:20'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
             'remove_avatar' => ['nullable', 'boolean'],
             'is_locked' => ['nullable', 'boolean'],

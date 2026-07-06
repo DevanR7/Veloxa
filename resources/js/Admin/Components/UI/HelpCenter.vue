@@ -554,7 +554,7 @@ onUnmounted(() => {
                                         <div class="absolute -top-10 -right-10 w-32 h-32 bg-slate-850 rounded-full blur-2xl opacity-40"></div>
                                         
                                         <div class="flex items-center gap-4 relative z-10">
-                                            <div class="flex items-center justify-center w-12 h-12 rounded-xl bg-slate-850 text-white border border-slate-700 shadow-inner">
+                                            <div class="flex items-center justify-center w-12 h-12 rounded-lg bg-slate-850 text-white border border-slate-700 shadow-inner">
                                                 <BookOpen class="text-blue-400" :size="24" />
                                             </div>
                                             <div>
@@ -583,7 +583,7 @@ onUnmounted(() => {
                                                     v-model="searchQuery" 
                                                     type="text" 
                                                     placeholder="Cari penjelasan modul..." 
-                                                    class="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-855 focus:ring-2 focus:ring-brand focus:border-brand dark:text-white transition-all outline-none"
+                                                    class="w-full pl-10 pr-4 py-2.5 text-sm rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-855 focus:ring-2 focus:ring-brand focus:border-brand dark:text-white transition-all outline-none"
                                                 />
                                                 <button 
                                                     v-if="searchQuery" 
@@ -623,7 +623,7 @@ onUnmounted(() => {
                                                             :key="mod.key" 
                                                             @click="selectModule(mod.key)"
                                                             type="button"
-                                                            class="flex items-center gap-4 p-3.5 bg-white dark:bg-gray-800 hover:bg-slate-50 dark:hover:bg-slate-800/80 rounded-xl border border-gray-200 dark:border-gray-800 text-left transition-all shadow-sm group"
+                                                            class="flex items-center gap-4 p-3.5 bg-white dark:bg-gray-800 hover:bg-slate-50 dark:hover:bg-slate-800/80 rounded-lg border border-gray-200 dark:border-gray-800 text-left transition-all shadow-sm group"
                                                         >
                                                             <div class="flex items-center justify-center w-10 h-10 rounded-lg transition-transform group-hover:scale-105 shrink-0" :class="mod.bg">
                                                                 <component :is="mod.icon" :size="20" :class="mod.color" />
@@ -678,7 +678,7 @@ onUnmounted(() => {
                                             
                                             <!-- Module Title & Icon Header -->
                                             <div class="flex items-start gap-4 mb-6 border-b border-gray-200 dark:border-gray-800 pb-5 shrink-0">
-                                                <div class="flex items-center justify-center w-12 h-12 rounded-xl shrink-0" :class="currentModule.bg">
+                                                <div class="flex items-center justify-center w-12 h-12 rounded-lg shrink-0" :class="currentModule.bg">
                                                     <component :is="currentModule.icon" :size="24" :class="currentModule.color" />
                                                 </div>
                                                 <div>
@@ -746,3 +746,4 @@ onUnmounted(() => {
     scrollbar-width: none;
 }
 </style>
+

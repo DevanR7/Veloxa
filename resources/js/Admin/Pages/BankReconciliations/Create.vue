@@ -55,7 +55,7 @@ const submit = () => {
                             :errorMessage="form.errors.company_bank_account_id" 
                         />
                         
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 p-4 bg-gray-50 dark:bg-gray-800/40 rounded-xl border border-gray-100 dark:border-gray-800 mt-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 p-4 bg-gray-50 dark:bg-gray-800/40 rounded-lg border border-gray-100 dark:border-gray-800 mt-2">
                             <DateInput v-model="form.statement_date" label="Tanggal Statement (Periode) *" required :errorMessage="form.errors.statement_date" />
                             <CurrencyInput v-model="form.statement_balance" label="Saldo Akhir Fisik Bank *" required :errorMessage="form.errors.statement_balance" class="!text-xl font-bold" />
                         </div>
@@ -70,7 +70,7 @@ const submit = () => {
                         <p class="text-xs leading-relaxed">Setelah menekan tombol <strong>Mulai</strong>, sistem akan membuat Kertas Kerja Rekonsiliasi dan menarik semua transaksi jurnal dari akun ini hingga tanggal statement terpilih.</p>
                     </div>
                 </CardWrapper>
-                <div class="text-xs text-amber-700 bg-amber-50 dark:bg-amber-900/30 flex items-start gap-2 p-3 border border-amber-200 dark:border-amber-800 rounded-xl shadow-sm leading-relaxed">
+                <div class="text-xs text-amber-700 bg-amber-50 dark:bg-amber-900/30 flex items-start gap-2 p-3 border border-amber-200 dark:border-amber-800 rounded-lg shadow-sm leading-relaxed">
                     <AlertTriangle :size="18" class="shrink-0 mt-0.5"/> 
                     Pastikan Saldo Akhir Fisik (Statement Balance) diinput dengan benar sesuai nominal yang tertera pada dokumen rekening koran Anda.
                 </div>

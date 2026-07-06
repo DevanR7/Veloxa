@@ -61,7 +61,7 @@ const deleteAsset = (id, name) => {
             </Link>
         </PageHeader>
 
-        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+        <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col gap-4 rounded-t-2xl">
                 <div class="w-full overflow-x-auto pb-1">
                     <TabSwitcher v-model="currentTab" :options="tabOptions" />
@@ -139,7 +139,7 @@ const deleteAsset = (id, name) => {
                 </template>
                 <template #mobile>
                     <div class="p-4 space-y-4">
-                        <div v-for="data in fixedAssets.data" :key="data.asset_id" class="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm flex flex-col gap-3">
+                        <div v-for="data in fixedAssets.data" :key="data.asset_id" class="bg-white dark:bg-gray-800 p-4 rounded-lg border border-gray-100 dark:border-gray-700 shadow-sm flex flex-col gap-3">
                             <div class="flex justify-between items-start">
                                 <div class="flex items-center gap-3">
                                     <div class="w-10 h-10 rounded-lg bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 flex items-center justify-center shrink-0">

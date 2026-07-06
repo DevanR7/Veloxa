@@ -7,7 +7,7 @@
             </p>
         </div>
         
-        <div class="bg-blue-50 dark:bg-blue-900/30 p-4 rounded-xl border border-blue-100 dark:border-blue-800">
+        <div class="bg-blue-50 dark:bg-blue-900/30 p-4 rounded-lg border border-blue-100 dark:border-blue-800">
             <h5 class="font-bold text-blue-800 dark:text-blue-400 mb-2">Langkah Penggunaan:</h5>
             <ol class="list-decimal list-inside text-sm text-blue-700 dark:text-blue-300 space-y-2">
                 <li>Buat Anggaran Baru, tentukan Periode, dan Alokasi Dana untuk kategori Biaya tertentu.</li>
@@ -17,3 +17,4 @@
         </div>
     </div>
 </template>
+

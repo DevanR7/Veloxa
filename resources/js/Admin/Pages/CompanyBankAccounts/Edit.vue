@@ -73,7 +73,7 @@ const submit = () => form.put(route('admin.company-bank-accounts.update', props.
                     <CardWrapper>
                         <CardSection title="Visibilitas & Pengaturan" :icon="Settings2">
                             <div class="space-y-5">
-                                <div class="p-4 bg-gray-50 border border-gray-200 rounded-xl dark:bg-gray-800/50 dark:border-gray-700">
+                                <div class="p-4 bg-gray-50 border border-gray-200 rounded-lg dark:bg-gray-800/50 dark:border-gray-700">
                                     <h4 class="text-sm font-bold mb-3 text-gray-800 dark:text-gray-200 border-b pb-2 dark:border-gray-700">Tampilan Dokumen</h4>
                                     <div class="space-y-3">
                                         <CheckboxInput label="Tampilkan di Invoice Penjualan" v-model="form.show_in_invoice" />
@@ -99,3 +99,4 @@ const submit = () => form.put(route('admin.company-bank-accounts.update', props.
         </form>
     </AuthenticatedLayout>
 </template>
+

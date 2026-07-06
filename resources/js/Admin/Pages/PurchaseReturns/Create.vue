@@ -157,7 +157,7 @@ const submit = () => {
                                 required 
                                 :disabled="selectedPoData?.status === 'paid'"
                             />
-                            <div class="mt-2 p-3 bg-slate-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-800 text-[10px] text-gray-500 dark:text-gray-400 space-y-1">
+                            <div class="mt-2 p-3 bg-slate-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-800 text-[10px] text-gray-500 dark:text-gray-400 space-y-1">
                                 <div class="flex items-center gap-1.5 font-bold text-gray-700 dark:text-gray-300">
                                     <Info :size="12" /> Info Penanganan Dana:
                                 </div>
@@ -231,7 +231,7 @@ const submit = () => {
                             </div>
                         </div>
 
-                        <div class="flex flex-col gap-2 text-[10px] text-blue-700 bg-blue-100/50 p-3 rounded-xl border border-blue-200 leading-relaxed dark:bg-blue-950/30 dark:border-blue-900">
+                        <div class="flex flex-col gap-2 text-[10px] text-blue-700 bg-blue-100/50 p-3 rounded-lg border border-blue-200 leading-relaxed dark:bg-blue-950/30 dark:border-blue-900">
                             <span class="font-bold flex items-center gap-1"><AlertTriangle :size="12" /> Catatan Sistem:</span>
                             1. Nilai ini adalah proyeksi estimasi kotor.<br>
                             2. Jika PO dikenakan PPN, sistem akuntansi akan otomatis memecah jurnal Persediaan, PPN Masukan, dan Hutang Netto.<br>
@@ -247,3 +247,4 @@ const submit = () => {
         </form>
     </AuthenticatedLayout>
 </template>
+

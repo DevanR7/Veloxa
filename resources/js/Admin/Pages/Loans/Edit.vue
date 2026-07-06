@@ -71,7 +71,7 @@ const submit = () => {
                         <Building2 :size="16" class="text-blue-500"/> Pemetaan Akuntansi (Jurnal)
                     </h3>
                     
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 bg-gray-50 dark:bg-gray-800/40 p-5 rounded-xl border border-gray-100 dark:border-gray-800">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 bg-gray-50 dark:bg-gray-800/40 p-5 rounded-lg border border-gray-100 dark:border-gray-800">
                         <SelectInput 
                             v-model="form.cash_bank_account_id" 
                             :options="cashAccounts.map(c => ({ value: c.account_id, label: `${c.account_number} - ${c.account_name}` }))" 
@@ -95,7 +95,7 @@ const submit = () => {
                     <div class="p-6 text-sm text-indigo-900 dark:text-indigo-300 leading-relaxed space-y-3">
                         <h4 class="font-black text-indigo-700 dark:text-indigo-400 mb-2 flex items-center gap-2"><HandCoins :size="18"/> Ringkasan Finansial</h4>
                         
-                        <div class="mt-4 bg-white dark:bg-gray-900 shadow-sm p-4 rounded-xl border border-indigo-200 dark:border-indigo-800">
+                        <div class="mt-4 bg-white dark:bg-gray-900 shadow-sm p-4 rounded-lg border border-indigo-200 dark:border-indigo-800">
                             <div class="text-[10px] text-gray-500 font-bold uppercase tracking-wider mb-1">Total Dana Diterima</div>
                             <div class="text-2xl font-black text-indigo-700 dark:text-indigo-400 font-mono tracking-tight">
                                 {{ new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(form.principal_amount || 0) }}

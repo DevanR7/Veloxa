@@ -82,7 +82,7 @@ const forceDestroy = (id) => {
             </Link>
         </PageHeader>
 
-        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+        <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col gap-4 rounded-t-2xl">
                 <div class="w-full overflow-x-auto pb-1">
                     <TabSwitcher v-model="currentTab" :options="tabOptions" />
@@ -180,7 +180,7 @@ const forceDestroy = (id) => {
                 
                 <template #mobile="{ item: data }">
                     <div class="p-3">
-                        <div class="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm flex flex-col gap-3 relative overflow-hidden" :class="{'opacity-60': data.status === 'cancelled'}">
+                        <div class="bg-white dark:bg-gray-800 p-4 rounded-lg border border-gray-100 dark:border-gray-700 shadow-sm flex flex-col gap-3 relative overflow-hidden" :class="{'opacity-60': data.status === 'cancelled'}">
                             <div class="flex justify-between items-start">
                                 <div class="flex items-center gap-2">
                                     <div class="w-8 h-8 rounded bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 flex items-center justify-center">
@@ -239,7 +239,7 @@ const forceDestroy = (id) => {
 
         <Modal :show="showCancelModal" header="Tarik/Batalkan Mutasi Internal" maxWidth="md" @close="showCancelModal = false">
             <form @submit.prevent="submitCancel" class="p-2">
-                <div class="mb-4 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl text-sm">
+                <div class="mb-4 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg text-sm">
                     <p class="font-bold text-amber-800 dark:text-amber-400 mb-1">Peringatan Akuntansi!</p>
                     <p class="text-amber-700 dark:text-amber-500 text-xs">Membatalkan mutasi ini akan menghasilkan <strong>Jurnal Pembalik (Reversal)</strong> secara otomatis pada Buku Besar. Uang akan dikembalikan secara sistematis ke rekening asal.</p>
                 </div>

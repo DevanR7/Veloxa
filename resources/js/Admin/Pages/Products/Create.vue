@@ -222,7 +222,7 @@ const submit = () => {
                                     :errorMessage="form.errors.image" 
                                 />
 
-                                <div class="p-4 bg-gray-50 dark:bg-zinc-800 rounded-2xl border border-gray-200 dark:border-zinc-700 shadow-inner">
+                                <div class="p-4 bg-gray-50 dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 shadow-inner">
                                     <h5 class="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">Pengaturan Status</h5>
                                     <CheckboxInput label="Produk Aktif Dijual" v-model="form.is_active" />
                                     <p class="text-[11px] text-gray-500 mt-2 leading-relaxed">
@@ -244,7 +244,7 @@ const submit = () => {
                         </div>
                     </CardWrapper>
 
-                    <div class="p-5 bg-indigo-50 dark:bg-indigo-900/20 rounded-2xl border border-indigo-100 dark:border-indigo-800 flex items-start gap-4">
+                    <div class="p-5 bg-indigo-50 dark:bg-indigo-900/20 rounded-lg border border-indigo-100 dark:border-indigo-800 flex items-start gap-4">
                         <Info class="text-indigo-500 shrink-0" :size="20" />
                         <div>
                             <p class="text-xs font-bold text-indigo-700 dark:text-indigo-400 uppercase tracking-wide">Tips SKU</p>
@@ -265,3 +265,4 @@ const submit = () => {
         />
     </AuthenticatedLayout>
 </template>
+

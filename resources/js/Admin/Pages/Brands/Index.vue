@@ -63,7 +63,7 @@ const restoreData = (id) => router.patch(route('admin.brands.restore', id));
             </Link>
         </PageHeader>
 
-        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+        <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col md:flex-row gap-4 items-center justify-between rounded-t-2xl">
                 <TabSwitcher v-model="isTrash" :options="tabOptions" />
                 <div class="w-full md:w-80">
@@ -78,7 +78,7 @@ const restoreData = (id) => router.patch(route('admin.brands.restore', id));
                         <Column field="name" header="Identitas Merek" sortable>
                             <template #body="{ data }">
                                 <div class="flex items-center gap-4">
-                                    <div class="w-12 h-12 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+                                    <div class="w-12 h-12 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
                                         <img v-if="data.logo_path" :src="'/storage/' + data.logo_path" class="w-full h-full object-contain p-1.5" />
                                         <Award v-else :size="24" class="text-gray-300 dark:text-gray-600" />
                                     </div>
@@ -143,3 +143,4 @@ const restoreData = (id) => router.patch(route('admin.brands.restore', id));
         </div>
     </AuthenticatedLayout>
 </template>
+

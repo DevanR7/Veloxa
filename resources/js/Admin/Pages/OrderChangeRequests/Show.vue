@@ -98,7 +98,7 @@ const processRequest = (actionType) => {
                                 Pada Tanggal: 
                                 <span class="font-bold text-gray-900 dark:text-white">{{ formatDate(changeRequest.processed_at) }}</span>
                             </p>
-                            <div v-if="changeRequest.admin_notes" class="mt-3 p-3 bg-gray-100 dark:bg-gray-800 rounded-xl text-sm text-gray-700 dark:text-gray-300 border border-gray-200/50 dark:border-gray-700/50">
+                            <div v-if="changeRequest.admin_notes" class="mt-3 p-3 bg-gray-100 dark:bg-gray-800 rounded-lg text-sm text-gray-700 dark:text-gray-300 border border-gray-200/50 dark:border-gray-700/50">
                                 <strong class="text-gray-900 dark:text-white">Catatan Keputusan:</strong>
                                 <p class="mt-1 italic">"{{ changeRequest.admin_notes }}"</p>
                             </div>
@@ -114,7 +114,7 @@ const processRequest = (actionType) => {
                     <CardSection :title="changeRequest.request_type === 'cancel' ? 'Permintaan Pembatalan Total' : 'Rincian Modifikasi Item'" :icon="changeRequest.request_type === 'cancel' ? FileWarning : ArrowRightLeft">
                         
                         <!-- JIKA CANCEL -->
-                        <div v-if="changeRequest.request_type === 'cancel'" class="p-6 bg-red-50 dark:bg-red-900/10 rounded-xl border border-red-200 dark:border-red-800 flex items-start gap-4">
+                        <div v-if="changeRequest.request_type === 'cancel'" class="p-6 bg-red-50 dark:bg-red-900/10 rounded-lg border border-red-200 dark:border-red-800 flex items-start gap-4">
                             <FileWarning :size="32" class="text-red-500 shrink-0" />
                             <div>
                                 <h3 class="text-lg font-bold text-red-700 dark:text-red-400 mb-2">Peringatan Pembatalan Order</h3>
@@ -125,7 +125,7 @@ const processRequest = (actionType) => {
                         </div>
 
                         <!-- JIKA MODIFY ITEM -->
-                        <div v-else class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-xl">
+                        <div v-else class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg">
                             <table class="w-full text-left text-sm text-gray-600">
                                 <thead class="bg-gray-50 dark:bg-gray-800 text-[11px] uppercase tracking-wider text-gray-500">
                                     <tr>
@@ -196,3 +196,4 @@ const processRequest = (actionType) => {
         </div>
     </AuthenticatedLayout>
 </template>
+

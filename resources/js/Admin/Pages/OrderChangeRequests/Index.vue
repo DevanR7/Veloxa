@@ -79,7 +79,7 @@ const formatDate = (dateString) => new Date(dateString).toLocaleString('id-ID', 
             <TabSwitcher :modelValue="viewTab" @update:modelValue="changeTab" :options="tabOptions" />
         </div>
 
-        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+        <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 grid grid-cols-1 md:grid-cols-4 gap-4 rounded-t-2xl">
                 <TextInput v-model="search" :leftIcon="Search" placeholder="Cari Kode REQ / No. SO / Klien..." />
                 <SelectInput v-model="date_filter" :options="dateOptions" :filter="false" />
@@ -164,3 +164,4 @@ const formatDate = (dateString) => new Date(dateString).toLocaleString('id-ID', 
         </div>
     </AuthenticatedLayout>
 </template>
+

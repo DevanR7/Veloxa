@@ -7,7 +7,7 @@
             </p>
         </div>
         
-        <div class="bg-indigo-50 dark:bg-indigo-900/30 p-4 rounded-xl border border-indigo-100 dark:border-indigo-800">
+        <div class="bg-indigo-50 dark:bg-indigo-900/30 p-4 rounded-lg border border-indigo-100 dark:border-indigo-800">
             <h5 class="font-bold text-indigo-800 dark:text-indigo-400 mb-2">Prosedur Penggunaan:</h5>
             <ol class="list-decimal list-inside text-sm text-indigo-700 dark:text-indigo-300 space-y-2">
                 <li>Buat Pusat Biaya baru sesuai struktur organisasi perusahaan (misal: Divisi Marketing, Produksi).</li>
@@ -17,3 +17,4 @@
         </div>
     </div>
 </template>
+

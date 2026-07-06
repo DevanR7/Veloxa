@@ -15,6 +15,8 @@ return new class extends Migration
             $table->id();
             $table->foreignId('user_id')->nullable()->constrained('users', 'user_id')->nullOnDelete();
             $table->string('employee_code')->unique();
+            $table->string('agent_code')->nullable()->unique();
+            $table->string('nik')->nullable()->unique();
             $table->string('first_name');
             $table->string('last_name')->nullable();
             $table->string('email')->unique()->nullable();

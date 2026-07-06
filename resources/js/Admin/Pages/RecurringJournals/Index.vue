@@ -101,7 +101,7 @@ const statusColor = (isActive) => isActive
                         <div
                             v-for="log in pendingLogs"
                             :key="log.log_id"
-                            class="flex items-center justify-between p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl"
+                            class="flex items-center justify-between p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg"
                         >
                             <div class="flex items-center gap-3">
                                 <AlertTriangle :size="18" class="text-amber-500 flex-shrink-0" />
@@ -196,3 +196,4 @@ const statusColor = (isActive) => isActive
         </div>
     </AuthenticatedLayout>
 </template>
+

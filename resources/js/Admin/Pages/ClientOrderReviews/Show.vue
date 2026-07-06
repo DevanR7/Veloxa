@@ -83,7 +83,7 @@ const executeReject = () => {
                             </div>
                         </div>
 
-                        <div class="p-4 bg-gray-50 dark:bg-gray-800/40 rounded-xl border border-gray-100 dark:border-gray-700 flex flex-col gap-2">
+                        <div class="p-4 bg-gray-50 dark:bg-gray-800/40 rounded-lg border border-gray-100 dark:border-gray-700 flex flex-col gap-2">
                             <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1"><Store :size="12"/> Pemesan (Klien)</span>
                             <span class="font-black text-base text-gray-900 dark:text-white">{{ order.client?.client_name }}</span>
                             <span class="text-xs text-gray-500 leading-relaxed">{{ order.client?.address || 'Alamat fisik pelanggan belum diatur.' }}</span>
@@ -92,7 +92,7 @@ const executeReject = () => {
                 </CardSection>
 
                 <CardSection v-if="order.notes" title="Catatan & Instruksi Klien" :icon="FileText" class="border-t border-gray-100 dark:border-gray-800">
-                    <div class="p-4 bg-amber-50 dark:bg-amber-900/10 rounded-xl border border-amber-100 dark:border-amber-800/50 text-sm text-gray-700 dark:text-gray-300 min-h-[80px] whitespace-pre-wrap">
+                    <div class="p-4 bg-amber-50 dark:bg-amber-900/10 rounded-lg border border-amber-100 dark:border-amber-800/50 text-sm text-gray-700 dark:text-gray-300 min-h-[80px] whitespace-pre-wrap">
                         {{ order.notes }}
                     </div>
                 </CardSection>
@@ -117,7 +117,7 @@ const executeReject = () => {
                 </CardWrapper>
                 
                 <CardWrapper v-else-if="order.status === 'invoiced'">
-                    <div class="p-6 bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800 rounded-xl flex flex-col items-center justify-center text-center">
+                    <div class="p-6 bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800 rounded-lg flex flex-col items-center justify-center text-center">
                         <CheckCircle :size="32" class="text-blue-500 mb-2" />
                         <h4 class="font-bold text-blue-800 dark:text-blue-300">Telah Disetujui</h4>
                         <p class="text-xs text-blue-600 dark:text-blue-400 mt-1 mb-4">Pesanan ini telah diteruskan menjadi Invoice.</p>
@@ -131,7 +131,7 @@ const executeReject = () => {
             <!-- DAFTAR ITEM BARANG -->
             <CardWrapper class="xl:col-span-3">
                 <CardSection title="Rincian Komoditas yang Dipesan" :icon="ShoppingBag">
-                    <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-xl mt-2">
+                    <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg mt-2">
                         <table class="w-full text-left text-sm text-gray-600 whitespace-nowrap">
                             <thead class="text-[11px] text-gray-500 uppercase bg-gray-50 dark:bg-gray-800 dark:text-gray-300">
                                 <tr>
@@ -189,3 +189,4 @@ const executeReject = () => {
 
     </AuthenticatedLayout>
 </template>
+

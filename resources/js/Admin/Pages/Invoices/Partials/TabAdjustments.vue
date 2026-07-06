@@ -80,12 +80,12 @@ const closeDetailModal = () => {
             </div>
         </div>
 
-        <div v-if="tabData.length === 0 && !isLoading" class="text-center py-8 text-gray-500 text-sm italic border border-dashed rounded-xl dark:border-gray-700">
+        <div v-if="tabData.length === 0 && !isLoading" class="text-center py-8 text-gray-500 text-sm italic border border-dashed rounded-lg dark:border-gray-700">
             <Calculator :size="48" class="mx-auto mb-3 opacity-20" />
             <p>Tidak ada rekaman penyesuaian/koreksi.</p>
         </div>
         <div v-else class="space-y-3">
-            <div v-for="item in tabData" :key="item.adjustment_id" class="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-gray-50 dark:bg-gray-800/30 rounded-xl border border-gray-200 dark:border-gray-700 gap-4 shadow-sm transition-colors hover:border-blue-300 dark:hover:border-blue-800">
+            <div v-for="item in tabData" :key="item.adjustment_id" class="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-gray-50 dark:bg-gray-800/30 rounded-lg border border-gray-200 dark:border-gray-700 gap-4 shadow-sm transition-colors hover:border-blue-300 dark:hover:border-blue-800">
                 <div class="flex items-start gap-4 flex-1">
                     <div class="w-12 h-12 rounded-full flex items-center justify-center shrink-0" :class="item.type === 'debit_note' ? 'bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400' : 'bg-orange-100 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400'">
                         <Calculator :size="20" />
@@ -137,3 +137,4 @@ const closeDetailModal = () => {
         />
     </div>
 </template>
+

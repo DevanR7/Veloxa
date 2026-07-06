@@ -7,7 +7,7 @@ import { TrendingUp, TrendingDown } from 'lucide-vue-next';
         <p>Zona eksklusif. Modul ini digunakan HANYA dan HANYA UNTUK mencatat arus uang yang berkaitan dengan aliran darah <b>Pemilik Bisnis (Owner)</b>, <b>Pemegang Saham</b>, atau <b>Investor</b>.</p>
         
         <div class="grid grid-cols-1 gap-4 mt-2">
-            <div class="bg-green-50 dark:bg-green-900/20 p-4 rounded-xl border border-green-200 dark:border-green-800/50">
+            <div class="bg-green-50 dark:bg-green-900/20 p-4 rounded-lg border border-green-200 dark:border-green-800/50">
                 <h5 class="font-bold text-green-800 dark:text-green-400 flex items-center gap-1.5 mb-1.5">
                     <TrendingUp :size="16" /> Setoran Modal (Investment)
                 </h5>
@@ -18,7 +18,7 @@ import { TrendingUp, TrendingDown } from 'lucide-vue-next';
                 </div>
             </div>
             
-            <div class="bg-red-50 dark:bg-red-900/20 p-4 rounded-xl border border-red-200 dark:border-red-800/50">
+            <div class="bg-red-50 dark:bg-red-900/20 p-4 rounded-lg border border-red-200 dark:border-red-800/50">
                 <h5 class="font-bold text-red-800 dark:text-red-400 flex items-center gap-1.5 mb-1.5">
                     <TrendingDown :size="16" /> Prive (Penarikan Pribadi)
                 </h5>
@@ -31,3 +31,4 @@ import { TrendingUp, TrendingDown } from 'lucide-vue-next';
         </div>
     </div>
 </template>
+

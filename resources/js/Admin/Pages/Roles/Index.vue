@@ -45,7 +45,7 @@ const confirmDelete = (id) => {
             </Link>
         </PageHeader>
 
-        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+        <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
             <ResponsiveTable :items="roles.data">
                 <template #desktop>
                     <DataTable :value="roles.data" dataKey="id" :paginator="false" hoverableRows>
@@ -141,3 +141,4 @@ const confirmDelete = (id) => {
         </div>
     </AuthenticatedLayout>
 </template>
+

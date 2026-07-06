@@ -94,7 +94,7 @@ const actionMenuItems = computed(() => {
             </div>
         </PageHeader>
 
-        <div v-if="isCancelled" class="mb-6 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-4 rounded-xl flex flex-col md:flex-row items-start gap-4">
+        <div v-if="isCancelled" class="mb-6 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-4 rounded-lg flex flex-col md:flex-row items-start gap-4">
             <div class="flex items-start gap-3 flex-1">
                 <XCircle class="text-red-500 shrink-0 mt-0.5" />
                 <div>
@@ -137,7 +137,7 @@ const actionMenuItems = computed(() => {
                             </div>
                         </div>
                         
-                        <div class="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-200 dark:border-gray-700">
+                        <div class="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-200 dark:border-gray-700">
                             <div class="flex items-start gap-3 mb-3">
                                 <Store class="text-indigo-500 shrink-0 mt-0.5" :size="20"/>
                                 <div>
@@ -162,7 +162,7 @@ const actionMenuItems = computed(() => {
 
             <CardWrapper class="h-fit">
                 <CardSection title="Kalkulasi Dana Retur" :icon="Calculator" class="h-full">
-                    <div class="p-4 bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-800/50 rounded-xl mb-4">
+                    <div class="p-4 bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-800/50 rounded-lg mb-4">
                         <p class="text-xs text-green-700 dark:text-green-400 font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5"><CheckCircle2 :size="14"/> Nilai Barang Dikembalikan</p>
                         <h3 class="text-3xl font-black text-green-600 dark:text-green-500">{{ formatCurrency(purchaseReturn.total_amount) }}</h3>
                     </div>
@@ -179,7 +179,7 @@ const actionMenuItems = computed(() => {
 
         <CardWrapper class="mb-6">
             <CardSection title="Rincian Barang yang Diretur" :icon="RotateCcw">
-                <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-xl mt-2 custom-scrollbar">
+                <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg mt-2 custom-scrollbar">
                     <table class="w-full text-left text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
                         <thead class="text-[11px] text-gray-700 uppercase bg-gray-100 dark:bg-gray-800 dark:text-gray-300">
                             <tr>
@@ -211,7 +211,7 @@ const actionMenuItems = computed(() => {
 
         <CardWrapper>
             <CardSection title="Catatan & Alasan Retur" :icon="FileText">
-                <div class="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-200 dark:border-gray-700 text-sm text-gray-700 dark:text-gray-300 min-h-[100px] whitespace-pre-wrap">
+                <div class="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-200 dark:border-gray-700 text-sm text-gray-700 dark:text-gray-300 min-h-[100px] whitespace-pre-wrap">
                     {{ purchaseReturn.notes || 'Tidak ada catatan retur yang dilampirkan.' }}
                 </div>
             </CardSection>
@@ -256,3 +256,4 @@ const actionMenuItems = computed(() => {
 
     </AuthenticatedLayout>
 </template>
+

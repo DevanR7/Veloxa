@@ -6,7 +6,7 @@ import { Network } from 'lucide-vue-next';
     <div class="space-y-6">
         <p>Pencatatan pengembalian fisik barang dagang dari pelanggan kembali ke gudang kita (alasan rusak, tidak sesuai spesifikasi, dll).</p>
         
-        <div class="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm mt-2">
+        <div class="bg-white dark:bg-gray-800 p-4 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm mt-2">
             <h5 class="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5 mb-3">
                 <Network :size="16" /> Opsi Penanganan Dana (Kompensasi)
             </h5>
@@ -23,3 +23,4 @@ import { Network } from 'lucide-vue-next';
         </div>
     </div>
 </template>
+

@@ -190,7 +190,7 @@ const submit = () => {
             </div>
 
             <div class="pt-3">
-                <div class="flex items-start gap-3 p-3 rounded-xl transition-colors" :class="!isTermsUnlocked ? 'bg-gray-50 dark:bg-gray-900/50 opacity-60' : 'bg-blue-50/30 dark:bg-blue-900/10'">
+                <div class="flex items-start gap-3 p-3 rounded-lg transition-colors" :class="!isTermsUnlocked ? 'bg-gray-50 dark:bg-gray-900/50 opacity-60' : 'bg-blue-50/30 dark:bg-blue-900/10'">
                     <Checkbox 
                         v-model="form.terms" 
                         inputId="terms" 
@@ -229,7 +229,7 @@ const submit = () => {
                 <p>Akses tombol persetujuan akan terbuka secara otomatis setelah Anda membaca dokumen ini hingga bagian akhir.</p>
             </div>
 
-            <div class="max-h-[45vh] overflow-y-auto custom-scrollbar p-5 bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-700 rounded-xl shadow-inner text-sm leading-relaxed" @scroll="checkScroll">
+            <div class="max-h-[45vh] overflow-y-auto custom-scrollbar p-5 bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-700 rounded-lg shadow-inner text-sm leading-relaxed" @scroll="checkScroll">
                 <AdminTermsContent />
             </div>
 
@@ -255,3 +255,4 @@ const submit = () => {
 
     </GuestLayout>
 </template>
+

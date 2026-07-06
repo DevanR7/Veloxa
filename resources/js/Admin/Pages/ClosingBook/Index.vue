@@ -121,14 +121,14 @@ const submitClosing = () => {
                                 @click="showConfirmation = true" 
                                 type="button" 
                                 :disabled="props.closedYears.includes(form.year)"
-                                class="flex items-center justify-center gap-2 w-full px-4 py-3.5 bg-gray-900 hover:bg-black dark:bg-gray-100 dark:hover:bg-white text-white dark:text-gray-900 font-bold rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-md hover:shadow-lg hover:-translate-y-0.5">
+                                class="flex items-center justify-center gap-2 w-full px-4 py-3.5 bg-gray-900 hover:bg-black dark:bg-gray-100 dark:hover:bg-white text-white dark:text-gray-900 font-bold rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-md hover:shadow-lg hover:-translate-y-0.5">
                                 <Lock :size="18" />
                                 Mulai Proses Tutup Buku {{ form.year }}
                             </button>
                         </div>
                         
                         <!-- 2FA / Confirmation Box -->
-                        <div v-else class="max-w-xl bg-orange-50/50 dark:bg-orange-900/10 p-6 rounded-2xl border-2 border-orange-200 dark:border-orange-800/50 animate-fade-in-up">
+                        <div v-else class="max-w-xl bg-orange-50/50 dark:bg-orange-900/10 p-6 rounded-lg border-2 border-orange-200 dark:border-orange-800/50 animate-fade-in-up">
                             <div class="flex items-center gap-2 mb-4 text-orange-700 dark:text-orange-400">
                                 <ShieldAlert :size="24" />
                                 <span class="font-bold text-lg tracking-tight">Verifikasi Keamanan Tahap Akhir</span>
@@ -179,7 +179,7 @@ const submitClosing = () => {
                         <div 
                             v-for="year in availableYears" 
                             :key="year" 
-                            class="flex items-center justify-between p-3.5 rounded-xl border transition-colors"
+                            class="flex items-center justify-between p-3.5 rounded-lg border transition-colors"
                             :class="closedYears.includes(year) 
                                 ? 'bg-gray-50 dark:bg-gray-800/40 border-gray-200 dark:border-gray-700 opacity-75' 
                                 : 'bg-white dark:bg-gray-900 border-indigo-200 dark:border-indigo-900/50 shadow-sm'"
@@ -206,3 +206,4 @@ const submitClosing = () => {
         </div>
     </AuthenticatedLayout>
 </template>
+

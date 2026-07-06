@@ -35,9 +35,9 @@ const closeDeleteModal = () => {
 <template>
     <div>
         <CardWrapper class="border border-red-200 dark:border-red-900 shadow-sm">
-            <div class="p-6 bg-red-50/50 dark:bg-red-900/10 rounded-xl">
+            <div class="p-6 bg-red-50/50 dark:bg-red-900/10 rounded-lg">
                 <div class="flex items-start gap-4">
-                    <div class="p-3 bg-red-100 text-red-600 rounded-xl dark:bg-red-900/50 dark:text-red-400">
+                    <div class="p-3 bg-red-100 text-red-600 rounded-lg dark:bg-red-900/50 dark:text-red-400">
                         <ShieldAlert :size="28" />
                     </div>
                     <div class="flex-1">
@@ -77,3 +77,4 @@ const closeDeleteModal = () => {
         </Dialog>
     </div>
 </template>
+

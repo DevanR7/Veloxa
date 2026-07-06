@@ -370,7 +370,7 @@ const confirmSubmit = () => {
                 </CardSection>
 
                 <div v-if="selectedSupplier" class="p-6 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 rounded-b-xl">
-                    <div class="p-4 bg-purple-50 dark:bg-purple-900/10 rounded-xl border border-purple-200 dark:border-purple-800 shadow-sm text-sm">
+                    <div class="p-4 bg-purple-50 dark:bg-purple-900/10 rounded-lg border border-purple-200 dark:border-purple-800 shadow-sm text-sm">
                         <p class="text-purple-600 dark:text-purple-400 text-[10px] font-bold uppercase tracking-widest mb-3 flex items-center gap-1.5">
                             <Contact :size="14" /> Info Vendor (Terkunci)
                         </p>
@@ -409,7 +409,7 @@ const confirmSubmit = () => {
                         </div>
                     </div>
 
-                    <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-xl custom-scrollbar hidden md:block">
+                    <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg custom-scrollbar hidden md:block">
                         <table class="w-full text-left text-sm text-gray-600 dark:text-gray-400">
                             <thead class="text-[11px] text-gray-700 uppercase bg-gray-100 dark:bg-gray-800 dark:text-gray-300 whitespace-nowrap">
                                 <tr>
@@ -492,7 +492,7 @@ const confirmSubmit = () => {
                     </div>
 
                     <div class="space-y-4 md:hidden mt-4">
-                        <div v-for="(item, index) in form.products" :key="index" class="p-4 border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-gray-800/30 overflow-hidden w-full">
+                        <div v-for="(item, index) in form.products" :key="index" class="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-800/30 overflow-hidden w-full">
                             
                             <div class="flex justify-between items-center mb-3">
                                 <div class="flex items-center gap-2">
@@ -568,7 +568,7 @@ const confirmSubmit = () => {
                                     </button>
                                 </div>
                             </template>
-                            <div v-if="form.additional_costs.length === 0" class="text-center py-6 text-xs text-gray-400 italic bg-gray-50 dark:bg-gray-800/30 rounded-xl border border-dashed border-gray-200 dark:border-gray-700">
+                            <div v-if="form.additional_costs.length === 0" class="text-center py-6 text-xs text-gray-400 italic bg-gray-50 dark:bg-gray-800/30 rounded-lg border border-dashed border-gray-200 dark:border-gray-700">
                                 Belum ada biaya tambahan. Klik tombol "Tambah" di atas untuk menambah ongkir/lainnya.
                             </div>
                             <div v-else class="space-y-3">
@@ -717,7 +717,7 @@ const confirmSubmit = () => {
 
             </div>
 
-            <div class="mt-4 border-t border-gray-200 dark:border-gray-700 flex flex-col md:flex-row justify-between items-center bg-gray-50/50 dark:bg-gray-800/20 p-6 rounded-xl gap-4">
+            <div class="mt-4 border-t border-gray-200 dark:border-gray-700 flex flex-col md:flex-row justify-between items-center bg-gray-50/50 dark:bg-gray-800/20 p-6 rounded-lg gap-4">
                 <div class="w-full md:w-auto"></div>
                 <div class="flex items-center gap-3 w-full md:w-auto">
                     <PrimaryButton type="submit" :icon="Save" label="Simpan Revisi Auto" :isLoading="form.processing" :disabled="calcGrandTotal <= 0 || form.products.length === 0" class="w-full md:w-auto justify-center !bg-amber-600 hover:!bg-amber-700 !border-amber-600" />
@@ -739,7 +739,7 @@ const confirmSubmit = () => {
                     </div>
                 </div>
 
-                <div class="space-y-2.5 border border-gray-200 dark:border-gray-700 p-4 rounded-xl bg-gray-50/50 dark:bg-gray-800/20">
+                <div class="space-y-2.5 border border-gray-200 dark:border-gray-700 p-4 rounded-lg bg-gray-50/50 dark:bg-gray-800/20">
                     <div class="flex justify-between">
                         <span>Tagihan Sebelum (IDR):</span>
                         <span class="font-semibold text-gray-900 dark:text-white">{{ formatCurrencyCode(purchaseOrder.grand_total * (purchaseOrder.exchange_rate || 1), 'IDR') }}</span>
@@ -779,3 +779,4 @@ const confirmSubmit = () => {
 
     </AuthenticatedLayout>
 </template>
+

@@ -81,49 +81,49 @@ const formatDate = (dateString) => {
         <!-- STATS CARDS -->
         <div v-if="selectedProduct" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
             <!-- Total Masuk -->
-            <div class="relative overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all duration-300 flex items-center justify-between group">
+            <div class="relative overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg p-5 shadow-sm hover:shadow-md transition-all duration-300 flex items-center justify-between group">
                 <div class="space-y-1">
                     <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider block">Total Qty Masuk (In)</span>
                     <span class="text-2xl font-black text-green-600 dark:text-green-400 font-mono group-hover:scale-105 transition-transform duration-300 inline-block">+{{ totalIn }}</span>
                     <span class="text-[10px] text-green-500/80 block font-mono">Semua dokumen masuk</span>
                 </div>
-                <div class="w-12 h-12 rounded-xl bg-green-50 dark:bg-green-950/20 flex items-center justify-center shrink-0 border border-green-100 dark:border-green-900/30 text-green-500">
+                <div class="w-12 h-12 rounded-lg bg-green-50 dark:bg-green-950/20 flex items-center justify-center shrink-0 border border-green-100 dark:border-green-900/30 text-green-500">
                     <TrendingUp :size="22" />
                 </div>
             </div>
 
             <!-- Total Keluar -->
-            <div class="relative overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all duration-300 flex items-center justify-between group">
+            <div class="relative overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg p-5 shadow-sm hover:shadow-md transition-all duration-300 flex items-center justify-between group">
                 <div class="space-y-1">
                     <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider block">Total Qty Keluar (Out)</span>
                     <span class="text-2xl font-black text-red-500 dark:text-red-400 font-mono group-hover:scale-105 transition-transform duration-300 inline-block">-{{ totalOut }}</span>
                     <span class="text-[10px] text-red-500/80 block font-mono">Semua dokumen keluar</span>
                 </div>
-                <div class="w-12 h-12 rounded-xl bg-red-50 dark:bg-red-950/20 flex items-center justify-center shrink-0 border border-red-100 dark:border-red-900/30 text-red-500">
+                <div class="w-12 h-12 rounded-lg bg-red-50 dark:bg-red-950/20 flex items-center justify-center shrink-0 border border-red-100 dark:border-red-900/30 text-red-500">
                     <TrendingDown :size="22" />
                 </div>
             </div>
 
             <!-- Total Transaksi -->
-            <div class="relative overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all duration-300 flex items-center justify-between group">
+            <div class="relative overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg p-5 shadow-sm hover:shadow-md transition-all duration-300 flex items-center justify-between group">
                 <div class="space-y-1">
                     <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider block">Frekuensi Dokumen</span>
                     <span class="text-2xl font-black text-blue-600 dark:text-blue-400 font-mono group-hover:scale-105 transition-transform duration-300 inline-block">{{ totalTransactions }}</span>
                     <span class="text-[10px] text-gray-500 dark:text-gray-400 block font-mono">Total mutasi transaksi</span>
                 </div>
-                <div class="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/20 flex items-center justify-center shrink-0 border border-blue-100 dark:border-blue-900/30 text-blue-500">
+                <div class="w-12 h-12 rounded-lg bg-blue-50 dark:bg-blue-950/20 flex items-center justify-center shrink-0 border border-blue-100 dark:border-blue-900/30 text-blue-500">
                     <ClipboardList :size="22" />
                 </div>
             </div>
 
             <!-- Aktivitas Terakhir -->
-            <div class="relative overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all duration-300 flex items-center justify-between group">
+            <div class="relative overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg p-5 shadow-sm hover:shadow-md transition-all duration-300 flex items-center justify-between group">
                 <div class="space-y-1">
                     <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider block">Aktivitas Terakhir</span>
                     <span class="text-sm font-black text-gray-950 dark:text-white block pt-1.5">{{ formatDate(latestActivity) }}</span>
                     <span class="text-[10px] text-gray-500 dark:text-gray-400 block font-mono">Tanggal entri terakhir</span>
                 </div>
-                <div class="w-12 h-12 rounded-xl bg-gray-50 dark:bg-gray-850 flex items-center justify-center shrink-0 border border-gray-100 dark:border-gray-700 text-gray-450 group-hover:text-gray-600 dark:group-hover:text-gray-200 transition-colors">
+                <div class="w-12 h-12 rounded-lg bg-gray-50 dark:bg-gray-850 flex items-center justify-center shrink-0 border border-gray-100 dark:border-gray-700 text-gray-450 group-hover:text-gray-600 dark:group-hover:text-gray-200 transition-colors">
                     <Calendar :size="22" />
                 </div>
             </div>

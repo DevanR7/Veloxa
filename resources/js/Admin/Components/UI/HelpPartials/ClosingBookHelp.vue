@@ -6,7 +6,7 @@ import { AlertTriangle } from 'lucide-vue-next';
     <div class="space-y-6">
         <p>Ritual agung dan paling krusial bagi sebuah sistem Akuntansi di setiap malam pergantian tahun. Proses ini akan menyedot, mengunci, dan mengenolkan seluruh saldo dari gerbong akun PnL (Akun Pendapatan & Beban).</p>
         
-        <div class="bg-red-50 dark:bg-red-900/20 p-5 rounded-2xl border-2 border-red-200 dark:border-red-800 shadow-inner">
+        <div class="bg-red-50 dark:bg-red-900/20 p-5 rounded-lg border-2 border-red-200 dark:border-red-800 shadow-inner">
             <h5 class="font-black text-red-700 dark:text-red-400 flex items-center gap-2 mb-3">
                 <AlertTriangle :size="20" /> EFEK DESTRUKTIF & PERMANEN
             </h5>
@@ -18,3 +18,4 @@ import { AlertTriangle } from 'lucide-vue-next';
         </div>
     </div>
 </template>
+

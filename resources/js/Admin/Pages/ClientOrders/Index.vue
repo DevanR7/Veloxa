@@ -116,7 +116,7 @@ const sortOptions = [
             </Link>
         </PageHeader>
 
-        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+        <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col gap-4 rounded-t-2xl">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <TabSwitcher v-model="activeTab" :options="tabOptions" />
@@ -213,3 +213,4 @@ const sortOptions = [
         </div>
     </AuthenticatedLayout>
 </template>
+

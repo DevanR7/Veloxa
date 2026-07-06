@@ -6,7 +6,7 @@ import { Info } from 'lucide-vue-next';
     <div class="space-y-6">
         <p>Semua lalu lintas uang masuk (Pelunasan Piutang Klien) dan keluar (Pelunasan Hutang Supplier) divalidasi mutlak oleh Tim Finance di pintu gerbang ini. Mendukung pembayaran eceran (Single) maupun rombongan (Bulk).</p>
         
-        <div class="bg-teal-50 dark:bg-teal-900/20 p-4 rounded-xl border border-teal-200 dark:border-teal-800/50">
+        <div class="bg-teal-50 dark:bg-teal-900/20 p-4 rounded-lg border border-teal-200 dark:border-teal-800/50">
             <h5 class="font-bold text-teal-800 dark:text-teal-400 flex items-center gap-1.5 mb-2">
                 <Info :size="16" /> Kecerdasan Mesin Overpayment
             </h5>
@@ -19,3 +19,4 @@ import { Info } from 'lucide-vue-next';
         </div>
     </div>
 </template>
+

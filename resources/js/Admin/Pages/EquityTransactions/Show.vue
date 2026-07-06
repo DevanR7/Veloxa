@@ -157,7 +157,7 @@ const isInvestment = computed(() => props.transaction.type === 'investment');
         </PageHeader>
 
         <!-- BANNER ALASAN VOID -->
-        <div v-if="transaction.status === 'cancelled'" class="mb-6 bg-red-50 border border-red-200 rounded-2xl p-4 flex items-start gap-4 shadow-sm">
+        <div v-if="transaction.status === 'cancelled'" class="mb-6 bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-4 shadow-sm">
             <div class="mt-0.5 bg-red-100 text-red-600 p-2 rounded-full shrink-0"><XCircle :size="20" /></div>
             <div>
                 <h3 class="text-red-800 font-bold text-base mb-1">Dokumen Dibatalkan (Void)</h3>
@@ -166,7 +166,7 @@ const isInvestment = computed(() => props.transaction.type === 'investment');
         </div>
 
         <!-- PROGRESS TIMELINE HORIZONTAL -->
-        <div class="mb-6 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-5 shadow-sm">
+        <div class="mb-6 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-5 shadow-sm">
             <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-6 md:gap-4 select-none relative max-w-3xl mx-auto">
                 <div v-for="(step, idx) in steps" :key="idx" class="flex-1 flex flex-row md:flex-col items-center gap-4 md:gap-2.5 relative group">
                     <div v-if="idx < steps.length - 1" class="hidden md:block absolute top-6 left-[calc(50%+24px)] right-[calc(-50%+24px)] h-1 bg-gray-100 dark:bg-gray-800 rounded-full z-0 transition-colors duration-500">
@@ -238,7 +238,7 @@ const isInvestment = computed(() => props.transaction.type === 'investment');
                             </div>
 
                             <!-- Visualisasi Jurnal Dinamis Berdasarkan Tipe -->
-                            <div class="md:col-span-2 p-4 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-xl flex flex-col md:flex-row items-center gap-4 shadow-sm">
+                            <div class="md:col-span-2 p-4 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg flex flex-col md:flex-row items-center gap-4 shadow-sm">
                                 <div class="flex-1 w-full md:text-right order-3 md:order-1">
                                     <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-0.5">Jurnal Debit</span>
                                     <div class="font-bold text-sm text-green-600 dark:text-green-400">
@@ -303,7 +303,7 @@ const isInvestment = computed(() => props.transaction.type === 'investment');
         <!-- MODAL REJECT PERSETUJUAN -->
         <Modal :show="showRejectModal" header="Tolak Pencatatan Modal" maxWidth="md" @close="showRejectModal = false">
             <form @submit.prevent="submitReject" class="p-2">
-                <div class="mb-4 p-4 bg-red-50 border border-red-200 rounded-xl text-sm">
+                <div class="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-sm">
                     <p class="font-bold text-red-800 mb-1">Tolak Dokumen</p>
                     <p class="text-red-700 text-xs">Dokumen ini akan dikembalikan menjadi Draft. Silakan berikan alasan penolakan agar pembuat dokumen dapat memperbaikinya.</p>
                 </div>
@@ -327,7 +327,7 @@ const isInvestment = computed(() => props.transaction.type === 'investment');
         <!-- MODAL CANCEL (VOID) -->
         <Modal :show="showCancelModal" header="Batalkan Transaksi Modal (Void)" maxWidth="md" @close="showCancelModal = false">
             <form @submit.prevent="submitCancel" class="p-2">
-                <div class="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-xl text-sm">
+                <div class="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm">
                     <p class="font-bold text-amber-800 mb-1">Perhatian Akuntansi!</p>
                     <p class="text-amber-700 text-xs">Jurnal akuntansi terkait modal ini akan dibalikkan secara otomatis ke Buku Besar <span class="font-bold underline">(jika transaksi berstatus Posted)</span>. Nomor dokumen <span class="font-mono font-bold">{{ transaction.transaction_number }}</span> akan dilepas (Gapless).</p>
                 </div>

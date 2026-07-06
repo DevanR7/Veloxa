@@ -63,7 +63,7 @@ const getInitials = (name) => {
 
         <div class="mt-auto shrink-0 border-t border-slate-800/60 p-3 bg-slate-900/50">
             <div class="relative">
-                <div v-show="isExpanded && isProfileOpen" class="absolute bottom-full left-0 w-full mb-2 bg-slate-800 border border-slate-700 rounded-xl shadow-xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
+                <div v-show="isExpanded && isProfileOpen" class="absolute bottom-full left-0 w-full mb-2 bg-slate-800 border border-slate-700 rounded-lg shadow-xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
                     <div class="p-3 border-b border-slate-700/50">
                         <p class="text-sm font-semibold text-white truncate">{{ client?.client_name || client?.name }}</p>
                         <p class="text-xs text-slate-400 truncate">{{ client?.email }}</p>
@@ -79,7 +79,7 @@ const getInitials = (name) => {
                     </div>
                 </div>
 
-                <button @click="isExpanded ? (isProfileOpen = !isProfileOpen) : handleLogout()" class="flex items-center w-full gap-3 p-2 rounded-xl transition-all duration-300 group focus:outline-none" :class="isProfileOpen ? 'bg-slate-800' : 'hover:bg-slate-800/50'">
+                <button @click="isExpanded ? (isProfileOpen = !isProfileOpen) : handleLogout()" class="flex items-center w-full gap-3 p-2 rounded-lg transition-all duration-300 group focus:outline-none" :class="isProfileOpen ? 'bg-slate-800' : 'hover:bg-slate-800/50'">
                     <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-slate-700 to-slate-800 border border-slate-600/50 flex items-center justify-center shrink-0 overflow-hidden relative shadow-inner">
                         <img v-if="client?.avatar_url" :src="client.avatar_url" class="w-full h-full object-cover" />
                         <span v-else class="text-sm font-bold text-slate-300">{{ getInitials(client?.client_name || client?.name) }}</span>
@@ -96,3 +96,4 @@ const getInitials = (name) => {
         </div>
     </aside>
 </template>
+

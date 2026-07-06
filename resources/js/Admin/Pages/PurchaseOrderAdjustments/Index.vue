@@ -116,7 +116,7 @@ const proceedToCreate = () => {
             <PrimaryButton :icon="Plus" label="Buat Penyesuaian" @click="isCreateModalOpen = true" />
         </PageHeader>
 
-        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+        <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col gap-4 rounded-t-2xl">
                 <div class="flex justify-between items-center">
                     <TabSwitcher v-model="activeTab" :options="tabOptions" />
@@ -231,7 +231,7 @@ const proceedToCreate = () => {
                 <div class="space-y-2 border-t border-gray-100 dark:border-gray-800 pt-4">
                     <label class="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-2">Tujuan Penyesuaian *</label>
                     
-                    <label class="flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors" :class="formSelect.type === 'manual' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20' : 'border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800'">
+                    <label class="flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors" :class="formSelect.type === 'manual' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20' : 'border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800'">
                         <input type="radio" v-model="formSelect.type" value="manual" class="mt-1 w-4 h-4 text-blue-600 focus:ring-blue-500 border-gray-300">
                         <div>
                             <p class="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-1.5"><Calculator :size="16"/> Nota Keuangan Murni</p>
@@ -239,7 +239,7 @@ const proceedToCreate = () => {
                         </div>
                     </label>
 
-                    <label class="flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors" :class="formSelect.type === 'auto' ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/20' : 'border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800'">
+                    <label class="flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors" :class="formSelect.type === 'auto' ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/20' : 'border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800'">
                         <input type="radio" v-model="formSelect.type" value="auto" class="mt-1 w-4 h-4 text-amber-600 focus:ring-amber-500 border-gray-300">
                         <div>
                             <p class="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-1.5"><AlertTriangle :size="16"/> Revisi Kesalahan Input (Human Error)</p>
@@ -257,3 +257,4 @@ const proceedToCreate = () => {
 
     </AuthenticatedLayout>
 </template>
+

@@ -58,7 +58,7 @@ const restoreData = (id) => router.patch(route('admin.products.restore', id));
             </Link>
         </PageHeader>
 
-        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+        <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col md:flex-row gap-4 items-center justify-between rounded-t-2xl">
                 <TabSwitcher v-model="isTrash" :options="tabOptions" />
                 <div class="w-full md:w-80">
@@ -173,3 +173,4 @@ const restoreData = (id) => router.patch(route('admin.products.restore', id));
         </div>
     </AuthenticatedLayout>
 </template>
+

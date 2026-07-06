@@ -110,7 +110,7 @@ const executeForceDelete = () => {
 
         <div v-else-if="payment" class="p-6 space-y-6 text-left">
             <!-- Header Summary Card -->
-            <div class="bg-slate-900 text-white rounded-2xl p-5 shadow-lg relative overflow-hidden flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <div class="bg-slate-900 text-white rounded-lg p-5 shadow-lg relative overflow-hidden flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div class="absolute inset-0 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 z-0"></div>
                 <div class="relative z-10 flex flex-col">
                     <span class="text-xs text-slate-400 font-mono tracking-wider uppercase">Nomor Bukti Kas</span>
@@ -125,7 +125,7 @@ const executeForceDelete = () => {
             <!-- Detail Grid -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <!-- Data Transaksi -->
-                <div class="border border-gray-100 dark:border-gray-800 rounded-xl p-4 space-y-3 bg-gray-50/50 dark:bg-gray-800/10">
+                <div class="border border-gray-100 dark:border-gray-800 rounded-lg p-4 space-y-3 bg-gray-50/50 dark:bg-gray-800/10">
                     <h4 class="text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 flex items-center gap-2">
                         <FileText :size="14" /> Informasi Kas
                     </h4>
@@ -146,7 +146,7 @@ const executeForceDelete = () => {
                 </div>
 
                 <!-- Metode & Akun -->
-                <div class="border border-gray-100 dark:border-gray-800 rounded-xl p-4 space-y-3 bg-gray-50/50 dark:bg-gray-800/10">
+                <div class="border border-gray-100 dark:border-gray-800 rounded-lg p-4 space-y-3 bg-gray-50/50 dark:bg-gray-800/10">
                     <h4 class="text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 flex items-center gap-2">
                         <CreditCard :size="14" /> Sumber Dana
                     </h4>
@@ -173,7 +173,7 @@ const executeForceDelete = () => {
                 <h4 class="text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 flex items-center gap-2">
                     <FileText :size="14" /> Alokasi Pembayaran PO
                 </h4>
-                <div class="border border-gray-100 dark:border-gray-800 rounded-xl overflow-hidden shadow-sm">
+                <div class="border border-gray-100 dark:border-gray-800 rounded-lg overflow-hidden shadow-sm">
                     <table class="w-full text-sm">
                         <thead class="bg-gray-50 dark:bg-gray-800/50 text-gray-500 dark:text-gray-400 font-semibold border-b border-gray-100 dark:border-gray-800">
                             <tr>
@@ -196,7 +196,7 @@ const executeForceDelete = () => {
             </div>
 
             <!-- Notes -->
-            <div v-if="payment.notes" class="bg-gray-50 dark:bg-gray-800/40 p-4 rounded-xl border border-gray-100 dark:border-gray-800 text-sm">
+            <div v-if="payment.notes" class="bg-gray-50 dark:bg-gray-800/40 p-4 rounded-lg border border-gray-100 dark:border-gray-800 text-sm">
                 <span class="text-xs uppercase font-bold tracking-widest text-gray-400 dark:text-gray-500 block mb-1">Catatan Tambahan</span>
                 <p class="text-gray-700 dark:text-gray-300 leading-relaxed">{{ payment.notes }}</p>
             </div>
@@ -204,9 +204,9 @@ const executeForceDelete = () => {
             <!-- Bukti Pembayaran -->
             <div v-if="payment.proof_of_payment_url" class="space-y-2">
                 <span class="text-xs uppercase font-bold tracking-widest text-gray-400 dark:text-gray-500 block">Bukti Transfer</span>
-                <div class="relative group cursor-pointer border border-gray-100 dark:border-gray-800 rounded-2xl overflow-hidden bg-gray-50 dark:bg-gray-800/50 flex items-center justify-center p-2 max-h-48" @click="isZoomed = true">
+                <div class="relative group cursor-pointer border border-gray-100 dark:border-gray-800 rounded-lg overflow-hidden bg-gray-50 dark:bg-gray-800/50 flex items-center justify-center p-2 max-h-48" @click="isZoomed = true">
                     <img :src="payment.proof_of_payment_url" class="h-44 max-w-full rounded-lg object-contain transition-transform duration-300 group-hover:scale-105" alt="Bukti Transfer">
-                    <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white gap-2 font-bold text-sm rounded-2xl">
+                    <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white gap-2 font-bold text-sm rounded-lg">
                         <ZoomIn :size="20" /> Zoom Bukti
                     </div>
                 </div>
@@ -267,7 +267,7 @@ const executeForceDelete = () => {
         <button class="absolute top-4 right-4 bg-white/10 text-white rounded-full p-2.5 hover:bg-white/20 transition-colors focus:outline-none z-[10000]" @click.stop="isZoomed = false">
             <X :size="24" />
         </button>
-        <img :src="payment.proof_of_payment_url" class="max-h-full max-w-full rounded-2xl object-contain shadow-2xl animate-scale-up" alt="Bukti Transfer Zoomed" @click.stop>
+        <img :src="payment.proof_of_payment_url" class="max-h-full max-w-full rounded-lg object-contain shadow-2xl animate-scale-up" alt="Bukti Transfer Zoomed" @click.stop>
     </div>
 </template>
 
@@ -287,3 +287,4 @@ const executeForceDelete = () => {
     to { transform: scale(1); opacity: 1; }
 }
 </style>
+

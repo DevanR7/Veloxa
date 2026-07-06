@@ -28,7 +28,7 @@ class ClientOrder extends Model
         'branch_id', 
         'client_id',        
         'order_number',     
-        'salesperson_employee_id',    
+        'pic_employee_id',    
         'invoice_id',       
         'order_date',
         'total_amount',
@@ -98,9 +98,9 @@ class ClientOrder extends Model
         return $this->belongsTo(Client::class, 'client_id', 'client_id');
     }
 
-    public function salesperson(): BelongsTo
+    public function picEmployee(): BelongsTo
     {
-        return $this->belongsTo(Employee::class, 'salesperson_employee_id');
+        return $this->belongsTo(Employee::class, 'pic_employee_id');
     }
 
     public function items(): HasMany

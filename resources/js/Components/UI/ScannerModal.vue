@@ -58,7 +58,7 @@ onBeforeUnmount(() => {
 
 <template>
     <div v-if="show" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 transition-opacity">
-        <div class="bg-gray-900 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col border border-gray-700">
+        <div class="bg-gray-900 rounded-lg shadow-2xl w-full max-w-md overflow-hidden flex flex-col border border-gray-700">
             
             <div class="p-4 border-b border-gray-800 flex justify-between items-center bg-gray-800/80">
                 <h3 class="font-bold text-gray-100 flex items-center gap-2">
@@ -70,7 +70,7 @@ onBeforeUnmount(() => {
             </div>
             
             <div class="p-5 flex justify-center items-center min-h-[300px]">
-                <div id="reader" class="w-full rounded-xl overflow-hidden shadow-inner"></div>
+                <div id="reader" class="w-full rounded-lg overflow-hidden shadow-inner"></div>
             </div>
             
             <div class="p-4 bg-gray-800/80 text-center flex flex-col items-center gap-1 border-t border-gray-800">
@@ -170,3 +170,4 @@ onBeforeUnmount(() => {
     border: 1px solid #374151 !important;
 }
 </style>
+

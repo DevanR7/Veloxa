@@ -45,10 +45,6 @@ const form = useForm({
     password_confirmation: '',
     role: null,
     branch_id: null,
-    sales_code: '',
-    nik: '',
-    phone_number: '',
-    address: '',
     avatar: null,
     permissions: [], // Direct permissions!
 });
@@ -134,7 +130,7 @@ const submit = () => {
                                     label="Nama Lengkap *" 
                                     v-model="form.full_name" 
                                     :leftIcon="User" 
-                                    placeholder="Sesuai KTP" 
+                                    placeholder="Nama Lengkap" 
                                     required 
                                     :errorMessage="form.errors.full_name" 
                                 />
@@ -243,18 +239,6 @@ const submit = () => {
                         </CardSection>
                     </CardWrapper>
 
-                    <CardWrapper>
-                        <CardSection title="Data Personal (Opsional)" :icon="MapPin">
-                            <div class="space-y-4">
-                                <div class="grid grid-cols-2 gap-4">
-                                    <TextInput label="Kode Sales" v-model="form.sales_code" :leftIcon="'badge'" placeholder="SLS-xxx" :errorMessage="form.errors.sales_code" />
-                                    <TextInput label="No. Telepon" v-model="form.phone_number" :leftIcon="Phone" placeholder="0812xxxx" :errorMessage="form.errors.phone_number" />
-                                </div>
-                                <TextInput label="Nomor Induk Kependudukan (NIK)" v-model="form.nik" :leftIcon="CreditCard" placeholder="16 digit angka KTP" :errorMessage="form.errors.nik" />
-                                <TextareaInput label="Alamat Lengkap" v-model="form.address" placeholder="Alamat domisili saat ini..." :errorMessage="form.errors.address" />
-                            </div>
-                        </CardSection>
-                    </CardWrapper>
                 </div>
             </div>
 
@@ -267,7 +251,7 @@ const submit = () => {
                         </p>
 
                         <!-- Checkbox Select All Global -->
-                        <div class="mb-6 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-800">
+                        <div class="mb-6 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-800">
                             <CheckboxInput 
                                 label="Pilih Semua Hak Akses (Semua Modul)" 
                                 v-model="isAllSelected" 
@@ -275,7 +259,7 @@ const submit = () => {
                         </div>
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div v-for="(perms, module) in permissions" :key="module" class="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-xl border border-gray-100 dark:border-gray-800/80">
+                            <div v-for="(perms, module) in permissions" :key="module" class="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-lg border border-gray-100 dark:border-gray-800/80">
                                 <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-gray-200 dark:border-gray-700 pb-2 mb-3 gap-2">
                                     <h4 class="font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wider text-xs flex items-center gap-1.5">
                                         <ShieldCheck :size="14" class="text-gray-400" /> Modul: {{ formatModuleName(module) }}
@@ -311,3 +295,4 @@ const submit = () => {
         </form>
     </AuthenticatedLayout>
 </template>
+

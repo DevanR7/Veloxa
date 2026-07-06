@@ -99,7 +99,7 @@ const removePhone = (index) => form.phone_numbers.splice(index, 1);
                 <div class="xl:col-span-2 space-y-6">
                     <CardWrapper>
                         <CardSection title="Profil Perusahaan" :icon="Building2">
-                            <div class="p-4 bg-blue-50/50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-800/50 rounded-xl mb-6 flex items-start gap-3">
+                            <div class="p-4 bg-blue-50/50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-800/50 rounded-lg mb-6 flex items-start gap-3">
                                 <div class="p-2 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-lg shrink-0">
                                     <ShieldCheck :size="20" />
                                 </div>
@@ -260,3 +260,4 @@ const removePhone = (index) => form.phone_numbers.splice(index, 1);
 
     </AuthenticatedLayout>
 </template>
+

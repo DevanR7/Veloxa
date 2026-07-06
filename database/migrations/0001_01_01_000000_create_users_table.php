@@ -17,10 +17,6 @@ return new class extends Migration {
             $table->boolean('is_approved')->default(false);
             $table->boolean('is_locked')->default(false);
             $table->string('avatar_path')->nullable();
-            $table->string('sales_code', 10)->nullable()->unique();
-            $table->string('nik', 20)->nullable()->unique();
-            $table->text('address')->nullable();
-            $table->string('phone_number', 20)->nullable();
             $table->rememberToken();
             $table->timestamps();
             $table->softDeletes(); 

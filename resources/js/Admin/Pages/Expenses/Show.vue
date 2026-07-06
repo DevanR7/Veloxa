@@ -147,7 +147,7 @@ const timelineEvents = computed(() => {
             </div>
         </PageHeader>
 
-        <div class="mb-6 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-5 shadow-sm">
+        <div class="mb-6 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-5 shadow-sm">
             <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-6 md:gap-4 select-none relative">
                 <div v-for="(step, idx) in steps" :key="idx" class="flex-1 flex flex-row md:flex-col items-center gap-4 md:gap-2.5 relative group">
                     <div v-if="idx < steps.length - 1" class="hidden md:block absolute top-6 left-[calc(50%+24px)] right-[calc(-50%+24px)] h-1 bg-gray-100 dark:bg-gray-800 rounded-full z-0 transition-colors duration-500">
@@ -193,7 +193,7 @@ const timelineEvents = computed(() => {
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-6" :class="{'opacity-60 grayscale': expense.status === 'cancelled'}">
                             <div class="sm:col-span-2">
                                 <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-1">Keperluan Pembayaran</span>
-                                <div class="font-bold text-gray-900 dark:text-white text-base leading-relaxed bg-gray-50 dark:bg-gray-800/40 p-3 rounded-xl border border-gray-100 dark:border-gray-800">
+                                <div class="font-bold text-gray-900 dark:text-white text-base leading-relaxed bg-gray-50 dark:bg-gray-800/40 p-3 rounded-lg border border-gray-100 dark:border-gray-800">
                                     {{ expense.description }}
                                 </div>
                                 <div v-if="expense.reference_number" class="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400 mt-2">REF STRUK: {{ expense.reference_number }}</div>
@@ -213,7 +213,7 @@ const timelineEvents = computed(() => {
                                 <div class="text-xs text-gray-500 font-mono mt-0.5">KODE: {{ expense.cost_center?.code || '-' }}</div>
                             </div>
 
-                            <div class="md:col-span-2 p-4 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-xl flex flex-col sm:flex-row items-center gap-4 shadow-sm">
+                            <div class="md:col-span-2 p-4 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg flex flex-col sm:flex-row items-center gap-4 shadow-sm">
                                 <div class="flex-1 w-full sm:text-right order-3 sm:order-1">
                                     <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-0.5">Sumber Saldo (Kredit)</span>
                                     <div class="font-bold text-sm text-red-600 dark:text-red-400">{{ expense.cash_bank_account?.account_name || '-' }}</div>
@@ -232,7 +232,7 @@ const timelineEvents = computed(() => {
 
                 <CardWrapper>
                     <CardSection title="Nota Fisik / Bukti Pengeluaran" :icon="Paperclip">
-                        <div v-if="attachmentUrl" class="rounded-xl overflow-hidden border border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30">
+                        <div v-if="attachmentUrl" class="rounded-lg overflow-hidden border border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30">
                             <div v-if="isImageAttachment" class="flex flex-col items-center justify-center p-4 bg-gray-100/30 dark:bg-gray-900/30 cursor-zoom-in group" @click="openInspection">
                                 <img :src="attachmentUrl" class="max-h-72 object-contain rounded-lg shadow-sm group-hover:scale-[1.01] transition-transform duration-300" />
                                 <span class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 mt-3 flex items-center gap-1"><Maximize2 :size="12" /> Klik Gambar Untuk Inspeksi Zoom & Drag</span>
@@ -246,7 +246,7 @@ const timelineEvents = computed(() => {
                                 <SecondaryButton :icon="ExternalLink" label="Buka Dokumen PDF" size="small" @click="downloadAttachment" />
                             </div>
                         </div>
-                        <div v-else class="p-8 text-center text-gray-400 text-xs border-2 border-dashed border-gray-100 dark:border-gray-800 rounded-xl bg-gray-50/50">
+                        <div v-else class="p-8 text-center text-gray-400 text-xs border-2 border-dashed border-gray-100 dark:border-gray-800 rounded-lg bg-gray-50/50">
                             Tidak ada berkas bukti nota fisik yang diunggah ke server.
                         </div>
                     </CardSection>
@@ -271,7 +271,7 @@ const timelineEvents = computed(() => {
 
         <Modal :show="showCancelModal" header="Batalkan Pengeluaran (Void)" maxWidth="md" @close="showCancelModal = false">
             <form @submit.prevent="submitCancel" class="p-2">
-                <div class="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-xl text-sm">
+                <div class="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm">
                     <p class="font-bold text-amber-800 mb-1">Perhatian Akuntansi!</p>
                     <p class="text-amber-700 text-xs">Jurnal akuntansi terkait pengeluaran kas ini akan dibalikkan secara otomatis. Nomor dokumen <span class="font-mono font-bold">{{ expense.expense_number }}</span> akan dilepas agar dapat digunakan kembali (Gapless).</p>
                 </div>
@@ -285,7 +285,7 @@ const timelineEvents = computed(() => {
 
         <Modal :show="isInspectionOpen" header="Inspeksi Nota Fisik Keuangan" maxWidth="4xl" @close="isInspectionOpen = false" :draggable="false">
             <div class="p-1 flex flex-col h-[70dvh]">
-                <div class="flex items-center justify-between gap-4 p-2 mb-3 bg-gray-100 dark:bg-gray-800 rounded-xl border select-none shrink-0">
+                <div class="flex items-center justify-between gap-4 p-2 mb-3 bg-gray-100 dark:bg-gray-800 rounded-lg border select-none shrink-0">
                     <div class="flex items-center gap-1.5">
                         <button type="button" @click="handleZoom(0.25)" class="p-2 bg-white dark:bg-gray-900 border rounded-lg hover:bg-gray-50 text-gray-700 dark:text-gray-300" title="Perbesar"><ZoomIn :size="16"/></button>
                         <button type="button" @click="handleZoom(-0.25)" class="p-2 bg-white dark:bg-gray-900 border rounded-lg hover:bg-gray-50 text-gray-700 dark:text-gray-300" title="Perkecil"><ZoomOut :size="16"/></button>
@@ -294,7 +294,7 @@ const timelineEvents = computed(() => {
                     <div class="text-xs font-mono text-gray-500 bg-white dark:bg-gray-900 px-2.5 py-1 rounded-md border font-bold">Zoom: {{ Math.round(zoomScale * 100) }}%</div>
                 </div>
 
-                <div class="flex-1 w-full bg-slate-950 rounded-xl overflow-hidden relative cursor-grab active:cursor-grabbing border shadow-inner flex items-center justify-center select-none" @mousedown="startDrag" @mousemove="onDrag" @mouseup="stopDrag" @mouseleave="stopDrag">
+                <div class="flex-1 w-full bg-slate-950 rounded-lg overflow-hidden relative cursor-grab active:cursor-grabbing border shadow-inner flex items-center justify-center select-none" @mousedown="startDrag" @mousemove="onDrag" @mouseup="stopDrag" @mouseleave="stopDrag">
                     <div class="absolute text-[10px] font-bold text-gray-600 top-3 left-3 bg-black/40 px-2 py-1 rounded flex items-center gap-1"><Move :size="10"/> DRAG MOUSE TO MOVE</div>
                     <div class="transition-transform duration-75 ease-out origin-center" :style="{ transform: `translate(${translateX}px, ${translateY}px) scale(${zoomScale})` }">
                         <img :src="attachmentUrl" class="max-w-full max-h-[60dvh] object-contain pointer-events-none rounded shadow-2xl border border-white/10" />
@@ -308,7 +308,7 @@ const timelineEvents = computed(() => {
 
         <Modal :show="showRejectModal" header="Tolak Pembebanan Biaya" maxWidth="md" @close="showRejectModal = false">
             <form @submit.prevent="submitReject" class="p-2">
-                <div class="mb-4 p-4 bg-red-50 border border-red-200 rounded-xl text-sm">
+                <div class="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-sm">
                     <p class="font-bold text-red-800 mb-1">Tolak Dokumen</p>
                     <p class="text-red-700 text-xs">Dokumen ini akan dikembalikan menjadi Draft. Silakan berikan alasan penolakan agar pembuat dokumen dapat memperbaikinya.</p>
                 </div>

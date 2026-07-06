@@ -58,14 +58,14 @@ const submitClient = () => {
                 </CardHeader>
 
                 <CardSection class="flex-1 space-y-5">
-                    <div class="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-xl border border-gray-100 dark:border-gray-800">
+                    <div class="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-lg border border-gray-100 dark:border-gray-800">
                         <p class="text-sm text-gray-600 dark:text-gray-400 mb-3">1. Unduh template Excel yang telah disediakan agar format kolom sesuai dengan sistem.</p>
                         <a :href="route('admin.migration.template', 'products')" class="block">
                             <SecondaryButton label="Download Template Produk" :icon="Download" class="w-full" />
                         </a>
                     </div>
 
-                    <div class="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-xl border border-gray-100 dark:border-gray-800">
+                    <div class="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-lg border border-gray-100 dark:border-gray-800">
                         <p class="text-sm text-gray-600 dark:text-gray-400 mb-3">2. Unggah file Excel (.xlsx / .xls) yang telah diisi data.</p>
                         <form @submit.prevent="submitProduct" class="flex flex-col gap-3">
                             <FileInput 
@@ -98,14 +98,14 @@ const submitClient = () => {
                 </CardHeader>
 
                 <CardSection class="flex-1 space-y-5">
-                    <div class="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-xl border border-gray-100 dark:border-gray-800">
+                    <div class="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-lg border border-gray-100 dark:border-gray-800">
                         <p class="text-sm text-gray-600 dark:text-gray-400 mb-3">1. Unduh template Excel yang telah disediakan agar format kolom sesuai dengan sistem.</p>
                         <a :href="route('admin.migration.template', 'clients')" class="block">
                             <SecondaryButton label="Download Template Klien" :icon="Download" class="w-full" />
                         </a>
                     </div>
 
-                    <div class="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-xl border border-gray-100 dark:border-gray-800">
+                    <div class="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-lg border border-gray-100 dark:border-gray-800">
                         <p class="text-sm text-gray-600 dark:text-gray-400 mb-3">2. Unggah file Excel (.xlsx / .xls) yang telah diisi data.</p>
                         <form @submit.prevent="submitClient" class="flex flex-col gap-3">
                             <FileInput 
@@ -132,3 +132,4 @@ const submitClient = () => {
         </div>
     </AuthenticatedLayout>
 </template>
+

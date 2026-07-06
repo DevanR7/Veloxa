@@ -146,7 +146,7 @@ const timelineEvents = computed(() => {
         </PageHeader>
 
         <!-- BANNER ALASAN VOID -->
-        <div v-if="loan.status === 'cancelled'" class="mb-6 bg-red-50 dark:bg-red-900/20 border border-red-200 rounded-2xl p-4 flex items-start gap-4 shadow-sm">
+        <div v-if="loan.status === 'cancelled'" class="mb-6 bg-red-50 dark:bg-red-900/20 border border-red-200 rounded-lg p-4 flex items-start gap-4 shadow-sm">
             <div class="mt-0.5 bg-red-100 text-red-600 p-2 rounded-full shrink-0"><XCircle :size="20" /></div>
             <div>
                 <h3 class="text-red-800 font-bold text-base mb-1">Dokumen Dibatalkan (Void)</h3>
@@ -155,7 +155,7 @@ const timelineEvents = computed(() => {
         </div>
 
         <!-- PROGRESS TIMELINE HORIZONTAL -->
-        <div class="mb-6 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-5 shadow-sm">
+        <div class="mb-6 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-5 shadow-sm">
             <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-6 md:gap-4 select-none relative max-w-4xl mx-auto">
                 <div v-for="(step, idx) in steps" :key="idx" class="flex-1 flex flex-row md:flex-col items-center gap-4 md:gap-2.5 relative group">
                     
@@ -221,7 +221,7 @@ const timelineEvents = computed(() => {
                                 </div>
                             </div>
 
-                            <div class="md:col-span-2 p-4 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-xl flex flex-col md:flex-row items-center gap-4 shadow-sm">
+                            <div class="md:col-span-2 p-4 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg flex flex-col md:flex-row items-center gap-4 shadow-sm">
                                 <div class="flex-1 w-full md:text-right order-3 md:order-1">
                                     <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-0.5">Rekening Kas (Debit)</span>
                                     <div class="font-bold text-sm text-green-600 dark:text-green-400">{{ loan.cash_bank_account?.account_name || loan.cashBankAccount?.account_name || '-' }}</div>
@@ -255,7 +255,7 @@ const timelineEvents = computed(() => {
                             </div>
                         </template>
 
-                        <DataTable :value="loan.payments" :paginator="false" class="text-sm border rounded-xl overflow-hidden" :class="{'opacity-50 grayscale': loan.status === 'cancelled'}">
+                        <DataTable :value="loan.payments" :paginator="false" class="text-sm border rounded-lg overflow-hidden" :class="{'opacity-50 grayscale': loan.status === 'cancelled'}">
                             <Column header="Tgl Bayar">
                                 <template #body="{ data }">
                                     <span class="font-medium">{{ formatDate(data.payment_date) }}</span>
@@ -327,7 +327,7 @@ const timelineEvents = computed(() => {
 
         <Modal :show="showCancelModal" header="Batalkan Dokumen Pinjaman (Void)" maxWidth="md" @close="showCancelModal = false">
             <form @submit.prevent="submitCancel" class="p-2">
-                <div class="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-xl text-sm">
+                <div class="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm">
                     <p class="font-bold text-amber-800 mb-1">Perhatian Akuntansi!</p>
                     <p class="text-amber-700 text-xs">Jurnal akuntansi terkait dokumen ini akan dibalikkan secara otomatis <span class="font-bold underline">(jika pinjaman berstatus Aktif)</span>. Nomor dokumen <span class="font-mono font-bold">{{ loan.loan_number }}</span> akan dilepas agar dapat digunakan kembali secara Gapless.</p>
                 </div>

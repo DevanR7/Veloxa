@@ -159,7 +159,7 @@ onUnmounted(() => {
         <input type="file" ref="fileInput" @change="onFileSelect" accept="image/jpeg, image/png, image/webp" class="hidden" />
 
         <div class="flex items-start gap-4">
-            <div class="w-24 h-24 shrink-0 rounded-xl overflow-hidden border-2 border-dashed flex items-center justify-center bg-gray-50 dark:bg-gray-800/50 transition-colors"
+            <div class="w-24 h-24 shrink-0 rounded-lg overflow-hidden border-2 border-dashed flex items-center justify-center bg-gray-50 dark:bg-gray-800/50 transition-colors"
                 :class="errorMessage ? 'border-red-300' : 'border-gray-200 dark:border-gray-700'">
                 <img v-if="previewUrl" :src="previewUrl" class="w-full h-full object-cover" alt="Preview" />
                 <ImageIcon v-else :size="32" class="text-gray-300 dark:text-gray-600" />
@@ -185,7 +185,7 @@ onUnmounted(() => {
 
         <Modal :show="isCropping" header="Sesuaikan Gambar" maxWidth="4xl" @close="closeModal" :style="{ zIndex: 99999 }">
             <div class="p-1">
-                <div class="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4 bg-gray-50 dark:bg-gray-900/50 p-2 rounded-xl border border-gray-100 dark:border-gray-800">
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4 bg-gray-50 dark:bg-gray-900/50 p-2 rounded-lg border border-gray-100 dark:border-gray-800">
                     
                     <div class="flex items-center gap-1 bg-white dark:bg-gray-800 p-1 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm">
                         <button type="button" @click="setAspectRatio(1, '1:1')" class="px-3 py-1.5 text-xs font-bold rounded-md flex items-center gap-1.5 transition-colors" :class="activeRatio === '1:1' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'">
@@ -209,7 +209,7 @@ onUnmounted(() => {
                     </div>
                 </div>
 
-                <div class="relative w-full h-[50dvh] md:h-[60dvh] bg-black rounded-xl overflow-hidden shadow-inner flex items-center justify-center">
+                <div class="relative w-full h-[50dvh] md:h-[60dvh] bg-black rounded-lg overflow-hidden shadow-inner flex items-center justify-center">
                     <img ref="imageRef" :src="rawImageUrl" class="max-w-full max-h-full block mx-auto object-contain" alt="Gambar Mentah" />
                 </div>
             </div>
@@ -234,3 +234,4 @@ onUnmounted(() => {
     background-color: #3b82f6;
 }
 </style>
+

@@ -66,7 +66,7 @@ const submit = () => {
                         <Building2 :size="16" class="text-blue-500"/> Pemetaan Akuntansi (Jurnal)
                     </h3>
                     
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 bg-gray-50 dark:bg-gray-800/40 p-5 rounded-xl border border-gray-100 dark:border-gray-800">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 bg-gray-50 dark:bg-gray-800/40 p-5 rounded-lg border border-gray-100 dark:border-gray-800">
                         <SelectInput 
                             v-model="form.cash_bank_account_id" 
                             :options="cashAccounts.map(c => ({ value: c.account_id, label: `[${c.account_number}] ${c.account_name}` }))" 
@@ -90,7 +90,7 @@ const submit = () => {
                     <div class="p-6 text-sm text-primary-900 dark:text-primary-300 leading-relaxed space-y-3">
                         <h4 class="font-black text-primary-700 dark:text-primary-400 mb-2 flex items-center gap-2"><Banknote :size="18"/> Ringkasan Finansial</h4>
                         
-                        <div class="mt-4 bg-white dark:bg-gray-900 shadow-sm p-4 rounded-xl border border-primary-200 dark:border-primary-900/50">
+                        <div class="mt-4 bg-white dark:bg-gray-900 shadow-sm p-4 rounded-lg border border-primary-200 dark:border-primary-900/50">
                             <div class="text-[10px] text-gray-500 font-bold uppercase tracking-wider mb-1">Nilai Dicatat</div>
                             <div class="text-2xl font-black text-primary-600 dark:text-primary-400 font-mono tracking-tight">
                                 {{ new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(form.amount || 0) }}
@@ -99,7 +99,7 @@ const submit = () => {
                     </div>
                 </CardWrapper>
 
-                <div class="text-xs text-amber-700 bg-amber-50 dark:bg-amber-900/30 flex items-start gap-2 p-3 border border-amber-200 dark:border-amber-800 rounded-xl shadow-sm leading-relaxed">
+                <div class="text-xs text-amber-700 bg-amber-50 dark:bg-amber-900/30 flex items-start gap-2 p-3 border border-amber-200 dark:border-amber-800 rounded-lg shadow-sm leading-relaxed">
                     <AlertTriangle :size="18" class="shrink-0 mt-0.5"/> 
                     Jika draf ini ditolak sebelumnya, menyimpan pembaruan otomatis akan mengembalikan status berkas ke antrean draf awal.
                 </div>

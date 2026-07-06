@@ -76,7 +76,7 @@ const actionMenuItems = computed(() => {
         </PageHeader>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-            <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-5 shadow-sm flex items-center gap-4">
+            <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-5 shadow-sm flex items-center gap-4">
                 <div class="w-12 h-12 rounded-full bg-blue-50 dark:bg-blue-900/20 text-blue-600 flex items-center justify-center shrink-0">
                     <Building2 :size="24" />
                 </div>
@@ -86,7 +86,7 @@ const actionMenuItems = computed(() => {
                 </div>
             </div>
 
-            <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-5 shadow-sm flex items-center gap-4">
+            <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-5 shadow-sm flex items-center gap-4">
                 <div class="w-12 h-12 rounded-full bg-red-50 dark:bg-red-900/20 text-red-600 flex items-center justify-center shrink-0">
                     <ArrowDownRight :size="24" />
                 </div>
@@ -96,7 +96,7 @@ const actionMenuItems = computed(() => {
                 </div>
             </div>
 
-            <div class="bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-950/20 dark:to-teal-950/20 border border-emerald-200 dark:border-emerald-900 rounded-2xl p-5 shadow-sm flex items-center gap-4">
+            <div class="bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-950/20 dark:to-teal-950/20 border border-emerald-200 dark:border-emerald-900 rounded-lg p-5 shadow-sm flex items-center gap-4">
                 <div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-400 flex items-center justify-center shrink-0">
                     <ShieldCheck :size="24" />
                 </div>
@@ -145,7 +145,7 @@ const actionMenuItems = computed(() => {
 
                 <CardWrapper v-if="fixedAsset.description">
                     <CardSection title="Keterangan & Catatan Kondisi" :icon="FileText">
-                        <div class="p-4 bg-gray-50 dark:bg-gray-800/40 rounded-xl border text-sm text-gray-700 dark:text-gray-300 min-h-[80px] whitespace-pre-wrap leading-relaxed">
+                        <div class="p-4 bg-gray-50 dark:bg-gray-800/40 rounded-lg border text-sm text-gray-700 dark:text-gray-300 min-h-[80px] whitespace-pre-wrap leading-relaxed">
                             {{ fixedAsset.description }}
                         </div>
                     </CardSection>
@@ -183,7 +183,7 @@ const actionMenuItems = computed(() => {
 
         <CardWrapper class="mt-6 mb-20">
             <CardSection title="Kartu Penyusutan Aset (Depreciation Ledger)" :icon="Clock">
-                <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-xl mt-3">
+                <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg mt-3">
                     <table class="w-full text-left text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
                         <thead class="text-[11px] text-gray-500 uppercase bg-gray-50 dark:bg-gray-800">
                             <tr>

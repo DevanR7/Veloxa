@@ -56,12 +56,12 @@ const getInitials = (name) => {
         </PageHeader>
 
         <!-- Banner Info Klien -->
-        <div class="bg-gradient-to-r from-gray-800 to-gray-900 rounded-2xl p-5 mb-6 text-white shadow-md flex flex-col sm:flex-row justify-between items-center gap-4">
+        <div class="bg-gradient-to-r from-gray-800 to-gray-900 rounded-lg p-5 mb-6 text-white shadow-md flex flex-col sm:flex-row justify-between items-center gap-4">
             <div class="flex items-center gap-4 w-full">
-                <div v-if="!client.avatar_url" class="w-14 h-14 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center font-black text-lg select-none border border-white/10 shrink-0">
+                <div v-if="!client.avatar_url" class="w-14 h-14 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center font-black text-lg select-none border border-white/10 shrink-0">
                     {{ getInitials(client.client_name) }}
                 </div>
-                <img v-else :src="client.avatar_url" class="w-14 h-14 rounded-xl border border-white/20 object-cover shrink-0" @error="client.avatar_url = null" />
+                <img v-else :src="client.avatar_url" class="w-14 h-14 rounded-lg border border-white/20 object-cover shrink-0" @error="client.avatar_url = null" />
                 <div>
                     <h3 class="text-xl font-black tracking-tight">{{ client.client_name }}</h3>
                     <p class="text-sm text-gray-300 mt-0.5">{{ client.email || 'Email tidak diatur' }}</p>
@@ -144,3 +144,4 @@ const getInitials = (name) => {
         </form>
     </AuthenticatedLayout>
 </template>
+

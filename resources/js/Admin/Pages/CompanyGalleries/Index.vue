@@ -81,7 +81,7 @@ const deleteImage = (galleryId) => {
                 <form @submit.prevent="submitUpload" class="space-y-4">
                     
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        <div v-for="(cropper, idx) in croppers" :key="cropper.id" class="p-4 border border-dashed border-gray-300 dark:border-gray-700 rounded-xl relative bg-gray-50 dark:bg-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                        <div v-for="(cropper, idx) in croppers" :key="cropper.id" class="p-4 border border-dashed border-gray-300 dark:border-gray-700 rounded-lg relative bg-gray-50 dark:bg-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
                             <ImageCropperInput v-model="cropper.file" :label="'Gambar ' + (idx + 1)" />
                             
                             <button v-if="croppers.length > 1" type="button" @click="removeCropper(idx)" class="absolute top-3 right-3 text-red-500 hover:text-red-700 bg-white dark:bg-gray-900 rounded-full p-1 shadow-sm border border-gray-200 dark:border-gray-800" title="Hapus Input Gambar">
@@ -99,7 +99,7 @@ const deleteImage = (galleryId) => {
         </CardWrapper>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 mb-8">
-            <div v-for="gallery in galleries.data" :key="gallery.id" class="group relative bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300 flex flex-col">
+            <div v-for="gallery in galleries.data" :key="gallery.id" class="group relative bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300 flex flex-col">
                 
                 <div class="absolute top-3 left-3 z-10">
                     <span v-if="gallery.is_active" class="px-2 py-1 text-[10px] font-bold uppercase tracking-wider bg-green-500 text-white rounded shadow-sm flex items-center gap-1">
@@ -131,7 +131,7 @@ const deleteImage = (galleryId) => {
             </div>
         </div>
 
-        <div v-if="galleries.data.length === 0" class="py-20 text-center text-gray-400 bg-white dark:bg-gray-900 border border-dashed border-gray-300 dark:border-gray-700 rounded-2xl mb-8">
+        <div v-if="galleries.data.length === 0" class="py-20 text-center text-gray-400 bg-white dark:bg-gray-900 border border-dashed border-gray-300 dark:border-gray-700 rounded-lg mb-8">
             <ImagePlus :size="48" class="mx-auto mb-3 opacity-20" />
             <p class="text-sm">Belum ada gambar yang diunggah ke galeri.</p>
         </div>

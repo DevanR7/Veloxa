@@ -59,7 +59,7 @@ const isImageProof = computed(() => {
     <Modal :show="show" maxWidth="32rem" header="Detail Transaksi Kas / Pembayaran" @close="emit('close')">
         <div v-if="payment" class="p-2 space-y-5">
             <!-- Header Status & Jumlah -->
-            <div class="text-center p-5 bg-gray-50 dark:bg-gray-800/40 rounded-2xl border border-gray-100 dark:border-gray-800">
+            <div class="text-center p-5 bg-gray-50 dark:bg-gray-800/40 rounded-lg border border-gray-100 dark:border-gray-800">
                 <span class="text-xs text-gray-500 font-medium uppercase tracking-wider block mb-1">Jumlah Pembayaran</span>
                 <h3 class="text-3xl font-black text-gray-900 dark:text-white font-mono">{{ formatCurrency(payment.amount) }}</h3>
                 
@@ -121,7 +121,7 @@ const isImageProof = computed(() => {
             <!-- Rekening Bank Tujuan (Jika Ada) -->
             <div v-if="payment.company_bank_account" class="space-y-2">
                 <h5 class="text-xs font-bold text-gray-400 uppercase tracking-widest border-b border-gray-150 dark:border-gray-800 pb-2">Rekening Bank Tujuan</h5>
-                <div class="p-3.5 bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100/50 dark:border-blue-900/30 rounded-xl flex items-start gap-3">
+                <div class="p-3.5 bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100/50 dark:border-blue-900/30 rounded-lg flex items-start gap-3">
                     <Landmark :size="20" class="text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
                     <div class="text-sm">
                         <div class="font-bold text-gray-900 dark:text-white">{{ payment.company_bank_account.bank_name }}</div>
@@ -134,7 +134,7 @@ const isImageProof = computed(() => {
             <!-- Catatan Tambahan (Notes) -->
             <div v-if="payment.notes" class="space-y-1.5">
                 <h5 class="text-xs font-bold text-gray-400 uppercase tracking-widest border-b border-gray-150 dark:border-gray-800 pb-2">Catatan</h5>
-                <div class="p-3 bg-gray-50 dark:bg-gray-800/20 rounded-xl text-xs text-gray-600 dark:text-gray-400 italic">
+                <div class="p-3 bg-gray-50 dark:bg-gray-800/20 rounded-lg text-xs text-gray-600 dark:text-gray-400 italic">
                     "{{ payment.notes }}"
                 </div>
             </div>
@@ -143,7 +143,7 @@ const isImageProof = computed(() => {
             <div v-if="payment.proof_of_payment_path" class="space-y-2">
                 <h5 class="text-xs font-bold text-gray-400 uppercase tracking-widest border-b border-gray-150 dark:border-gray-800 pb-2">Bukti Pembayaran</h5>
                 <div class="flex flex-col gap-2">
-                    <div v-if="isImageProof" class="relative group rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-950 h-32 flex items-center justify-center">
+                    <div v-if="isImageProof" class="relative group rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-950 h-32 flex items-center justify-center">
                         <img :src="'/storage/' + payment.proof_of_payment_path" class="object-cover w-full h-full" alt="Bukti Transfer" />
                         <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                             <a :href="'/storage/' + payment.proof_of_payment_path" target="_blank" class="p-2 bg-white text-gray-900 rounded-lg shadow font-semibold text-xs flex items-center gap-1.5">
@@ -151,7 +151,7 @@ const isImageProof = computed(() => {
                             </a>
                         </div>
                     </div>
-                    <a v-else :href="'/storage/' + payment.proof_of_payment_path" target="_blank" class="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-750 border border-gray-200 dark:border-gray-700 rounded-xl transition-colors text-sm text-gray-800 dark:text-gray-200">
+                    <a v-else :href="'/storage/' + payment.proof_of_payment_path" target="_blank" class="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-750 border border-gray-200 dark:border-gray-700 rounded-lg transition-colors text-sm text-gray-800 dark:text-gray-200">
                         <div class="flex items-center gap-2">
                             <FileText :size="18" class="text-red-500" />
                             <span class="font-medium text-xs truncate max-w-[16rem]">Dokumen Bukti Transaksi</span>
@@ -169,3 +169,4 @@ const isImageProof = computed(() => {
         </template>
     </Modal>
 </template>
+

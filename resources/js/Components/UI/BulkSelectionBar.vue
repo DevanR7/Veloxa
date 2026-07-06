@@ -59,7 +59,7 @@ const formatCurrency = (val) => {
     >
         <div v-if="show" class="fixed bottom-0 left-0 lg:left-64 right-0 z-50 p-4 md:p-6 pointer-events-none">
             <div 
-                class="max-w-4xl mx-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-4 md:p-5 flex flex-col md:flex-row items-center justify-between gap-4 pointer-events-auto rounded-xl relative overflow-hidden transition-all duration-300 border-l-4"
+                class="max-w-4xl mx-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-4 md:p-5 flex flex-col md:flex-row items-center justify-between gap-4 pointer-events-auto rounded-lg relative overflow-hidden transition-all duration-300 border-l-4"
                 :class="errorMsg ? 'border-l-rose-500 dark:border-l-rose-500' : 'border-l-slate-900 dark:border-l-slate-400'"
             >
                 <!-- Left Section: Status & Details -->
@@ -111,3 +111,4 @@ const formatCurrency = (val) => {
         </div>
     </transition>
 </template>
+

@@ -125,7 +125,7 @@ onUnmounted(() => { clearTimeout(searchTimeout); });
 
                 <Teleport to="body">
                     <div v-if="isSearchOpen" @click="isSearchOpen = false" class="fixed inset-0 z-[100]"></div>
-                    <div v-if="isSearchOpen" class="fixed top-14 left-1/2 transform -translate-x-1/2 w-full max-w-md bg-white rounded-xl shadow-2xl border border-gray-100 dark:bg-gray-900 dark:border-gray-800 overflow-hidden z-[101]">
+                    <div v-if="isSearchOpen" class="fixed top-14 left-1/2 transform -translate-x-1/2 w-full max-w-md bg-white rounded-lg shadow-2xl border border-gray-100 dark:bg-gray-900 dark:border-gray-800 overflow-hidden z-[101]">
                         <ul v-if="Object.keys(searchResults).length > 0" class="max-h-96 overflow-y-auto py-2 custom-scrollbar">
                             <template v-for="(group, category) in searchResults" :key="category">
                                 <li class="px-4 py-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-widest bg-gray-50 dark:bg-gray-800/50">{{ category }}</li>
@@ -189,3 +189,4 @@ onUnmounted(() => { clearTimeout(searchTimeout); });
         </div>
     </nav>
 </template>
+

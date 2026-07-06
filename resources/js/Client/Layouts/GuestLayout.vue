@@ -61,7 +61,7 @@ onMounted(() => {
             
             <div class="hidden lg:flex lg:w-1/2 flex-col justify-between p-10 xl:p-12 border-r border-skybrand-800/40">
                 <div class="flex items-center gap-4">
-                    <div class="w-12 h-12 bg-skybrand-900/60 border border-skybrand-800/50 backdrop-blur-sm rounded-xl flex items-center justify-center p-2.5 shadow-lg flex-shrink-0">
+                    <div class="w-12 h-12 bg-skybrand-900/60 border border-skybrand-800/50 backdrop-blur-sm rounded-lg flex items-center justify-center p-2.5 shadow-lg flex-shrink-0">
                         <ApplicationLogo class="w-full h-full object-contain drop-shadow-md opacity-90" />
                     </div>
                     <div class="flex flex-col justify-center">
@@ -89,7 +89,7 @@ onMounted(() => {
 
             <div class="flex-1 overflow-y-auto custom-scrollbar flex flex-col relative">
                 <div class="flex justify-end p-6">
-                    <button @click="toggleTheme" type="button" class="group flex items-center justify-center w-10 h-10 rounded-xl bg-gray-50/80 hover:bg-gray-100 dark:bg-gray-900/80 dark:hover:bg-gray-800 border border-gray-100 dark:border-gray-800 backdrop-blur-sm text-gray-500 transition-all shadow-sm">
+                    <button @click="toggleTheme" type="button" class="group flex items-center justify-center w-10 h-10 rounded-lg bg-gray-50/80 hover:bg-gray-100 dark:bg-gray-900/80 dark:hover:bg-gray-800 border border-gray-100 dark:border-gray-800 backdrop-blur-sm text-gray-500 transition-all shadow-sm">
                         <component 
                             :is="isDark ? Sun : Moon" 
                             :size="20" 
@@ -102,7 +102,7 @@ onMounted(() => {
                 <div class="flex-1 flex flex-col justify-center px-8 sm:px-12 lg:px-16 xl:px-20 pb-12">
                     <div class="w-full max-w-[500px] mx-auto my-auto relative z-10">
                         <div class="lg:hidden flex flex-col items-center justify-center gap-4 mb-10 border-b border-gray-100 dark:border-gray-800 pb-8 text-center">
-                            <div class="w-14 h-14 bg-slate-800 border border-slate-700 rounded-2xl flex items-center justify-center p-3 shadow-lg flex-shrink-0">
+                            <div class="w-14 h-14 bg-slate-800 border border-slate-700 rounded-lg flex items-center justify-center p-3 shadow-lg flex-shrink-0">
                                 <ApplicationLogo class="w-full h-full object-contain drop-shadow-md" />
                             </div>
                             <span class="text-lg sm:text-xl font-bold text-gray-900 dark:text-white tracking-widest uppercase leading-tight">
@@ -118,3 +118,4 @@ onMounted(() => {
         </div>
     </div>
 </template>
+

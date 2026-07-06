@@ -104,7 +104,7 @@ const submit = () => form.put(route('admin.payment-methods.update', props.paymen
                 </div>
 
                 <div class="xl:col-span-2 space-y-6">
-                    <div v-if="form.type === 'gateway'" class="p-6 bg-purple-50 rounded-xl border border-purple-200 text-purple-700 dark:bg-purple-900/20 dark:border-purple-800 dark:text-purple-400">
+                    <div v-if="form.type === 'gateway'" class="p-6 bg-purple-50 rounded-lg border border-purple-200 text-purple-700 dark:bg-purple-900/20 dark:border-purple-800 dark:text-purple-400">
                         <p class="font-bold mb-1">Mode Payment Gateway Aktif</p>
                         <p class="text-sm">Pengaturan input form dan status pembayaran telah dikunci oleh sistem. Gateway akan mengurus konfirmasi pembayaran secara otomatis via Webhook/Callback.</p>
                     </div>
@@ -138,3 +138,4 @@ const submit = () => form.put(route('admin.payment-methods.update', props.paymen
         </form>
     </AuthenticatedLayout>
 </template>
+

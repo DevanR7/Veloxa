@@ -214,7 +214,7 @@ const printPDF = () => window.open(route('admin.reports.pdf', filterForm.value),
 
                     <!-- Laba Kotor highlight -->
                     <div class="grid grid-cols-2 gap-4">
-                        <div class="rounded-xl border border-gray-200 dark:border-gray-700 p-4 flex items-center justify-between bg-gray-50 dark:bg-gray-800/40">
+                        <div class="rounded-lg border border-gray-200 dark:border-gray-700 p-4 flex items-center justify-between bg-gray-50 dark:bg-gray-800/40">
                             <div>
                                 <p class="text-xs text-gray-500 uppercase tracking-wider font-semibold mb-1">Laba Kotor</p>
                                 <p class="text-2xl font-bold" :class="labaKotor >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600'">{{ fmt(labaKotor) }}</p>
@@ -224,7 +224,7 @@ const printPDF = () => window.open(route('admin.reports.pdf', filterForm.value),
                                 <p class="text-lg font-bold text-gray-700 dark:text-gray-300">{{ grossMargin }}%</p>
                             </div>
                         </div>
-                        <div class="rounded-xl border border-indigo-200 dark:border-indigo-800 p-4 flex items-center justify-between bg-indigo-50 dark:bg-indigo-900/20">
+                        <div class="rounded-lg border border-indigo-200 dark:border-indigo-800 p-4 flex items-center justify-between bg-indigo-50 dark:bg-indigo-900/20">
                             <div>
                                 <p class="text-xs text-indigo-600 dark:text-indigo-400 uppercase tracking-wider font-semibold mb-1">Laba Bersih (Net Income)</p>
                                 <p class="text-2xl font-bold" :class="labaBersih >= 0 ? 'text-indigo-700 dark:text-indigo-300' : 'text-red-600'">{{ fmt(labaBersih) }}</p>
@@ -237,7 +237,7 @@ const printPDF = () => window.open(route('admin.reports.pdf', filterForm.value),
                     </div>
 
                     <!-- Detail Table -->
-                    <div class="rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden text-sm">
+                    <div class="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden text-sm">
                         <!-- Pendapatan -->
                         <table class="w-full">
                             <thead class="bg-green-50 dark:bg-green-900/20">
@@ -328,7 +328,7 @@ const printPDF = () => window.open(route('admin.reports.pdf', filterForm.value),
 
                     <!-- Balance Check Banner -->
                     <div
-                        class="rounded-xl px-4 py-3 flex items-center gap-3 text-sm font-semibold border"
+                        class="rounded-lg px-4 py-3 flex items-center gap-3 text-sm font-semibold border"
                         :class="totalAset === totalLiabilitasDanEkuitas
                             ? 'bg-green-50 border-green-200 text-green-800 dark:bg-green-900/20 dark:border-green-800 dark:text-green-300'
                             : 'bg-red-50 border-red-200 text-red-800 dark:bg-red-900/20 dark:border-red-800 dark:text-red-300'"
@@ -341,7 +341,7 @@ const printPDF = () => window.open(route('admin.reports.pdf', filterForm.value),
                     <!-- Two column layout: ASET vs LIAB+EKUITAS -->
                     <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
                         <!-- ASET Column -->
-                        <div class="rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden text-sm">
+                        <div class="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden text-sm">
                             <div class="bg-blue-600 py-2.5 px-4">
                                 <p class="text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2"><Landmark :size="14" /> ASET</p>
                             </div>
@@ -360,7 +360,7 @@ const printPDF = () => window.open(route('admin.reports.pdf', filterForm.value),
                         </div>
 
                         <!-- LIABILITAS + EKUITAS Column -->
-                        <div class="rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden text-sm">
+                        <div class="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden text-sm">
                             <div class="bg-purple-600 py-2.5 px-4">
                                 <p class="text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2"><Layers :size="14" /> LIABILITAS & EKUITAS</p>
                             </div>
@@ -420,7 +420,7 @@ const printPDF = () => window.open(route('admin.reports.pdf', filterForm.value),
                     </div>
 
                     <!-- Waterfall visual summary -->
-                    <div class="rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+                    <div class="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
                         <div class="grid grid-cols-3 divide-x divide-gray-200 dark:divide-gray-700 text-sm">
                             <div class="p-4 text-center">
                                 <p class="text-xs text-gray-500 uppercase tracking-wider mb-1">Kas Awal</p>
@@ -442,7 +442,7 @@ const printPDF = () => window.open(route('admin.reports.pdf', filterForm.value),
                     <!-- Detail Tables -->
                     <div class="space-y-4">
                         <!-- Operasi -->
-                        <div class="rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden text-sm">
+                        <div class="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden text-sm">
                             <div class="bg-blue-600 py-2.5 px-4 flex justify-between items-center">
                                 <p class="text-white font-bold text-xs uppercase tracking-wider">Arus Kas dari Aktivitas Operasi</p>
                                 <span class="font-mono text-white text-sm font-bold" :class="total_cash_from_operations >= 0 ? 'text-green-200' : 'text-red-200'">{{ fmt(total_cash_from_operations) }}</span>
@@ -463,7 +463,7 @@ const printPDF = () => window.open(route('admin.reports.pdf', filterForm.value),
                             </div>
                         </div>
                         <!-- Investasi -->
-                        <div class="rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden text-sm">
+                        <div class="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden text-sm">
                             <div class="bg-orange-500 py-2.5 px-4 flex justify-between items-center">
                                 <p class="text-white font-bold text-xs uppercase tracking-wider">Arus Kas dari Aktivitas Investasi</p>
                                 <span class="font-mono text-white text-sm font-bold">{{ fmt(total_cash_from_investing) }}</span>
@@ -476,7 +476,7 @@ const printPDF = () => window.open(route('admin.reports.pdf', filterForm.value),
                             </div>
                         </div>
                         <!-- Pendanaan -->
-                        <div class="rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden text-sm">
+                        <div class="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden text-sm">
                             <div class="bg-purple-600 py-2.5 px-4 flex justify-between items-center">
                                 <p class="text-white font-bold text-xs uppercase tracking-wider">Arus Kas dari Aktivitas Pendanaan</p>
                                 <span class="font-mono text-white text-sm font-bold">{{ fmt(total_cash_from_financing) }}</span>
@@ -550,3 +550,4 @@ const printPDF = () => window.open(route('admin.reports.pdf', filterForm.value),
         </div>
     </Modal>
 </template>
+

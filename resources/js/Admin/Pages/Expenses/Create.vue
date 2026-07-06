@@ -83,7 +83,7 @@ const submit = (actionType) => {
                     <h3 class="text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-widest mb-4 flex items-center gap-2">
                         <Building2 :size="16" class="text-blue-500"/> Alokasi Akun & Cost Center
                     </h3>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-gray-50/50 dark:bg-gray-800/20 p-4 rounded-xl border border-gray-100 dark:border-gray-800">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-gray-50/50 dark:bg-gray-800/20 p-4 rounded-lg border border-gray-100 dark:border-gray-800">
                         <SelectInput v-model="form.cash_bank_account_id" :options="cashAccounts.map(c => ({ value: c.account_id, label: `[${c.account_number}] ${c.account_name}` }))" label="Kredit Akun (Sumber Dana) *" required filter :errorMessage="form.errors.cash_bank_account_id" />
                         <SelectInput v-model="form.chart_of_account_id" :options="expenseAccounts.map(e => ({ value: e.account_id, label: `[${e.account_number}] ${e.account_name}` }))" label="Debit Akun (Pos Beban) *" required filter :errorMessage="form.errors.chart_of_account_id" />
                         <div class="sm:col-span-2 border-t border-gray-100 dark:border-gray-800 pt-3">
@@ -109,7 +109,7 @@ const submit = (actionType) => {
                 <CardWrapper class="bg-red-50/40 dark:bg-red-900/10 border border-red-100 dark:border-red-900/30">
                     <div class="p-5 space-y-4">
                         <h4 class="font-black text-red-700 dark:text-red-400 flex items-center gap-1.5 uppercase tracking-wider text-xs"><Banknote :size="16" /> Entri Buku Besar (ERP)</h4>
-                        <div class="bg-white dark:bg-gray-900 p-4 rounded-xl border border-red-100 dark:border-red-900/40 shadow-sm">
+                        <div class="bg-white dark:bg-gray-900 p-4 rounded-lg border border-red-100 dark:border-red-900/40 shadow-sm">
                             <span class="text-[10px] text-gray-400 font-bold uppercase tracking-wider block mb-1">Total Pengeluaran Kas</span>
                             <div class="text-2xl font-black font-mono text-red-600 dark:text-red-400 tracking-tight">
                                 {{ new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(form.amount || 0) }}
@@ -121,7 +121,7 @@ const submit = (actionType) => {
                         </div>
                     </div>
                 </CardWrapper>
-                <div class="text-xs text-gray-500 flex items-center gap-2 p-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-sm">
+                <div class="text-xs text-gray-500 flex items-center gap-2 p-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm">
                     <CheckCircle2 :size="16" class="text-green-500 shrink-0"/> Penomoran Gapless otomatis dihasilkan berdasarkan tanggal.
                 </div>
             </div>

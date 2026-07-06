@@ -133,7 +133,7 @@ const tabOptions = computed(() => [
             <!-- KOLOM KIRI: Profil & Kontak -->
             <CardWrapper class="xl:col-span-2 p-0 overflow-hidden flex flex-col">
                 <div class="bg-gray-50 dark:bg-gray-800/50 p-6 border-b border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row gap-5 items-start">
-                    <div class="w-16 h-16 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-lg shadow-indigo-200 dark:shadow-none">
+                    <div class="w-16 h-16 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-lg shadow-indigo-200 dark:shadow-none">
                         <Store :size="32" />
                     </div>
                     <div class="flex-1">
@@ -177,7 +177,7 @@ const tabOptions = computed(() => [
             <!-- KOLOM KANAN: Wallet / Deposit Box -->
             <CardWrapper class="p-6 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/10 border-amber-200 dark:border-amber-800 flex flex-col justify-between">
                 <div class="space-y-4">
-                    <div class="bg-white/60 dark:bg-gray-900/40 p-4 rounded-xl border border-amber-100 dark:border-amber-800/50 backdrop-blur-sm">
+                    <div class="bg-white/60 dark:bg-gray-900/40 p-4 rounded-lg border border-amber-100 dark:border-amber-800/50 backdrop-blur-sm">
                         <div class="flex items-center gap-2 text-amber-800 dark:text-amber-500 font-bold mb-1 text-xs uppercase tracking-wider">
                             <Wallet :size="14" /> Saldo Mengendap (Aktif)
                         </div>
@@ -223,7 +223,7 @@ const tabOptions = computed(() => [
                 <div v-else class="p-6 space-y-6">
                     
                     <!-- INFO BANNER: Menjelaskan Asal Usul Deposit (Overpayment / Retur) -->
-                    <div v-if="supplier.balance > 0" class="p-4 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900 rounded-xl flex items-start gap-3 shadow-sm text-sm">
+                    <div v-if="supplier.balance > 0" class="p-4 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900 rounded-lg flex items-start gap-3 shadow-sm text-sm">
                         <AlertTriangle class="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5 animate-pulse" :size="18" />
                         <div>
                             <h4 class="font-bold text-amber-800 dark:text-amber-400">Pemberitahuan Saldo Deposit (Overpayment)</h4>
@@ -285,3 +285,4 @@ const tabOptions = computed(() => [
 
     </AuthenticatedLayout>
 </template>
+

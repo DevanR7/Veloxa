@@ -77,7 +77,7 @@ const submit = () => {
                         </CardSection>
                     </CardWrapper>
 
-                    <div class="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-2xl border border-blue-100 dark:border-blue-800 text-blue-800 dark:text-blue-300 text-xs leading-relaxed flex items-start gap-3">
+                    <div class="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-100 dark:border-blue-800 text-blue-800 dark:text-blue-300 text-xs leading-relaxed flex items-start gap-3">
                         <AlertCircle :size="18" class="shrink-0 mt-0.5" />
                         <div>
                             <strong>Panduan:</strong>
@@ -98,7 +98,7 @@ const submit = () => {
                                 </div>
                             </div>
 
-                            <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-xl custom-scrollbar">
+                            <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg custom-scrollbar">
                                 <table class="w-full text-left text-sm text-gray-600 dark:text-gray-400">
                                     <thead class="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-gray-800 dark:text-gray-300 whitespace-nowrap">
                                         <tr>
@@ -144,3 +144,4 @@ const submit = () => {
         </form>
     </AuthenticatedLayout>
 </template>
+

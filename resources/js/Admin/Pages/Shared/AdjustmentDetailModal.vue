@@ -26,7 +26,7 @@ const hasItemDiffs = computed(() => diffSummary.value?.items?.length > 0);
         <div v-if="adjustment" class="p-2 space-y-6">
             
             <!-- Info General -->
-            <div class="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700">
+            <div class="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
                 <div class="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
                     <History :size="20" />
                 </div>
@@ -91,7 +91,7 @@ const hasItemDiffs = computed(() => diffSummary.value?.items?.length > 0);
             </div>
 
             <!-- Fallback Jika Tidak Ada Data Diff (Adjustment Lama) -->
-            <div v-if="!diffSummary" class="text-center p-6 bg-gray-50 dark:bg-gray-800 rounded-xl text-gray-500 dark:text-gray-400 text-sm italic">
+            <div v-if="!diffSummary" class="text-center p-6 bg-gray-50 dark:bg-gray-800 rounded-lg text-gray-500 dark:text-gray-400 text-sm italic">
                 Detail audit perubahan tidak tersedia untuk data adjustment historis ini.
             </div>
 
@@ -104,3 +104,4 @@ const hasItemDiffs = computed(() => diffSummary.value?.items?.length > 0);
         </template>
     </Modal>
 </template>
+

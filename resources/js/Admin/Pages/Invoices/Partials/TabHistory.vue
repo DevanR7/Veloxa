@@ -119,7 +119,7 @@ const cancelSnapSession = () => {
         </div>
 
         <!-- WARNING BANNER: SESI MIDTRANS GATEWAY MENGGANTUNG -->
-        <div v-if="invoice.pending_snap_token" class="p-4 bg-orange-50 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-900 rounded-xl mb-4 text-sm text-orange-800 dark:text-orange-300 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
+        <div v-if="invoice.pending_snap_token" class="p-4 bg-orange-50 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-900 rounded-lg mb-4 text-sm text-orange-800 dark:text-orange-300 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
             <div class="flex items-start gap-3">
                 <AlertTriangle class="text-orange-600 dark:text-orange-400 shrink-0 mt-0.5 animate-pulse" :size="18" />
                 <div class="text-left">
@@ -134,12 +134,12 @@ const cancelSnapSession = () => {
         </div>
 
         <!-- DAFTAR PEMBAYARAN -->
-        <div v-if="(!invoice.payments || invoice.payments.length === 0)" class="text-center py-8 text-gray-500 text-sm italic border border-dashed rounded-xl dark:border-gray-700">
+        <div v-if="(!invoice.payments || invoice.payments.length === 0)" class="text-center py-8 text-gray-500 text-sm italic border border-dashed rounded-lg dark:border-gray-700">
             <Banknote :size="48" class="mx-auto mb-3 opacity-20" />
             <p>Tidak ada rekaman data pembayaran.</p>
         </div>
         <div v-else class="space-y-3">
-            <div v-for="item in invoice.payments" :key="item.payment_id" class="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-gray-50 dark:bg-gray-800/30 rounded-xl border border-gray-200 dark:border-gray-700 gap-4 shadow-sm transition-colors hover:border-green-300 dark:hover:border-green-800">
+            <div v-for="item in invoice.payments" :key="item.payment_id" class="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-gray-50 dark:bg-gray-800/30 rounded-lg border border-gray-200 dark:border-gray-700 gap-4 shadow-sm transition-colors hover:border-green-300 dark:hover:border-green-800">
                 <div class="flex items-center gap-4">
                     <div class="w-12 h-12 rounded-full bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400 flex items-center justify-center shrink-0">
                         <Banknote :size="20" />
@@ -182,7 +182,7 @@ const cancelSnapSession = () => {
                 <Undo2 :size="16" class="text-blue-500" /> Riwayat Pencairan Refund Tunai
             </h5>
             <div class="space-y-3">
-                <div v-for="refItem in refunds" :key="refItem.journal_group_id" class="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-blue-50/30 dark:bg-blue-900/10 rounded-xl border border-blue-100 dark:border-blue-900/30 gap-4 shadow-sm">
+                <div v-for="refItem in refunds" :key="refItem.journal_group_id" class="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-blue-50/30 dark:bg-blue-900/10 rounded-lg border border-blue-100 dark:border-blue-900/30 gap-4 shadow-sm">
                     <div class="flex items-center gap-4">
                         <div class="w-12 h-12 rounded-full bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 flex items-center justify-center shrink-0">
                             <Undo2 :size="20" />
@@ -213,7 +213,7 @@ const cancelSnapSession = () => {
                 <AlertTriangle :size="16" class="text-red-500" /> Riwayat Pembatalan Pembayaran
             </h5>
             <div class="space-y-3">
-                <div v-for="log in cancelledPayments" :key="log.id" class="flex flex-col p-4 bg-red-50/30 dark:bg-red-900/10 rounded-xl border border-red-100 dark:border-red-900/30 shadow-sm">
+                <div v-for="log in cancelledPayments" :key="log.id" class="flex flex-col p-4 bg-red-50/30 dark:bg-red-900/10 rounded-lg border border-red-100 dark:border-red-900/30 shadow-sm">
                     <div class="flex items-center justify-between mb-2">
                         <span class="text-xs font-bold text-red-800 dark:text-red-400 uppercase tracking-wider">Dibatalkan Oleh: {{ log.user_name }}</span>
                         <span class="text-[10px] text-gray-500 flex items-center gap-1"><Clock :size="10"/> {{ log.created_at }}</span>
@@ -243,3 +243,4 @@ const cancelSnapSession = () => {
         />
     </div>
 </template>
+

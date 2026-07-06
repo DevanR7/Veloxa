@@ -6,7 +6,7 @@ import { Settings } from 'lucide-vue-next';
     <div class="space-y-6">
         <p>Modul pemadam kebakaran. Gunakan jika faktur tagihan asli dari Supplier ternyata beda harga/qty dengan PO sistem yang sudah terlanjur berstatus "Completed", atau jika ada barang cacat yang harus diretur kembali ke pabrik.</p>
         
-        <div class="bg-indigo-50 dark:bg-indigo-900/20 p-4 rounded-xl border border-indigo-200 dark:border-indigo-800/50">
+        <div class="bg-indigo-50 dark:bg-indigo-900/20 p-4 rounded-lg border border-indigo-200 dark:border-indigo-800/50">
             <h5 class="font-bold text-indigo-800 dark:text-indigo-400 flex items-center gap-1.5 mb-1.5">
                 <Settings :size="16" /> Kecerdasan Penyesuaian
             </h5>
@@ -14,3 +14,4 @@ import { Settings } from 'lucide-vue-next';
         </div>
     </div>
 </template>
+

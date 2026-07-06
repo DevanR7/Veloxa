@@ -50,7 +50,7 @@ const confirmRollbackReturn = (ret) => {
             <PrimaryButton v-if="isCompleted && !isCancelled" :icon="Plus" label="Buat Retur" class="!text-xs !py-1.5" @click="createReturn" />
         </div>
 
-        <div v-if="purchaseOrder.returns && purchaseOrder.returns.length > 0" class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-xl custom-scrollbar">
+        <div v-if="purchaseOrder.returns && purchaseOrder.returns.length > 0" class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg custom-scrollbar">
             <table class="w-full text-left text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
                 <thead class="text-[11px] text-gray-700 uppercase bg-gray-100 dark:bg-gray-800 dark:text-gray-300">
                     <tr>
@@ -99,7 +99,7 @@ const confirmRollbackReturn = (ret) => {
                         <!-- Collapsible Detail Section for Return Items -->
                         <tr v-if="expandedReturns[ret.return_id]" class="bg-gray-50/40 dark:bg-gray-800/10">
                             <td colspan="5" class="px-6 py-4 border-b dark:border-gray-800">
-                                <div class="bg-white dark:bg-gray-950 rounded-xl border border-gray-100 dark:border-gray-850 p-4 shadow-sm space-y-3 whitespace-normal">
+                                <div class="bg-white dark:bg-gray-950 rounded-lg border border-gray-100 dark:border-gray-850 p-4 shadow-sm space-y-3 whitespace-normal">
                                     <div class="flex items-center gap-1.5 text-xs font-bold text-gray-400 uppercase tracking-widest">
                                         <Package :size="14" class="text-blue-500" /> Rincian Barang Diretur:
                                     </div>
@@ -139,9 +139,10 @@ const confirmRollbackReturn = (ret) => {
                 </tbody>
             </table>
         </div>
-        <div v-else class="text-center py-8 text-gray-500 text-sm italic border border-dashed rounded-xl dark:border-gray-700">
+        <div v-else class="text-center py-8 text-gray-500 text-sm italic border border-dashed rounded-lg dark:border-gray-700">
             <RotateCcw :size="48" class="mx-auto mb-3 opacity-20" />
             <p>Belum ada dokumen retur pembelian untuk PO ini.</p>
         </div>
     </div>
 </template>
+

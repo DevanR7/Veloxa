@@ -100,12 +100,12 @@ const cancelRefund = (encodedJournalId) => {
             </div>
         </div>
 
-        <div v-if="purchaseOrder.payments && purchaseOrder.payments.length === 0" class="text-center py-8 text-gray-500 text-sm italic border border-dashed rounded-xl dark:border-gray-700">
+        <div v-if="purchaseOrder.payments && purchaseOrder.payments.length === 0" class="text-center py-8 text-gray-500 text-sm italic border border-dashed rounded-lg dark:border-gray-700">
             <Banknote :size="48" class="mx-auto mb-3 opacity-20" />
             <p>Belum ada pembayaran yang dicatat untuk dokumen ini.</p>
         </div>
         <div v-else class="space-y-3">
-            <div v-for="payment in purchaseOrder.payments" :key="payment.id" class="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-gray-50 dark:bg-gray-800/30 rounded-xl border border-gray-200 dark:border-gray-700 gap-4 shadow-sm transition-colors hover:border-green-300 dark:hover:border-green-800">
+            <div v-for="payment in purchaseOrder.payments" :key="payment.id" class="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-gray-50 dark:bg-gray-800/30 rounded-lg border border-gray-200 dark:border-gray-700 gap-4 shadow-sm transition-colors hover:border-green-300 dark:hover:border-green-800">
                 <div class="flex items-center gap-4">
                     <div class="w-12 h-12 rounded-full bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400 flex items-center justify-center shrink-0">
                         <Banknote :size="20" />
@@ -145,7 +145,7 @@ const cancelRefund = (encodedJournalId) => {
                 <RotateCcw :size="16" class="text-blue-500" /> Riwayat Pencairan Refund Tunai
             </h5>
             <div class="space-y-3">
-                <div v-for="refItem in refunds" :key="refItem.journal_group_id" class="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-blue-50/30 dark:bg-blue-900/10 rounded-xl border border-blue-100 dark:border-blue-900/30 gap-4 shadow-sm">
+                <div v-for="refItem in refunds" :key="refItem.journal_group_id" class="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-blue-50/30 dark:bg-blue-900/10 rounded-lg border border-blue-100 dark:border-blue-900/30 gap-4 shadow-sm">
                     <div class="flex items-center gap-4">
                         <div class="w-12 h-12 rounded-full bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 flex items-center justify-center shrink-0">
                             <RotateCcw :size="20" />
@@ -176,7 +176,7 @@ const cancelRefund = (encodedJournalId) => {
                 <AlertTriangle :size="16" class="text-red-500" /> Riwayat Pembatalan Pembayaran
             </h5>
             <div class="space-y-3">
-                <div v-for="log in cancelledPayments" :key="log.id" class="flex flex-col p-4 bg-red-50/30 dark:bg-red-900/10 rounded-xl border border-red-100 dark:border-red-900/30 shadow-sm">
+                <div v-for="log in cancelledPayments" :key="log.id" class="flex flex-col p-4 bg-red-50/30 dark:bg-red-900/10 rounded-lg border border-red-100 dark:border-red-900/30 shadow-sm">
                     <div class="flex items-center justify-between mb-2">
                         <span class="text-xs font-bold text-red-800 dark:text-red-400 uppercase tracking-wider">Dibatalkan Oleh: {{ log.user_name }}</span>
                         <span class="text-[10px] text-gray-500 flex items-center gap-1"><Clock :size="10"/> {{ log.created_at }}</span>
@@ -205,3 +205,4 @@ const cancelRefund = (encodedJournalId) => {
         />
     </div>
 </template>
+

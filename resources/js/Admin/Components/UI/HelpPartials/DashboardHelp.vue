@@ -6,7 +6,7 @@ import { TrendingUp, Droplet, Wallet, Info } from 'lucide-vue-next';
     <div class="space-y-6">
         <p>Halaman ini menyajikan rangkuman <i>real-time</i> performa perusahaan Anda. Angka yang tampil di sini diisolasi berdasarkan hak akses dan penempatan Cabang Anda.</p>
         
-        <div class="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-3">
+        <div class="bg-white dark:bg-gray-800 p-4 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm space-y-3">
             <h5 class="font-bold text-gray-800 dark:text-gray-200 border-b border-gray-100 dark:border-gray-700 pb-2">Membedah Metrik Utama</h5>
             <ul class="space-y-3 text-xs">
                 <li class="flex items-start gap-2">
@@ -24,7 +24,7 @@ import { TrendingUp, Droplet, Wallet, Info } from 'lucide-vue-next';
             </ul>
         </div>
 
-        <div class="bg-amber-50 dark:bg-amber-900/20 p-4 rounded-xl border border-amber-200 dark:border-amber-800/50">
+        <div class="bg-amber-50 dark:bg-amber-900/20 p-4 rounded-lg border border-amber-200 dark:border-amber-800/50">
             <h5 class="font-bold text-amber-800 dark:text-amber-400 flex items-center gap-1.5 mb-1.5">
                 <Info :size="16" /> Tips Cerdas
             </h5>
@@ -32,3 +32,4 @@ import { TrendingUp, Droplet, Wallet, Info } from 'lucide-vue-next';
         </div>
     </div>
 </template>
+

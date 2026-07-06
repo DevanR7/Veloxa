@@ -117,7 +117,7 @@ const handlingOptions = [
             </Link>
         </PageHeader>
 
-        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+        <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 grid grid-cols-1 md:grid-cols-4 gap-4 items-center rounded-t-2xl">
                 <TextInput v-model="search" :leftIcon="Search" placeholder="Cari No. Retur atau PO..." class="w-full" />
                 <SelectInput v-model="supplier_id" :options="suppliers" optionLabel="supplier_name" optionValue="supplier_id" placeholder="Semua Supplier" class="w-full" />
@@ -245,3 +245,4 @@ const handlingOptions = [
 
     </AuthenticatedLayout>
 </template>
+

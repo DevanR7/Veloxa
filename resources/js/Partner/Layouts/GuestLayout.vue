@@ -145,7 +145,7 @@ onUnmounted(() => {
                     
                     <!-- GAMBAR LOGO MOBILE -->
                     <div class="lg:hidden flex justify-center mb-8">
-                        <div class="w-14 h-14 bg-blue-900 rounded-2xl flex items-center justify-center shadow-lg">
+                        <div class="w-14 h-14 bg-blue-900 rounded-lg flex items-center justify-center shadow-lg">
                             <i class="pi pi-box text-white text-xl"></i>
                         </div>
                     </div>
@@ -164,3 +164,4 @@ onUnmounted(() => {
         </div>
     </div>
 </template>
+

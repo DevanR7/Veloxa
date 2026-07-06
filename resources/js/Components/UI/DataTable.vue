@@ -4,7 +4,7 @@ import { Inbox, Loader2 } from 'lucide-vue-next'; // Ikon kosong dan loading
 </script>
 
 <template>
-    <div class="border border-gray-100 dark:border-gray-800 rounded-xl overflow-hidden">
+    <div class="border border-gray-100 dark:border-gray-800 rounded-lg overflow-hidden">
         <DataTable paginator :rows="10" :rowsPerPageOptions="[5, 10, 25, 50]" stripedRows removableSort v-bind="$attrs" class="w-full text-sm">
             <template #header v-if="$slots.header"><slot name="header"></slot></template>
             <slot />
@@ -26,3 +26,4 @@ import { Inbox, Loader2 } from 'lucide-vue-next'; // Ikon kosong dan loading
     </div>
 </template>
 <script> export default { inheritAttrs: false }; </script>
+

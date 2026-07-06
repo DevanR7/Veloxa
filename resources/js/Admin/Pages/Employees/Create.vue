@@ -11,7 +11,7 @@ import DateInput from '@/Components/Form/DateInput.vue';
 import { 
     ArrowLeft, UserSquare, User, Mail, Phone, MapPin, 
     Calendar, Building2, Briefcase, FileSignature, 
-    Wallet, Hash, FileText 
+    Wallet, Hash, FileText, Save 
 } from 'lucide-vue-next';
 import dayjs from 'dayjs';
 
@@ -23,6 +23,8 @@ const props = defineProps({
 
 const form = useForm({
     employee_code: '',
+    agent_code: '',
+    nik: '',
     first_name: '',
     last_name: '',
     email: '',
@@ -48,8 +50,8 @@ const genderOptions = [
 ];
 
 const contractOptions = [
-    { label: 'Tetap (Permanent)', value: 'permanent' },
-    { label: 'Kontrak (PKWT)', value: 'contract' },
+    { label: 'Karyawan Tetap (PKWTT)', value: 'permanent' },
+    { label: 'Karyawan Kontrak (PKWT)', value: 'contract' },
     { label: 'Masa Percobaan (Probation)', value: 'probation' },
     { label: 'Magang (Intern)', value: 'intern' },
     { label: 'Pekerja Lepas (Freelance)', value: 'freelance' },
@@ -71,10 +73,7 @@ const submit = () => {
     <AuthenticatedLayout>
         <PageHeader title="Tambah Karyawan Baru" subtitle="Lengkapi formulir di bawah ini untuk menambahkan data karyawan baru ke dalam sistem.">
             <Link :href="route('admin.employees.index')">
-                <SecondaryButton>
-                    <ArrowLeft class="w-4 h-4 mr-2" />
-                    Kembali
-                </SecondaryButton>
+                <SecondaryButton label="Kembali" :icon="ArrowLeft" />
             </Link>
         </PageHeader>
 
@@ -90,8 +89,10 @@ const submit = () => {
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div class="md:col-span-2">
-                            <TextInput id="employee_code" v-model="form.employee_code" label="NIK / ID Karyawan *" :leftIcon="Hash" type="text" required placeholder="Masukkan NIK, Cth: NIK20260701" :errorMessage="form.errors.employee_code" />
+                        <div class="md:col-span-2 grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <TextInput id="employee_code" v-model="form.employee_code" label="ID Karyawan *" :leftIcon="Hash" type="text" required placeholder="Cth: EMP20260701" :errorMessage="form.errors.employee_code" />
+                            <TextInput id="agent_code" v-model="form.agent_code" label="Kode Sales/Agen (Opsional)" :leftIcon="Hash" type="text" placeholder="Cth: SLS-001" :errorMessage="form.errors.agent_code" />
+                            <TextInput id="nik" v-model="form.nik" label="NIK KTP (Opsional)" :leftIcon="Hash" type="text" placeholder="16 digit NIK" :errorMessage="form.errors.nik" />
                         </div>
 
                         <div>
@@ -109,7 +110,7 @@ const submit = () => {
                         </div>
 
                         <div>
-                            <SelectInput v-model="form.gender" label="Jenis Kelamin *" :leftIcon="User" :options="genderOptions" optionLabel="label" optionValue="value" :showClear="false" required :errorMessage="form.errors.gender" />
+                            <SelectInput v-model="form.gender" label="Jenis Kelamin *" :leftIcon="User" :options="genderOptions" optionLabel="label" optionValue="value" :showClear="false" :filter="false" required :errorMessage="form.errors.gender" />
                         </div>
 
                         <div>
@@ -146,7 +147,7 @@ const submit = () => {
                             <SelectInput v-model="form.branch_id" label="Penempatan Cabang (Opsional)" :leftIcon="MapPin" :options="branches" optionLabel="name" optionValue="id" placeholder="Pilih Cabang (Pusat)..." :errorMessage="form.errors.branch_id" />
                         </div>
                         <div>
-                            <SelectInput v-model="form.employment_status" label="Status Kontrak *" :leftIcon="FileSignature" :options="contractOptions" optionLabel="label" optionValue="value" :showClear="false" required :errorMessage="form.errors.employment_status" />
+                            <SelectInput v-model="form.employment_status" label="Status Kontrak *" :leftIcon="FileSignature" :options="contractOptions" optionLabel="label" optionValue="value" :showClear="false" :filter="false" required :errorMessage="form.errors.employment_status" />
                         </div>
 
                         <div class="md:col-span-2">
@@ -187,7 +188,7 @@ const submit = () => {
                     </div>
 
                     <div class="flex justify-end mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
-                        <PrimaryButton type="submit" :class="{ 'opacity-50 cursor-not-allowed': form.processing }" :disabled="form.processing" :isLoading="form.processing" label="Simpan Data Karyawan" />
+                        <PrimaryButton type="submit" :class="{ 'opacity-50 cursor-not-allowed': form.processing }" :disabled="form.processing" :isLoading="form.processing" label="Simpan Data Karyawan" :icon="Save" />
                     </div>
                 </CardWrapper>
             </form>

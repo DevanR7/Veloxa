@@ -6,7 +6,7 @@ import { Clock, Info } from 'lucide-vue-next';
     <div class="space-y-6">
         <p>Halaman ini menampilkan daftar sesi presensi harian yang sedang aktif atau yang sudah berlalu. Sesi presensi dapat dibuat secara otomatis berdasarkan jadwal atau dibuat secara manual (overtime/shift tambahan).</p>
         
-        <div class="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-3">
+        <div class="bg-white dark:bg-gray-800 p-4 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm space-y-3">
             <h5 class="font-bold text-gray-800 dark:text-gray-200 border-b border-gray-100 dark:border-gray-700 pb-2">Fitur Utama</h5>
             <ul class="space-y-3 text-xs">
                 <li class="flex items-start gap-2">
@@ -16,7 +16,7 @@ import { Clock, Info } from 'lucide-vue-next';
             </ul>
         </div>
 
-        <div class="bg-indigo-50 dark:bg-indigo-900/20 p-4 rounded-xl border border-indigo-200 dark:border-indigo-800/50">
+        <div class="bg-indigo-50 dark:bg-indigo-900/20 p-4 rounded-lg border border-indigo-200 dark:border-indigo-800/50">
             <h5 class="font-bold text-indigo-800 dark:text-indigo-400 flex items-center gap-1.5 mb-1.5">
                 <Info :size="16" /> Otomatisasi (Cron Job) & Pembuatan Manual
             </h5>
@@ -31,3 +31,4 @@ import { Clock, Info } from 'lucide-vue-next';
         </div>
     </div>
 </template>
+

@@ -82,7 +82,7 @@ const formatDate = (dateStr) => {
     <div class="space-y-8">
         
         <!-- Banner Profil Premium dengan Tombol Upload pada Bulatan Avatar -->
-        <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 rounded-3xl p-6 md:p-8 text-white flex flex-col md:flex-row items-center gap-6 shadow-xl border border-slate-800/50">
+        <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 rounded-lg p-6 md:p-8 text-white flex flex-col md:flex-row items-center gap-6 shadow-xl border border-slate-800/50">
             <div class="relative group cursor-pointer" @click="triggerFileInput" title="Ubah Foto Profil">
                 <div class="w-24 h-24 md:w-32 md:h-32 rounded-full overflow-hidden border-4 border-white/10 shadow-xl bg-slate-800 relative">
                     <img 
@@ -144,7 +144,7 @@ const formatDate = (dateStr) => {
                 <button 
                     type="button" 
                     @click="removeAvatar" 
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/20 hover:border-red-500/40 transition-all shadow-sm duration-200"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/20 hover:border-red-500/40 transition-all shadow-sm duration-200"
                 >
                     <Trash2 :size="13" />
                     <span>Hapus Foto Saat Ini</span>
@@ -221,3 +221,4 @@ const formatDate = (dateStr) => {
         </CardWrapper>
     </div>
 </template>
+

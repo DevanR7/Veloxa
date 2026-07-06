@@ -5,7 +5,7 @@ import { AlertTriangle } from 'lucide-vue-next';
 <template>
     <div class="space-y-6">
         <p>Bilik kontrol utama. Gunakan halaman ini untuk mendefinisikan profil legal perusahaan Anda di faktur cetak, mengatur regulasi Pajak (PPN/PPh) yang berlaku dinamis, serta melakukan <b>Pemetaan Akun Default (COA Mapping)</b>.</p>
-        <div class="bg-red-50 dark:bg-red-900/20 p-4 rounded-xl border border-red-200 dark:border-red-800 shadow-inner">
+        <div class="bg-red-50 dark:bg-red-900/20 p-4 rounded-lg border border-red-200 dark:border-red-800 shadow-inner">
             <h5 class="font-bold text-red-800 dark:text-red-400 flex items-center gap-1.5 mb-1.5">
                 <AlertTriangle :size="16" /> Peringatan Tingkat Tinggi (Merah)
             </h5>
@@ -13,3 +13,4 @@ import { AlertTriangle } from 'lucide-vue-next';
         </div>
     </div>
 </template>
+

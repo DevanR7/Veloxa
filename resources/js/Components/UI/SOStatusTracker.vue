@@ -43,7 +43,7 @@ const steps = computed(() => {
 </script>
 
 <template>
-    <div class="w-full bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-5 shadow-sm">
+    <div class="w-full bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-5 shadow-sm">
         <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-6 md:gap-4 select-none relative">
             <div 
                 v-for="(step, idx) in steps" 
@@ -105,3 +105,4 @@ const steps = computed(() => {
         </div>
     </div>
 </template>
+

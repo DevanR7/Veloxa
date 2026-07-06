@@ -32,7 +32,7 @@ class PurchaseOrder extends Model
         'po_number',
         'supplier_invoice_number',
         'supplier_id',
-        'requester_employee_id',
+        'pic_employee_id',
         'user_id_admin',
         'order_date',
         'due_date',
@@ -134,9 +134,9 @@ class PurchaseOrder extends Model
         );
     }
 
-    public function requester(): BelongsTo
+    public function picEmployee(): BelongsTo
     {
-        return $this->belongsTo(Employee::class, 'requester_employee_id');
+        return $this->belongsTo(Employee::class, 'pic_employee_id');
     }
 
     public function supplier(): BelongsTo

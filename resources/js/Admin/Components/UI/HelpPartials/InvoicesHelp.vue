@@ -6,7 +6,7 @@ import { Landmark, AlertTriangle } from 'lucide-vue-next';
     <div class="space-y-6">
         <p>Dokumen ujung tombak perusahaan untuk penagihan ke pelanggan. Status berjalan mulai dari <b>Draft -> Unpaid -> Partially Paid -> Paid</b>.</p>
         
-        <div class="bg-emerald-50 dark:bg-emerald-900/20 p-4 rounded-xl border border-emerald-200 dark:border-emerald-800/50">
+        <div class="bg-emerald-50 dark:bg-emerald-900/20 p-4 rounded-lg border border-emerald-200 dark:border-emerald-800/50">
             <h5 class="font-bold text-emerald-800 dark:text-emerald-400 flex items-center gap-1.5 mb-2">
                 <Landmark :size="16" /> Mesin Jurnal Otomatis (Saat Dikonfirmasi)
             </h5>
@@ -20,7 +20,7 @@ import { Landmark, AlertTriangle } from 'lucide-vue-next';
             </div>
         </div>
 
-        <div class="bg-red-50 dark:bg-red-900/20 p-4 rounded-xl border border-red-200 dark:border-red-800/50">
+        <div class="bg-red-50 dark:bg-red-900/20 p-4 rounded-lg border border-red-200 dark:border-red-800/50">
             <h5 class="font-bold text-red-800 dark:text-red-400 flex items-center gap-1.5 mb-1.5">
                 <AlertTriangle :size="16" /> Syarat Pembatalan (Cancel)
             </h5>
@@ -28,3 +28,4 @@ import { Landmark, AlertTriangle } from 'lucide-vue-next';
         </div>
     </div>
 </template>
+

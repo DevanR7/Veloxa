@@ -99,7 +99,7 @@ const submit = (actionType) => {
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
                         <CurrencyInput v-model="form.amount" label="Nominal Dipindahkan (Rp) *" required :errorMessage="form.errors.amount" class="sm:col-span-2 text-xl" />
                         
-                        <div class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-6 bg-gray-50 dark:bg-gray-800/50 p-4 rounded-xl border border-gray-100 dark:border-gray-800/50 mt-2">
+                        <div class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-6 bg-gray-50 dark:bg-gray-800/50 p-4 rounded-lg border border-gray-100 dark:border-gray-800/50 mt-2">
                             <CurrencyInput v-model="form.admin_fee_amount" label="Biaya Admin Bank (Rp) - Opsional" :errorMessage="form.errors.admin_fee_amount" />
                             <SelectInput v-model="form.admin_fee_account_id" :options="props.expenseAccounts" optionLabel="label" optionValue="value" label="Pilih Akun Biaya Admin" :required="form.admin_fee_amount > 0" filter :errorMessage="form.errors.admin_fee_account_id" />
                         </div>
@@ -120,7 +120,7 @@ const submit = (actionType) => {
                         <p>Fungsi Mutasi Internal (Internal Transfer) digunakan murni untuk memindahkan saldo kas/bank perusahaan.</p>
                         <p>Sistem akan secara otomatis membuat <strong>Jurnal Penyeimbang (Double Entry)</strong> tanpa menyentuh akun Pendapatan (Revenue) maupun Pengeluaran (Expense), kecuali terdapat Biaya Admin Bank.</p>
                         
-                        <div class="mt-4 bg-white dark:bg-gray-900 shadow-sm p-4 rounded-xl border border-indigo-200 dark:border-indigo-800">
+                        <div class="mt-4 bg-white dark:bg-gray-900 shadow-sm p-4 rounded-lg border border-indigo-200 dark:border-indigo-800">
                             <div class="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Total Dana Keluar (Rek. Asal)</div>
                             <div class="text-2xl font-black text-indigo-700 dark:text-indigo-400 font-mono">
                                 {{ new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(totalDanaKeluar) }}

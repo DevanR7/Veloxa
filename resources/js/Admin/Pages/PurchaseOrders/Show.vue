@@ -235,7 +235,7 @@ const tabOptions = computed(() => [
         />
 
         <div class="mb-6 space-y-3">
-            <div v-if="isDraft" class="bg-gray-100 dark:bg-gray-800/80 border border-gray-300 dark:border-gray-700 p-4 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div v-if="isDraft" class="bg-gray-100 dark:bg-gray-800/80 border border-gray-300 dark:border-gray-700 p-4 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div class="flex items-start gap-3">
                     <FileText class="text-gray-500 shrink-0 mt-0.5" />
                     <div>
@@ -246,7 +246,7 @@ const tabOptions = computed(() => [
                 <PrimaryButton :icon="Truck" label="Proses & Pesan Barang" @click="markAsOrdered" class="w-full sm:w-auto justify-center" />
             </div>
 
-            <div v-if="isOrdered" class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-4 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+            <div v-if="isOrdered" class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-4 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
                 <div class="flex items-start gap-3">
                     <Clock class="text-blue-500 shrink-0 mt-0.5" />
                     <div>
@@ -257,7 +257,7 @@ const tabOptions = computed(() => [
                 <PrimaryButton :icon="CheckCircle2" label="Terima Fisik Barang" @click="receiveGoods" class="!bg-green-600 hover:!bg-green-700 !border-green-600 w-full sm:w-auto justify-center" />
             </div>
 
-            <div v-if="isCancelled" class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-4 rounded-xl flex flex-col md:flex-row items-start gap-4">
+            <div v-if="isCancelled" class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-4 rounded-lg flex flex-col md:flex-row items-start gap-4">
                 <div class="flex items-start gap-3 flex-1">
                     <XCircle class="text-red-500 shrink-0 mt-0.5" />
                     <div>
@@ -368,7 +368,7 @@ const tabOptions = computed(() => [
                         </div>
 
                         <!-- KOTAK UNGU: INFORMASI SUPPLIER -->
-                        <div class="p-4 bg-purple-50 dark:bg-purple-900/10 rounded-xl border border-purple-200 dark:border-purple-800 shadow-sm text-sm h-full flex flex-col justify-between">
+                        <div class="p-4 bg-purple-50 dark:bg-purple-900/10 rounded-lg border border-purple-200 dark:border-purple-800 shadow-sm text-sm h-full flex flex-col justify-between">
                             <div>
                                 <p class="text-purple-600 dark:text-purple-400 text-[10px] font-bold uppercase tracking-widest mb-3 flex items-center gap-1.5 border-b border-purple-200 dark:border-purple-800/50 pb-2">
                                     <Contact :size="14" /> Tujuan Supplier (Vendor)
@@ -410,7 +410,7 @@ const tabOptions = computed(() => [
             <CardWrapper>
                 <CardSection title="Rincian Barang yang Dipesan" :icon="ShoppingCart">
                     
-                    <div class="hidden md:block overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-xl mt-2 custom-scrollbar">
+                    <div class="hidden md:block overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg mt-2 custom-scrollbar">
                         <table class="w-full text-left text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
                             <thead class="text-[11px] text-gray-700 uppercase bg-gray-100 dark:bg-gray-800 dark:text-gray-300">
                                 <tr>
@@ -448,7 +448,7 @@ const tabOptions = computed(() => [
                     </div>
 
                     <div class="md:hidden space-y-3 mt-4">
-                        <div v-for="(item, index) in purchaseOrder.items" :key="item.item_id" class="p-4 border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50/50 dark:bg-gray-800/30 shadow-sm">
+                        <div v-for="(item, index) in purchaseOrder.items" :key="item.item_id" class="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50/50 dark:bg-gray-800/30 shadow-sm">
                             <div class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2 border-b border-gray-200 dark:border-gray-700 pb-1">ITEM #{{ index + 1 }}</div>
                             <div class="font-bold text-sm text-gray-900 dark:text-white mb-1">{{ item.product?.product_name }}</div>
                             <div class="text-[10px] font-mono text-gray-500 mb-3">{{ item.product?.product_code }}</div>
@@ -483,7 +483,7 @@ const tabOptions = computed(() => [
                 <div class="space-y-6 flex flex-col">
                     <CardWrapper>
                         <CardSection title="Catatan & Ketentuan" :icon="FileText">
-                            <div class="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-200 dark:border-gray-700 text-sm text-gray-700 dark:text-gray-300 min-h-[100px] whitespace-pre-wrap">
+                            <div class="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-200 dark:border-gray-700 text-sm text-gray-700 dark:text-gray-300 min-h-[100px] whitespace-pre-wrap">
                                 {{ purchaseOrder.notes || 'Tidak ada catatan yang dilampirkan.' }}
                             </div>
                         </CardSection>
@@ -497,7 +497,7 @@ const tabOptions = computed(() => [
                                     <span class="font-bold text-blue-600 dark:text-blue-400">{{ formatCurrency(cost.amount) }}</span>
                                 </div>
                             </div>
-                            <div v-else class="text-center py-6 text-xs text-gray-400 italic bg-gray-50 dark:bg-gray-800/30 rounded-xl border border-dashed border-gray-200 dark:border-gray-700">
+                            <div v-else class="text-center py-6 text-xs text-gray-400 italic bg-gray-50 dark:bg-gray-800/30 rounded-lg border border-dashed border-gray-200 dark:border-gray-700">
                                 Tidak ada tagihan ongkir atau asuransi tambahan.
                             </div>
                         </CardSection>
@@ -622,7 +622,7 @@ const tabOptions = computed(() => [
                     </div>
                     
                     <!-- INFO BANNER: Kelebihan Bayar -->
-                    <div v-if="purchaseOrder.available_overpayment > 0" class="mb-6 p-4 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900 rounded-xl flex items-start gap-3 shadow-sm text-sm">
+                    <div v-if="purchaseOrder.available_overpayment > 0" class="mb-6 p-4 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900 rounded-lg flex items-start gap-3 shadow-sm text-sm">
                         <AlertTriangle class="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5 animate-pulse" :size="18" />
                         <div>
                             <h4 class="font-bold text-amber-800 dark:text-amber-400">Terdeteksi Kelebihan Bayar (Overpayment)</h4>
@@ -676,3 +676,4 @@ const tabOptions = computed(() => [
         />
     </AuthenticatedLayout>
 </template>
+

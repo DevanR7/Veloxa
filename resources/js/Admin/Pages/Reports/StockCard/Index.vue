@@ -105,49 +105,49 @@ const printPdf = () => {
         <!-- STATS CARDS -->
         <div v-if="selectedProduct" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
             <!-- Saldo Awal -->
-            <div class="relative overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all duration-300 flex items-center justify-between group">
+            <div class="relative overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg p-5 shadow-sm hover:shadow-md transition-all duration-300 flex items-center justify-between group">
                 <div class="space-y-1">
                     <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider block">Saldo Awal</span>
                     <span class="text-2xl font-black text-gray-900 dark:text-white font-mono group-hover:scale-105 transition-transform duration-300 inline-block">{{ openingStock }}</span>
                     <span class="text-[10px] text-gray-500 dark:text-gray-400 block font-mono">Per {{ formatDate(filters.start_date) }}</span>
                 </div>
-                <div class="w-12 h-12 rounded-xl bg-gray-50 dark:bg-gray-850 flex items-center justify-center shrink-0 border border-gray-100 dark:border-gray-700 text-gray-450 group-hover:text-gray-600 dark:group-hover:text-gray-200 transition-colors">
+                <div class="w-12 h-12 rounded-lg bg-gray-50 dark:bg-gray-850 flex items-center justify-center shrink-0 border border-gray-100 dark:border-gray-700 text-gray-450 group-hover:text-gray-600 dark:group-hover:text-gray-200 transition-colors">
                     <Layers :size="22" />
                 </div>
             </div>
 
             <!-- Total Masuk -->
-            <div class="relative overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all duration-300 flex items-center justify-between group">
+            <div class="relative overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg p-5 shadow-sm hover:shadow-md transition-all duration-300 flex items-center justify-between group">
                 <div class="space-y-1">
                     <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider block">Total Masuk (In)</span>
                     <span class="text-2xl font-black text-green-600 dark:text-green-400 font-mono group-hover:scale-105 transition-transform duration-300 inline-block">+{{ totalIn }}</span>
                     <span class="text-[10px] text-green-500/80 block font-mono">Periode ini</span>
                 </div>
-                <div class="w-12 h-12 rounded-xl bg-green-50 dark:bg-green-950/20 flex items-center justify-center shrink-0 border border-green-100 dark:border-green-900/30 text-green-500">
+                <div class="w-12 h-12 rounded-lg bg-green-50 dark:bg-green-950/20 flex items-center justify-center shrink-0 border border-green-100 dark:border-green-900/30 text-green-500">
                     <TrendingUp :size="22" />
                 </div>
             </div>
 
             <!-- Total Keluar -->
-            <div class="relative overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all duration-300 flex items-center justify-between group">
+            <div class="relative overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg p-5 shadow-sm hover:shadow-md transition-all duration-300 flex items-center justify-between group">
                 <div class="space-y-1">
                     <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider block">Total Keluar (Out)</span>
                     <span class="text-2xl font-black text-red-500 dark:text-red-400 font-mono group-hover:scale-105 transition-transform duration-300 inline-block">-{{ totalOut }}</span>
                     <span class="text-[10px] text-red-500/80 block font-mono">Periode ini</span>
                 </div>
-                <div class="w-12 h-12 rounded-xl bg-red-50 dark:bg-red-950/20 flex items-center justify-center shrink-0 border border-red-100 dark:border-red-900/30 text-red-500">
+                <div class="w-12 h-12 rounded-lg bg-red-50 dark:bg-red-950/20 flex items-center justify-center shrink-0 border border-red-100 dark:border-red-900/30 text-red-500">
                     <TrendingDown :size="22" />
                 </div>
             </div>
 
             <!-- Saldo Akhir -->
-            <div class="relative overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all duration-300 flex items-center justify-between group">
+            <div class="relative overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg p-5 shadow-sm hover:shadow-md transition-all duration-300 flex items-center justify-between group">
                 <div class="space-y-1">
                     <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider block">Saldo Akhir</span>
                     <span class="text-2xl font-black text-indigo-600 dark:text-indigo-400 font-mono group-hover:scale-105 transition-transform duration-300 inline-block">{{ endingStock }}</span>
                     <span class="text-[10px] text-gray-500 dark:text-gray-400 block font-mono">Per {{ formatDate(filters.end_date) }}</span>
                 </div>
-                <div class="w-12 h-12 rounded-xl bg-indigo-50 dark:bg-indigo-950/20 flex items-center justify-center shrink-0 border border-indigo-100 dark:border-indigo-900/30 text-indigo-500">
+                <div class="w-12 h-12 rounded-lg bg-indigo-50 dark:bg-indigo-950/20 flex items-center justify-center shrink-0 border border-indigo-100 dark:border-indigo-900/30 text-indigo-500">
                     <CheckCircle2 :size="22" />
                 </div>
             </div>

@@ -54,6 +54,8 @@ class EmployeeController extends Controller
 
         $validated = $request->validate([
             'employee_code' => 'required|string|unique:employees,employee_code',
+            'agent_code' => 'nullable|string|max:10|unique:employees,agent_code',
+            'nik' => 'nullable|string|max:20|unique:employees,nik',
             'first_name' => 'required|string|max:255',
             'last_name' => 'nullable|string|max:255',
             'email' => 'nullable|email|unique:employees,email',
@@ -80,12 +82,27 @@ class EmployeeController extends Controller
                 // Ensure email isn't already used in users table
                 $userExists = User::where('email', $validated['email'])->exists();
                 if (!$userExists) {
+                    // Generate a base username from email prefix
+                    $baseUsername = explode('@', $validated['email'])[0];
+                    // Clean up username to be alphanumeric only
+                    $baseUsername = preg_replace('/[^a-zA-Z0-9]/', '', $baseUsername);
+                    $username = $baseUsername;
+                    $counter = 1;
+                    
+                    // Ensure username is unique
+                    while (User::where('username', $username)->exists()) {
+                        $username = $baseUsername . $counter;
+                        $counter++;
+                    }
+
                     $user = User::create([
-                        'name' => trim($validated['first_name'] . ' ' . $validated['last_name']),
+                        'full_name' => trim($validated['first_name'] . ' ' . $validated['last_name']),
+                        'username' => strtolower($username),
                         'email' => $validated['email'],
                         'password' => Hash::make('password123'),
+                        'is_approved' => true,
                     ]);
-                    $userId = $user->id;
+                    $userId = $user->user_id;
                 }
             }
 
@@ -128,6 +145,8 @@ class EmployeeController extends Controller
 
         $validated = $request->validate([
             'employee_code' => 'required|string|unique:employees,employee_code,' . $employee->id,
+            'agent_code' => 'nullable|string|max:10|unique:employees,agent_code,' . $employee->id,
+            'nik' => 'nullable|string|max:20|unique:employees,nik,' . $employee->id,
             'first_name' => 'required|string|max:255',
             'last_name' => 'nullable|string|max:255',
             'email' => 'nullable|email|unique:employees,email,' . $employee->id,

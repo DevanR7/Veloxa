@@ -114,7 +114,7 @@ const toggleModule = (perms, checked) => {
                             </div>
 
                             <!-- Checkbox Select All Global -->
-                            <div class="mb-4 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-800">
+                            <div class="mb-4 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-800">
                                 <CheckboxInput 
                                     label="Pilih Semua Hak Akses (Semua Modul)" 
                                     v-model="isAllSelected" 
@@ -122,7 +122,7 @@ const toggleModule = (perms, checked) => {
                             </div>
 
                             <div class="space-y-6">
-                                <div v-for="(perms, module) in permissions" :key="module" class="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-xl border border-gray-100 dark:border-gray-800">
+                                <div v-for="(perms, module) in permissions" :key="module" class="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-lg border border-gray-100 dark:border-gray-800">
                                     <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-gray-200 dark:border-gray-700 pb-2 mb-3 gap-2">
                                         <h4 class="font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wider text-sm">
                                             Modul: {{ formatModuleName(module) }}
@@ -160,3 +160,4 @@ const toggleModule = (perms, checked) => {
         </form>
     </AuthenticatedLayout>
 </template>
+

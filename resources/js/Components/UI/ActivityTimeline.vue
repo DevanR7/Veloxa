@@ -12,7 +12,7 @@ defineProps({ events: { type: Array, required: true } });
                 </span>
             </template>
             <template #content="slotProps">
-                <div class="mb-8 bg-white dark:bg-zinc-900/50 p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 hover:border-primary-200 dark:hover:border-primary-900 transition-colors">
+                <div class="mb-8 bg-white dark:bg-zinc-900/50 p-4 rounded-lg shadow-sm border border-gray-100 dark:border-zinc-800 hover:border-primary-200 dark:hover:border-primary-900 transition-colors">
                     <div class="flex items-center justify-between mb-2">
                         <h4 class="font-bold text-gray-800 dark:text-gray-100 text-sm sm:text-base">{{ slotProps.item.title }}</h4>
                         <span class="text-[10px] font-bold text-gray-400 bg-gray-50 dark:bg-gray-800 px-2 py-1 rounded border border-gray-100 dark:border-gray-700">{{ slotProps.item.date }}</span>
@@ -24,3 +24,4 @@ defineProps({ events: { type: Array, required: true } });
     </div>
 </template>
 <style scoped> :deep(.p-timeline-event-connector) { @apply !bg-gray-200 dark:!bg-gray-800 !w-[2px]; } </style>
+

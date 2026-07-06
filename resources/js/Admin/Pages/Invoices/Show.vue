@@ -229,7 +229,7 @@ const tabs = computed(() => [
         <InvoiceStatusTracker :status="invoice.status" class="mb-6" />
 
         <div class="mb-6 space-y-3">
-            <div v-if="isDraft" class="bg-gray-100 dark:bg-gray-800/80 border border-gray-300 dark:border-gray-700 p-4 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div v-if="isDraft" class="bg-gray-100 dark:bg-gray-800/80 border border-gray-300 dark:border-gray-700 p-4 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div class="flex items-start gap-3">
                     <FileText class="text-gray-500 shrink-0 mt-0.5" />
                     <div>
@@ -243,7 +243,7 @@ const tabs = computed(() => [
                 </div>
             </div>
 
-            <div v-if="isPendingApproval" class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-4 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+            <div v-if="isPendingApproval" class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-4 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
                 <div class="flex items-start gap-3">
                     <ShieldAlert class="text-blue-500 shrink-0 mt-0.5" />
                     <div>
@@ -360,7 +360,7 @@ const tabs = computed(() => [
                         
                         <div class="w-full border-t border-gray-100 dark:border-gray-800 my-2"></div>
                         
-                        <div class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm text-left w-full bg-gray-50/50 dark:bg-gray-800/30 p-4 rounded-xl border border-gray-100 dark:border-gray-800">
+                        <div class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm text-left w-full bg-gray-50/50 dark:bg-gray-800/30 p-4 rounded-lg border border-gray-100 dark:border-gray-800">
                             <span class="text-gray-500">Tgl. Terbit:</span>
                             <span class="font-bold text-gray-900 dark:text-white text-right">{{ formatDate(invoice.order_date) }}</span>
                             
@@ -401,7 +401,7 @@ const tabs = computed(() => [
                 </div>
 
                 <div class="p-6 md:p-8 bg-white dark:bg-gray-900">
-                    <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-xl">
+                    <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg">
                         <table class="w-full text-left text-sm text-gray-600 whitespace-nowrap">
                             <thead class="text-[11px] text-gray-700 uppercase bg-gray-100 dark:bg-gray-800 dark:text-gray-300">
                                 <tr>
@@ -440,7 +440,7 @@ const tabs = computed(() => [
                 <div class="flex flex-col lg:flex-row justify-between p-6 md:p-8 bg-gray-50/80 dark:bg-gray-800/20 gap-8 border-t border-gray-200 dark:border-gray-800">
                     
                     <div class="flex-1 space-y-6">
-                        <div v-if="invoice.additional_costs && invoice.additional_costs.length > 0" class="border border-blue-100 dark:border-blue-900/50 rounded-xl bg-white dark:bg-gray-900 p-4 shadow-sm">
+                        <div v-if="invoice.additional_costs && invoice.additional_costs.length > 0" class="border border-blue-100 dark:border-blue-900/50 rounded-lg bg-white dark:bg-gray-900 p-4 shadow-sm">
                             <h4 class="text-xs font-bold text-blue-800 dark:text-blue-400 uppercase tracking-widest mb-3 flex items-center gap-1.5 border-b border-blue-50 dark:border-blue-900/30 pb-2"><Truck :size="14"/> Biaya Tambahan Faktur</h4>
                             <div class="space-y-2">
                                 <div v-for="cost in invoice.additional_costs" :key="cost.id" class="flex justify-between items-center text-sm text-gray-700 dark:text-gray-300">
@@ -493,7 +493,7 @@ const tabs = computed(() => [
                             </div>
                         </div>
 
-                        <div class="pt-4 space-y-2 mt-4 bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                        <div class="pt-4 space-y-2 mt-4 bg-white dark:bg-gray-900 p-4 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm">
                             <div class="flex justify-between items-center text-sm font-bold text-gray-700 dark:text-gray-300">
                                 <span>Telah Dibayar</span>
                                 <span class="text-green-600">{{ formatCurrency(invoice.amount_paid) }}</span>

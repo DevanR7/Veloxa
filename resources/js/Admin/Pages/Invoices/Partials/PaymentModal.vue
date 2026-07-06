@@ -317,7 +317,7 @@ const close = () => {
     <Modal :show="show" header="Proses Pembayaran Klien" maxWidth="40rem" @close="close">
         <form @submit.prevent="submit" class="p-4 sm:p-6 space-y-5">
             
-            <div class="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl border border-blue-100 dark:border-blue-800 flex flex-col gap-2 shadow-sm">
+            <div class="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg border border-blue-100 dark:border-blue-800 flex flex-col gap-2 shadow-sm">
                 <div class="flex justify-between items-center">
                     <span class="text-sm font-semibold text-blue-800 dark:text-blue-300">Total Tagihan ({{ selectedInvoices.length }} Nota):</span>
                     <span class="text-xl font-black text-blue-700 dark:text-blue-400">{{ formatCurrency(totalRemainingBalance) }}</span>
@@ -335,7 +335,7 @@ const close = () => {
                     type="button"
                     @click="paymentType = 'manual'"
                     :class="[
-                        'p-4 rounded-xl border-2 text-left flex items-start gap-3 transition-all duration-200 focus:outline-none w-full',
+                        'p-4 rounded-lg border-2 text-left flex items-start gap-3 transition-all duration-200 focus:outline-none w-full',
                         paymentType === 'manual'
                             ? 'border-emerald-500 bg-emerald-50/20 dark:bg-emerald-950/10 dark:border-emerald-400'
                             : 'border-gray-200 hover:border-gray-300 bg-white dark:bg-gray-900 dark:border-gray-800 dark:hover:border-gray-700'
@@ -357,7 +357,7 @@ const close = () => {
                     type="button"
                     @click="paymentType = 'online'"
                     :class="[
-                        'p-4 rounded-xl border-2 text-left flex items-start gap-3 transition-all duration-200 focus:outline-none w-full',
+                        'p-4 rounded-lg border-2 text-left flex items-start gap-3 transition-all duration-200 focus:outline-none w-full',
                         paymentType === 'online'
                             ? 'border-blue-500 bg-blue-50/20 dark:bg-blue-950/10 dark:border-blue-400'
                             : 'border-gray-200 hover:border-gray-300 bg-white dark:bg-gray-900 dark:border-gray-800 dark:hover:border-gray-700'
@@ -402,7 +402,7 @@ const close = () => {
                 </div>
 
                 <div v-if="form.amount > maxRequiredAmount" class="md:col-span-2">
-                    <div class="flex items-start gap-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3.5 dark:bg-amber-950/20 dark:border-amber-900 dark:text-amber-400 shadow-sm transition-all duration-300">
+                    <div class="flex items-start gap-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3.5 dark:bg-amber-950/20 dark:border-amber-900 dark:text-amber-400 shadow-sm transition-all duration-300">
                         <AlertTriangle :size="16" class="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
                         <div>
                             <p class="font-bold text-sm mb-0.5">Kelebihan Pembayaran (Overpayment)</p>
@@ -496,3 +496,4 @@ const close = () => {
         </form>
     </Modal>
 </template>
+

@@ -134,7 +134,7 @@ const submit = () => {
 
                 <!-- Panel Info Detail Pelanggan yang terpilih (Sangat membantu untuk sales keliling mengonfirmasi PIC & Alamat) -->
                 <div v-if="selectedClient" class="p-6 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 rounded-b-xl">
-                    <div class="p-4 bg-blue-50 dark:bg-blue-900/10 rounded-xl border border-blue-200 dark:border-blue-800 shadow-sm text-sm">
+                    <div class="p-4 bg-blue-50 dark:bg-blue-900/10 rounded-lg border border-blue-200 dark:border-blue-800 shadow-sm text-sm">
                         <p class="text-blue-600 dark:text-blue-400 text-[10px] font-bold uppercase tracking-widest mb-3 flex items-center gap-1.5 animate-pulse">
                             <Contact :size="14" /> Informasi Pelanggan / Klien
                         </p>
@@ -166,7 +166,7 @@ const submit = () => {
                 <CardSection title="Daftar Pembelian Item" :icon="ShoppingBag">
                     
                     <!-- DESKTOP VIEW: Tampilan Tabel Standar (Lebar & Luas) -->
-                    <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-xl hidden md:block">
+                    <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg hidden md:block">
                         <table class="w-full text-left text-sm text-gray-600">
                             <thead class="bg-gray-50 dark:bg-gray-800 text-[11px] uppercase tracking-wider text-gray-500">
                                 <tr>
@@ -201,7 +201,7 @@ const submit = () => {
 
                     <!-- MOBILE VIEW: Tampilan Card Bertumpuk (Sangat Ergonomis untuk HP / Tablet Sales Keliling) -->
                     <div class="space-y-4 md:hidden">
-                        <div v-for="(item, idx) in form.products" :key="idx" class="p-4 border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-gray-800/30 overflow-hidden w-full relative">
+                        <div v-for="(item, idx) in form.products" :key="idx" class="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-800/30 overflow-hidden w-full relative">
                             <div class="flex justify-between items-center mb-3">
                                 <span class="text-xs font-bold text-gray-400 uppercase tracking-widest">Item #{{ idx + 1 }}</span>
                                 <button type="button" @click="removeRow(idx)" :disabled="form.products.length === 1" class="text-red-500 p-1.5 bg-red-50 dark:bg-red-900/30 rounded-lg hover:bg-red-100 disabled:opacity-30">
@@ -271,7 +271,7 @@ const submit = () => {
             <div class="h-10"></div>
 
             <!-- Footer Bar Aksi yang Mengapung (Sangat Premium & Mudah Diakses di Layar Mobile) -->
-            <div class="sticky bottom-0 z-40 p-4 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border border-gray-200 dark:border-gray-700 rounded-2xl shadow-[0_-8px_30px_rgba(0,0,0,0.12)] dark:shadow-[0_-8px_30px_rgba(0,0,0,0.4)] flex flex-col md:flex-row justify-between items-center gap-4 transition-all">
+            <div class="sticky bottom-0 z-40 p-4 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border border-gray-200 dark:border-gray-700 rounded-lg shadow-[0_-8px_30px_rgba(0,0,0,0.12)] dark:shadow-[0_-8px_30px_rgba(0,0,0,0.4)] flex flex-col md:flex-row justify-between items-center gap-4 transition-all">
                 <div class="flex items-center gap-3 w-full md:w-auto justify-center md:justify-start">
                     <span v-if="lastSaved" class="text-[10px] text-gray-400 italic">Autosave: {{ lastSaved }}</span>
                     <button v-if="hasDraftLoaded" type="button" @click="clearDraftAndReload" class="text-[10px] text-red-500 font-bold underline hover:text-red-700">
@@ -286,3 +286,4 @@ const submit = () => {
         </form>
     </AuthenticatedLayout>
 </template>
+

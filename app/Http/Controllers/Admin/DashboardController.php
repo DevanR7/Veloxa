@@ -80,7 +80,28 @@ class DashboardController extends Controller implements HasMiddleware
             abort(403);
         }
 
-        // Export as PDF using TCPDF
-        return Excel::download(new DashboardExport($request), 'Dashboard_Report_' . date('Ymd_His') . '.pdf', \Maatwebsite\Excel\Excel::TCPDF);
+        $api = new DashboardApiController();
+        
+        $finance = $api->getFinanceData($request);
+        $financeData = $finance->getStatusCode() == 403 ? [] : $finance->getData(true);
+
+        $sales = $api->getSalesData($request);
+        $salesData = $sales->getStatusCode() == 403 ? [] : $sales->getData(true);
+
+        $inventory = $api->getInventoryData($request);
+        $inventoryData = $inventory->getStatusCode() == 403 ? [] : $inventory->getData(true);
+
+        $branchName = 'Semua Cabang';
+        if (!$user->hasRole(['executive_admin', 'administrator']) || $request->filled('filter_branch_id')) {
+            $b = Branch::find($request->input('filter_branch_id', $user->branch_id));
+            if ($b) $branchName = $b->name;
+        }
+
+        $period = $request->input('period', 'YTD');
+
+        $pdfService = app(\App\Services\ReportPdfService::class);
+        $pdf = $pdfService->generateDashboardPdf($financeData, $salesData, $inventoryData, $branchName, $period);
+        
+        $pdf->Output('Dashboard_Report_' . date('Ymd_His') . '.pdf', 'D');
     }
 }

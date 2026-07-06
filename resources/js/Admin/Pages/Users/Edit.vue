@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue';
-import { Head, useForm, usePage } from '@inertiajs/vue3';
+import { Head, useForm, usePage, Link } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
@@ -16,7 +16,7 @@ import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
 import { 
     Save, User, UserCheck, ShieldCheck, MapPin, 
-    Mail, Phone, CreditCard, Lock, KeyRound, AlertCircle, X 
+    Mail, Phone, CreditCard, Lock, KeyRound, AlertCircle, X, ExternalLink, UserPlus
 } from 'lucide-vue-next';
 
 const props = defineProps({
@@ -85,10 +85,6 @@ const form = useForm({
     password_confirmation: '',
     role: props.userRole,
     branch_id: props.user.branch_id,
-    sales_code: props.user.sales_code,
-    nik: props.user.nik,
-    phone_number: props.user.phone_number,
-    address: props.user.address,
     avatar: null,
     is_locked: props.user.is_locked,
     permissions: props.userHasPermissions || [], // Direct permissions!
@@ -176,7 +172,7 @@ const submit = () => {
                                     label="Nama Lengkap *" 
                                     v-model="form.full_name" 
                                     :leftIcon="User" 
-                                    placeholder="Sesuai KTP" 
+                                    placeholder="Nama Lengkap" 
                                     required 
                                     :errorMessage="form.errors.full_name" 
                                 />
@@ -304,14 +300,32 @@ const submit = () => {
                     </CardWrapper>
 
                     <CardWrapper>
-                        <CardSection title="Data Personal (Opsional)" :icon="MapPin">
-                            <div class="space-y-4">
-                                <div class="grid grid-cols-2 gap-4">
-                                    <TextInput label="Kode Sales" v-model="form.sales_code" :leftIcon="'badge'" placeholder="SLS-xxx" :errorMessage="form.errors.sales_code" />
-                                    <TextInput label="No. Telepon" v-model="form.phone_number" :leftIcon="Phone" placeholder="0812xxxx" :errorMessage="form.errors.phone_number" />
+                        <CardSection title="Status Profil Karyawan" :icon="MapPin">
+                            <div v-if="!user.employee" class="p-4 bg-yellow-50 dark:bg-yellow-900/10 border border-yellow-200 dark:border-yellow-800 rounded-lg space-y-4">
+                                <p class="text-sm text-yellow-700 dark:text-yellow-500 font-medium leading-relaxed">
+                                    Akun User ini belum memiliki profil Karyawan (Employee) yang terhubung. Profil Karyawan diperlukan agar user ini dapat dipilih sebagai penanggung jawab transaksi (seperti Sales di Invoice atau PO).
+                                </p>
+                                <div class="flex items-center gap-3 mt-4">
+                                    <Link :href="route('admin.employees.create')" class="inline-flex items-center gap-1.5 px-4 py-2 bg-yellow-600 hover:bg-yellow-700 text-white text-sm font-medium rounded-lg transition-colors">
+                                        <UserPlus :size="16" />
+                                        Buat Profil Karyawan
+                                    </Link>
                                 </div>
-                                <TextInput label="Nomor Induk Kependudukan (NIK)" v-model="form.nik" :leftIcon="CreditCard" placeholder="16 digit angka KTP" :errorMessage="form.errors.nik" />
-                                <TextareaInput label="Alamat Lengkap" v-model="form.address" placeholder="Alamat domisili saat ini..." :errorMessage="form.errors.address" />
+                            </div>
+                            <div v-else class="p-4 bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-800 rounded-lg space-y-4">
+                                <p class="text-sm text-green-700 dark:text-green-500 font-medium leading-relaxed">
+                                    Akun User ini sudah terhubung dengan profil Karyawan.
+                                </p>
+                                <div class="flex flex-col gap-2 text-sm text-gray-700 dark:text-gray-300">
+                                    <p><strong>Kode Karyawan:</strong> {{ user.employee.employee_code }}</p>
+                                    <p v-if="user.employee.agent_code"><strong>Kode Sales/Agen:</strong> {{ user.employee.agent_code }}</p>
+                                </div>
+                                <div class="flex items-center gap-3 mt-4">
+                                    <Link :href="route('admin.employees.edit', user.employee.id)" class="inline-flex items-center gap-1.5 px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg transition-colors">
+                                        <ExternalLink :size="16" />
+                                        Lihat/Edit Profil Karyawan
+                                    </Link>
+                                </div>
                             </div>
                         </CardSection>
                     </CardWrapper>
@@ -327,7 +341,7 @@ const submit = () => {
                         </p>
 
                         <!-- Checkbox Select All Global -->
-                        <div class="mb-6 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-800">
+                        <div class="mb-6 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-800">
                             <CheckboxInput 
                                 label="Pilih Semua Hak Akses (Semua Modul)" 
                                 v-model="isAllSelected" 
@@ -335,7 +349,7 @@ const submit = () => {
                         </div>
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div v-for="(perms, module) in permissions" :key="module" class="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-xl border border-gray-100 dark:border-gray-800/80">
+                            <div v-for="(perms, module) in permissions" :key="module" class="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-lg border border-gray-100 dark:border-gray-800/80">
                                 <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-gray-200 dark:border-gray-700 pb-2 mb-3 gap-2">
                                     <h4 class="font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wider text-xs flex items-center gap-1.5">
                                         <ShieldCheck :size="14" class="text-gray-400" /> Modul: {{ formatModuleName(module) }}
@@ -371,3 +385,4 @@ const submit = () => {
         </form>
     </AuthenticatedLayout>
 </template>
+

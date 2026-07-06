@@ -85,9 +85,9 @@ const removePhone = (index) => form.phone_numbers.splice(index, 1);
             <BackButton :href="route('admin.suppliers.index')" />
         </PageHeader>
 
-        <div class="bg-gradient-to-r from-gray-800 to-gray-900 rounded-2xl p-5 mb-6 text-white shadow-md flex flex-col sm:flex-row justify-between items-center gap-4">
+        <div class="bg-gradient-to-r from-gray-800 to-gray-900 rounded-lg p-5 mb-6 text-white shadow-md flex flex-col sm:flex-row justify-between items-center gap-4">
             <div class="flex items-center gap-4 w-full">
-                <div class="w-14 h-14 bg-white/10 rounded-xl border border-white/20 flex items-center justify-center shrink-0">
+                <div class="w-14 h-14 bg-white/10 rounded-lg border border-white/20 flex items-center justify-center shrink-0">
                     <Store :size="28" class="text-indigo-300" />
                 </div>
                 <div>
@@ -252,3 +252,4 @@ const removePhone = (index) => form.phone_numbers.splice(index, 1);
 
     </AuthenticatedLayout>
 </template>
+

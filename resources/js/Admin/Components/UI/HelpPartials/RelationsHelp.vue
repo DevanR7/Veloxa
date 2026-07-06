@@ -6,14 +6,14 @@ import { AlertTriangle, Landmark } from 'lucide-vue-next';
     <div class="space-y-6">
         <p>Pusat kendali data Pelanggan (Clients) dan Pemasok (Suppliers). Buka "Detail" (Ikon Mata) untuk melacak seluruh riwayat transaksi, tagihan, dan mutasi deposit secara komprehensif.</p>
 
-        <div class="bg-rose-50 dark:bg-rose-900/20 p-4 rounded-xl border border-rose-200 dark:border-rose-800/50">
+        <div class="bg-rose-50 dark:bg-rose-900/20 p-4 rounded-lg border border-rose-200 dark:border-rose-800/50">
             <h5 class="font-bold text-rose-800 dark:text-rose-400 flex items-center gap-1.5 mb-1.5">
                 <AlertTriangle :size="16" /> Fitur Plafon Piutang (Credit Limit)
             </h5>
             <p class="text-rose-700 dark:text-rose-300 text-xs">Anda bisa menetapkan batas maksimal hutang untuk klien tertentu. Jika diaktifkan, sistem akan <b>Otomatis Memblokir</b> pembuatan Invoice baru apabila total tagihan lama yang belum dibayar ditambah tagihan baru melebihi limit yang ditetapkan!</p>
         </div>
 
-        <div class="bg-teal-50 dark:bg-teal-900/20 p-4 rounded-xl border border-teal-200 dark:border-teal-800/50">
+        <div class="bg-teal-50 dark:bg-teal-900/20 p-4 rounded-lg border border-teal-200 dark:border-teal-800/50">
             <h5 class="font-bold text-teal-800 dark:text-teal-400 flex items-center gap-1.5 mb-1.5">
                 <Landmark :size="16" /> Buku Tabungan Deposit (Titipan)
             </h5>
@@ -25,3 +25,4 @@ import { AlertTriangle, Landmark } from 'lucide-vue-next';
         </div>
     </div>
 </template>
+

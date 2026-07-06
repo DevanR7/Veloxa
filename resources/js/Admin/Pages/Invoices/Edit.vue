@@ -381,7 +381,7 @@ const submit = () => {
                 </CardSection>
 
                 <div v-if="selectedClient" class="p-6 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 rounded-b-xl transition-all duration-300">
-                    <div class="p-4 bg-indigo-50 dark:bg-indigo-900/10 rounded-xl border border-indigo-200 dark:border-indigo-800 shadow-sm text-sm flex items-start gap-4">
+                    <div class="p-4 bg-indigo-50 dark:bg-indigo-900/10 rounded-lg border border-indigo-200 dark:border-indigo-800 shadow-sm text-sm flex items-start gap-4">
                         <img :src="selectedClient.avatar_url" alt="Avatar" class="w-14 h-14 rounded-full border border-indigo-200 shrink-0 object-cover bg-white" />
                         
                         <div class="flex-1">
@@ -437,7 +437,7 @@ const submit = () => {
                         </div>
                     </div>
 
-                    <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-xl custom-scrollbar hidden md:block">
+                    <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg custom-scrollbar hidden md:block">
                         <table class="w-full text-left text-sm text-gray-600 dark:text-gray-400">
                             <thead class="text-[11px] text-gray-700 uppercase bg-gray-100 dark:bg-gray-800 dark:text-gray-300 whitespace-nowrap">
                                 <tr>
@@ -510,7 +510,7 @@ const submit = () => {
                     </div>
 
                     <div class="space-y-4 md:hidden mt-4">
-                        <div v-for="(item, index) in form.products" :key="index" class="p-4 border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-gray-800/30 w-full">
+                        <div v-for="(item, index) in form.products" :key="index" class="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-800/30 w-full">
                             <div class="flex justify-between items-center mb-3">
                                 <div class="flex items-center gap-2">
                                     <input type="checkbox" v-model="item.selected" class="rounded border-gray-300 text-blue-600">
@@ -711,3 +711,4 @@ const submit = () => {
         </form>
     </AuthenticatedLayout>
 </template>
+
