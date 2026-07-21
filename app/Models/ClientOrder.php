@@ -28,7 +28,7 @@ class ClientOrder extends Model
         'branch_id', 
         'client_id',        
         'order_number',     
-        'pic_employee_id',    
+        'employee_id_sales',    
         'invoice_id',       
         'order_date',
         'total_amount',
@@ -73,9 +73,15 @@ class ClientOrder extends Model
 
         $salesCode = '';
         if ($salesUserId) {
-            $sales = Employee::find($salesUserId);
-            if ($sales && $sales->sales_code) { // assuming sales_code or similar holds salesperson code, we can read from employee or use employee_code
-                $salesCode = '/' . strtoupper($sales->sales_code ?? $sales->employee_code);
+            $sales = Employee::with('branch')->find($salesUserId);
+            if ($sales) {
+                if ($sales->sales_code ?? $sales->employee_code) {
+                    $salesCode = '/' . strtoupper($sales->sales_code ?? $sales->employee_code);
+                }
+                if (!$branchId && $sales->branch) {
+                    $branchId = $sales->branch_id;
+                    $branchCode = strtoupper($sales->branch->code);
+                }
             }
         }
 
@@ -89,7 +95,11 @@ class ClientOrder extends Model
                 return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}{$salesCode}";
             },
             branchId: $branchId,
-            counterGroup: 'orders'
+            counterGroup: 'orders',
+            sequenceCheckClosure: function ($sequence) use ($prefix, $branchCode, $year, $month) {
+                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}%";
+            }
         );
     }
 
@@ -100,7 +110,12 @@ class ClientOrder extends Model
 
     public function picEmployee(): BelongsTo
     {
-        return $this->belongsTo(Employee::class, 'pic_employee_id');
+        return $this->belongsTo(Employee::class, 'employee_id_sales');
+    }
+
+    public function salesperson(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'employee_id_sales');
     }
 
     public function items(): HasMany
@@ -121,5 +136,10 @@ class ClientOrder extends Model
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class, 'branch_id');
+    }
+
+    public function cancellationLog(): \Illuminate\Database\Eloquent\Relations\MorphOne
+    {
+        return $this->morphOne(\App\Models\DocumentCancellationLog::class, 'document');
     }
 }

@@ -16,6 +16,7 @@ import ImageCropperInput from '@/Components/Form/ImageCropperInput.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
 import ScannerModal from '@/Components/UI/ScannerModal.vue';
+import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
 
 import { 
     Save, Package, Image as ImageIcon, Sparkles, ScanLine, 
@@ -136,9 +137,9 @@ const submit = () => {
                                         Kode SKU / Barcode <span class="text-red-500">*</span>
                                     </label>
                                     
-                                    <div class="flex shadow-sm rounded-lg overflow-hidden border border-gray-300 dark:border-gray-700 focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-colors bg-white dark:bg-gray-900">
+                                    <div class="flex shadow-sm rounded-md overflow-hidden border border-gray-200 dark:border-gray-800 focus-within:border-sky-500 focus-within:ring-1 focus-within:ring-sky-500 transition-colors bg-white dark:bg-gray-900">
                                         
-                                        <button type="button" @click="openCameraScanner" class="bg-gray-50 dark:bg-gray-800 px-3.5 flex items-center justify-center text-gray-500 hover:text-blue-600 transition-colors border-r border-gray-300 dark:border-gray-700" title="Scan via Kamera">
+                                        <button type="button" @click="openCameraScanner" class="bg-slate-50 dark:bg-slate-800 px-3.5 flex items-center justify-center text-gray-500 hover:text-blue-600 transition-colors border-r border-gray-200 dark:border-gray-800" title="Scan via Kamera">
                                             <Camera :size="18" />
                                         </button>
                                         
@@ -151,7 +152,7 @@ const submit = () => {
                                             required
                                         />
 
-                                        <button type="button" @click="generateSKU" class="bg-blue-50 dark:bg-blue-900/30 px-4 flex items-center justify-center gap-1.5 text-blue-700 dark:text-blue-400 font-bold text-xs hover:bg-blue-100 transition-colors border-l border-gray-300 dark:border-gray-700">
+                                        <button type="button" @click="generateSKU" class="bg-sky-50 dark:bg-sky-950/30 px-4 flex items-center justify-center gap-1.5 text-sky-700 dark:text-sky-400 font-bold text-xs hover:bg-sky-100 transition-colors border-l border-gray-200 dark:border-gray-800">
                                             <Sparkles :size="14" /> AUTO
                                         </button>
                                     </div>
@@ -210,28 +211,18 @@ const submit = () => {
                                     label="Foto Barang" 
                                     :errorMessage="form.errors.image" 
                                     :currentImageUrl="product.image_path ? '/storage/' + product.image_path : null"
+                                    shape="square"
                                 />
 
-                                <div class="p-4 bg-gray-50 dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 shadow-inner">
-                                    <h5 class="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">Pengaturan Status</h5>
+                                <div class="p-4 bg-slate-50/50 dark:bg-slate-900/50 rounded-md border border-slate-200 dark:border-slate-800">
+                                    <h5 class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-4">Pengaturan Status</h5>
                                     <CheckboxInput label="Produk Aktif Dijual" v-model="form.is_active" />
-                                    <p class="text-[11px] text-gray-500 mt-2 leading-relaxed">
+                                    <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-2 leading-relaxed">
                                         Produk nonaktif tidak akan muncul di POS kasir atau katalog klien.
                                     </p>
                                 </div>
                             </div>
                         </CardSection>
-
-                        <div class="p-6 bg-gray-50 dark:bg-zinc-800/50 flex flex-col gap-3 rounded-b-2xl border-t border-gray-100 dark:border-zinc-800">
-                            <PrimaryButton 
-                                type="submit" 
-                                label="Simpan Perubahan" 
-                                :icon="Save" 
-                                :isLoading="form.processing" 
-                                class="w-full justify-center py-3 text-base shadow-lg shadow-blue-500/20" 
-                            />
-                            <BackButton label="Batalkan" :href="route('admin.products.show', product.product_id)" class="w-full" />
-                        </div>
                     </CardWrapper>
 
                     <div class="p-5 bg-indigo-50 dark:bg-indigo-900/20 rounded-lg border border-indigo-100 dark:border-indigo-800 flex items-start gap-4">
@@ -247,6 +238,13 @@ const submit = () => {
                 </div>
 
             </div>
+
+            <!-- ACTION BUTTONS BAR -->
+            <FloatingFormActions 
+                :isProcessing="form.processing"
+                saveLabel="Simpan Perubahan"
+                :cancelHref="route('admin.products.show', product.product_id)"
+            />
         </form>
 
         <ScannerModal 

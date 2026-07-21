@@ -61,13 +61,13 @@ const menuGroups = [
         permission: ['view-products', 'view-categories', 'view-brands', 'view-stock-transfers', 'view-stock-opnames', 'view-reports'],
         items: [
             {
-                label: 'Produk & Stok', icon: PackageSearch, key: 'inventory',
+                label: 'Produk & Stok', icon: PackageSearch, key: 'inventory', badge: 'badgeTotalInventoryGroup',
                 children: [
                     { label: 'Daftar Produk', icon: List, route: 'admin.products.index', permission: 'view-products' },
                     { label: 'Kategori', icon: Tags, route: 'admin.categories.index', permission: 'view-categories' },
                     { label: 'Daftar Merek', icon: Star, route: 'admin.brands.index', permission: 'view-brands' },
-                    { label: 'Mutasi Stok', icon: ArrowRightLeft, route: 'admin.stock-transfers.index', permission: 'view-stock-transfers' },
-                    { label: 'Stock Opname', icon: ClipboardCheck, route: 'admin.stock-opnames.index', permission: 'view-stock-opnames' },
+                    { label: 'Mutasi Stok', icon: ArrowRightLeft, route: 'admin.stock-transfers.index', permission: 'view-stock-transfers', dot: 'badgeDraftStockTransfers' },
+                    { label: 'Stock Opname', icon: ClipboardCheck, route: 'admin.stock-opnames.index', permission: 'view-stock-opnames', dot: 'badgeDraftStockOpnames' },
                     { isHeader: true, label: 'Laporan Stok' },
                     { label: 'Kartu Stok', icon: FileText, route: 'admin.reports.stock-card', permission: 'view-reports' },
                     { label: 'Riwayat Produk', icon: History, route: 'admin.reports.product-history', permission: 'view-reports' }
@@ -107,9 +107,9 @@ const menuGroups = [
         permission: ['view-invoices', 'view-invoice-returns', 'view-invoice-adjustments'],
         items: [
             {
-                label: 'Faktur & Retur', icon: Receipt, key: 'billing', badge: 'badgeTotalTrxSalesGroup',
+                label: 'Faktur & Retur', icon: Receipt, key: 'billing', badge: 'badgeTotalInvoiceGroup',
                 children: [
-                    { label: 'Daftar Invoice', icon: FileOutput, route: 'admin.invoices.index', permission: 'view-invoices', dot: 'badgeUnpaidInvoices' },
+                    { label: 'Daftar Invoice', icon: FileOutput, route: 'admin.invoices.index', permission: 'view-invoices', dot: 'badgeDraftInvoices' },
                     { label: 'Penyesuaian', icon: SlidersHorizontal, route: 'admin.invoice-adjustments.index', permission: 'view-invoice-adjustments' },
                     { label: 'Retur Invoice', icon: Undo2, route: 'admin.invoice-returns.index', permission: 'view-invoice-returns' }
                 ]
@@ -147,18 +147,18 @@ const menuGroups = [
         permission: ['view-chart-of-accounts', 'view-fixed-assets', 'view-manual-journals', 'view-internal-transfers', 'view-expenses', 'view-equity-transactions', 'view-bank-reconciliations', 'view-loans', 'view-reports', 'view-closing-book', 'view-budgets', 'view-recurring-journals'],
         items: [
             {
-                label: 'Buku & Laporan', icon: BookOpen, key: 'accounting',
+                label: 'Buku & Laporan', icon: BookOpen, key: 'accounting', badge: 'badgeTotalAccountingGroup',
                 children: [
                     { label: 'Chart of Accounts', icon: Network, route: 'admin.chart-of-accounts.index', permission: 'view-chart-of-accounts' },
-                    { label: 'Aset Tetap', icon: Building2, route: 'admin.fixed-assets.index', permission: 'view-fixed-assets' },
+                    { label: 'Aset Tetap', icon: Building2, route: 'admin.fixed-assets.index', permission: 'view-fixed-assets', dot: 'badgeDraftFixedAssets' },
                     { label: 'Jurnal Umum', icon: NotebookPen, route: 'admin.manual-journals.index', permission: 'view-manual-journals' },
-                    { label: 'Jurnal Berulang (Recurring)', icon: History, route: 'admin.recurring-journals.index', permission: 'view-recurring-journals' },
+                    { label: 'Jurnal Berulang (Recurring)', icon: History, route: 'admin.recurring-journals.index', permission: 'view-recurring-journals', dot: 'badgeDraftRecurringJournals' },
                     { label: 'Anggaran (Budgets)', icon: LineChart, route: 'admin.budgets.index', permission: 'view-budgets' },
-                    { label: 'Transfer Kas Internal', icon: RefreshCcw, route: 'admin.internal-transfers.index', permission: 'view-internal-transfers' },
-                    { label: 'Biaya Operasional (Expenses)', icon: WalletCards, route: 'admin.expenses.index', permission: 'view-expenses' },
+                    { label: 'Transfer Kas Internal', icon: RefreshCcw, route: 'admin.internal-transfers.index', permission: 'view-internal-transfers', dot: 'badgeDraftInternalTransfers' },
+                    { label: 'Biaya Operasional (Expenses)', icon: WalletCards, route: 'admin.expenses.index', permission: 'view-expenses', dot: 'badgeDraftExpenses' },
                     { label: 'Transaksi Ekuitas (Modal)', icon: LineChart, route: 'admin.equity-transactions.index', permission: 'view-equity-transactions' },
-                    { label: 'Rekonsiliasi Bank', icon: ShieldCheck, route: 'admin.bank-reconciliations.index', permission: 'view-bank-reconciliations' },
-                    { label: 'Manajemen Pinjaman (Loans)', icon: CreditCard, route: 'admin.loans.index', permission: 'view-loans' },
+                    { label: 'Rekonsiliasi Bank', icon: ShieldCheck, route: 'admin.bank-reconciliations.index', permission: 'view-bank-reconciliations', dot: 'badgeDraftBankReconciliations' },
+                    { label: 'Manajemen Pinjaman (Loans)', icon: CreditCard, route: 'admin.loans.index', permission: 'view-loans', dot: 'badgeDraftLoans' },
                     { isHeader: true, label: 'Laporan Keuangan' },
                     { label: 'Pusat Laporan', icon: FileBarChart, route: 'admin.reports.index', permission: 'view-reports' },
                     { label: 'Buku Besar (General Ledger)', icon: BookCopy, route: 'admin.reports.general-ledger', permission: 'view-reports' },
@@ -173,10 +173,10 @@ const menuGroups = [
         permission: ['view-departments', 'view-job-titles', 'view-employees', 'view-employee-contracts'],
         items: [
             {
-                label: 'Data Karyawan', icon: UsersRound, key: 'human-resources',
+                label: 'Data Karyawan', icon: UsersRound, key: 'human-resources', badge: 'badgeTotalHRGroup',
                 children: [
                     { label: 'Daftar Karyawan', icon: UserSquare, route: 'admin.employees.index', permission: 'view-employees' },
-                    { label: 'Kontrak Kerja', icon: FileSignature, route: 'admin.employee-contracts.index', permission: 'view-employee-contracts' },
+                    { label: 'Kontrak Kerja', icon: FileSignature, route: 'admin.employee-contracts.index', permission: 'view-employee-contracts', dot: 'badgeDraftEmployeeContracts' },
                     { label: 'Jabatan', icon: BadgeCheck, route: 'admin.job-titles.index', permission: 'view-job-titles' },
                     { label: 'Departemen', icon: Building, route: 'admin.departments.index', permission: 'view-departments' }
                 ]
@@ -219,6 +219,47 @@ const menuGroups = [
 ];
 
 const getBadgeValue = (badgeName) => page.props.badges?.[badgeName] || 0;
+
+const getDotColorClass = (dotName) => {
+    if (!dotName) return 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.6)]';
+    if (dotName.startsWith('badgeDraft')) {
+        return 'bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.6)]';
+    }
+    return 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.6)]';
+};
+
+const hasGroupUnfinishedWork = (item) => {
+    if (item.badge && getBadgeValue(item.badge) > 0) return true;
+    if (item.children) {
+        return item.children.some(child => child.dot && getBadgeValue(child.dot) > 0);
+    }
+    return false;
+};
+
+const getGroupBeaconColorClass = (item) => {
+    if (item.badge) {
+        const name = item.badge;
+        if (name.includes('Pending') || name.includes('Overdue') || name.includes('Payment') || name.includes('ClientOrder') || name.includes('Invoice')) {
+            return 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.6)]';
+        }
+    }
+    if (item.children) {
+        const hasRose = item.children.some(child => child.dot && !child.dot.startsWith('badgeDraft'));
+        if (hasRose) return 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.6)]';
+    }
+    return 'bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.6)]';
+};
+
+const getBadgeColorClass = (badgeName) => {
+    if (!badgeName) return 'bg-slate-700 border-slate-600 text-white';
+    if (badgeName.includes('Purchasing') || badgeName.includes('HR') || badgeName.includes('Inventory')) {
+        return 'bg-amber-500/15 border-amber-500/30 text-amber-400 font-bold';
+    }
+    if (badgeName.includes('Accounting')) {
+        return 'bg-amber-500/15 border-amber-500/30 text-amber-400 font-bold';
+    }
+    return 'bg-rose-500/15 border-rose-500/30 text-rose-400 font-bold';
+};
 
 // =========================================================
 // PERBAIKAN & UTILITIES UNTUK SESSION STORAGE
@@ -330,11 +371,17 @@ onMounted(() => {
                                     </template>
                                     <div class="w-11 h-11 shrink-0 flex items-center justify-center relative z-10">
                                         <component :is="item.icon" :size="20" :stroke-width="2" class="transition-colors" :class="checkActiveGroup(item.children) ? 'text-white' : 'group-hover:text-white'" />
+                                        <span v-if="hasGroupUnfinishedWork(item) && (isCollapsed || !openMenus[item.key])" 
+                                              :class="['absolute top-2.5 right-2.5 w-2 h-2 rounded-full animate-pulse z-20', getGroupBeaconColorClass(item)]">
+                                        </span>
                                     </div>
                                     <div class="flex-1 ml-3 pr-3 flex items-center justify-between whitespace-nowrap transition-opacity duration-300 relative z-10" :class="isCollapsed ? 'opacity-0' : 'opacity-100'">
                                         <span class="text-sm font-medium">{{ item.label }}</span>
                                         <div class="flex items-center">
-                                            <span v-if="item.badge && getBadgeValue(item.badge) > 0" class="mr-2 bg-slate-700 border border-slate-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">{{ getBadgeValue(item.badge) }}</span>
+                                            <span v-if="item.badge && getBadgeValue(item.badge) > 0" 
+                                                  :class="['mr-2 border text-[10px] px-2 py-0.5 rounded-full transition-colors duration-300', getBadgeColorClass(item.badge)]">
+                                                {{ getBadgeValue(item.badge) }}
+                                            </span>
                                             <ChevronDown :size="16" class="transition-transform duration-300" :class="openMenus[item.key] ? 'rotate-180 text-white' : 'text-slate-500'" />
                                         </div>
                                     </div>
@@ -353,7 +400,9 @@ onMounted(() => {
                                                     <span v-if="isRouteActive(child)" class="absolute -left-[21px] top-3 w-2 h-2 rounded-full bg-white ring-4 ring-brand"></span>
                                                     <component :is="child.icon" :size="16" :stroke-width="2" class="mr-2 mt-0.5 shrink-0 transition-colors" :class="isRouteActive(child) ? 'text-white' : 'text-slate-500 group-hover:text-slate-300'" />
                                                     <span class="leading-snug break-words">{{ child.label }}</span>
-                                                    <span v-if="child.dot && getBadgeValue(child.dot) > 0" class="ml-auto mt-1 w-1.5 h-1.5 shrink-0 rounded-full bg-slate-500 animate-pulse"></span>
+                                                    <span v-if="child.dot && getBadgeValue(child.dot) > 0" 
+                                                          :class="['ml-auto mt-1 w-2 h-2 shrink-0 rounded-full animate-pulse', getDotColorClass(child.dot)]">
+                                                    </span>
                                                 </Link>
 
                                             </template>

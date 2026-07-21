@@ -4,17 +4,22 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Traits\Tenantable;
 
 class PresenceLog extends Model
 {
-    use HasFactory;
+    use HasFactory, Tenantable;
 
     protected $fillable = [
+        'branch_id',
         'presence_session_id',
         'employee_id',
         'attended_at',
         'status',
         'notes',
+        'ip_address',
+        'latitude',
+        'longitude',
     ];
 
     protected $casts = [

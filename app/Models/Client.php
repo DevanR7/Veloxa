@@ -134,4 +134,23 @@ class Client extends Authenticatable implements CanResetPassword
         
         return $totalPiutang;
     }
+
+    /**
+     * Menghitung total pesanan yang belum ditagih (Open Deliveries)
+     */
+    public function getOpenDeliveries(): float
+    {
+        return (float) $this->orders()
+            ->whereIn('status', ['pending', 'approved', 'processing', 'completed', 'pending_review'])
+            ->whereNull('invoice_id')
+            ->sum('total_amount');
+    }
+
+    /**
+     * Menghitung total eksposur kredit (Piutang + Pesanan Belum Ditagih)
+     */
+    public function getCreditExposure(): float
+    {
+        return $this->getCurrentPiutang() + $this->getOpenDeliveries();
+    }
 }

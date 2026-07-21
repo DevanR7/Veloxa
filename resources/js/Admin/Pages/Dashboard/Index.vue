@@ -175,6 +175,8 @@ const totalPendingCount = computed(() => {
     if (pa.stock_opnames_draft > 0) count++;
     if (pa.invoice_draft > 0 || pa.po_draft > 0) count++;
     if ((alertsData.value.expiringContracts?.length || 0) > 0) count++;
+    if (pa.so_pending_review_count > 0) count++;
+    if ((alertsData.value.creditExposureAlerts?.length || 0) > 0) count++;
     return count;
 });
 
@@ -200,9 +202,18 @@ const totalPendingCount = computed(() => {
                             <LayoutDashboard :size="20" />
                         </div>
                         <div>
-                            <h2 class="text-base font-black text-slate-900 dark:text-white leading-none tracking-tight">Command Center Dashboard</h2>
-                            <p class="text-[11px] font-medium text-slate-400 dark:text-zinc-500 leading-none mt-1">
-                                {{ user.full_name }} &middot; {{ branches.find(b => b.id == user.branch_id)?.name || 'Pusat' }}
+                            <div class="flex items-center gap-2">
+                                <h2 class="text-base font-black text-slate-900 dark:text-white leading-none tracking-tight">Command Center Dashboard</h2>
+                                <span v-if="alertsData?.systemAlerts?.active_period" class="px-2 py-0.5 rounded text-[10px] font-bold bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-400 border border-green-200 dark:border-green-900 leading-none shrink-0">
+                                    Periode: {{ alertsData.systemAlerts.active_period }}
+                                </span>
+                            </div>
+                            <p class="text-[11px] font-medium text-slate-400 dark:text-zinc-500 leading-none mt-1.5 flex flex-wrap items-center gap-1.5">
+                                <span>{{ user.full_name }} &middot; {{ branches.find(b => b.id == user.branch_id)?.name || 'Pusat' }}</span>
+                                <span v-if="alertsData?.timestamp" class="text-slate-350 dark:text-zinc-700 hidden sm:inline">|</span>
+                                <span v-if="alertsData?.timestamp" class="text-slate-450 dark:text-zinc-400 flex items-center gap-0.5">
+                                    ⏱️ Terakhir diperbarui: {{ alertsData.timestamp }}
+                                </span>
                             </p>
                         </div>
                     </div>
@@ -275,6 +286,7 @@ const totalPendingCount = computed(() => {
                 :pendingActions="alertsData.pendingActions"
                 :lowStockProducts="dashboardData.inventory?.lowStockProducts"
                 :expiringContracts="alertsData.expiringContracts"
+                :creditExposureAlerts="alertsData.creditExposureAlerts"
                 :canViewFinancials="permissions.finance"
                 :canViewInventory="permissions.inventory"
                 :totalPendingCount="totalPendingCount"

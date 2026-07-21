@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Auth;
 
 class MyPresenceController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         Gate::authorize('view-my-presences');
 
@@ -24,15 +24,28 @@ class MyPresenceController extends Controller
             return redirect()->route('admin.dashboard')->with('error', 'Akun login Anda belum terhubung dengan data Karyawan. Hubungi HR untuk penyetelan.');
         }
 
-        // Get logs for the current user's employee profile
-        $logs = PresenceLog::with('session')->where('employee_id', $employee->id)
-            ->orderBy('attended_at', 'desc')
-            ->paginate(10);
+        // Get logs for the current user's employee profile with date filtering
+        $query = PresenceLog::with('session')->where('employee_id', $employee->id);
+
+        if ($request->filled('start_date')) {
+            $query->whereDate('attended_at', '>=', $request->start_date);
+        }
+
+        if ($request->filled('end_date')) {
+            $query->whereDate('attended_at', '<=', $request->end_date);
+        }
+
+        $logs = $query->orderBy('attended_at', 'desc')
+            ->paginate($request->query('per_page', 10))
+            ->withQueryString();
 
         // Get active sessions for today
         $today = Carbon::today()->toDateString();
         $activeSessions = PresenceSession::where('date', $today)
-            ->where('status', 'open')
+            ->where(function ($q) use ($employee) {
+                $q->where('branch_id', $employee->branch_id)
+                  ->orWhereNull('branch_id');
+            })
             ->get();
 
         // Attach user's status for each active session
@@ -47,6 +60,7 @@ class MyPresenceController extends Controller
                 'name' => $session->name,
                 'start_time' => $session->start_time,
                 'end_time' => $session->end_time,
+                'status' => $session->status,
                 'has_attended' => $log ? true : false,
                 'log_status' => $log ? $log->status : null,
             ];
@@ -54,7 +68,9 @@ class MyPresenceController extends Controller
 
         return Inertia::render('MyPresence/Index', [
             'logs' => $logs,
-            'active_sessions' => $sessionsData
+            'active_sessions' => $sessionsData,
+            'active_tab' => $request->query('tab', 'active-sessions'),
+            'filters' => $request->only(['start_date', 'end_date']),
         ]);
     }
 
@@ -64,6 +80,7 @@ class MyPresenceController extends Controller
 
         $request->validate([
             'presence_session_id' => 'required|exists:presence_sessions,id',
+            'notes' => 'nullable|string|max:500',
         ]);
 
         $session = PresenceSession::findOrFail($request->presence_session_id);
@@ -115,6 +132,10 @@ class MyPresenceController extends Controller
             'employee_id' => $employee->id,
             'attended_at' => $now,
             'status' => $status,
+            'notes' => $request->notes,
+            'ip_address' => $request->ip(),
+            'latitude' => $request->latitude,
+            'longitude' => $request->longitude,
         ]);
 
         return redirect()->back()->with('success', 'Presensi berhasil dicatat.');

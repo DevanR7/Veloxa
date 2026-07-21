@@ -38,7 +38,7 @@ class ClosePresenceSessions extends Command
 
         $count = 0;
         foreach ($sessions as $session) {
-            $endDateTime = Carbon::parse($session->date->toDateString() . ' ' . $session->end_time);
+            $endDateTime = Carbon::parse($session->date . ' ' . $session->end_time);
             
             if ($now->greaterThan($endDateTime)) {
                 $session->update(['status' => 'closed']);

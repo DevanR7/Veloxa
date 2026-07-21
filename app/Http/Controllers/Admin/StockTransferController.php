@@ -62,15 +62,33 @@ class StockTransferController extends Controller implements HasMiddleware
             default => null,
         };
 
+        if ($request->filled('origin_branch_id')) {
+            $origin = $request->origin_branch_id === 'hq' ? null : $request->origin_branch_id;
+            $query->where('origin_branch_id', $origin);
+        }
+
+        if ($request->filled('destination_branch_id')) {
+            $dest = $request->destination_branch_id === 'hq' ? null : $request->destination_branch_id;
+            $query->where('destination_branch_id', $dest);
+        }
+
         $transfers = $query->latest('transfer_date')->latest('transfer_id')->paginate(15)->appends($request->query());
         
+        $branches = Branch::orderBy('name')->get()->map(function($b) {
+            return [
+                'id' => $b->is_hq ? 'hq' : $b->id,
+                'name' => $b->name . ($b->is_hq ? ' (HQ)' : '')
+            ];
+        });
+
         return Inertia::render('StockTransfers/Index', [
             'transfers' => $transfers,
-            'filters' => $request->only(['search', 'tab'])
+            'branches' => $branches,
+            'filters' => $request->only(['search', 'tab', 'origin_branch_id', 'destination_branch_id'])
         ]);
     }
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
         $user = Auth::user();
         
@@ -78,7 +96,9 @@ class StockTransferController extends Controller implements HasMiddleware
         $hqBranch = Branch::where('is_hq', true)->first();
         $branches = Branch::where('is_hq', false)->orderBy('name')->get();
         
-        $branchId = $user->isGlobal() ? null : $user->branch_id;
+        $branchId = $user->isGlobal() 
+            ? ($request->input('branch_id') === 'hq' ? null : ($request->input('branch_id') ?: null)) 
+            : $user->branch_id;
 
         $products = Product::with('unit')
             ->where('is_active', true)
@@ -124,6 +144,19 @@ class StockTransferController extends Controller implements HasMiddleware
 
         if (!$user->isGlobal()) {
             $validated['origin_branch_id'] = $user->branch_id;
+        }
+
+        $getEffectiveBranchId = function($bId) {
+            if (!$bId) {
+                $hq = Branch::where('is_hq', true)->first();
+                return $hq ? $hq->id : null;
+            }
+            $b = Branch::find($bId);
+            return $b ? ($b->inventory_source_branch_id ?? $b->id) : $bId;
+        };
+
+        if ($getEffectiveBranchId($validated['origin_branch_id']) === $getEffectiveBranchId($validated['destination_branch_id'])) {
+            return back()->with('error', 'Gudang asal dan gudang tujuan menggunakan sumber stok induk yang sama. Mutasi stok tidak diperlukan karena kedua lokasi berbagi kumpulan stok terintegrasi yang sama.')->withInput();
         }
 
         DB::beginTransaction();
@@ -177,7 +210,12 @@ class StockTransferController extends Controller implements HasMiddleware
         $hqBranch = Branch::where('is_hq', true)->first();
         $branches = Branch::where('is_hq', false)->orderBy('name')->get();
         
-        $branchId = $user->isGlobal() ? null : $user->branch_id;
+        $branchId = $user->isGlobal() ? $transfer->origin_branch_id : $user->branch_id;
+
+        // Validasi: Hanya cabang asal atau Admin Global yang boleh mengedit
+        if (!$user->isGlobal() && $transfer->origin_branch_id !== $branchId) {
+            abort(403, 'Anda tidak memiliki akses untuk mengubah dokumen ini. Dokumen hanya bisa diubah oleh Gudang Asal.');
+        }
 
         $products = Product::with('unit')
             ->where('is_active', true)
@@ -215,6 +253,12 @@ class StockTransferController extends Controller implements HasMiddleware
         }
 
         $user = Auth::user();
+        $branchId = $user->isGlobal() ? null : $user->branch_id;
+
+        // Validasi: Hanya cabang asal atau Admin Global yang boleh mengedit
+        if (!$user->isGlobal() && $transfer->origin_branch_id !== $branchId) {
+            return back()->with('error', 'Anda tidak memiliki akses untuk mengubah dokumen ini. Dokumen hanya bisa diubah oleh Gudang Asal.');
+        }
 
         $validated = $request->validate([
             'transfer_date' => 'required|date',
@@ -230,6 +274,19 @@ class StockTransferController extends Controller implements HasMiddleware
 
         if (!$user->isGlobal()) {
             $validated['origin_branch_id'] = $user->branch_id;
+        }
+
+        $getEffectiveBranchId = function($bId) {
+            if (!$bId) {
+                $hq = Branch::where('is_hq', true)->first();
+                return $hq ? $hq->id : null;
+            }
+            $b = Branch::find($bId);
+            return $b ? ($b->inventory_source_branch_id ?? $b->id) : $bId;
+        };
+
+        if ($getEffectiveBranchId($validated['origin_branch_id']) === $getEffectiveBranchId($validated['destination_branch_id'])) {
+            return back()->with('error', 'Gudang asal dan gudang tujuan menggunakan sumber stok induk yang sama. Mutasi stok tidak diperlukan karena kedua lokasi berbagi kumpulan stok terintegrasi yang sama.')->withInput();
         }
 
         DB::beginTransaction();
@@ -328,6 +385,21 @@ class StockTransferController extends Controller implements HasMiddleware
                 
                 // Update snapshot HPP terkini saat barang benar-benar keluar
                 $item->update(['cost_per_unit' => $originStock->average_cost]);
+
+                // [NEW] Record stock movement (Keluar)
+                \App\Services\InventoryService::recordMovement(
+                    $item->product_id,
+                    $transfer->origin_branch_id,
+                    'stock_transfer',
+                    $transfer->transfer_id,
+                    $transfer->transfer_number,
+                    'Transfer Keluar',
+                    0,
+                    $item->quantity,
+                    $originStock->average_cost,
+                    Auth::id(),
+                    now()
+                );
             }
 
             $transfer->update(['status' => 'in_transit']);
@@ -341,7 +413,7 @@ class StockTransferController extends Controller implements HasMiddleware
         }
     }
 
-    public function receive($id): RedirectResponse
+    public function receive(Request $request, $id): RedirectResponse
     {
         $transfer = StockTransfer::with('items')->findOrFail($id);
 
@@ -353,49 +425,242 @@ class StockTransferController extends Controller implements HasMiddleware
             return back()->with('error', 'Anda tidak berhak menerima stok untuk gudang ini.');
         }
 
+        $validated = $request->validate([
+            'items' => 'required|array',
+            'items.*.item_id' => 'required|exists:stock_transfer_items,item_id',
+            'items.*.received_quantity' => 'required|numeric|min:0',
+            'items.*.rejected_quantity' => 'required|numeric|min:0',
+            'items.*.reject_reason' => 'nullable|string|max:255',
+        ]);
+
         DB::beginTransaction();
         try {
+            $hasRejects = false;
+            $hasReceives = false;
+            $itemsMap = collect($validated['items'])->keyBy('item_id');
+
             foreach ($transfer->items as $item) {
-                $destStock = getStockRecord($item->product_id, true, $transfer->destination_branch_id);
+                $inputItem = $itemsMap->get($item->item_id);
+                if (!$inputItem) continue;
 
-                $incomingQty = $item->quantity;
-                $incomingCost = $item->cost_per_unit; 
+                $receivedQty = (float) $inputItem['received_quantity'];
+                $rejectedQty = (float) $inputItem['rejected_quantity'];
 
-                $oldStock = (float) $destStock->stock_quantity;
-                $oldCost = (float) $destStock->average_cost;
-
-                $totalNewStock = $oldStock + $incomingQty;
-                $newAvgCost = $oldCost;
-
-                if ($totalNewStock > 0) {
-                    if ($oldStock < 0) {
-                        $newAvgCost = $incomingCost;
-                    } else {
-                        $totalOldValue = $oldStock * $oldCost;
-                        $totalNewValue = $incomingQty * $incomingCost;
-                        $newAvgCost = ($totalOldValue + $totalNewValue) / $totalNewStock;
-                    }
-                } else {
-                    $newAvgCost = $incomingCost;
+                // Validasi total qty tidak melebihi yang dikirim
+                if (($receivedQty + $rejectedQty) > $item->quantity) {
+                    throw new \Exception("Total terima dan tolak untuk {$item->product->product_name} melebihi kuantitas yang dikirim.");
                 }
 
-                $destStock->stock_quantity = $totalNewStock;
-                $destStock->average_cost = round($newAvgCost, 4);
-                $destStock->save();
+                $item->received_quantity = $receivedQty;
+                $item->rejected_quantity = $rejectedQty;
+                $item->reject_reason = $inputItem['reject_reason'] ?? null;
+                $item->save();
+
+                if ($receivedQty > 0) $hasReceives = true;
+                if ($rejectedQty > 0) $hasRejects = true;
+
+                // Tambahkan stok HANYA untuk barang yang diterima
+                if ($receivedQty > 0) {
+                    $destStock = getStockRecord($item->product_id, true, $transfer->destination_branch_id);
+
+                    $incomingQty = $receivedQty;
+                    $incomingCost = $item->cost_per_unit; 
+
+                    $oldStock = (float) $destStock->stock_quantity;
+                    $oldCost = (float) $destStock->average_cost;
+
+                    $totalNewStock = $oldStock + $incomingQty;
+                    $newAvgCost = $oldCost;
+
+                    if ($totalNewStock > 0) {
+                        if ($oldStock < 0) {
+                            $newAvgCost = $incomingCost;
+                        } else {
+                            $totalOldValue = $oldStock * $oldCost;
+                            $totalNewValue = $incomingQty * $incomingCost;
+                            $newAvgCost = ($totalOldValue + $totalNewValue) / $totalNewStock;
+                        }
+                    } else {
+                        $newAvgCost = $incomingCost;
+                    }
+
+                    $destStock->stock_quantity = $totalNewStock;
+                    $destStock->average_cost = round($newAvgCost, 4);
+                    $destStock->save();
+
+                    // [NEW] Record stock movement (Masuk)
+                    \App\Services\InventoryService::recordMovement(
+                        $item->product_id,
+                        $transfer->destination_branch_id,
+                        'stock_transfer',
+                        $transfer->transfer_id,
+                        $transfer->transfer_number,
+                        'Transfer Masuk',
+                        $receivedQty,
+                        0,
+                        $incomingCost,
+                        Auth::id(),
+                        now()
+                    );
+                }
+            }
+
+            $newStatus = 'completed';
+            if ($hasRejects && !$hasReceives) {
+                $newStatus = 'rejected';
+            } elseif ($hasRejects && $hasReceives) {
+                $newStatus = 'partially_received';
             }
 
             $transfer->update([
-                'status' => 'completed',
+                'status' => $newStatus,
                 'received_by' => Auth::id(),
-                'received_date' => now()
+                'received_date' => now(),
+                'returns_processed' => $hasRejects ? false : true // Jika tidak ada retur, urusan selesai
             ]);
 
             DB::commit();
-            return back()->with('success', 'Barang berhasil diterima. Stok dan HPP gudang Anda telah diperbarui.');
+            return back()->with('success', 'Penerimaan berhasil diproses.');
 
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal memproses penerimaan: ' . $e->getMessage());
+        }
+    }
+
+    public function processReturn(Request $request, $id): RedirectResponse
+    {
+        $transfer = StockTransfer::with('items')->findOrFail($id);
+
+        if (!in_array($transfer->status, ['partially_received', 'rejected']) || $transfer->returns_processed) {
+            return back()->with('error', 'Status mutasi tidak memerlukan proses retur.');
+        }
+
+        $user = Auth::user();
+        
+        if (!$user->isGlobal() && $user->branch_id !== $transfer->origin_branch_id) {
+            return back()->with('error', 'Anda tidak berhak memproses retur untuk gudang asal ini.');
+        }
+
+        $request->validate([
+            'reject_notes' => 'nullable|string|max:1000'
+        ]);
+
+        DB::beginTransaction();
+        try {
+            foreach ($transfer->items as $item) {
+                if ($item->rejected_quantity > 0) {
+                    $originStock = getStockRecord($item->product_id, true, $transfer->origin_branch_id);
+                    
+                    if ($originStock) {
+                        $incomingQty = $item->rejected_quantity;
+                        $incomingCost = $item->cost_per_unit; // Kembalikan dengan harga saat keluar
+
+                        $oldStock = (float) $originStock->stock_quantity;
+                        $oldCost = (float) $originStock->average_cost;
+
+                        $totalNewStock = $oldStock + $incomingQty;
+                        $newAvgCost = $oldCost;
+
+                        if ($totalNewStock > 0) {
+                            if ($oldStock < 0) {
+                                $newAvgCost = $incomingCost;
+                            } else {
+                                $totalOldValue = $oldStock * $oldCost;
+                                $totalNewValue = $incomingQty * $incomingCost;
+                                $newAvgCost = ($totalOldValue + $totalNewValue) / $totalNewStock;
+                            }
+                        } else {
+                            $newAvgCost = $incomingCost;
+                        }
+
+                        $originStock->stock_quantity = $totalNewStock;
+                        $originStock->average_cost = round($newAvgCost, 4);
+                        $originStock->save();
+
+                        // [NEW] Record stock movement (Masuk - Retur Transfer)
+                        \App\Services\InventoryService::recordMovement(
+                            $item->product_id,
+                            $transfer->origin_branch_id,
+                            'stock_transfer',
+                            $transfer->transfer_id,
+                            $transfer->transfer_number,
+                            'Retur Transfer Ditolak',
+                            $incomingQty,
+                            0,
+                            $incomingCost,
+                            Auth::id(),
+                            now()
+                        );
+                    }
+                }
+            }
+
+            $transfer->update([
+                'returns_processed' => true,
+                'reject_notes' => $request->input('reject_notes') ?: $transfer->reject_notes
+            ]);
+
+            DB::commit();
+            return back()->with('success', 'Barang retur berhasil dimasukkan kembali ke Gudang Asal dengan penyesuaian HPP.');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal memproses retur: ' . $e->getMessage());
+        }
+    }
+
+    public function createReplacement($id): RedirectResponse
+    {
+        $oldTransfer = StockTransfer::with('items.product')->findOrFail($id);
+
+        if (!in_array($oldTransfer->status, ['partially_received', 'rejected'])) {
+            return back()->with('error', 'Hanya mutasi berstatus Ditolak atau Sebagian Diterima yang dapat dibuatkan mutasi pengganti.');
+        }
+
+        $user = Auth::user();
+
+        DB::beginTransaction();
+        try {
+            $newTransfer = StockTransfer::create([
+                'transfer_number' => StockTransfer::generateNumber(now()),
+                'origin_branch_id' => $oldTransfer->origin_branch_id,
+                'destination_branch_id' => $oldTransfer->destination_branch_id,
+                'created_by' => $user->user_id,
+                'transfer_date' => now(),
+                'status' => 'draft',
+                'notes' => 'Mutasi pengganti untuk penolakan barang pada dokumen #' . $oldTransfer->transfer_number
+            ]);
+
+            $itemsToInsert = [];
+            foreach ($oldTransfer->items as $item) {
+                if ($item->rejected_quantity > 0) {
+                    $stockRecord = getStockRecord($item->product_id, false, $newTransfer->origin_branch_id);
+                    $cost = $stockRecord ? $stockRecord->average_cost : 0;
+
+                    $itemsToInsert[] = [
+                        'transfer_id' => $newTransfer->transfer_id,
+                        'product_id' => $item->product_id,
+                        'quantity' => $item->rejected_quantity,
+                        'cost_per_unit' => $cost,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ];
+                }
+            }
+
+            if (empty($itemsToInsert)) {
+                throw new \Exception("Tidak ada barang yang ditolak untuk dikirim ulang.");
+            }
+
+            StockTransferItem::insert($itemsToInsert);
+
+            DB::commit();
+            return redirect()->route('admin.stock-transfers.edit', $newTransfer->transfer_id)->with('success', 'Mutasi pengganti berhasil diinisiasi sebagai Draft.');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal membuat mutasi pengganti: ' . $e->getMessage());
         }
     }
 
@@ -413,12 +678,50 @@ class StockTransferController extends Controller implements HasMiddleware
 
         DB::beginTransaction();
         try {
-            // Jika sudah di jalan (In Transit), kembalikan barang ke gudang asal
+            // Jika sudah di jalan (In Transit), kembalikan barang ke gudang asal beserta nilainya (HPP)
             if ($transfer->status === 'in_transit') {
                 foreach ($transfer->items as $item) {
                     $originStock = getStockRecord($item->product_id, true, $transfer->origin_branch_id);
                     if ($originStock) {
-                        $originStock->increment('stock_quantity', $item->quantity);
+                        $incomingQty = $item->quantity;
+                        $incomingCost = $item->cost_per_unit; 
+
+                        $oldStock = (float) $originStock->stock_quantity;
+                        $oldCost = (float) $originStock->average_cost;
+
+                        $totalNewStock = $oldStock + $incomingQty;
+                        $newAvgCost = $oldCost;
+
+                        if ($totalNewStock > 0) {
+                            if ($oldStock < 0) {
+                                $newAvgCost = $incomingCost;
+                            } else {
+                                $totalOldValue = $oldStock * $oldCost;
+                                $totalNewValue = $incomingQty * $incomingCost;
+                                $newAvgCost = ($totalOldValue + $totalNewValue) / $totalNewStock;
+                            }
+                        } else {
+                            $newAvgCost = $incomingCost;
+                        }
+
+                        $originStock->stock_quantity = $totalNewStock;
+                        $originStock->average_cost = round($newAvgCost, 4);
+                        $originStock->save();
+
+                        // [NEW] Record stock movement (Masuk - Batal Transfer)
+                        \App\Services\InventoryService::recordMovement(
+                            $item->product_id,
+                            $transfer->origin_branch_id,
+                            'stock_transfer',
+                            $transfer->transfer_id,
+                            $transfer->transfer_number,
+                            'Pembatalan Transfer',
+                            $incomingQty,
+                            0,
+                            $incomingCost,
+                            Auth::id(),
+                            now()
+                        );
                     }
                 }
             }
@@ -455,6 +758,45 @@ class StockTransferController extends Controller implements HasMiddleware
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal hapus permanen: ' . $e->getMessage());
+        }
+    }
+
+    public function createReturn($id): RedirectResponse
+    {
+        $transfer = StockTransfer::with('items')->findOrFail($id);
+
+        if (!in_array($transfer->status, ['completed', 'partially_received'])) {
+            return back()->with('error', 'Hanya mutasi yang sudah Diterima yang bisa dibuat Mutasi Balik.');
+        }
+
+        DB::beginTransaction();
+        try {
+            $returnTransfer = StockTransfer::create([
+                'transfer_number' => StockTransfer::generateNumber(now()),
+                'origin_branch_id' => $transfer->destination_branch_id,
+                'destination_branch_id' => $transfer->origin_branch_id,
+                'status' => 'draft',
+                'transfer_date' => now(),
+                'created_by' => auth()->id(),
+                'notes' => 'Mutasi Balik (Return) dari ' . $transfer->transfer_number,
+            ]);
+
+            foreach ($transfer->items as $item) {
+                if ($item->received_quantity > 0) {
+                    $returnTransfer->items()->create([
+                        'product_id' => $item->product_id,
+                        'quantity' => $item->received_quantity, // By default return everything received
+                    ]);
+                }
+            }
+
+            DB::commit();
+            return redirect()->route('admin.stock-transfers.edit', $returnTransfer->transfer_id)
+                ->with('success', 'Draft Mutasi Balik berhasil dibuat. Silakan sesuaikan jumlah barang yang ingin diretur lalu kirim.');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal membuat Mutasi Balik: ' . $e->getMessage());
         }
     }
 }

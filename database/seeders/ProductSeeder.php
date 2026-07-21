@@ -334,14 +334,15 @@ class ProductSeeder extends Seeder
         ];
 
         // 3. GET OR CREATE HQ BRANCH
-        $hqBranch = \App\Models\Branch::firstOrCreate(
-            ['code' => 'HQ'],
-            [
-                'name' => 'Headquarters',
-                'is_hq' => true,
-                'address' => 'HQ Default Address',
-            ]
-        );
+        $hqBranch = \App\Models\Branch::where('is_hq', true)->first()
+            ?? \App\Models\Branch::firstOrCreate(
+                ['code' => 'TDS-HQ'],
+                [
+                    'name' => 'Trois Dinamika Sentosa (HQ)',
+                    'is_hq' => true,
+                    'address' => 'Perum Batursari Blok K3 No.16, Demak, Jawa Tengah',
+                ]
+            );
 
         // 4. EKSEKUSI INSERT
         foreach ($products as $p) {

@@ -10,9 +10,8 @@ import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 
 import { FileText, FileWarning, ArrowRightLeft, CheckCircle, XCircle, Package } from 'lucide-vue-next';
-import { useConfirm } from 'primevue/useconfirm';
-
-const confirmDialog = useConfirm();
+import { ref } from 'vue';
+import BottomSheet from '@/Components/UI/BottomSheet.vue';
 
 const props = defineProps({
     changeRequest: Object
@@ -27,20 +26,22 @@ const formatReqId = (id) => `REQ-${String(id).padStart(4, '0')}`;
 const formatDate = (dateString) => new Date(dateString).toLocaleString('id-ID', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
 
-const processRequest = (actionType) => {
+const showConfirmModal = ref(false);
+const pendingAction = ref('');
+
+const openConfirmModal = (actionType) => {
     if (actionType === 'reject' && !form.admin_notes) {
         return alert("Mohon sertakan alasan/catatan untuk penolakan ajuan ini.");
     }
-    confirmDialog.require({
-        message: `Apakah Anda yakin ingin melakukan ${actionType === 'approve' ? 'PERSETUJUAN' : 'PENOLAKAN'} untuk ajuan perubahan ini?`,
-        header: 'Konfirmasi Tindakan',
-        icon: 'pi pi-info-circle',
-        acceptLabel: 'Ya, Lanjutkan',
-        rejectLabel: 'Batal',
-        acceptClass: actionType === 'approve' ? 'p-button-success' : 'p-button-danger',
-        accept: () => {
-            form.action = actionType;
-            form.post(route('admin.order-change-requests.process', props.changeRequest.request_id));
+    pendingAction.value = actionType;
+    showConfirmModal.value = true;
+};
+
+const executeConfirm = () => {
+    form.action = pendingAction.value;
+    form.post(route('admin.order-change-requests.process', props.changeRequest.request_id), {
+        onSuccess: () => {
+            showConfirmModal.value = false;
         }
     });
 };
@@ -174,15 +175,13 @@ const processRequest = (actionType) => {
                             
                             <div class="flex items-center gap-3 pt-4 border-t border-gray-100 dark:border-gray-800">
                                 <PrimaryButton 
-                                    @click="processRequest('approve')" 
-                                    :isLoading="form.processing && form.action === 'approve'" 
+                                    @click="openConfirmModal('approve')" 
                                     :icon="CheckCircle" 
                                     label="Setujui Perubahan" 
                                     class="!bg-green-600 hover:!bg-green-700 !border-green-600 flex-1 justify-center py-3" 
                                 />
                                 <SecondaryButton 
-                                    @click="processRequest('reject')" 
-                                    :isLoading="form.processing && form.action === 'reject'" 
+                                    @click="openConfirmModal('reject')" 
                                     :icon="XCircle" 
                                     label="Tolak Ajuan" 
                                     class="!text-red-600 !border-red-200 hover:!bg-red-50 flex-1 justify-center py-3" 
@@ -194,6 +193,30 @@ const processRequest = (actionType) => {
 
             </div>
         </div>
+
+        <!-- BottomSheet Konfirmasi Keputusan -->
+        <BottomSheet :show="showConfirmModal" :header="pendingAction === 'approve' ? 'Konfirmasi Persetujuan Ajuan' : 'Konfirmasi Penolakan Ajuan'" maxWidth="32rem" @close="showConfirmModal = false">
+            <div class="p-2 space-y-4">
+                <div class="flex items-start gap-3">
+                    <div class="p-2 rounded-lg shrink-0" :class="pendingAction === 'approve' ? 'bg-green-50 dark:bg-green-900/20 text-green-600' : 'bg-red-50 dark:bg-red-900/20 text-red-600'">
+                        <component :is="pendingAction === 'approve' ? CheckCircle : XCircle" :size="24" />
+                    </div>
+                    <p class="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
+                        Apakah Anda yakin ingin melakukan <strong class="uppercase" :class="pendingAction === 'approve' ? 'text-green-600' : 'text-red-600'">{{ pendingAction === 'approve' ? 'Persetujuan' : 'Penolakan' }}</strong> untuk ajuan perubahan ini?
+                    </p>
+                </div>
+                <div class="flex justify-end gap-3 pt-2">
+                    <SecondaryButton label="Batal" @click="showConfirmModal = false" />
+                    <PrimaryButton 
+                        :label="pendingAction === 'approve' ? 'Ya, Setujui' : 'Ya, Tolak'" 
+                        :icon="pendingAction === 'approve' ? CheckCircle : XCircle" 
+                        @click="executeConfirm" 
+                        :isLoading="form.processing" 
+                        :class="pendingAction === 'approve' ? '!bg-green-600 hover:!bg-green-700 !border-green-600' : '!bg-red-600 hover:!bg-red-700 !border-red-600'" 
+                    />
+                </div>
+            </div>
+        </BottomSheet>
     </AuthenticatedLayout>
 </template>
 

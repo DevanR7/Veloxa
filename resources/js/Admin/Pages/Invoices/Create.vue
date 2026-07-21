@@ -79,7 +79,7 @@ const form = useForm({
     client_id: props.order ? props.order.client_id : null,
     order_date: props.order ? new Date(props.order.order_date) : today,
     due_date: defaultDueDate,
-    salesperson_employee_id: props.order ? props.order.salesperson_employee_id : null,
+    employee_id_sales: props.order ? props.order.employee_id_sales : null,
     total_coly: 1,
     notes: props.order ? `Berdasarkan SO #${props.order.order_number}:\n${props.order.notes || ''}` : '',
     products: initialProducts,
@@ -330,11 +330,11 @@ const submit = () => {
                             :errorMessage="form.errors.client_id"
                         />
                         <SelectInput 
-                            v-model="form.salesperson_employee_id" 
+                            v-model="form.employee_id_sales" 
                             :options="salesOptions" 
                             label="Sales Lapangan" 
                             placeholder="Sistem Default" 
-                            :errorMessage="form.errors.salesperson_employee_id" 
+                            :errorMessage="form.errors.employee_id_sales" 
                         />
                         <DateInput 
                             v-model="form.order_date" 

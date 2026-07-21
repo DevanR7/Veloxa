@@ -28,7 +28,7 @@ import { TrendingUp, Droplet, Wallet, Info } from 'lucide-vue-next';
             <h5 class="font-bold text-amber-800 dark:text-amber-400 flex items-center gap-1.5 mb-1.5">
                 <Info :size="16" /> Tips Cerdas
             </h5>
-            <p class="text-amber-700 dark:text-amber-300 text-xs">Di bagian bawah Dashboard terdapat <b>"System Alerts"</b>. Sistem akan mendeteksi otomatis jika Anda belum melakukan Rekonsiliasi Bank atau belum melakukan Tutup Buku tahunan!</p>
+            <p class="text-amber-700 dark:text-amber-300 text-xs">Di bagian atas Dashboard terdapat <b>"System Alerts"</b>. Sistem akan mendeteksi otomatis jika Anda belum melakukan Rekonsiliasi Bank atau belum melakukan Tutup Buku tahunan!</p>
         </div>
     </div>
 </template>

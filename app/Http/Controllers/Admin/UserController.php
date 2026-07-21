@@ -114,10 +114,32 @@ class UserController extends Controller implements HasMiddleware
             return count($parts) > 1 ? $parts[1] : 'other';
         });
 
+        $availableEmployees = \App\Models\Employee::whereNull('user_id')
+            ->orderBy('first_name')
+            ->get()
+            ->map(function ($e) {
+                $baseUsername = '';
+                if ($e->email) {
+                    $baseUsername = explode('@', $e->email)[0];
+                } else {
+                    $baseUsername = strtolower($e->first_name . ($e->last_name ? $e->last_name : ''));
+                }
+                $baseUsername = preg_replace('/[^a-zA-Z0-9]/', '', $baseUsername);
+
+                return [
+                    'value' => $e->id, 
+                    'label' => trim($e->first_name . ' ' . $e->last_name),
+                    'full_name' => trim($e->first_name . ' ' . $e->last_name),
+                    'email' => $e->email ?? '',
+                    'username_suggestion' => strtolower($baseUsername)
+                ];
+            });
+
         return Inertia::render('Users/Create', [
             'roles' => $roles,
             'branches' => $branches,
-            'permissions' => $permissions
+            'permissions' => $permissions,
+            'availableEmployees' => $availableEmployees
         ]);
     }
 
@@ -133,6 +155,7 @@ class UserController extends Controller implements HasMiddleware
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
             'permissions' => ['nullable', 'array'],
             'permissions.*' => ['string', 'exists:permissions,name'],
+            'employee_id' => ['nullable', 'exists:employees,id'],
         ]);
 
         $avatarPath = null;
@@ -153,6 +176,10 @@ class UserController extends Controller implements HasMiddleware
 
         $user->assignRole($request->role);
         $user->syncPermissions($request->permissions ?? []);
+
+        if ($request->filled('employee_id')) {
+            \App\Models\Employee::where('id', $request->employee_id)->update(['user_id' => $user->user_id]);
+        }
 
         return redirect()->route('admin.users.index')->with('success', 'Staf baru berhasil didaftarkan.');
     }
@@ -176,13 +203,41 @@ class UserController extends Controller implements HasMiddleware
         // Ambil direct permissions (hak akses langsung) milik user tersebut
         $userHasPermissions = $user->getDirectPermissions()->pluck('name')->all();
 
+        $availableEmployees = \App\Models\Employee::where(function($q) use ($user) {
+                $q->whereNull('user_id')->orWhere('user_id', $user->user_id);
+            })
+            ->orderBy('first_name')
+            ->get()
+            ->map(fn($e) => ['value' => $e->id, 'label' => trim($e->first_name . ' ' . $e->last_name)]);
+
         return Inertia::render('Users/Edit', [
             'user' => $user,
             'roles' => $roles,
             'branches' => $branches,
             'userRole' => $userRole,
             'permissions' => $permissions,
-            'userHasPermissions' => $userHasPermissions
+            'userHasPermissions' => $userHasPermissions,
+            'availableEmployees' => $availableEmployees
+        ]);
+    }
+
+    public function show(User $user): Response
+    {
+        $user->load(['employee', 'branch']);
+        
+        $userRole = $user->roles->first()->name ?? 'N/A';
+        
+        // Ambil direct permissions (hak akses khusus tambahan)
+        $directPermissions = $user->getDirectPermissions()->pluck('name')->all();
+        
+        // Ambil seluruh permissions (gabungan dari role + direct permissions)
+        $allPermissions = $user->getAllPermissions()->pluck('name')->all();
+
+        return Inertia::render('Users/Show', [
+            'user' => $user,
+            'userRole' => $userRole,
+            'directPermissions' => $directPermissions,
+            'allPermissions' => $allPermissions
         ]);
     }
 
@@ -200,6 +255,7 @@ class UserController extends Controller implements HasMiddleware
             'is_locked' => ['nullable', 'boolean'],
             'permissions' => ['nullable', 'array'],
             'permissions.*' => ['string', 'exists:permissions,name'],
+            'employee_id' => ['nullable', 'exists:employees,id'],
         ]);
 
         // Validasi keamanan penguncian jika ada perubahan status is_locked
@@ -208,10 +264,10 @@ class UserController extends Controller implements HasMiddleware
                 return back()->withErrors(['is_locked' => 'Anda tidak bisa mengubah status kunci akun Anda sendiri.']);
             }
             if ($user->hasRole('administrator')) {
-                return back()->withErrors(['is_locked' => 'Akun dengan role Superadmin tidak dapat dikunci demi keamanan sistem.']);
+                return back()->withErrors(['is_locked' => 'Akun dengan role Administrator tidak dapat dikunci demi keamanan sistem.']);
             }
             if ($user->hasRole('executive_admin') && !Auth::user()->hasRole('administrator')) {
-                return back()->withErrors(['is_locked' => 'Hanya Superadmin yang memiliki wewenang untuk menangguhkan atau membuka kunci akun Admin.']);
+                return back()->withErrors(['is_locked' => 'Hanya Administrator yang memiliki wewenang untuk menangguhkan atau membuka kunci akun Executive Admin.']);
             }
         }
 
@@ -237,6 +293,16 @@ class UserController extends Controller implements HasMiddleware
         $user->syncRoles($request->role);
         $user->syncPermissions($request->permissions ?? []);
 
+        if ($request->has('employee_id')) {
+            $user->load('employee');
+            if ($user->employee && $user->employee->id != $request->employee_id) {
+                $user->employee->update(['user_id' => null]);
+            }
+            if ($request->employee_id) {
+                \App\Models\Employee::where('id', $request->employee_id)->update(['user_id' => $user->user_id]);
+            }
+        }
+
         return redirect()->route('admin.users.index')->with('success', 'Data staf berhasil diperbarui.');
     }
 
@@ -261,11 +327,11 @@ class UserController extends Controller implements HasMiddleware
         }
 
         if ($user->hasRole('administrator')) {
-            return back()->with('error', 'Sistem menolak! Akun dengan role Superadmin tidak dapat dinonaktifkan.');
+            return back()->with('error', 'Sistem menolak! Akun dengan role Administrator tidak dapat dinonaktifkan.');
         }
 
-        if ($user->hasRole('admin') && User::role('admin')->count() === 1) {
-            return back()->with('error', 'Sistem membutuhkan setidaknya satu Admin yang aktif.');
+        if ($user->hasRole('executive_admin') && User::role('executive_admin')->count() === 1) {
+            return back()->with('error', 'Sistem membutuhkan setidaknya satu Executive Admin yang aktif.');
         }
 
         $user->delete();
@@ -292,12 +358,12 @@ class UserController extends Controller implements HasMiddleware
 
         // 1. Superadmin tidak bisa dikunci/ditangguhkan oleh siapa pun
         if ($user->hasRole('administrator')) {
-            return back()->with('error', 'Sistem menolak! Akun dengan role Superadmin tidak dapat dikunci.');
+            return back()->with('error', 'Sistem menolak! Akun dengan role Administrator tidak dapat dikunci.');
         }
 
-        // 2. Admin tidak bisa dikunci/ditangguhkan oleh sesama Admin (Hanya Superadmin yang bisa)
+        // 2. Admin tidak bisa dikunci/ditangguhkan oleh sesama Admin (Hanya Administrator yang bisa)
         if ($user->hasRole('executive_admin') && !Auth::user()->hasRole('administrator')) {
-            return back()->with('error', 'Hanya Superadmin yang memiliki wewenang untuk menangguhkan akun Admin.');
+            return back()->with('error', 'Hanya Administrator yang memiliki wewenang untuk menangguhkan akun Executive Admin.');
         }
 
         $user->update([

@@ -24,7 +24,9 @@ class StockTransfer extends Model
         'transfer_date', 
         'received_date',
         'status', 
-        'notes'
+        'notes',
+        'reject_notes',
+        'returns_processed'
     ];
 
     protected $casts = [

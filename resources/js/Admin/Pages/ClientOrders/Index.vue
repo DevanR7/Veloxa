@@ -1,7 +1,8 @@
 <script setup>
 import { ref, watch, computed } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { useConfirm } from "primevue/useconfirm";
+import { usePermissions } from '@/Admin/Composables/usePermissions';
+import { useForm } from '@inertiajs/vue3';
 import throttle from 'lodash/throttle';
 
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
@@ -14,6 +15,9 @@ import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
 import SelectInput from '@/Components/Form/SelectInput.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
+import BottomSheet from '@/Components/UI/BottomSheet.vue';
+import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
+import TextareaInput from '@/Components/Form/TextareaInput.vue';
 import Column from 'primevue/column';
 
 import { Search, Plus, Eye, Edit, Ban, FileText, User } from 'lucide-vue-next';
@@ -25,7 +29,7 @@ const props = defineProps({
     filters: Object,
 });
 
-const confirm = useConfirm();
+const { hasPermission } = usePermissions();
 
 // Filter States
 const search = ref(props.filters.search || '');
@@ -81,13 +85,26 @@ const onPageChange = (event) => {
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
 const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 
-const cancelOrder = (id) => {
-    confirm.require({
-        message: 'Apakah Anda yakin ingin membatalkan Client Order ini? Tindakan ini tidak bisa dibatalkan.',
-        header: 'Batalkan Pesanan',
-        icon: 'pi pi-exclamation-triangle',
-        acceptClass: 'p-button-danger',
-        accept: () => router.post(route('admin.client-orders.cancel', id))
+const selectedCancelOrderId = ref(null);
+const showCancelModal = ref(false);
+const cancelForm = useForm({
+    cancel_reason: ''
+});
+
+const openCancelModal = (id) => {
+    selectedCancelOrderId.value = id;
+    cancelForm.reset();
+    showCancelModal.value = true;
+};
+
+const submitCancel = () => {
+    if (!selectedCancelOrderId.value) return;
+    cancelForm.delete(route('admin.client-orders.cancel', selectedCancelOrderId.value), {
+        preserveScroll: true,
+        onSuccess: () => {
+            showCancelModal.value = false;
+            selectedCancelOrderId.value = null;
+        }
     });
 };
 
@@ -111,7 +128,7 @@ const sortOptions = [
 
     <AuthenticatedLayout>
         <PageHeader title="Client Orders (SO)" subtitle="Pantau dan kelola berkas pesanan penjualan masuk dari lapangan.">
-            <Link :href="route('admin.client-orders.create')">
+            <Link v-if="hasPermission('create-client-orders')" :href="route('admin.client-orders.create')">
                 <PrimaryButton :icon="Plus" label="Buat Order Baru" />
             </Link>
         </PageHeader>
@@ -172,8 +189,8 @@ const sortOptions = [
                             <template #body="{ data }">
                                 <div class="flex items-center justify-end gap-1.5 pr-2">
                                     <TableActionButton :icon="Eye" :href="route('admin.client-orders.show', data.order_id)" title="Detail SO" severity="info" />
-                                    <TableActionButton v-if="data.status === 'pending'" :icon="Edit" :href="route('admin.client-orders.edit', data.order_id)" title="Ubah SO" severity="warn" />
-                                    <TableActionButton v-if="data.status === 'pending'" :icon="Ban" @click="cancelOrder(data.order_id)" title="Batalkan SO" severity="danger" />
+                                    <TableActionButton v-if="data.status === 'pending' && hasPermission('edit-client-orders')" :icon="Edit" :href="route('admin.client-orders.edit', data.order_id)" title="Ubah SO" severity="warn" />
+                                    <TableActionButton v-if="data.status === 'pending' && hasPermission('edit-client-orders')" :icon="Ban" @click="openCancelModal(data.order_id)" title="Batalkan SO" severity="danger" />
                                 </div>
                             </template>
                         </Column>
@@ -197,8 +214,8 @@ const sortOptions = [
                         </div>
                         <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-gray-100 dark:border-gray-800">
                             <TableActionButton :icon="Eye" :href="route('admin.client-orders.show', item.order_id)" title="Detail SO" severity="info" />
-                            <TableActionButton v-if="item.status === 'pending'" :icon="Edit" :href="route('admin.client-orders.edit', item.order_id)" title="Ubah SO" severity="warn" />
-                            <TableActionButton v-if="item.status === 'pending'" :icon="Ban" @click="cancelOrder(item.order_id)" title="Batalkan SO" severity="danger" />
+                            <TableActionButton v-if="item.status === 'pending' && hasPermission('edit-client-orders')" :icon="Edit" :href="route('admin.client-orders.edit', item.order_id)" title="Ubah SO" severity="warn" />
+                            <TableActionButton v-if="item.status === 'pending' && hasPermission('edit-client-orders')" :icon="Ban" @click="openCancelModal(item.order_id)" title="Batalkan SO" severity="danger" />
                         </div>
                     </div>
                 </template>
@@ -211,6 +228,39 @@ const sortOptions = [
                 @page="onPageChange" 
             />
         </div>
+
+        <!-- BottomSheet Cancel Order Modal -->
+        <BottomSheet :show="showCancelModal" header="Batalkan Client Order" maxWidth="32rem" @close="showCancelModal = false">
+            <div class="p-2 space-y-4">
+                <p class="text-sm text-gray-600 dark:text-gray-400">
+                    Apakah Anda yakin ingin membatalkan pesanan ini? Dokumen akan dikunci menjadi <span class="font-bold text-red-500">Rejected (Void)</span>.
+                </p>
+
+                <form @submit.prevent="submitCancel">
+                    <div class="mb-4">
+                        <TextareaInput 
+                            v-model="cancelForm.cancel_reason" 
+                            label="Alasan Pembatalan *" 
+                            placeholder="Contoh: Klien batal beli, stok tidak ada..." 
+                            :rows="3"
+                            :errorMessage="cancelForm.errors.cancel_reason"
+                            required
+                        />
+                    </div>
+                    
+                    <div class="flex justify-end gap-3 mt-6">
+                        <SecondaryButton type="button" @click="showCancelModal = false" label="Tutup" />
+                        <PrimaryButton 
+                            type="submit" 
+                            label="Konfirmasi Batal" 
+                            :icon="Ban"
+                            :isLoading="cancelForm.processing"
+                            class="!bg-red-600 hover:!bg-red-700 !border-red-600"
+                        />
+                    </div>
+                </form>
+            </div>
+        </BottomSheet>
     </AuthenticatedLayout>
 </template>
 

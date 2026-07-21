@@ -211,8 +211,19 @@ const submit = () => {
                 </small>
             </div>
 
-            <div class="pt-4">
-                <PrimaryButton type="submit" class="w-full justify-center !py-3 !text-sm shadow-sm" :isLoading="form.processing" label="Daftar" />
+            <div class="flex items-center gap-3 pt-4">
+                <PrimaryButton type="submit" class="flex-1 justify-center !py-3 !text-sm shadow-sm" :isLoading="form.processing" label="Daftar" />
+
+                <div class="h-10 w-px bg-gray-200 dark:bg-gray-700"></div>
+
+                <a 
+                    :href="route('admin.auth.google')" 
+                    v-tooltip.top="'Daftar dengan Akun Google Perusahaan'"
+                    class="w-12 h-[46px] flex-shrink-0 flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-transparent hover:bg-gray-50 dark:hover:bg-gray-900 transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-500 focus:ring-offset-2"
+                    aria-label="Daftar dengan Google"
+                >
+                    <img src="https://www.svgrepo.com/show/475656/google-color.svg" alt="G" class="w-5 h-5 pointer-events-none">
+                </a>
             </div>
 
             <div class="text-center mt-6 border-t border-gray-100 dark:border-gray-800 pt-6">

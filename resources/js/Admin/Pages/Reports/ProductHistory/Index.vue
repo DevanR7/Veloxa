@@ -6,45 +6,36 @@ import throttle from 'lodash/throttle';
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
 import CardWrapper from '@/Components/Card/CardWrapper.vue';
+import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import SelectInput from '@/Components/Form/SelectInput.vue';
 import ResponsiveTable from '@/Components/UI/ResponsiveTable.vue';
 import DataTable from '@/Components/UI/DataTable.vue';
+import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import Column from 'primevue/column';
 
-import { History, Package, ArrowDownRight, ArrowUpRight, TrendingUp, TrendingDown, ClipboardList, Calendar } from 'lucide-vue-next';
+import { History, ClipboardList, Calendar, RotateCcw, Activity, Edit3, PlusCircle } from 'lucide-vue-next';
 
 const props = defineProps({
     products: Array,
     selectedProduct: Object,
     history: Array,
-    totalIn: Number,
-    totalOut: Number,
-    totalTransactions: Number,
-    latestActivity: String,
+    stats: Object,
     filters: Object,
-    branches: Array,
     isGlobalUser: Boolean
 });
 
 const filterForm = ref({
-    product_id: props.filters.product_id || null,
-    branch_id: props.filters.branch_id || null,
-    type: props.filters.type || 'all',
+    product_id: props.filters?.product_id || null,
+    action: props.filters?.action || 'all',
 });
 
 const productOptions = computed(() => props.products.map(p => ({ label: `[${p.product_code || '-'}] ${p.product_name}`, value: p.product_id })));
-const branchOptions = computed(() => {
-    let opts = [{ label: 'Konsolidasi Semua Cabang (Pusat)', value: null }];
-    props.branches.forEach(b => opts.push({ label: b.name, value: b.id }));
-    return opts;
-});
 
-const typeOptions = [
-    { label: 'Semua Tipe Dokumen', value: 'all' },
-    { label: 'Pembelian (Purchase)', value: 'purchase' },
-    { label: 'Penjualan (Sales)', value: 'sale' },
-    { label: 'Stock Opname', value: 'opname' },
-    { label: 'Retur (Beli & Jual)', value: 'return' },
+const actionOptions = [
+    { label: 'Semua Aktivitas', value: 'all' },
+    { label: 'Dibuat (Created)', value: 'created' },
+    { label: 'Diubah (Updated)', value: 'updated' },
+    { label: 'Dihapus (Deleted)', value: 'deleted' },
 ];
 
 const applyFilter = () => {
@@ -52,14 +43,21 @@ const applyFilter = () => {
     
     router.get(route('admin.reports.product-history'), {
         product_id: filterForm.value.product_id,
-        branch_id: filterForm.value.branch_id,
-        type: filterForm.value.type,
+        action: filterForm.value.action || 'all',
     }, { preserveState: true, replace: true, preserveScroll: true });
 };
 
-// Auto-apply filters when any form value changes
+const resetFilter = () => {
+    filterForm.value.product_id = null;
+    filterForm.value.action = 'all';
+    
+    if (props.selectedProduct) {
+        router.get(route('admin.reports.product-history'), {}, { preserveState: true, replace: true });
+    }
+};
+
 watch(
-    () => [filterForm.value.product_id, filterForm.value.branch_id, filterForm.value.type],
+    () => [filterForm.value.product_id, filterForm.value.action],
     throttle(() => {
         applyFilter();
     }, 400),
@@ -68,51 +66,51 @@ watch(
 
 const formatDate = (dateString) => {
     if (!dateString || dateString === '-') return '-';
-    return new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    return new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 </script>
 
 <template>
-    <Head title="Riwayat Global Produk" />
+    <Head title="Audit Trail Produk" />
 
     <AuthenticatedLayout>
-        <PageHeader title="Riwayat Global Transaksi Produk" subtitle="Log audit seluruh transaksi dokumen (Beli, Jual, Retur, Opname) yang melibatkan produk ini sepanjang masa." />
+        <PageHeader title="Master Data Audit Trail Produk" subtitle="Log rekam jejak histori perubahan master data produk (Harga, Nama, Kategori, dll)." />
 
         <!-- STATS CARDS -->
-        <div v-if="selectedProduct" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <!-- Total Masuk -->
+        <div v-if="selectedProduct && stats" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <!-- Total Aktivitas -->
             <div class="relative overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg p-5 shadow-sm hover:shadow-md transition-all duration-300 flex items-center justify-between group">
                 <div class="space-y-1">
-                    <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider block">Total Qty Masuk (In)</span>
-                    <span class="text-2xl font-black text-green-600 dark:text-green-400 font-mono group-hover:scale-105 transition-transform duration-300 inline-block">+{{ totalIn }}</span>
-                    <span class="text-[10px] text-green-500/80 block font-mono">Semua dokumen masuk</span>
+                    <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider block">Total Aktivitas</span>
+                    <span class="text-2xl font-black text-indigo-600 dark:text-indigo-400 font-mono group-hover:scale-105 transition-transform duration-300 inline-block">{{ stats.totalActivities }}</span>
+                    <span class="text-[10px] text-gray-500 block font-mono">Semua log tercatat</span>
+                </div>
+                <div class="w-12 h-12 rounded-lg bg-indigo-50 dark:bg-indigo-950/20 flex items-center justify-center shrink-0 border border-indigo-100 dark:border-indigo-900/30 text-indigo-500">
+                    <ClipboardList :size="22" />
+                </div>
+            </div>
+
+            <!-- Total Created -->
+            <div class="relative overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg p-5 shadow-sm hover:shadow-md transition-all duration-300 flex items-center justify-between group">
+                <div class="space-y-1">
+                    <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider block">Log Pembuatan</span>
+                    <span class="text-2xl font-black text-green-600 dark:text-green-400 font-mono group-hover:scale-105 transition-transform duration-300 inline-block">{{ stats.totalCreated }}</span>
+                    <span class="text-[10px] text-gray-500 block font-mono">Aksi created</span>
                 </div>
                 <div class="w-12 h-12 rounded-lg bg-green-50 dark:bg-green-950/20 flex items-center justify-center shrink-0 border border-green-100 dark:border-green-900/30 text-green-500">
-                    <TrendingUp :size="22" />
+                    <PlusCircle :size="22" />
                 </div>
             </div>
 
-            <!-- Total Keluar -->
+            <!-- Total Updated -->
             <div class="relative overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg p-5 shadow-sm hover:shadow-md transition-all duration-300 flex items-center justify-between group">
                 <div class="space-y-1">
-                    <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider block">Total Qty Keluar (Out)</span>
-                    <span class="text-2xl font-black text-red-500 dark:text-red-400 font-mono group-hover:scale-105 transition-transform duration-300 inline-block">-{{ totalOut }}</span>
-                    <span class="text-[10px] text-red-500/80 block font-mono">Semua dokumen keluar</span>
-                </div>
-                <div class="w-12 h-12 rounded-lg bg-red-50 dark:bg-red-950/20 flex items-center justify-center shrink-0 border border-red-100 dark:border-red-900/30 text-red-500">
-                    <TrendingDown :size="22" />
-                </div>
-            </div>
-
-            <!-- Total Transaksi -->
-            <div class="relative overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg p-5 shadow-sm hover:shadow-md transition-all duration-300 flex items-center justify-between group">
-                <div class="space-y-1">
-                    <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider block">Frekuensi Dokumen</span>
-                    <span class="text-2xl font-black text-blue-600 dark:text-blue-400 font-mono group-hover:scale-105 transition-transform duration-300 inline-block">{{ totalTransactions }}</span>
-                    <span class="text-[10px] text-gray-500 dark:text-gray-400 block font-mono">Total mutasi transaksi</span>
+                    <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider block">Log Perubahan</span>
+                    <span class="text-2xl font-black text-blue-600 dark:text-blue-400 font-mono group-hover:scale-105 transition-transform duration-300 inline-block">{{ stats.totalUpdated }}</span>
+                    <span class="text-[10px] text-gray-500 block font-mono">Aksi updated</span>
                 </div>
                 <div class="w-12 h-12 rounded-lg bg-blue-50 dark:bg-blue-950/20 flex items-center justify-center shrink-0 border border-blue-100 dark:border-blue-900/30 text-blue-500">
-                    <ClipboardList :size="22" />
+                    <Edit3 :size="22" />
                 </div>
             </div>
 
@@ -120,8 +118,8 @@ const formatDate = (dateString) => {
             <div class="relative overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg p-5 shadow-sm hover:shadow-md transition-all duration-300 flex items-center justify-between group">
                 <div class="space-y-1">
                     <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider block">Aktivitas Terakhir</span>
-                    <span class="text-sm font-black text-gray-950 dark:text-white block pt-1.5">{{ formatDate(latestActivity) }}</span>
-                    <span class="text-[10px] text-gray-500 dark:text-gray-400 block font-mono">Tanggal entri terakhir</span>
+                    <span class="text-sm font-black text-gray-950 dark:text-white block pt-1.5">{{ stats.latestActivity }}</span>
+                    <span class="text-[10px] text-gray-500 dark:text-gray-400 block font-mono">Timestamp terakhir diubah</span>
                 </div>
                 <div class="w-12 h-12 rounded-lg bg-gray-50 dark:bg-gray-850 flex items-center justify-center shrink-0 border border-gray-100 dark:border-gray-700 text-gray-450 group-hover:text-gray-600 dark:group-hover:text-gray-200 transition-colors">
                     <Calendar :size="22" />
@@ -131,16 +129,23 @@ const formatDate = (dateString) => {
 
         <CardWrapper class="mb-20 overflow-hidden">
             <!-- Filter Header -->
-            <div class="p-4 bg-gray-50/50 dark:bg-gray-800/30 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 border-b border-gray-100 dark:border-gray-800 items-end rounded-t-2xl">
-                <SelectInput v-model="filterForm.product_id" :options="productOptions" label="Pilih Komoditas Produk *" filter placeholder="Ketik nama produk..." :class="isGlobalUser ? 'sm:col-span-2 lg:col-span-6' : 'sm:col-span-2 lg:col-span-8'" />
-                <SelectInput v-if="isGlobalUser" v-model="filterForm.branch_id" :options="branchOptions" label="Lokasi Gudang" class="sm:col-span-1 lg:col-span-3" />
-                <SelectInput v-model="filterForm.type" :options="typeOptions" label="Filter Sifat Transaksi" :class="isGlobalUser ? 'sm:col-span-1 lg:col-span-3' : 'sm:col-span-1 lg:col-span-4'" />
+            <div class="bg-gray-50/50 dark:bg-gray-800/30 border-b border-gray-100 dark:border-gray-800 rounded-t-2xl">
+                <!-- Top Tier: Tab Switcher (Kategori Global) & Reset Button -->
+                <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <TabSwitcher v-model="filterForm.action" :options="actionOptions" />
+                    <SecondaryButton @click="resetFilter" :icon="RotateCcw" label="Reset Filter" class="shrink-0 text-xs" />
+                </div>
+                
+                <!-- Bottom Tier: Dynamic Filters -->
+                <div class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 border-t border-gray-200 dark:border-gray-700 items-end">
+                    <SelectInput v-model="filterForm.product_id" :options="productOptions" label="Pilih Komoditas Produk *" filter placeholder="Ketik nama produk..." class="sm:col-span-2 lg:col-span-12" />
+                </div>
             </div>
 
             <!-- Content Area (Table or Empty State) -->
             <div v-if="!selectedProduct" class="py-20 text-center text-gray-400 bg-white dark:bg-gray-900">
-                <History :size="48" class="mx-auto mb-3 opacity-20 text-blue-500" />
-                <p class="text-sm font-medium">Silakan pilih produk untuk melihat jejak rekam transaksinya.</p>
+                <Activity :size="48" class="mx-auto mb-3 opacity-20 text-indigo-500" />
+                <p class="text-sm font-medium">Silakan pilih produk untuk melihat jejak rekam perubahannya.</p>
             </div>
 
             <div v-else>
@@ -153,52 +158,46 @@ const formatDate = (dateString) => {
 
                 <ResponsiveTable :items="history">
                     <template #desktop>
-                        <DataTable :value="history" dataKey="reference" :paginator="false" hoverableRows>
-                            <Column header="Waktu Dokumen" style="width: 15%">
+                        <DataTable :value="history" dataKey="id" :paginator="false" hoverableRows>
+                            <Column header="Waktu" style="width: 15%">
                                 <template #body="{ data }">
                                     <span class="font-mono text-xs text-gray-600 dark:text-gray-400">{{ formatDate(data.date) }}</span>
                                 </template>
                             </Column>
 
-                            <Column header="Sifat Transaksi" style="width: 18%">
+                            <Column header="User" style="width: 15%">
+                                <template #body="{ data }">
+                                    <span class="font-bold text-gray-900 dark:text-white text-sm">{{ data.user_name }}</span>
+                                </template>
+                            </Column>
+
+                            <Column header="Aksi" style="width: 12%">
                                 <template #body="{ data }">
                                     <span class="text-[9px] tracking-wider font-bold uppercase px-2 py-0.5 rounded border" :class="{
-                                        'bg-blue-50 text-blue-600 border-blue-200 dark:bg-blue-950/20 dark:text-blue-400 dark:border-blue-800': data.type === 'Pembelian' || data.type === 'Retur Beli',
-                                        'bg-indigo-50 text-indigo-600 border-indigo-200 dark:bg-indigo-950/20 dark:text-indigo-400 dark:border-indigo-800': data.type === 'Penjualan' || data.type === 'Retur Jual',
-                                        'bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-950/20 dark:text-amber-400 dark:border-amber-800': data.type === 'Stock Opname'
+                                        'bg-green-50 text-green-600 border-green-200': data.action === 'created',
+                                        'bg-blue-50 text-blue-600 border-blue-200': data.action === 'updated',
+                                        'bg-red-50 text-red-600 border-red-200': data.action === 'deleted'
                                     }">
-                                        {{ data.type }}
+                                        {{ data.action }}
                                     </span>
                                 </template>
                             </Column>
 
-                            <Column header="No. Bukti / Referensi" style="width: 22%">
+                            <Column header="Deskripsi" style="width: 20%">
                                 <template #body="{ data }">
-                                    <span class="font-bold text-gray-900 dark:text-white tracking-wide">{{ data.reference }}</span>
+                                    <span class="text-xs text-gray-600 dark:text-gray-400">{{ data.description }}</span>
                                 </template>
                             </Column>
 
-                            <Column header="Keterangan">
+                            <Column header="Detail Perubahan (Properties)">
                                 <template #body="{ data }">
-                                    <span class="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">{{ data.description }}</span>
-                                </template>
-                            </Column>
-
-                            <Column header="In (Masuk)" style="width: 12%" class="text-center">
-                                <template #body="{ data }">
-                                    <span v-if="data.qty_in > 0" class="font-bold text-green-600 flex items-center justify-center gap-1">
-                                        <ArrowDownRight :size="14"/> {{ data.qty_in }}
-                                    </span>
-                                    <span v-else class="text-gray-300 dark:text-gray-700">-</span>
-                                </template>
-                            </Column>
-
-                            <Column header="Out (Keluar)" style="width: 12%" class="text-center">
-                                <template #body="{ data }">
-                                    <span v-if="data.qty_out > 0" class="font-bold text-red-500 flex items-center justify-center gap-1">
-                                        <ArrowUpRight :size="14"/> {{ data.qty_out }}
-                                    </span>
-                                    <span v-else class="text-gray-300 dark:text-gray-700">-</span>
+                                    <div v-if="data.properties && Object.keys(data.properties).length > 0" class="flex flex-wrap gap-1">
+                                        <span v-for="(value, key) in data.properties" :key="key" class="inline-flex items-center gap-1 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-[10px] px-2 py-1 rounded border border-gray-200 dark:border-gray-700">
+                                            <span class="font-bold font-mono">{{ key }}:</span>
+                                            <span class="truncate max-w-[150px]" :title="String(value)">{{ String(value) }}</span>
+                                        </span>
+                                    </div>
+                                    <span v-else class="text-gray-300 dark:text-gray-600 text-xs italic">-</span>
                                 </template>
                             </Column>
                         </DataTable>
@@ -209,26 +208,30 @@ const formatDate = (dateString) => {
                             <div class="flex justify-between items-center">
                                 <span class="text-[10px] font-mono text-gray-400">{{ formatDate(row.date) }}</span>
                                 <span class="text-[9px] tracking-wider font-bold uppercase px-2 py-0.5 rounded border" :class="{
-                                    'bg-blue-50 text-blue-600 border-blue-200': row.type === 'Pembelian' || row.type === 'Retur Beli',
-                                    'bg-indigo-50 text-indigo-600 border-indigo-200': row.type === 'Penjualan' || row.type === 'Retur Jual',
-                                    'bg-amber-50 text-amber-600 border-amber-200': row.type === 'Stock Opname'
+                                    'bg-green-50 text-green-600 border-green-200': row.action === 'created',
+                                    'bg-blue-50 text-blue-600 border-blue-200': row.action === 'updated',
+                                    'bg-red-50 text-red-600 border-red-200': row.action === 'deleted'
                                 }">
-                                    {{ row.type }}
+                                    {{ row.action }}
                                 </span>
                             </div>
                             <div class="flex justify-between items-start">
-                                <span class="font-bold text-gray-900 dark:text-white text-xs bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded">{{ row.reference }}</span>
+                                <span class="font-bold text-gray-900 dark:text-white text-sm">{{ row.user_name }}</span>
                                 <p class="text-xs text-gray-600 dark:text-gray-400 text-right">{{ row.description }}</p>
                             </div>
-                            <div class="flex justify-end gap-3 pt-2 border-t border-gray-50 dark:border-gray-800 text-xs">
-                                <span v-if="row.qty_in > 0" class="text-green-600 font-bold flex items-center gap-0.5"><ArrowDownRight :size="12"/> Masuk: {{ row.qty_in }}</span>
-                                <span v-if="row.qty_out > 0" class="text-red-500 font-bold flex items-center gap-0.5"><ArrowUpRight :size="12"/> Keluar: {{ row.qty_out }}</span>
+                            <div v-if="row.properties && Object.keys(row.properties).length > 0" class="pt-2 mt-2 border-t border-gray-50 dark:border-gray-800">
+                                <div class="text-[10px] font-bold text-gray-500 mb-1">Perubahan:</div>
+                                <div class="flex flex-wrap gap-1">
+                                    <span v-for="(value, key) in row.properties" :key="key" class="bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-[9px] px-1.5 py-0.5 rounded border border-gray-200 dark:border-gray-700">
+                                        <span class="font-bold font-mono">{{ key }}:</span> {{ String(value) }}
+                                    </span>
+                                </div>
                             </div>
                         </div>
                     </template>
 
                     <template #empty>
-                        <div class="py-12 text-center text-gray-400 italic">Belum ada riwayat transaksi tercatat untuk produk ini.</div>
+                        <div class="py-12 text-center text-gray-400 italic">Belum ada riwayat perubahan tercatat untuk produk ini.</div>
                     </template>
                 </ResponsiveTable>
             </div>
@@ -236,3 +239,4 @@ const formatDate = (dateString) => {
 
     </AuthenticatedLayout>
 </template>
+

@@ -43,12 +43,14 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
         Gate::authorize('view-client-orders');
         $viewTab = $request->input('view', 'pending');
         
-        $query = ClientOrder::withoutGlobalScopes()->whereNull('deleted_at')->with(['client'])->where('order_source', 'client');
+        $query = ClientOrder::withoutGlobalScopes()->whereNull('deleted_at')->with(['client']);
 
         if ($viewTab === 'pending') {
-            $query->where('status', 'pending_review');
+            $query->where('status', 'pending_review')->where('order_source', 'client');
+        } elseif ($viewTab === 'credit_limit_block') {
+            $query->where('status', 'pending_review')->where('order_source', 'sales');
         } else {
-            $query->where('status', '!=', 'pending_review');
+            $query->where('status', '!=', 'pending_review')->where('order_source', 'client');
         }
 
         if ($request->filled('search')) {
@@ -82,11 +84,13 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
 
         $clientOrders = $query->paginate(15)->appends($request->query());
 
-        $uniqueDatesQuery = ClientOrder::withoutGlobalScopes()->whereNull('deleted_at')->where('order_source', 'client');
+        $uniqueDatesQuery = ClientOrder::withoutGlobalScopes()->whereNull('deleted_at');
         if ($viewTab === 'pending') {
-            $uniqueDatesQuery->where('status', 'pending_review');
+            $uniqueDatesQuery->where('status', 'pending_review')->where('order_source', 'client');
+        } elseif ($viewTab === 'credit_limit_block') {
+            $uniqueDatesQuery->where('status', 'pending_review')->where('order_source', 'sales');
         } else {
-            $uniqueDatesQuery->where('status', '!=', 'pending_review');
+            $uniqueDatesQuery->where('status', '!=', 'pending_review')->where('order_source', 'client');
         }
 
         $uniqueDates = $uniqueDatesQuery
@@ -112,9 +116,9 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
         
         $order = ClientOrder::withoutGlobalScopes()->where('order_id', $id)->firstOrFail();
 
-        if ($order->order_source !== 'client') {
+        if (!in_array($order->order_source, ['client', 'sales'])) {
             return redirect()->route('admin.client-order-reviews.index')
-                ->with('error', 'Pesanan ini tidak valid atau bukan berasal dari Portal Klien.');
+                ->with('error', 'Pesanan ini tidak valid.');
         }
 
         $order->load(['client', 'items.product.unit']);
@@ -130,8 +134,17 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
         
         $order = ClientOrder::withoutGlobalScopes()->where('order_id', $id)->firstOrFail();
 
-        if ($order->order_source !== 'client' || $order->status !== 'pending_review') {
+        if (!in_array($order->order_source, ['client', 'sales']) || $order->status !== 'pending_review') {
             return back()->with('error', 'Pesanan ini tidak dapat disetujui.');
+        }
+
+        if ($order->order_source === 'sales') {
+            $order->update([
+                'status' => 'pending',
+                'notes' => $order->notes . "\n\n[Sistem: Blokir Limit Kredit telah disetujui oleh " . \Illuminate\Support\Facades\Auth::user()->name . ".]"
+            ]);
+            return redirect()->route('admin.client-order-reviews.index', ['view' => 'credit_limit_block'])
+                ->with('success', "Blokir limit kredit untuk Pesanan {$order->order_number} berhasil disetujui.");
         }
 
         $arAccountId = $this->accountingSettings->getAccountsReceivableId();
@@ -254,7 +267,7 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
         
         $order = ClientOrder::withoutGlobalScopes()->where('order_id', $id)->firstOrFail();
 
-        if ($order->order_source !== 'client' || $order->status !== 'pending_review') {
+        if (!in_array($order->order_source, ['client', 'sales']) || $order->status !== 'pending_review') {
             return back()->with('error', 'Pesanan ini tidak dapat ditolak.');
         }
 

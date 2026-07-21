@@ -1,29 +1,55 @@
 <script setup>
-import { SlidersHorizontal } from 'lucide-vue-next';
+import { SlidersHorizontal, ShieldAlert, Clock } from 'lucide-vue-next';
 </script>
 
 <template>
-    <div class="space-y-6">
-        <p>Ritual wajib tim gudang. Proses audit penghitungan fisik untuk mencocokkan stok nyata dengan angka ilusi di sistem komputer.</p>
-        
-        <div class="bg-green-50 dark:bg-green-900/20 p-4 rounded-lg border border-green-200 dark:border-green-800/50">
-            <h5 class="font-bold text-green-800 dark:text-green-400 flex items-center gap-1.5 mb-2">
-                <SlidersHorizontal :size="16" /> Rekayasa Jurnal Penyesuaian
+    <div class="space-y-5 text-xs text-slate-600 dark:text-slate-300">
+        <p class="leading-relaxed">
+            Stock Opname adalah proses audit persediaan untuk mencocokkan stok fisik nyata di gudang dengan pencatatan sistem komputer.
+        </p>
+
+        <!-- 3-Step Workflow -->
+        <div class="bg-slate-50 dark:bg-slate-900/60 p-4 rounded-lg border border-slate-200 dark:border-slate-800 space-y-2">
+            <h5 class="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 text-xs uppercase tracking-wider">
+                <Clock :size="15" class="text-sky-500" /> Alur 3-Step Approval
             </h5>
-            <p class="text-green-700 dark:text-green-300 text-xs mb-2">Sistem mengalikan selisih kuantitas dengan HPP barang saat ini untuk menghukum (Beban) atau menghadiahi (Pendapatan) perusahaan Anda:</p>
-            <div class="bg-white/60 dark:bg-gray-900/50 p-2.5 rounded border border-green-100 dark:border-green-800 text-[11px] font-mono space-y-3">
+            <ol class="space-y-1.5 list-decimal list-inside leading-relaxed text-[11px]">
+                <li><strong>Draft:</strong> Tentukan lokasi & kunci snapshot stok.</li>
+                <li><strong>Hitung Fisik:</strong> Input hasil fisik & ajukan approval.</li>
+                <li><strong>Posting & Jurnal:</strong> Manajer menyetujui, stok ter-update.</li>
+            </ol>
+        </div>
+
+        <!-- Freeze Stock Warning -->
+        <div class="bg-amber-50 dark:bg-amber-950/30 p-4 rounded-lg border border-amber-200 dark:border-amber-900/50">
+            <h5 class="font-bold text-amber-800 dark:text-amber-400 flex items-center gap-1.5 mb-1.5 text-xs uppercase tracking-wider">
+                <ShieldAlert :size="15" class="text-amber-500" /> Efek Stock Freeze
+            </h5>
+            <p class="text-amber-800 dark:text-amber-300 text-[11px] leading-relaxed">
+                Selama dokumen berstatus <strong>Draft</strong> atau <strong>Pending Approval</strong>, mutasi stok fisik barang dibekukan sementara untuk menjamin akurasi perhitungan.
+            </p>
+        </div>
+        
+        <!-- Accounting Journal Section -->
+        <div class="bg-emerald-50 dark:bg-emerald-950/30 p-4 rounded-lg border border-emerald-200 dark:border-emerald-900/50">
+            <h5 class="font-bold text-emerald-800 dark:text-emerald-400 flex items-center gap-1.5 mb-2 text-xs uppercase tracking-wider">
+                <SlidersHorizontal :size="15" /> Jurnal Penyesuaian
+            </h5>
+            <p class="text-emerald-700 dark:text-emerald-300 text-[11px] mb-2 leading-relaxed">
+                Selisih kuantitas dikalikan dengan **Average Cost (HPP)** barang saat snapshot dibuat:
+            </p>
+            <div class="bg-white/70 dark:bg-slate-900/70 p-3 rounded-md border border-emerald-100 dark:border-emerald-900/50 font-mono space-y-2 text-[11px]">
                 <div>
-                    <span class="font-bold text-red-600 dark:text-red-400 block mb-1">Selisih Kurang (Barang Hilang / Rusak):</span>
-                    <span class="text-blue-700 dark:text-blue-400">Debit (+):</span> Akun Penyesuaian Stok (Tercatat sebagai Beban / Kerugian)<br>
-                    <span class="text-green-700 dark:text-green-400">Kredit (-):</span> Persediaan Barang Keluar
+                    <span class="font-bold text-red-600 dark:text-red-400 block mb-0.5">Selisih Kurang (Loss):</span>
+                    <span class="text-sky-700 dark:text-sky-400">Debit (+):</span> Akun Penyesuaian Stok<br>
+                    <span class="text-emerald-700 dark:text-emerald-400">Kredit (-):</span> Persediaan Barang
                 </div>
-                <div class="border-t border-dashed border-green-200 dark:border-green-700 pt-2">
-                    <span class="font-bold text-blue-600 dark:text-blue-400 block mb-1">Selisih Lebih (Barang Nambah / Lupa Input):</span>
-                    <span class="text-blue-700 dark:text-blue-400">Debit (+):</span> Persediaan Barang Masuk<br>
-                    <span class="text-green-700 dark:text-green-400">Kredit (-):</span> Akun Penyesuaian Stok (Tercatat sebagai Pendapatan Tak Terduga)
+                <div class="border-t border-dashed border-emerald-200 dark:border-emerald-800 pt-2">
+                    <span class="font-bold text-emerald-600 dark:text-emerald-400 block mb-0.5">Selisih Lebih (Gain):</span>
+                    <span class="text-sky-700 dark:text-sky-400">Debit (+):</span> Persediaan Barang<br>
+                    <span class="text-emerald-700 dark:text-emerald-400">Kredit (-):</span> Akun Penyesuaian Stok
                 </div>
             </div>
         </div>
     </div>
 </template>
-

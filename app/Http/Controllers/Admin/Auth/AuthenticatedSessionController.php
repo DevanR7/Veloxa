@@ -45,7 +45,7 @@ class AuthenticatedSessionController extends Controller
             $request->session()->regenerateToken();
 
             return redirect()->route('admin.login')
-                ->with('error', 'Akun Anda ditangguhkan/dikunci sementara karena sedang dalam peninjauan. Silakan hubungi Superadmin.');
+                ->with('error', 'Akun Anda ditangguhkan/dikunci sementara karena sedang dalam peninjauan. Silakan hubungi Administrator.');
         }
 
         $isAdmin = $user->hasRole(['executive_admin', 'administrator']);
@@ -62,6 +62,12 @@ class AuthenticatedSessionController extends Controller
         }
         
         $request->session()->regenerate();
+
+        // Login audit tracking
+        $user->update([
+            'last_login_at' => now(),
+            'last_login_ip' => $request->ip(),
+        ]);
 
         // LOGIKA CUSTOM COOKIE "remembered_username" SUDAH DIHAPUS SEPENUHNYA.
 

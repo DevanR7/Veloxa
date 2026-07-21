@@ -28,9 +28,13 @@ class CategoryController extends Controller implements HasMiddleware
     {
         $query = Category::query()->withCount('products'); 
 
-        $isTrashMode = $request->get('status') === 'trash';
-        if ($isTrashMode) {
+        $status = $request->get('status', 'active');
+        if ($status === 'trash') {
             $query->onlyTrashed();
+        } elseif ($status === 'inactive') {
+            $query->where('is_active', false);
+        } else {
+            $query->where('is_active', true);
         }
 
         if ($request->filled('search')) {

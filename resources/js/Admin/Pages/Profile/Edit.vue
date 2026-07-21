@@ -20,7 +20,7 @@ const props = defineProps({
 
 // Check if user has administrative roles (admin or superadmin)
 const isAdmin = computed(() => {
-    return props.user.roles?.some(role => ['superadmin', 'admin'].includes(role.name)) || false;
+    return props.user.roles?.some(role => ['administrator', 'executive_admin'].includes(role.name)) || false;
 });
 
 // Tab Switcher Setup

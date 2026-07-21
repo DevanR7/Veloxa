@@ -16,7 +16,7 @@ import TextInput from '@/Components/Form/TextInput.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import Column from 'primevue/column';
 
-import { ShieldCheck, Search, Plus, Archive, Edit, RefreshCw, XCircle, Award } from 'lucide-vue-next';
+import { ShieldCheck, Search, Plus, Archive, Edit, RefreshCw, XCircle, Award, EyeOff } from 'lucide-vue-next';
 
 const props = defineProps({
     brands: Object,
@@ -25,23 +25,24 @@ const props = defineProps({
 
 const confirm = useConfirm();
 const search = ref(props.filters.search || '');
-const isTrash = ref(props.filters.status === 'trash');
+const status = ref(props.filters.status || 'active');
 
 const tabOptions = [
-    { label: 'Merek Aktif', value: false, icon: Award },
-    { label: 'Arsip', value: true, icon: Archive }
+    { label: 'Merek Aktif', value: 'active', icon: Award },
+    { label: 'Non-Aktif', value: 'inactive', icon: EyeOff },
+    { label: 'Arsip', value: 'trash', icon: Archive }
 ];
 
 watch(search, throttle((value) => {
-    router.get(route('admin.brands.index'), { search: value, status: isTrash.value ? 'trash' : null }, { preserveState: true, replace: true });
+    router.get(route('admin.brands.index'), { search: value, status: status.value }, { preserveState: true, replace: true });
 }, 300));
 
-watch(isTrash, (newValue) => {
-    router.get(route('admin.brands.index'), { status: newValue ? 'trash' : null, search: search.value }, { preserveState: true });
+watch(status, (newValue) => {
+    router.get(route('admin.brands.index'), { status: newValue, search: search.value }, { preserveState: true });
 });
 
 const onPageChange = (event) => {
-    router.get(route('admin.brands.index'), { page: event.page + 1, per_page: event.rows, search: search.value, status: isTrash.value ? 'trash' : null }, { preserveState: true, preserveScroll: true });
+    router.get(route('admin.brands.index'), { page: event.page + 1, per_page: event.rows, search: search.value, status: status.value }, { preserveState: true, preserveScroll: true });
 };
 
 const confirmArchive = (id) => {
@@ -58,14 +59,14 @@ const restoreData = (id) => router.patch(route('admin.brands.restore', id));
 
     <AuthenticatedLayout>
         <PageHeader title="Merek / Brand" subtitle="Kelola nama merek dan logo untuk melengkapi identitas produk.">
-            <Link :href="route('admin.brands.create')" v-if="!isTrash">
+            <Link :href="route('admin.brands.create')" v-if="status !== 'trash'">
                 <PrimaryButton :icon="Plus" label="Tambah Merek" />
             </Link>
         </PageHeader>
 
         <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col md:flex-row gap-4 items-center justify-between rounded-t-2xl">
-                <TabSwitcher v-model="isTrash" :options="tabOptions" />
+                <TabSwitcher v-model="status" :options="tabOptions" />
                 <div class="w-full md:w-80">
                     <TextInput v-model="search" :leftIcon="Search" placeholder="Cari nama merek..." />
                 </div>
@@ -97,7 +98,7 @@ const restoreData = (id) => router.patch(route('admin.brands.restore', id));
                         <Column header="Aksi" :exportable="false" style="width: 8rem" alignFrozen="right" frozen>
                             <template #body="{ data }">
                                 <div class="flex items-center justify-end gap-2 pr-2">
-                                    <template v-if="!isTrash">
+                                    <template v-if="status !== 'trash'">
                                         <TableActionButton :icon="Edit" :href="route('admin.brands.edit', data.brand_id)" title="Edit" severity="info" />
                                         <TableActionButton :icon="Archive" @click="confirmArchive(data.brand_id)" title="Arsipkan" severity="warn" />
                                     </template>
@@ -126,7 +127,7 @@ const restoreData = (id) => router.patch(route('admin.brands.restore', id));
                         </div>
                         
                         <div class="flex justify-end gap-2 pt-2 border-t border-gray-100 dark:border-gray-800 mt-1">
-                            <template v-if="!isTrash">
+                            <template v-if="status !== 'trash'">
                                 <SecondaryButton :icon="Edit" label="Edit" :href="route('admin.brands.edit', data.brand_id)" class="!text-xs" />
                                 <SecondaryButton :icon="Archive" label="Arsip" @click="confirmArchive(data.brand_id)" severity="warn" class="!text-xs" />
                             </template>

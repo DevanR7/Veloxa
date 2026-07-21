@@ -49,66 +49,78 @@ class StockCardController extends Controller implements HasMiddleware
 
             if ($selectedProduct) {
                 // 1. HITUNG SALDO AWAL (Opening Stock)
-                $openingStock = $this->calculateStockMovement($selectedProduct->product_id, '1970-01-01', \Carbon\Carbon::parse($startDate)->subDay()->toDateString(), $filterBranchId);
+                $openingData = $this->calculateStockMovement($selectedProduct->product_id, \Carbon\Carbon::parse($startDate)->toDateString(), $filterBranchId);
+                $openingStock = $openingData['qty'];
+                $openingValue = $openingData['value'];
 
-                // 2. AMBIL TRANSAKSI PERIODE INI
-                $transactions = $this->getTransactions($selectedProduct->product_id, $startDate, $endDate, $filterBranchId);
+                // 2. AMBIL TRANSAKSI PERIODE INI (JANGAN FILTER TYPE DULU AGAR SALDO BENAR)
+                $transactions = \App\Models\StockMovement::where('product_id', $selectedProduct->product_id)
+                    ->when($filterBranchId, fn($q) => $q->where('branch_id', $filterBranchId))
+                    ->whereBetween('movement_date', [$startDate, $endDate])
+                    ->orderBy('movement_date')
+                    ->orderBy('created_at')
+                    ->get();
                 
-                // 3. HITUNG RUNNING BALANCE & FILTER SESUAI PILIHAN
-                $currentBalance = $openingStock;
-                foreach ($transactions as $trx) {
-                    $in = 0;
-                    $out = 0;
+                $typeMapping = [
+                    'purchase_order' => 'Pembelian',
+                    'invoice' => 'Penjualan',
+                    'stock_opname' => 'Stock Opname',
+                    'invoice_return' => 'Retur Jual',
+                    'purchase_return' => 'Retur Beli',
+                    'transfer' => 'Transfer Gudang'
+                ];
 
-                    switch ($trx->source) {
-                        case 'purchase_order': // Beli = Masuk
-                            $in = $trx->quantity ?? $trx->qty;
-                            break;
-                        case 'invoice': // Jual = Keluar
-                            $out = $trx->quantity ?? $trx->qty;
-                            break;
-                        case 'invoice_return': // Retur Jual = Masuk Kembali
-                            $in = $trx->quantity ?? $trx->qty;
-                            break;
-                        case 'purchase_return': // Retur Beli = Keluar Kembali
-                            $out = $trx->quantity ?? $trx->qty;
-                            break;
-                        case 'stock_opname': // Opname = Selisih (Bisa + atau -)
-                            $val = $trx->quantity ?? $trx->qty;
-                            if ($val >= 0) $in = $val;
-                            else $out = abs($val);
-                            break;
-                    }
+                // 3. HITUNG RUNNING BALANCE
+                $currentBalance = (float) $openingStock;
+                $currentBalanceValue = (float) $openingValue;
+
+                foreach ($transactions as $trx) {
+                    $in = (float) $trx->qty_in;
+                    $out = (float) $trx->qty_out;
+                    $unitCost = (float) $trx->cost_per_unit;
+
+                    $inValue = $in * $unitCost;
+                    $outValue = $out * $unitCost;
 
                     $currentBalance = $currentBalance + $in - $out;
+                    $currentBalanceValue = $currentBalanceValue + $inValue - $outValue;
+                    
+                    $txValue = $in > 0 ? $inValue : ($out > 0 ? $outValue : 0);
 
-                    // Filter berdasarkan tipe transaksi
-                    if ($filterType && $filterType !== 'all' && $trx->source !== $filterType) {
-                        continue;
+                    // HANYA MASUKKAN KE VIEW JIKA TYPE MATCH (ATAU TYPE = ALL)
+                    if ($filterType === 'all' || $trx->reference_type === $filterType) {
+                        $stockCardData[] = (object) [
+                            'date' => $trx->movement_date->toDateString(),
+                            'type' => $typeMapping[$trx->reference_type] ?? $trx->reference_type,
+                            'reference' => $trx->reference_number,
+                            'description' => $trx->description,
+                            'in' => $in,
+                            'out' => $out,
+                            'unit_cost' => $unitCost,
+                            'tx_value' => $txValue,
+                            'balance' => $currentBalance,
+                            'balance_value' => $currentBalanceValue
+                        ];
                     }
-
-                    $stockCardData[] = (object) [
-                        'date' => $trx->date,
-                        'reference' => $trx->reference,
-                        'description' => $trx->description,
-                        'in' => $in,
-                        'out' => $out,
-                        'balance' => $currentBalance
-                    ];
                 }
                 $endingStock = $currentBalance;
+                $endingValue = $currentBalanceValue;
             }
         }
 
         // HITUNG TOTAL FILTERED IN & OUT UNTUK STATS
         $totalIn = 0;
         $totalOut = 0;
+        $totalInValue = 0;
+        $totalOutValue = 0;
         foreach ($stockCardData as $row) {
             $totalIn += $row->in;
             $totalOut += $row->out;
+            if ($row->in > 0) $totalInValue += $row->tx_value;
+            if ($row->out > 0) $totalOutValue += $row->tx_value;
         }
 
-        // PRINT LOGIC
+        // PRINT LOGIC (TCPDF - Memory Efficient)
         if ($request->has('print') && $selectedProduct) {
             $branchName = 'Semua Gudang / Konsolidasi';
             if ($filterBranchId) {
@@ -116,22 +128,35 @@ class StockCardController extends Controller implements HasMiddleware
                 if ($b) $branchName = $b->name;
             }
 
-            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('admin.reports.stock-card.print', compact(
-                'selectedProduct', 'stockCardData', 
-                'openingStock', 'endingStock', 'startDate', 'endDate', 'branchName'
-            ))->setPaper('a4', 'portrait');
-            
-            return $pdf->stream('Kartu_Stok_' . $selectedProduct->product_code . '.pdf');
+            $pdfService = app(\App\Services\ReportPdfService::class);
+            $pdf = $pdfService->generateStockCardPdf(
+                $selectedProduct,
+                $stockCardData,
+                $openingStock ?? 0,
+                $endingStock ?? 0,
+                $openingValue ?? 0,
+                $endingValue ?? 0,
+                $startDate,
+                $endDate,
+                $branchName
+            );
+
+            $pdf->Output('Kartu_Stok_' . preg_replace('/[^A-Za-z0-9_-]/', '', $selectedProduct->product_code ?: $selectedProduct->product_name) . '.pdf', 'I');
+            return;
         }
 
         return Inertia::render('Reports/StockCard/Index', [
             'products' => $products,
             'selectedProduct' => $selectedProduct,
             'stockCardData' => $stockCardData,
-            'openingStock' => (float) $openingStock,
-            'endingStock' => (float) $endingStock,
+            'openingStock' => (float) ($openingStock ?? 0),
+            'endingStock' => (float) ($endingStock ?? 0),
+            'openingValue' => (float) ($openingValue ?? 0),
+            'endingValue' => (float) ($endingValue ?? 0),
             'totalIn' => (float) $totalIn,
             'totalOut' => (float) $totalOut,
+            'totalInValue' => (float) $totalInValue,
+            'totalOutValue' => (float) $totalOutValue,
             'filters' => [
                 'start_date' => $startDate,
                 'end_date' => $endDate,
@@ -144,69 +169,17 @@ class StockCardController extends Controller implements HasMiddleware
         ]);
     }
 
-    private function getTransactions($productId, $start, $end, $branchId = null)
+    private function calculateStockMovement($productId, $startDate, $branchId = null)
     {
-        $purchases = DB::table('purchase_order_items as poi')
-            ->join('purchase_orders as po', 'poi.po_id', '=', 'po.po_id')
-            ->where('poi.product_id', $productId)
-            ->where('po.status', 'completed')
-            ->whereBetween('po.order_date', [$start, $end])
-            ->when($branchId, fn($q) => $q->where('po.branch_id', $branchId))
-            ->selectRaw("'purchase_order' as source, po.order_date as date, po.po_number as reference, 'Pembelian Barang' as description, poi.quantity as qty, po.created_at");
+        $movements = \App\Models\StockMovement::where('product_id', $productId)
+            ->when($branchId, fn($q) => $q->where('branch_id', $branchId))
+            ->where('movement_date', '<', $startDate)
+            ->selectRaw('SUM(qty_in) as total_in, SUM(qty_out) as total_out, SUM(qty_in * cost_per_unit) as total_in_value, SUM(qty_out * cost_per_unit) as total_out_value')
+            ->first();
 
-        $invoices = DB::table('invoice_items as ii')
-            ->join('invoices as si', 'ii.invoice_id', '=', 'si.invoice_id')
-            ->where('ii.product_id', $productId)
-            ->whereNotIn('si.status', ['draft', 'cancelled'])
-            ->whereBetween('si.order_date', [$start, $end])
-            ->when($branchId, fn($q) => $q->where('si.branch_id', $branchId))
-            ->selectRaw("'invoice' as source, si.order_date as date, si.invoice_number as reference, 'Penjualan Barang' as description, ii.quantity as qty, si.created_at");
-
-        $InvoiceReturns = DB::table('invoice_return_items as sri')
-            ->join('invoice_returns as sr', 'sri.return_id', '=', 'sr.return_id')
-            ->where('sri.product_id', $productId)
-            ->whereBetween('sr.return_date', [$start, $end])
-            ->when($branchId, fn($q) => $q->where('sr.branch_id', $branchId))
-            ->selectRaw("'invoice_return' as source, sr.return_date as date, sr.return_number as reference, 'Retur Penjualan' as description, sri.quantity as qty, sr.created_at");
-
-        $purchaseReturns = DB::table('purchase_return_items as pri')
-            ->join('purchase_returns as pr', 'pri.return_id', '=', 'pr.return_id')
-            ->where('pri.product_id', $productId)
-            ->whereBetween('pr.return_date', [$start, $end])
-            ->when($branchId, fn($q) => $q->where('pr.branch_id', $branchId))
-            ->selectRaw("'purchase_return' as source, pr.return_date as date, pr.return_number as reference, 'Retur Pembelian' as description, pri.quantity as qty, pr.created_at");
-
-        $opnames = DB::table('stock_opname_items as soi')
-            ->join('stock_opnames as so', 'soi.opname_id', '=', 'so.opname_id')
-            ->where('soi.product_id', $productId)
-            ->where('so.status', 'completed')
-            ->whereBetween('so.opname_date', [$start, $end])
-            ->when($branchId, fn($q) => $q->where('so.branch_id', $branchId))
-            ->selectRaw("'stock_opname' as source, so.opname_date as date, so.opname_number as reference, 'Penyesuaian Stok' as description, soi.difference as qty, so.created_at");
-
-        return $purchases
-            ->unionAll($invoices)
-            ->unionAll($InvoiceReturns)
-            ->unionAll($purchaseReturns)
-            ->unionAll($opnames)
-            ->orderBy('date')
-            ->orderBy('created_at')
-            ->get();
-    }
-
-    private function calculateStockMovement($productId, $start, $end, $branchId = null)
-    {
-        $transactions = $this->getTransactions($productId, $start, $end, $branchId);
-        $balance = 0;
-
-        foreach ($transactions as $trx) {
-            if ($trx->source == 'purchase_order') $balance += $trx->qty;
-            elseif ($trx->source == 'invoice') $balance -= $trx->qty;
-            elseif ($trx->source == 'invoice_return') $balance += $trx->qty;
-            elseif ($trx->source == 'purchase_return') $balance -= $trx->qty;
-            elseif ($trx->source == 'stock_opname') $balance += $trx->qty; 
-        }
-
-        return $balance;
+        return [
+            'qty' => (float) ($movements->total_in ?? 0) - (float) ($movements->total_out ?? 0),
+            'value' => (float) ($movements->total_in_value ?? 0) - (float) ($movements->total_out_value ?? 0)
+        ];
     }
 }

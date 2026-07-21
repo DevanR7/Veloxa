@@ -14,7 +14,7 @@ return new class extends Migration {
             $table->string('invoice_number', 50)->unique();
             $table->foreignId('client_id')->constrained('clients', 'client_id');
             $table->foreignId('tax_id')->nullable()->constrained('taxes')->nullOnDelete();
-            $table->foreignId('user_id_sales')->nullable()->constrained('users', 'user_id')->onDelete('set null');
+            $table->foreignId('employee_id_sales')->nullable()->constrained('employees')->nullOnDelete();
             $table->date('order_date')->index();
             $table->date('due_date');
             
@@ -22,6 +22,10 @@ return new class extends Migration {
             $table->decimal('subtotal', 20, 2)->default(0);
             $table->decimal('discount_percentage', 5, 2)->default(0); 
             $table->decimal('discount_amount', 20, 2)->default(0);
+            
+            $table->string('currency_code', 3)->default('IDR');
+            $table->decimal('exchange_rate', 20, 6)->default(1.000000);
+            $table->foreign('currency_code')->references('code')->on('currencies')->restrictOnDelete();
             
             // Flexibilitas PKP / Diskon tambahan
             $table->boolean('apply_disc_fee')->default(false);

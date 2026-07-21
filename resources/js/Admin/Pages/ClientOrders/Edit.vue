@@ -4,6 +4,7 @@ import { Head, useForm, usePage } from '@inertiajs/vue3';
 import { usePermissions } from '@/Admin/Composables/usePermissions';
 
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
+import axios from 'axios';
 import PageHeader from '@/Components/UI/PageHeader.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
 import CardWrapper from '@/Components/Card/CardWrapper.vue';
@@ -15,6 +16,7 @@ import TextareaInput from '@/Components/Form/TextareaInput.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import TableActionButton from '@/Components/UI/TableActionButton.vue';
+import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
 
 import InputNumber from 'primevue/inputnumber';
 import { FileText, ShoppingBag, Plus, Trash2, Save, Calculator, Contact, User, MapPin, CreditCard } from 'lucide-vue-next';
@@ -33,7 +35,7 @@ const isSales = hasRole('sales');
 const form = useForm({
     client_id: props.order.client_id,
     order_date: new Date(props.order.order_date),
-    sales_id: isSales ? page.props.auth.user.employee_id : props.order.salesperson_employee_id,
+    sales_id: isSales ? page.props.auth.user.employee_id : props.order.employee_id_sales,
     notes: props.order.notes || '',
     products: props.order.items.map(item => ({
         product_id: item.product_id,
@@ -59,6 +61,41 @@ const salesOptions = computed(() => {
     return list;
 });
 const productOptions = computed(() => props.products.map(p => ({ label: `[${p.product_code || '-'}] ${p.product_name}`, value: p.product_id })));
+
+const predictedOrderNumber = ref(props.order.order_number);
+
+const predictNumber = async () => {
+    try {
+        const dObj = form.order_date;
+        const parseDate = (dObj) => {
+            if (!dObj) return null;
+            const d = new Date(dObj);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        };
+        const dateStr = parseDate(dObj);
+        
+        const oldOrderDate = new Date(props.order.order_date);
+        const oldDateStr = parseDate(oldOrderDate);
+        
+        // Only predict if date or sales changes
+        if (dateStr === oldDateStr && form.sales_id == props.order.employee_id_sales) {
+            predictedOrderNumber.value = props.order.order_number;
+            return;
+        }
+        
+        const res = await axios.get(route('admin.client-orders.predict-number', {
+            order_date: dateStr,
+            sales_id: form.sales_id || ''
+        }));
+        predictedOrderNumber.value = res.data.predicted_number;
+    } catch (e) {
+        predictedOrderNumber.value = 'Gagal memprediksi nomor';
+    }
+};
+
+watch(() => [form.order_date, form.sales_id], () => {
+    predictNumber();
+}, { immediate: true });
 
 const addRow = () => form.products.push({ product_id: null, quantity: 1, selling_price: 0, unit_name: 'Pcs' });
 const removeRow = (idx) => form.products.splice(idx, 1);
@@ -104,7 +141,7 @@ const submit = () => {
     form.transform(data => ({
         ...data,
         order_date: parseDate(data.order_date),
-        products: data.products.map(p => ({ product_id: p.product_id, quantity: p.quantity }))
+        products: data.products.map(p => ({ product_id: p.product_id, quantity: p.quantity, selling_price: p.selling_price }))
     })).put(route('admin.client-orders.update', props.order.order_id));
 };
 </script>
@@ -121,10 +158,16 @@ const submit = () => {
             <!-- FULL WIDTH: Section Informasi Pemesan & Waktu -->
             <CardWrapper>
                 <CardSection title="Informasi Pemesan & Waktu" :icon="FileText">
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-5">
                         <SelectInput v-model="form.client_id" :options="clientOptions" label="Nama Pelanggan / Klien *" required placeholder="Pilih Pelanggan..." :errorMessage="form.errors.client_id" />
                         <DateInput v-model="form.order_date" label="Tanggal Transaksi *" required :errorMessage="form.errors.order_date" />
                         <SelectInput v-model="form.sales_id" :options="salesOptions" label="Petugas Sales Lapangan" placeholder="Isi jika lewat tim sales..." :errorMessage="form.errors.sales_id" :disabled="isSales" />
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">No. Dokumen (Prediksi)</label>
+                            <div class="w-full h-10 px-3 py-2 border rounded-lg bg-gray-100 dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-500 font-mono text-sm flex items-center" :class="{ 'text-blue-600 dark:text-blue-400 font-bold': predictedOrderNumber !== order.order_number }">
+                                {{ predictedOrderNumber }}
+                            </div>
+                        </div>
                     </div>
                 </CardSection>
 
@@ -166,23 +209,30 @@ const submit = () => {
                         <table class="w-full text-left text-sm text-gray-600">
                             <thead class="bg-gray-50 dark:bg-gray-800 text-[11px] uppercase tracking-wider text-gray-500">
                                 <tr>
+                                    <th class="p-3 w-12 text-center">#</th>
                                     <th class="p-3">Nama Item Produk</th>
-                                    <th class="p-3 text-center w-36">Kuantitas</th>
-                                    <th class="p-3 text-right w-44">Harga Katalog</th>
+                                    <th class="p-3 text-center w-48">Kuantitas</th>
+                                    <th class="p-3 text-right w-48">Harga Jual (Rp)</th>
                                     <th class="p-3 text-right w-44 font-bold text-gray-900 dark:text-white">Subtotal</th>
                                     <th class="p-3 w-16"></th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
                                 <tr v-for="(item, idx) in form.products" :key="idx" class="align-middle">
+                                    <td class="p-3 text-center text-sm font-bold text-gray-400">
+                                        {{ idx + 1 }}
+                                    </td>
                                     <td class="p-3">
                                         <SelectInput v-model="item.product_id" :options="productOptions" placeholder="Cari item di gudang..." @update:modelValue="onProductSelect(idx)" :errorMessage="form.errors[`products.${idx}.product_id`]" />
                                     </td>
-                                    <td class="p-3 bg-gray-50/50 dark:bg-gray-800/10 w-36">
-                                        <InputNumber v-model="item.quantity" :min="0.01" fluid class="h-10" :maxFractionDigits="2" :suffix="item.unit_name ? ` ${item.unit_name}` : ''" :invalid="!!form.errors[`products.${idx}.quantity`]" />
+                                    <td class="p-3 bg-gray-50/50 dark:bg-gray-800/10 w-48">
+                                        <div class="flex items-center gap-2">
+                                            <InputNumber v-model="item.quantity" :min="0.01" fluid class="h-10 flex-1" :maxFractionDigits="2" :invalid="!!form.errors[`products.${idx}.quantity`]" />
+                                            <span class="text-sm font-bold text-gray-500 w-10 shrink-0">{{ item.unit_name || '-' }}</span>
+                                        </div>
                                     </td>
-                                    <td class="p-3 text-right font-medium font-mono">
-                                        {{ formatCurrency(item.selling_price) }}
+                                    <td class="p-3 text-right w-48">
+                                        <InputNumber v-model="item.selling_price" :min="0" fluid class="h-10 text-right font-mono" :invalid="!!form.errors[`products.${idx}.selling_price`]" />
                                     </td>
                                     <td class="p-3 text-right font-black font-mono text-gray-900 dark:text-white">
                                         {{ formatCurrency(getRowSubtotal(item)) }}
@@ -209,16 +259,17 @@ const submit = () => {
                                     <label class="text-[10px] font-bold text-gray-400 uppercase mb-1 block">Pilih Item Katalog</label>
                                     <SelectInput v-model="item.product_id" :options="productOptions" placeholder="Pilih katalog item..." @update:modelValue="onProductSelect(idx)" :errorMessage="form.errors[`products.${idx}.product_id`]" />
                                 </div>
-                                <div class="grid grid-cols-2 gap-3 items-center">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
                                     <div>
                                         <label class="text-[10px] font-bold text-gray-400 uppercase mb-1 block">Kuantitas</label>
-                                        <InputNumber v-model="item.quantity" :min="0.01" :maxFractionDigits="2" fluid class="h-10" :suffix="item.unit_name ? ` ${item.unit_name}` : ''" :invalid="!!form.errors[`products.${idx}.quantity`]" />
-                                    </div>
-                                    <div class="text-right">
-                                        <label class="text-[10px] font-bold text-gray-400 uppercase mb-1 block">Harga Katalog</label>
-                                        <div class="font-mono text-sm font-semibold text-gray-700 dark:text-gray-300 mt-2">
-                                            {{ formatCurrency(item.selling_price) }}
+                                        <div class="flex items-center gap-2">
+                                            <InputNumber v-model="item.quantity" :min="0.01" :maxFractionDigits="2" fluid class="h-10 flex-1" :invalid="!!form.errors[`products.${idx}.quantity`]" />
+                                            <span class="text-sm font-bold text-gray-500 w-10 shrink-0">{{ item.unit_name || '-' }}</span>
                                         </div>
+                                    </div>
+                                    <div>
+                                        <label class="text-[10px] font-bold text-gray-400 uppercase mb-1 block">Harga Jual (Rp)</label>
+                                        <InputNumber v-model="item.selling_price" :min="0" fluid class="h-10 font-mono" :invalid="!!form.errors[`products.${idx}.selling_price`]" />
                                     </div>
                                 </div>
                                 <div class="pt-3 border-t border-gray-200 dark:border-gray-700 flex justify-between items-center">
@@ -262,16 +313,11 @@ const submit = () => {
                 </CardWrapper>
             </div>
 
-            <!-- Footer Bar Aksi yang Mengapung (Sangat Premium & Mudah Diakses di Layar Mobile) -->
-            <div class="fixed bottom-0 left-0 lg:left-64 right-0 z-40 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-t border-gray-200 dark:border-gray-700 p-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
-                <div class="max-w-7xl mx-auto flex items-center justify-between">
-                    <p class="text-xs text-gray-400 hidden sm:block">Perubahan tidak akan mengunci stok gudang sampai status SO berubah menjadi Approved.</p>
-                    <div class="flex gap-3 w-full sm:w-auto">
-                        <BackButton :href="route('admin.client-orders.show', order.order_id)" label="Batal" class="flex-1 sm:flex-none justify-center" />
-                        <PrimaryButton type="submit" :icon="Save" label="Simpan Perubahan" :isLoading="form.processing" class="flex-1 sm:flex-none justify-center !bg-amber-600 hover:!bg-amber-700 !border-amber-600" />
-                    </div>
-                </div>
-            </div>
+            <FloatingFormActions 
+                :isProcessing="form.processing"
+                saveLabel="Simpan Perubahan"
+                :cancelHref="route('admin.client-orders.show', order.order_id)"
+            />
         </form>
     </AuthenticatedLayout>
 </template>

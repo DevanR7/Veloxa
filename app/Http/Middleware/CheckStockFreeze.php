@@ -20,7 +20,7 @@ class CheckStockFreeze
         $user = Auth::user();
         $branchId = $user ? $user->branch_id : null;
 
-        $query = StockOpname::where('status', 'draft');
+        $query = StockOpname::whereIn('status', ['draft', 'pending_approval']);
         
         if (!$user->isGlobal()) {
             $query->where('branch_id', $branchId);

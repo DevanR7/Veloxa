@@ -1,7 +1,6 @@
 <script setup>
-import { computed } from 'vue';
+import { ref, computed } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { useConfirm } from "primevue/useconfirm";
 
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
@@ -12,6 +11,9 @@ import ActivityTimeline from '@/Components/UI/ActivityTimeline.vue';
 import DataTable from '@/Components/UI/DataTable.vue';
 import Column from 'primevue/column';
 import TabProductSuppliers from './Partials/TabProductSuppliers.vue';
+import BottomSheet from '@/Components/UI/BottomSheet.vue';
+import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
+import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 
 import { 
     Package, Edit, Archive, DownloadCloud, Activity as ActivityIcon, 
@@ -36,27 +38,38 @@ const props = defineProps({
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val);
 const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-const confirm = useConfirm();
+const showArchiveModal = ref(false);
+const showForceDeleteModal = ref(false);
 
 const toggleStatus = () => router.patch(route('admin.products.toggle-status', props.product.product_id));
 
 const confirmArchive = () => {
-    confirm.require({ 
-        message: 'Arsipkan produk ini? Produk akan disembunyikan dari katalog utama.', 
-        header: 'Konfirmasi Arsip',
-        icon: 'pi pi-exclamation-triangle',
-        acceptClass: 'p-button-warning',
-        accept: () => router.delete(route('admin.products.destroy', props.product.product_id)) 
+    showArchiveModal.value = true;
+};
+
+const isArchiving = ref(false);
+const executeArchive = () => {
+    isArchiving.value = true;
+    router.delete(route('admin.products.destroy', props.product.product_id), {
+        onFinish: () => {
+            isArchiving.value = false;
+            showArchiveModal.value = false;
+        }
     });
 };
 
 const confirmForceDelete = () => {
-    confirm.require({ 
-        message: 'Hapus permanen produk ini beserta gambarnya?', 
-        header: 'Hapus Permanen',
-        icon: 'pi pi-exclamation-triangle',
-        acceptClass: 'p-button-danger',
-        accept: () => router.delete(route('admin.products.forceDelete', props.product.product_id)) 
+    showForceDeleteModal.value = true;
+};
+
+const isForceDeleting = ref(false);
+const executeForceDelete = () => {
+    isForceDeleting.value = true;
+    router.delete(route('admin.products.forceDelete', props.product.product_id), {
+        onFinish: () => {
+            isForceDeleting.value = false;
+            showForceDeleteModal.value = false;
+        }
     });
 };
 
@@ -336,6 +349,32 @@ const menuItems = computed(() => {
 
             </div>
         </div>
+
+        <!-- Archive Confirmation BottomSheet -->
+        <BottomSheet :show="showArchiveModal" header="Konfirmasi Arsip" maxWidth="32rem" @close="showArchiveModal = false">
+            <p class="text-slate-600 dark:text-slate-400 text-sm">
+                Apakah Anda yakin ingin mengarsipkan produk <strong>"{{ product.product_name }}"</strong>? Produk akan disembunyikan dari katalog utama dan pencarian POS.
+            </p>
+            <template #footer>
+                <div class="flex justify-end gap-3 w-full">
+                    <SecondaryButton label="Batal" @click="showArchiveModal = false" :disabled="isArchiving" />
+                    <PrimaryButton label="Arsipkan" @click="executeArchive" severity="warn" :loading="isArchiving" />
+                </div>
+            </template>
+        </BottomSheet>
+
+        <!-- Force Delete Confirmation BottomSheet -->
+        <BottomSheet :show="showForceDeleteModal" header="Hapus Permanen" maxWidth="32rem" @close="showForceDeleteModal = false">
+            <p class="text-slate-600 dark:text-slate-400 text-sm">
+                Apakah Anda yakin ingin menghapus secara permanen produk <strong>"{{ product.product_name }}"</strong> beserta seluruh riwayat gambarnya? Tindakan ini bersifat ireversibel.
+            </p>
+            <template #footer>
+                <div class="flex justify-end gap-3 w-full">
+                    <SecondaryButton label="Batal" @click="showForceDeleteModal = false" :disabled="isForceDeleting" />
+                    <PrimaryButton label="Hapus Permanen" @click="executeForceDelete" severity="danger" :loading="isForceDeleting" />
+                </div>
+            </template>
+        </BottomSheet>
     </AuthenticatedLayout>
 </template>
 

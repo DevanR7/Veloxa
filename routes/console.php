@@ -17,3 +17,5 @@ Schedule::command('presence:close-sessions')->everyFiveMinutes();
 
 // Generate daily dashboard snapshots at 1 AM
 Schedule::command('dashboard:snapshot')->dailyAt('01:00');
+Schedule::command('contracts:check-expirations')->dailyAt('00:00');
+Schedule::command('app:sync-contract-statuses')->dailyAt('00:00');

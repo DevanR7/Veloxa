@@ -1060,4 +1060,115 @@ class ReportPdfService
         $pdf->writeHTML($html, true, false, false, false, '');
         return $pdf;
     }
+
+    /**
+     * Generate Stock Card PDF using TCPDF (Monochrome ERP Styling)
+     */
+    public function generateStockCardPdf($selectedProduct, $stockCardData, $openingStock, $endingStock, $openingValue, $endingValue, $startDate, $endDate, $branchName = 'Semua Gudang / Konsolidasi')
+    {
+        $pdf = $this->createPdf('L', 'Laporan Kartu Stok'); // Ubah ke Landscape agar muat kolom valuasi
+        $pdf->AddPage();
+
+        $subtitle = 'Periode: ' . ($startDate ? Carbon::parse($startDate)->format('d/m/Y') : 'Awal') . ' s/d ' . ($endDate ? Carbon::parse($endDate)->format('d/m/Y') : 'Akhir');
+        $this->drawHeader($pdf, 'LAPORAN KARTU STOK (STOCK CARD) & VALUASI', $subtitle, $branchName);
+
+        // Product Summary Information Card (Monochrome Light Gray Box)
+        $html = '<table cellpadding="5" cellspacing="0" style="background-color: #f8fafc; border: 1px solid #e2e8f0; font-size: 8.5pt;">';
+        $html .= '<tr>';
+        $html .= '<td width="15%" style="color: #475569; font-weight: bold;">PRODUK</td><td width="35%" style="color: #0f172a; font-weight: bold;">' . htmlspecialchars($selectedProduct->product_name) . '</td>';
+        $html .= '<td width="15%" style="color: #475569; font-weight: bold;">KODE PRODUK</td><td width="35%" style="color: #0f172a; font-weight: bold;">' . htmlspecialchars($selectedProduct->product_code ?? '-') . '</td>';
+        $html .= '</tr>';
+        $html .= '<tr>';
+        $html .= '<td width="15%" style="color: #475569; font-weight: bold;">SATUAN</td><td width="35%" style="color: #0f172a;">' . htmlspecialchars($selectedProduct->unit->name ?? 'Pcs') . '</td>';
+        $html .= '<td width="15%" style="color: #475569; font-weight: bold;">SALDO AWAL</td><td width="35%" style="color: #0f172a; font-weight: bold;">Qty: ' . number_format($openingStock, 0, ',', '.') . ' | Nilai: Rp ' . number_format($openingValue, 0, ',', '.') . '</td>';
+        $html .= '</tr>';
+        $html .= '</table><br><br>';
+
+        // Table Header with Clean Dark Gray Bar (#1e293b)
+        $html .= '<table cellpadding="5" cellspacing="0" style="font-size: 8pt; border-collapse: collapse;">';
+        $html .= '<thead>';
+        $html .= '<tr style="background-color: #1e293b; color: #ffffff; font-weight: bold; text-align: center;">';
+        $html .= '<th width="10%" style="border: 1px solid #1e293b;">Tanggal</th>';
+        $html .= '<th width="15%" style="border: 1px solid #1e293b;">Referensi & Tipe</th>';
+        $html .= '<th width="15%" style="border: 1px solid #1e293b;">Keterangan Transaksi</th>';
+        $html .= '<th width="7%" style="border: 1px solid #1e293b;">Masuk</th>';
+        $html .= '<th width="7%" style="border: 1px solid #1e293b;">Keluar</th>';
+        $html .= '<th width="8%" style="border: 1px solid #1e293b;">Saldo Qty</th>';
+        $html .= '<th width="12%" style="border: 1px solid #1e293b;">Unit Cost</th>';
+        $html .= '<th width="12%" style="border: 1px solid #1e293b;">Total Value</th>';
+        $html .= '<th width="14%" style="border: 1px solid #1e293b;">Saldo Value</th>';
+        $html .= '</tr>';
+        $html .= '</thead>';
+        $html .= '<tbody>';
+
+        // Saldo Awal Row (Monochrome Off-White)
+        $html .= '<tr style="background-color: #f1f5f9; color: #0f172a; font-weight: bold;">';
+        $html .= '<td colspan="5" align="right" style="border: 1px solid #e2e8f0; font-size: 7.5pt;">SALDO AWAL PERIODE</td>';
+        $html .= '<td align="right" style="border: 1px solid #e2e8f0;">' . number_format($openingStock, 0, ',', '.') . '</td>';
+        $html .= '<td colspan="2" style="border: 1px solid #e2e8f0;"></td>';
+        $html .= '<td align="right" style="border: 1px solid #e2e8f0;">Rp ' . number_format($openingValue, 0, ',', '.') . '</td>';
+        $html .= '</tr>';
+
+        $totalIn = 0;
+        $totalOut = 0;
+        $totalInValue = 0;
+        $totalOutValue = 0;
+        $idx = 0;
+
+        foreach ($stockCardData as $row) {
+            $in = (float) $row->in;
+            $out = (float) $row->out;
+            $balance = (float) $row->balance;
+            $unitCost = (float) ($row->unit_cost ?? 0);
+            $txValue = (float) ($row->tx_value ?? 0);
+            $balanceValue = (float) ($row->balance_value ?? 0);
+
+            $totalIn += $in;
+            $totalOut += $out;
+            if ($in > 0) $totalInValue += $txValue;
+            if ($out > 0) $totalOutValue += $txValue;
+
+            $dateFormatted = Carbon::parse($row->date)->format('d/m/Y');
+            $rowBg = ($idx % 2 === 0) ? '#ffffff' : '#f8fafc';
+            $idx++;
+
+            $html .= '<tr style="background-color: ' . $rowBg . ';">';
+            $html .= '<td align="center" style="border: 1px solid #e2e8f0; color: #334155;">' . $dateFormatted . '</td>';
+            $html .= '<td style="border: 1px solid #e2e8f0; font-weight: bold; color: #0f172a;">' . htmlspecialchars($row->reference ?? '-') . '<br><span style="font-size: 6.5pt; font-weight: normal; color: #64748b;">' . strtoupper(htmlspecialchars($row->type ?? '')) . '</span></td>';
+            $html .= '<td style="border: 1px solid #e2e8f0; color: #334155;">' . htmlspecialchars($row->description ?? '-') . '</td>';
+            $html .= '<td align="center" style="border: 1px solid #e2e8f0; color: #15803d; font-weight: bold;">' . ($in > 0 ? '+' . number_format($in, 0, ',', '.') : '-') . '</td>';
+            $html .= '<td align="center" style="border: 1px solid #e2e8f0; color: #b91c1c; font-weight: bold;">' . ($out > 0 ? '-' . number_format($out, 0, ',', '.') : '-') . '</td>';
+            $html .= '<td align="right" style="border: 1px solid #e2e8f0; font-weight: bold; color: #0f172a;">' . number_format($balance, 0, ',', '.') . '</td>';
+            $html .= '<td align="right" style="border: 1px solid #e2e8f0; color: #334155;">' . number_format($unitCost, 0, ',', '.') . '</td>';
+            $html .= '<td align="right" style="border: 1px solid #e2e8f0; ' . ($in > 0 ? 'color:#15803d;' : ($out > 0 ? 'color:#b91c1c;' : '')) . '">' . ($in > 0 ? '+' : ($out > 0 ? '-' : '')) . number_format($txValue, 0, ',', '.') . '</td>';
+            $html .= '<td align="right" style="border: 1px solid #e2e8f0; font-weight: bold; color: #0f172a;">' . number_format($balanceValue, 0, ',', '.') . '</td>';
+            $html .= '</tr>';
+        }
+
+        // Total Mutasi Row
+        $html .= '<tr style="background-color: #f1f5f9; font-weight: bold;">';
+        $html .= '<td colspan="3" align="right" style="border: 1px solid #cbd5e1; color: #0f172a;">TOTAL MUTASI</td>';
+        $html .= '<td align="center" style="border: 1px solid #cbd5e1; color: #15803d;">+' . number_format($totalIn, 0, ',', '.') . '</td>';
+        $html .= '<td align="center" style="border: 1px solid #cbd5e1; color: #b91c1c;">-' . number_format($totalOut, 0, ',', '.') . '</td>';
+        $html .= '<td align="right" style="border: 1px solid #cbd5e1; color: #0f172a;">-</td>';
+        $html .= '<td align="right" style="border: 1px solid #cbd5e1; color: #0f172a;">-</td>';
+        $html .= '<td align="right" style="border: 1px solid #cbd5e1; color: #0f172a;"></td>'; // can also sum value
+        $html .= '<td align="right" style="border: 1px solid #cbd5e1; color: #0f172a;">-</td>';
+        $html .= '</tr>';
+
+        // Saldo Akhir Row
+        $html .= '<tr style="background-color: #334155; color: #ffffff; font-weight: bold;">';
+        $html .= '<td colspan="5" align="right" style="border: 1px solid #334155; font-size: 8.5pt;">SALDO AKHIR PERIODE</td>';
+        $html .= '<td align="right" style="border: 1px solid #334155; font-size: 9.5pt; color: #ffffff;">' . number_format($endingStock, 0, ',', '.') . '</td>';
+        $html .= '<td colspan="2" style="border: 1px solid #334155;"></td>';
+        $html .= '<td align="right" style="border: 1px solid #334155; font-size: 9.5pt; color: #ffffff;">Rp ' . number_format($endingValue, 0, ',', '.') . '</td>';
+        $html .= '</tr>';
+
+        $html .= '</tbody>';
+        $html .= '</table>';
+
+        $pdf->writeHTML($html, true, false, false, false, '');
+
+        return $pdf;
+    }
 }

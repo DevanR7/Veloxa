@@ -1,7 +1,6 @@
 <script setup>
 import { ref, watch } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { useConfirm } from "primevue/useconfirm";
 import throttle from 'lodash/throttle';
 
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
@@ -15,36 +14,77 @@ import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import Column from 'primevue/column';
+import BottomSheet from '@/Components/UI/BottomSheet.vue';
 
-import { Package, Search, Plus, Archive, Edit, RotateCcw, Trash2, Eye, Tag, MapPin } from 'lucide-vue-next';
+import { Package, Search, Plus, Archive, Edit, RotateCcw, Trash2, Eye, Tag, MapPin, EyeOff } from 'lucide-vue-next';
 
 const props = defineProps({ products: Object, filters: Object });
 
-const confirm = useConfirm();
 const search = ref(props.filters.search || '');
-const isTrash = ref(props.filters.status === 'trash');
+const status = ref(props.filters.status || 'active');
 
 const tabOptions = [
-    { label: 'Produk Aktif', value: false, icon: Package },
-    { label: 'Arsip / Sampah', value: true, icon: Archive }
+    { label: 'Produk Aktif', value: 'active', icon: Package },
+    { label: 'Non-Aktif', value: 'inactive', icon: EyeOff },
+    { label: 'Arsip / Sampah', value: 'trash', icon: Archive }
 ];
 
 watch(search, throttle((value) => {
-    router.get(route('admin.products.index'), { search: value, status: isTrash.value ? 'trash' : null }, { preserveState: true, replace: true });
+    router.get(route('admin.products.index'), { search: value, status: status.value }, { preserveState: true, replace: true });
 }, 300));
 
-watch(isTrash, (newValue) => {
-    router.get(route('admin.products.index'), { status: newValue ? 'trash' : null, search: search.value }, { preserveState: true });
+watch(status, (newValue) => {
+    router.get(route('admin.products.index'), { status: newValue, search: search.value }, { preserveState: true });
 });
 
 const onPageChange = (event) => {
-    router.get(route('admin.products.index'), { page: event.page + 1, per_page: event.rows, search: search.value, status: isTrash.value ? 'trash' : null }, { preserveState: true, preserveScroll: true });
+    router.get(route('admin.products.index'), { page: event.page + 1, per_page: event.rows, search: search.value, status: status.value }, { preserveState: true, preserveScroll: true });
 };
 
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val);
 
-const confirmArchive = (id) => confirm.require({ message: 'Arsipkan produk ini?', header: 'Konfirmasi', acceptClass: 'p-button-warning', accept: () => router.delete(route('admin.products.destroy', id)) });
-const confirmForceDelete = (id) => confirm.require({ message: 'Hapus permanen produk ini beserta gambarnya?', header: 'Hapus Permanen', acceptClass: 'p-button-danger', accept: () => router.delete(route('admin.products.forceDelete', id)) });
+const showArchiveModal = ref(false);
+const showForceDeleteModal = ref(false);
+const selectedProduct = ref(null);
+
+const confirmArchive = (product) => {
+    selectedProduct.value = product;
+    showArchiveModal.value = true;
+};
+
+const isArchiving = ref(false);
+const executeArchive = () => {
+    if (selectedProduct.value) {
+        isArchiving.value = true;
+        router.delete(route('admin.products.destroy', selectedProduct.value.product_id), {
+            onFinish: () => { 
+                isArchiving.value = false;
+                showArchiveModal.value = false;
+                selectedProduct.value = null; 
+            }
+        });
+    }
+};
+
+const confirmForceDelete = (product) => {
+    selectedProduct.value = product;
+    showForceDeleteModal.value = true;
+};
+
+const isForceDeleting = ref(false);
+const executeForceDelete = () => {
+    if (selectedProduct.value) {
+        isForceDeleting.value = true;
+        router.delete(route('admin.products.forceDelete', selectedProduct.value.product_id), {
+            onFinish: () => { 
+                isForceDeleting.value = false;
+                showForceDeleteModal.value = false;
+                selectedProduct.value = null; 
+            }
+        });
+    }
+};
+
 const restoreData = (id) => router.patch(route('admin.products.restore', id));
 </script>
 
@@ -53,16 +93,26 @@ const restoreData = (id) => router.patch(route('admin.products.restore', id));
 
     <AuthenticatedLayout>
         <PageHeader title="Katalog Produk" subtitle="Manajemen master data barang, harga, dan ketersediaan stok.">
-            <Link :href="route('admin.products.create')" v-if="!isTrash">
+            <Link :href="route('admin.products.create')" v-if="status !== 'trash'">
                 <PrimaryButton :icon="Plus" label="Tambah Produk" />
             </Link>
         </PageHeader>
 
         <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
-            <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col md:flex-row gap-4 items-center justify-between rounded-t-2xl">
-                <TabSwitcher v-model="isTrash" :options="tabOptions" />
-                <div class="w-full md:w-80">
-                    <TextInput v-model="search" :leftIcon="Search" placeholder="Cari nama atau SKU..." />
+            <div class="bg-gray-50/50 dark:bg-gray-800/30 rounded-t-lg">
+                <!-- Baris Atas: TabSwitcher (Filter Cakupan Global) -->
+                <div class="p-4 flex justify-start">
+                    <TabSwitcher v-model="status" :options="tabOptions" />
+                </div>
+                
+                <!-- Pembatas Tipis -->
+                <div class="border-t border-gray-200 dark:border-gray-800"></div>
+                
+                <!-- Baris Bawah: Kotak Pencarian / Filter Kondisional Dinamis -->
+                <div class="p-4 flex flex-col md:flex-row justify-end items-center gap-4">
+                    <div class="w-full md:w-80">
+                        <TextInput v-model="search" :leftIcon="Search" placeholder="Cari nama atau SKU..." />
+                    </div>
                 </div>
             </div>
 
@@ -113,14 +163,14 @@ const restoreData = (id) => router.patch(route('admin.products.restore', id));
                         <Column header="Aksi" alignFrozen="right" frozen>
                             <template #body="{ data }">
                                 <div class="flex items-center justify-end gap-2 pr-2">
-                                    <template v-if="!isTrash">
+                                    <template v-if="status !== 'trash'">
                                         <TableActionButton :icon="Eye" :href="route('admin.products.show', data.product_id)" title="Detail" severity="success" />
                                         <TableActionButton :icon="Edit" :href="route('admin.products.edit', data.product_id)" title="Edit" severity="info" />
-                                        <TableActionButton :icon="Archive" @click="confirmArchive(data.product_id)" title="Arsipkan" severity="warn" />
+                                        <TableActionButton :icon="Archive" @click="confirmArchive(data)" title="Arsipkan" severity="warn" />
                                     </template>
                                     <template v-else>
                                         <TableActionButton :icon="RotateCcw" @click="restoreData(data.product_id)" title="Pulihkan" severity="success" />
-                                        <TableActionButton :icon="Trash2" @click="confirmForceDelete(data.product_id)" title="Hapus Permanen" severity="danger" />
+                                        <TableActionButton :icon="Trash2" @click="confirmForceDelete(data)" title="Hapus Permanen" severity="danger" />
                                     </template>
                                 </div>
                             </template>
@@ -155,14 +205,14 @@ const restoreData = (id) => router.patch(route('admin.products.restore', id));
                             </div>
                         </div>
                         <div class="flex justify-end gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
-                            <template v-if="!isTrash">
+                            <template v-if="status !== 'trash'">
                                 <SecondaryButton :icon="Eye" label="Detail" :href="route('admin.products.show', data.product_id)" class="!text-xs" severity="success" />
                                 <SecondaryButton :icon="Edit" label="Edit" :href="route('admin.products.edit', data.product_id)" class="!text-xs" />
-                                <SecondaryButton :icon="Archive" label="Arsipkan" @click="confirmArchive(data.product_id)" severity="warn" class="!text-xs" />
+                                <SecondaryButton :icon="Archive" label="Arsipkan" @click="confirmArchive(data)" severity="warn" class="!text-xs" />
                             </template>
                             <template v-else>
                                 <SecondaryButton :icon="RotateCcw" label="Pulihkan" @click="restoreData(data.product_id)" class="!text-xs" severity="success" />
-                                <SecondaryButton :icon="Trash2" label="Hapus" @click="confirmForceDelete(data.product_id)" severity="danger" class="!text-xs" />
+                                <SecondaryButton :icon="Trash2" label="Hapus" @click="confirmForceDelete(data)" severity="danger" class="!text-xs" />
                             </template>
                         </div>
                     </div>
@@ -171,6 +221,32 @@ const restoreData = (id) => router.patch(route('admin.products.restore', id));
 
             <DataTablePaginator :totalRecords="products.total" :rows="products.per_page" :first="(products.current_page - 1) * products.per_page" @page="onPageChange" />
         </div>
+
+        <!-- Archive Confirmation BottomSheet -->
+        <BottomSheet :show="showArchiveModal" header="Konfirmasi Arsip" maxWidth="32rem" @close="showArchiveModal = false">
+            <p class="text-slate-600 dark:text-slate-400 text-sm">
+                Apakah Anda yakin ingin mengarsipkan produk <strong>"{{ selectedProduct?.product_name }}"</strong>? Produk akan disembunyikan dari katalog utama dan pencarian POS.
+            </p>
+            <template #footer>
+                <div class="flex justify-end gap-3 w-full">
+                    <SecondaryButton label="Batal" @click="showArchiveModal = false" :disabled="isArchiving" />
+                    <PrimaryButton label="Arsipkan" @click="executeArchive" severity="warn" :loading="isArchiving" />
+                </div>
+            </template>
+        </BottomSheet>
+
+        <!-- Force Delete Confirmation BottomSheet -->
+        <BottomSheet :show="showForceDeleteModal" header="Hapus Permanen" maxWidth="32rem" @close="showForceDeleteModal = false">
+            <p class="text-slate-600 dark:text-slate-400 text-sm">
+                Apakah Anda yakin ingin menghapus secara permanen produk <strong>"{{ selectedProduct?.product_name }}"</strong> beserta seluruh riwayat gambarnya? Tindakan ini bersifat ireversibel.
+            </p>
+            <template #footer>
+                <div class="flex justify-end gap-3 w-full">
+                    <SecondaryButton label="Batal" @click="showForceDeleteModal = false" :disabled="isForceDeleting" />
+                    <PrimaryButton label="Hapus Permanen" @click="executeForceDelete" severity="danger" :loading="isForceDeleting" />
+                </div>
+            </template>
+        </BottomSheet>
     </AuthenticatedLayout>
 </template>
 

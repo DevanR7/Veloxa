@@ -16,7 +16,7 @@ import TextInput from '@/Components/Form/TextInput.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import Column from 'primevue/column';
 
-import { Tags, Search, Plus, Archive, Edit, RefreshCw, XCircle, Package } from 'lucide-vue-next';
+import { Tags, Search, Plus, Archive, Edit, RefreshCw, XCircle, Package, EyeOff } from 'lucide-vue-next';
 import * as LucideIcons from 'lucide-vue-next';
 
 const props = defineProps({
@@ -26,23 +26,24 @@ const props = defineProps({
 
 const confirm = useConfirm();
 const search = ref(props.filters.search || '');
-const isTrash = ref(props.filters.status === 'trash');
+const status = ref(props.filters.status || 'active');
 
 const tabOptions = [
-    { label: 'Kategori Aktif', value: false, icon: Tags },
-    { label: 'Arsip', value: true, icon: Archive }
+    { label: 'Kategori Aktif', value: 'active', icon: Tags },
+    { label: 'Non-Aktif', value: 'inactive', icon: EyeOff },
+    { label: 'Arsip', value: 'trash', icon: Archive }
 ];
 
 watch(search, throttle((value) => {
-    router.get(route('admin.categories.index'), { search: value, status: isTrash.value ? 'trash' : null }, { preserveState: true, replace: true });
+    router.get(route('admin.categories.index'), { search: value, status: status.value }, { preserveState: true, replace: true });
 }, 300));
 
-watch(isTrash, (newValue) => {
-    router.get(route('admin.categories.index'), { status: newValue ? 'trash' : null, search: search.value }, { preserveState: true });
+watch(status, (newValue) => {
+    router.get(route('admin.categories.index'), { status: newValue, search: search.value }, { preserveState: true });
 });
 
 const onPageChange = (event) => {
-    router.get(route('admin.categories.index'), { page: event.page + 1, per_page: event.rows, search: search.value, status: isTrash.value ? 'trash' : null }, { preserveState: true, preserveScroll: true });
+    router.get(route('admin.categories.index'), { page: event.page + 1, per_page: event.rows, search: search.value, status: status.value }, { preserveState: true, preserveScroll: true });
 };
 
 const confirmArchive = (id) => {
@@ -66,14 +67,14 @@ const getIcon = (iconName) => {
 
     <AuthenticatedLayout>
         <PageHeader title="Kategori Produk" subtitle="Kelola klasifikasi dan pengelompokan barang untuk katalog.">
-            <Link :href="route('admin.categories.create')" v-if="!isTrash">
+            <Link :href="route('admin.categories.create')" v-if="status !== 'trash'">
                 <PrimaryButton :icon="Plus" label="Tambah Kategori" />
             </Link>
         </PageHeader>
 
         <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col md:flex-row gap-4 items-center justify-between rounded-t-2xl">
-                <TabSwitcher v-model="isTrash" :options="tabOptions" />
+                <TabSwitcher v-model="status" :options="tabOptions" />
                 <div class="w-full md:w-80">
                     <TextInput v-model="search" :leftIcon="Search" placeholder="Cari nama kategori..." />
                 </div>
@@ -121,7 +122,7 @@ const getIcon = (iconName) => {
                         <Column header="Aksi" :exportable="false" style="width: 8rem" alignFrozen="right" frozen>
                             <template #body="{ data }">
                                 <div class="flex items-center justify-end gap-2 pr-2">
-                                    <template v-if="!isTrash">
+                                    <template v-if="status !== 'trash'">
                                         <TableActionButton :icon="Edit" :href="route('admin.categories.edit', data.category_id)" title="Edit" severity="info" />
                                         <TableActionButton :icon="Archive" @click="confirmArchive(data.category_id)" title="Arsipkan" severity="warn" />
                                     </template>
@@ -157,7 +158,7 @@ const getIcon = (iconName) => {
                         </div>
 
                         <div class="flex justify-end gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
-                            <template v-if="!isTrash">
+                            <template v-if="status !== 'trash'">
                                 <SecondaryButton :icon="Edit" label="Edit" :href="route('admin.categories.edit', data.category_id)" class="!text-xs" />
                                 <SecondaryButton :icon="Archive" label="Arsip" @click="confirmArchive(data.category_id)" severity="warn" class="!text-xs" />
                             </template>

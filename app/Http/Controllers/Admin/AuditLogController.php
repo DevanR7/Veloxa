@@ -77,6 +77,7 @@ class AuditLogController extends Controller implements HasMiddleware
             'App\Models\Loan' => 'Pinjaman',
             'App\Models\FixedAsset' => 'Aset Tetap',
             'App\Models\EquityTransaction' => 'Transaksi Modal',
+            'App\Models\Employee' => 'Karyawan',
         ])->map(fn($label, $value) => ['label' => $label, 'value' => $value])->values();
 
         return Inertia::render('AuditLogs/Index', [

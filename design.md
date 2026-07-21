@@ -61,32 +61,74 @@ The system is modularized into the following core business domains:
 - **Audit Trails:** Comprehensive `AuditLog` system tracking all modifications (User, Action, Subject, IP, Properties changes) through `LogsActivity` trait.
 - **Soft Deletes:** Prevents accidental data loss by soft-deleting critical records.
 
-## UI/UX Design & Layout
+## UI/UX Design & Layout (Modern Classic ERP)
 
-### Concept: Modern ERP with a Classic Layout
-The frontend design marries a **"Classic ERP Layout"** with **"Modern Aesthetics"**, ensuring familiarity for enterprise users while delivering a premium, highly responsive user experience.
+Desain antarmuka Veloxa wajib mematuhi panduan baku dari `landasan-design.md`. Prinsip utama desain ini adalah **Fungsional, Jelas, Modern, Konsisten, dan Aksesibel**.
 
-#### Layout Structure (Classic)
-- **Left Sidebar (Navigation):** A collapsible or fixed vertical sidebar containing all module links, categorized logically (Finance, HR, Inventory, etc.). Provides quick access to all areas of the system.
-- **Top App Bar (Header):** Contains global search, breadcrumbs for navigation context, quick action buttons, notification bell, and the user profile dropdown.
-- **Main Content Area:** A large working canvas where data tables, forms, and dashboards are displayed. Uses a clean, card-based layout to organize information.
+### 1. Aesthetic & Styling (Modern Classic & Ergonomic)
+- **Lightweight & Simple:** Arsitektur frontend Vue/Inertia dioptimalkan untuk memuat *(render)* data dengan sangat cepat dan ringan. Bebas dari animasi dekoratif yang berat atau elemen visual yang membuat UI terasa "lemot". Kesederhanaan (*simplicity*) adalah kunci.
+- **Flat Design & Semi-Rounded:** Desain modern yang bersih tanpa efek bayangan tebal. Sudut komponen tidak bersiku tajam tapi juga tidak terlalu bulat (**semi-rounded** seperti `rounded-md` atau 6px-8px) untuk memberikan kesan rapi, tegas, dan profesional.
+- **Warna & Kontras (Tailwind Config):** 
+  - *Primary/Brand Base:* Menggunakan rumpun warna Slate (`#0f172a` ke `#f8fafc`) yang telah diatur di `tailwind.config.js`.
+  - *Accent/Interactive:* Menggunakan warna **Skybrand** (`#1591dc` ke `#2c5ead`) untuk aksi utama.
+  - *Warna Semantik Aksi:* Hijau untuk *Save/Approve*, Kuning/Oranye untuk *Archive/Warning*, dan Merah untuk *Delete/Danger*.
+- **Typography:** Menggunakan **Figtree** sebagai font utama (sesuai konfigurasi sistem) untuk keterbacaan tinggi dan kesan modern, dipadu dengan font monospace untuk tabel angka finansial.
 
-#### Aesthetic & Styling (Simple, Modern & Lightweight)
-- **Clean & Minimalist:** Fokus pada fungsionalitas dan keterbacaan data (data-density). Menggunakan *whitespace* yang cukup agar antarmuka tidak terasa sesak namun tetap informatif sebagai sebuah ERP.
-- **Lightweight Performance:** Desain dioptimalkan agar ringan dimuat (*fast load times*) tanpa efek visual berlebihan yang dapat membebani *rendering* browser pada data yang besar.
-- **Typography:** Memanfaatkan font yang bersih dan sangat mudah dibaca (seperti Figtree atau Inter) untuk menampilkan tabel dan angka dengan presisi.
-- **Warna & Kontras:** Menggunakan skema warna yang *simple* (putih/abu-abu terang sebagai latar, dengan warna aksen yang profesional untuk *button* dan status).
+### 2. Layout Structure & Patterns
+- **Data-Dense & Optimal Space:** Layout diatur sangat padat dan ringkas, memastikan **tidak ada ruang kosong (whitespace) yang terbuang sia-sia** di layar, namun tetap *ergonomis* dan tidak membuat mata lelah.
+- **Complex Form Layouts:** Untuk form panjang dengan banyak input (seperti *Employee* atau *Invoice*), wajib menggunakan pendekatan **Hybrid (Multiple Cards + Dense Grid)**. Kelompokkan input ke dalam beberapa *Card* terpisah berdasarkan konteks (misal: Identitas, Kontak, Gaji) untuk mengurangi beban kognitif. Di dalam setiap *Card*, gunakan layout *Grid 2 atau 3 kolom* agar padat dan ruang layar terpakai optimal.
+- **Simple & Short Form Layouts:** Untuk form pendek dengan sedikit input (misalnya *Presence Schedule*, *Presence Session*, atau *Presence Log*), gunakan tata letak **Dua Kolom (2-Column Split)**. Di sebelah kiri (`lg:col-span-2`), tampilkan formulir utama dalam `CardWrapper`. Di sebelah kanan (`lg:col-span-1`), tampilkan kartu informasi/panduan khusus yang saling melengkapi dengan Help Centre. Tombol aksi melayang (`FloatingFormActions`) diletakkan di bawah membentang penuh (`lg:col-span-3 w-full`). Pendekatan ini efektif untuk memanfaatkan ruang layar lebar desktop secara seimbang, mengeliminasi ruang kosong (whitespace) yang mengganggu visual, serta memberikan edukasi langsung kepada admin.
+- **Responsive & Mobile-Friendly:** Meskipun bergaya klasik ERP, antarmuka wajib responsif dan dapat digunakan dengan nyaman di perangkat *mobile/handphone* (contoh: *Grid 2 kolom* di desktop akan otomatis menumpuk menjadi *1 kolom* di layar HP).
+- **Iconography & Semantics:** Wajib menggunakan ikon yang merepresentasikan fungsionalitas untuk mempercantik UI dan mempermudah *user*. Contoh:
+  - Ikon **Person/User** untuk input nama.
+  - Ikon **Floppy Disk** untuk tombol *Simpan/Save*.
+  - Ikon **Plus** untuk penambahan data baru.
+  - Ikon **Trash** untuk aksi *Delete*.
 
-#### Component Strategy
-- **Custom Components:** Pengembangan UI akan secara maksimal memanfaatkan komponen yang telah Anda bangun dan terstruktur di dalam folder `resources/js/Components` (seperti komponen dalam folder `Card`, `Form`, `Navigation`, `UI`, dan `Dashboard`).
-- **Konsistensi UI:** Dengan menggunakan komponen internal ini, kita memastikan setiap halaman memiliki tampilan yang seragam dan mempercepat proses *development* fitur-fitur baru tanpa harus bergantung sepenuhnya pada desain komponen bawaan pihak ketiga.
+### 3. Component Strategy & Feedback
+- **Customizable Components:** Memaksimalkan komponen bawaan dari folder `resources/js/Components`. Apabila komponen yang ada dirasa kurang fungsional, **diizinkan untuk memperbaiki, merombak, atau menambahkan komponen baru** agar sesuai dengan standar UI/UX Veloxa.
+- **Status & States:** Setiap aksi wajib memiliki *Feedback* (Loading Skeleton/Spinner, Empty State, Error Message).
+- **Aksesibilitas & Ergonomi:** Form harus didesain dengan mempertimbangkan kenyamanan (*ergonomis*), termasuk dukungan *tab navigation* menggunakan keyboard.
 
-## Directory Structure Highlights
-- `app/Models/` - Eloquent Models representing the database schema.
-- `resources/js/` - Vue 3 frontend components, pages, layouts, and Pinia stores.
-- `routes/` - Route definitions for web (Inertia), admin, and client portals.
+### 4. Dialog & Drawer Interaction (Modal vs Bottom Sheet)
+Untuk menjaga konsistensi interaksi pengguna (*user interaction*) pada berbagai ukuran layar (*viewport*), sistem menggunakan pendekatan responsif untuk pop-up/dialog konfirmasi:
+- **Tampilan Desktop & Tablet (Layar Sedang/Besar):**
+  - Menggunakan **Popup Modal Klasik (`Modal.vue` / dialog PrimeVue)** yang mengambang di tengah layar dengan overlay gelap.
+  - Cocok untuk semua jenis aksi (rutin, detail, maupun kritis) agar tidak menutupi seluruh ruang kerja desktop yang lebar.
+- **Tampilan Smartphone / Handphone (Layar Kecil):**
+  - **Wajib menggunakan Bottom Sheet (`BottomSheet.vue` / laci bawah)** untuk semua aksi yang membutuhkan konfirmasi (termasuk *batal*, *ACC/persetujuan*, *hapus*, dan *hapus permanen*).
+  - Alasan: Layar perangkat genggam yang tinggi membutuhkan penempatan aksi di area jangkauan jempol (*Thumb Zone*) agar navigasi lebih cepat dan natural. Semua dialog konfirmasi secara otomatis beralih menjadi Bottom Sheet saat diakses melalui perangkat handphone.
 
-## Design Principles
-1. **Modularity:** Ensure clear boundaries between different domains (e.g., HR logic shouldn't bleed into Accounting logic).
-2. **Reusability:** UI components should be highly reusable using PrimeVue and Tailwind CSS.
-3. **Traceability:** Any critical financial or data change must be logged via the Audit Log system.
+## Directory Structure Highlights & Architecture Layers
+Arsitektur *backend* Veloxa menggunakan pola desain tingkat lanjut di atas standar MVC Laravel untuk mendukung skalabilitas ERP. Berikut adalah pemetaan lapisan arsitekturnya:
+
+### 1. Business Logic & Data Layers
+- `app/Models/` - *Eloquent ORM*. Skema database dan relasi antar tabel (Data Layer).
+- `app/Services/` - *Service Pattern*. Tempat beradanya logika bisnis yang kompleks agar *Controller* tetap "kurus" (*thin controller*). Contoh: `InvoiceCalculator.php` untuk menghitung pajak dan diskon.
+- `app/Traits/` - *Reusable Logic*. Menyimpan *behavior* yang digunakan oleh banyak entitas sekaligus (misal: `HasDocumentNumbering`, `Tenantable`, `LogsActivity`).
+- `app/Helpers/` - Fungsi-fungsi pembantu global (*global utilities*) yang sering dipanggil di berbagai tempat.
+
+### 2. Request, Security & Authorization Layers
+- `app/Http/Requests/` - *Form Requests*. Tempat validasi input yang ketat sebelum masuk ke *Controller*.
+- `app/Policies/` - *Authorization*. Mengatur *gate* dan logika validasi akses spesifik ke sebuah *Model* (misal: "Apakah user X boleh menghapus Invoice Y?").
+- `app/Providers/` - Konfigurasi dan inisiasi layanan saat *booting* aplikasi (termasuk pendaftaran *Policies*, *Events*, atau *Macro*).
+
+### 3. Asynchronous & Integration Layers
+- `app/Events/` & `app/Listeners/` - Sistem pemicu kejadian (*Event-Driven*). Digunakan untuk aksi yang terjadi secara beruntun (misal: Saat `InvoiceCreated` dipicu, kirim email secara *background*).
+- `app/Mail/` & `app/Notifications/` - Menangani komunikasi keluar (*Email*, *Notifikasi Sistem*, *Broadcast*).
+- `app/Console/` - *Artisan Commands*. Perintah CLI khusus dan *CRON Jobs/Scheduler* (misal: pengingat tagihan otomatis setiap malam).
+
+### 4. Data Import/Export Layers
+- `app/Exports/` & `app/Imports/` - Ekstensi menggunakan *Laravel Excel* untuk mengelola format file `.xlsx` atau `.csv` (Penting untuk pelaporan finansial dan migrasi data massal ERP).
+
+### 5. Frontend & Presentation Layers
+- `app/View/` - Komponen *View* backend (termasuk *Blade components*).
+- `resources/js/` - *Frontend Monolith* (Vue 3 + Inertia + Pinia) untuk antarmuka pengguna SPA.
+- `routes/` - Definisi Web (Inertia), API, Admin, dan Client Portal.
+
+## Aturan Final Desain (Refinement Rules)
+1. **Grid-Based & Data-First:** Desain mengutamakan penempatan data dibandingkan elemen dekoratif. Spasi menggunakan kelipatan 8px.
+2. **Minimal Visual Noise:** Hindari gradien berlebihan, sudut membulat secara ekstrem (*rounded everywhere*), atau font *playful*.
+3. **Traceability:** Modifikasi data krusial secara fungsional selalu tercatat oleh *Audit Log*, sedangkan status modifikasinya selalu terlihat (*visible feedback*) secara visual di antarmuka.
+4. **Hierarki Filter & TabSwitcher:** Posisikan `TabSwitcher` (filter cakupan global/kategori utama) di baris/section tersendiri di bagian atas toolbar. Letakkan filter kondisional dinamis (seperti `SelectInput` pencarian sesi dan `TextInput` kotak pencarian) di baris bawah secara terpisah. Pisahkan kedua baris tersebut dengan garis pembatas tipis (*divider border*) berwarna abu-abu halus (`border-t border-gray-150` atau `-mx-4` untuk rentang penuh) agar memberikan jarak bernafas visual yang ergonomis dan memperjelas hierarki filter bagi pengguna.
+5. **Responsivitas TabSwitcher Tanpa Horizontal Scroll:** Komponen `TabSwitcher` wajib mendukung pembungkusan baris (*flex-wrap*) dan peregangan kolom otomatis (`flex-grow / flex-1`) di layar mobile. Hindari penggunaan geser (*sliding*) kiri-kanan manual agar semua opsi tab langsung terlihat dan mudah diakses/ditekan dengan jari di perangkat layar sentuh.

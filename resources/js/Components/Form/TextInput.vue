@@ -48,7 +48,12 @@ const getIconComponent = (icon) => {
 
 <template>
     <div class="flex flex-col gap-1.5 w-full" :class="$attrs.class">
-        <label v-if="label" :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300">
+        <label v-if="label" :for="$attrs.id || autoId" 
+            :class="[
+                'text-sm font-medium transition-colors duration-200',
+                errorMessage ? 'text-red-500 dark:text-red-400' : 'text-gray-700 dark:text-gray-300'
+            ]"
+        >
             {{ label }} <span v-if="required" class="text-red-500">*</span>
         </label>
 
@@ -66,7 +71,11 @@ const getIconComponent = (icon) => {
                 :invalid="!!errorMessage"
                 fluid
                 v-bind="{ ...$attrs, class: undefined }" 
-                :class="[ leftIcon ? '!pl-12' : '', (rightIcon || errorMessage) ? '!pr-12' : '' ]"
+                :class="[ 
+                    leftIcon ? '!pl-12' : '', 
+                    (rightIcon || errorMessage) ? '!pr-12' : '',
+                    errorMessage ? '!border-red-500 focus:!ring-red-500 dark:!border-red-400' : ''
+                ]"
             />
             
             <InputIcon v-if="rightIcon || errorMessage" class="!mt-0 absolute top-1/2 -translate-y-1/2 flex items-center right-3 z-10 pointer-events-none">
@@ -88,9 +97,10 @@ const getIconComponent = (icon) => {
             :invalid="!!errorMessage"
             fluid
             v-bind="{ ...$attrs, class: undefined }"
+            :class="errorMessage ? '!border-red-500 focus:!ring-red-500 dark:!border-red-400' : ''"
         />
 
-        <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
+        <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5 font-medium">
             <AlertCircle :size="14" class="shrink-0" /> {{ errorMessage }}
         </small>
     </div>

@@ -13,7 +13,7 @@ return new class extends Migration {
 
             $table->string('order_number')->unique();
             $table->foreignId('client_id')->constrained('clients', 'client_id');
-            $table->foreignId('user_id_sales')->nullable()->constrained('users', 'user_id');
+            $table->foreignId('employee_id_sales')->nullable()->constrained('employees')->nullOnDelete();
             $table->foreignId('invoice_id')->nullable()->constrained('invoices', 'invoice_id');
             $table->date('order_date');
             $table->decimal('total_amount', 20, 2);

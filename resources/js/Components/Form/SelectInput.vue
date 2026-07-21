@@ -32,7 +32,12 @@ const onBeforeShow = () => {
 
 <template>
     <div class="flex flex-col gap-1.5 w-full text-left" ref="wrapperRef" :class="$attrs.class">
-        <label v-if="label" :for="$attrs.id || autoId" class="text-sm font-medium text-gray-700 dark:text-gray-300">
+        <label v-if="label" :for="$attrs.id || autoId" 
+            :class="[
+                'text-sm font-medium transition-colors duration-200',
+                errorMessage ? 'text-red-500 dark:text-red-400' : 'text-gray-700 dark:text-gray-300'
+            ]"
+        >
             {{ label }} <span v-if="required" class="text-red-500">*</span>
         </label>
 
@@ -48,9 +53,10 @@ const onBeforeShow = () => {
             :invalid="!!errorMessage"
             fluid
             appendTo="body"
-            panelClass="mobile-safe-select-panel !max-w-[var(--dynamic-select-width,95vw)] sm:!max-w-none text-sm whitespace-normal break-words"
+            panelClass="mobile-safe-select-panel text-sm whitespace-normal break-words"
             @before-show="onBeforeShow"
             v-bind="{ ...$attrs, class: undefined }"
+            :class="errorMessage ? '!border-red-500 focus:!ring-red-500 dark:!border-red-400' : ''"
         >
             <!-- Forward all slots to PrimeVue Select -->
             <template v-for="(_, name) in $slots" #[name]="slotData">
@@ -64,7 +70,7 @@ const onBeforeShow = () => {
             </template>
         </Select>
 
-        <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5">
+        <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5 font-medium">
             <AlertCircle :size="14" class="shrink-0" /> {{ errorMessage }}
         </small>
     </div>
@@ -73,6 +79,7 @@ const onBeforeShow = () => {
 <style>
 /* CSS TANPA SCOPED: Memaksa elemen internal PrimeVue agar mau turun ke baris baru (word-wrap) */
 .mobile-safe-select-panel {
+    width: var(--dynamic-select-width) !important;
     max-width: 95vw !important; /* Keamanan ganda untuk HP */
     overflow-x: hidden !important;
 }

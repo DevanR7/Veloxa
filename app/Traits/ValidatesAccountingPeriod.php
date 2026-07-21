@@ -18,17 +18,17 @@ trait ValidatesAccountingPeriod
      */
     public function checkTransactionLock(string|object $date, ?string $journalNumber = null, ?string $description = null): ?string
     {
-        if ($description && str_contains($description, 'Jurnal Penutup Tahun')) {
+        if ($description && str_contains($description, 'Jurnal Penutup Bulan')) {
             return 'Transaksi ini adalah Jurnal Penutup otomatis sistem dan tidak boleh diedit manual.';
         }
 
         $year = Carbon::parse($date)->year;
-        
-        $isClosed = ManualJournal::where('description', 'LIKE', "Jurnal Penutup Tahun $year")
+        $month = str_pad(Carbon::parse($date)->month, 2, '0', STR_PAD_LEFT);
+        $isClosed = ManualJournal::where('description', 'LIKE', "Jurnal Penutup Bulan $month Tahun $year")
             ->exists();
 
         if ($isClosed) {
-            return "Periode tahun buku $year sudah ditutup (Closing Book). Transaksi tidak dapat diubah/dihapus.";
+            return "Bulan $month Tahun $year sudah ditutup (Closing Book). Transaksi ini dikunci secara permanen demi audit.";
         }
 
         if ($journalNumber) {
@@ -47,6 +47,7 @@ trait ValidatesAccountingPeriod
     public function isDateClosed(string|object $date): bool
     {
         $year = Carbon::parse($date)->year;
-        return ManualJournal::where('description', 'LIKE', "Jurnal Penutup Tahun $year")->exists();
+        $month = str_pad(Carbon::parse($date)->month, 2, '0', STR_PAD_LEFT);
+        return ManualJournal::where('description', 'LIKE', "Jurnal Penutup Bulan $month Tahun $year")->exists();
     }
 }

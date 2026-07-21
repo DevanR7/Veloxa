@@ -24,7 +24,7 @@ class InvoicePolicy
     public function view(Authenticatable $user, Invoice $invoice): bool
     {
         if ($user instanceof User) {
-            if ($user->hasRole('sales')) {
+            if ($user->hasRole(['sales', 'sales_executive', 'branch_sales'])) {
                 return $invoice->salesperson_employee_id === $user->employee?->id;
             }
             return $user->can('view-invoices');

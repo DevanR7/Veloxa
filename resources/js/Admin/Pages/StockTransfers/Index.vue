@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue';
+import { ref, watch, computed } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import throttle from 'lodash/throttle';
 
@@ -14,13 +14,19 @@ import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import Column from 'primevue/column';
+import SelectInput from '@/Components/Form/SelectInput.vue';
+import { Search, Plus, Eye, Truck, ArrowRightLeft, FileEdit, CheckCircle2, Clock, XCircle, Edit, FilterX } from 'lucide-vue-next';
 
-import { Search, Plus, Eye, Truck, ArrowRightLeft, FileEdit, CheckCircle2, Clock, XCircle, Edit } from 'lucide-vue-next';
-
-const props = defineProps({ transfers: Object, filters: Object });
+const props = defineProps({ transfers: Object, filters: Object, branches: Array });
 
 const search = ref(props.filters?.search || '');
 const activeTab = ref(props.filters?.tab || 'all');
+const originBranchId = ref(props.filters?.origin_branch_id || null);
+const destBranchId = ref(props.filters?.destination_branch_id || null);
+
+const branchOptions = computed(() => {
+    return props.branches ? props.branches.map(b => ({ label: b.name, value: b.id })) : [];
+});
 
 const tabOptions = [
     { label: 'Semua Mutasi', value: 'all', icon: ArrowRightLeft },
@@ -30,9 +36,17 @@ const tabOptions = [
     { label: 'Batal', value: 'cancelled', icon: XCircle },
 ];
 
-watch([search, activeTab], throttle(([s, tab]) => {
-    router.get(route('admin.stock-transfers.index'), { search: s, tab: tab }, { preserveState: true, replace: true });
+watch([search, activeTab, originBranchId, destBranchId], throttle(([s, tab, orig, dest]) => {
+    router.get(route('admin.stock-transfers.index'), { 
+        search: s, tab: tab, 
+        origin_branch_id: orig, destination_branch_id: dest 
+    }, { preserveState: true, replace: true });
 }, 300));
+
+const clearFilters = () => {
+    originBranchId.value = null;
+    destBranchId.value = null;
+};
 
 const formatDate = (dateString) => dateString ? new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
 </script>
@@ -53,7 +67,12 @@ const formatDate = (dateString) => dateString ? new Date(dateString).toLocaleDat
                     <TabSwitcher v-model="activeTab" :options="tabOptions" />
                     <span class="text-xs text-gray-500 font-medium hidden md:block">{{ transfers.total }} Dokumen Ditemukan</span>
                 </div>
-                <TextInput v-model="search" :leftIcon="Search" placeholder="Cari No. Dokumen Mutasi..." class="w-full md:max-w-md" />
+                <div class="pt-3 border-t border-gray-200 dark:border-gray-700/60 flex flex-col md:flex-row gap-3">
+                    <TextInput v-model="search" :leftIcon="Search" placeholder="Cari No. Dokumen Mutasi..." class="w-full md:max-w-xs" />
+                    <SelectInput v-model="originBranchId" :options="branchOptions" placeholder="Semua Gudang Asal" class="w-full md:w-48" />
+                    <SelectInput v-model="destBranchId" :options="branchOptions" placeholder="Semua Gudang Tujuan" class="w-full md:w-48" />
+                    <SecondaryButton v-if="originBranchId || destBranchId" @click="clearFilters" :icon="FilterX" label="Reset" class="!px-3" />
+                </div>
             </div>
 
             <ResponsiveTable :items="transfers.data">

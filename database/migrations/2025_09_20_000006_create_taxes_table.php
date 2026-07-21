@@ -12,6 +12,7 @@ return new class extends Migration
             $table->id();
             $table->string('name');
             $table->decimal('rate', 5, 2);
+            $table->foreignId('chart_of_account_id')->nullable()->constrained('chart_of_accounts', 'account_id')->nullOnDelete();
             $table->boolean('is_active')->default(true);
             $table->softDeletes();
             $table->timestamps();

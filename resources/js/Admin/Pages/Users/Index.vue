@@ -17,7 +17,7 @@ import SelectInput from '@/Components/Form/SelectInput.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import Column from 'primevue/column';
 
-import { Users, Search, Plus, Archive, Edit, RefreshCw, ShieldCheck, MailWarning, UserCheck, Lock, Unlock } from 'lucide-vue-next';
+import { Users, Search, Plus, Archive, Edit, RefreshCw, ShieldCheck, MailWarning, UserCheck, Lock, Unlock, Eye } from 'lucide-vue-next';
 import { usePermissions } from '@/Admin/Composables/usePermissions';
 
 const props = defineProps({
@@ -29,6 +29,7 @@ const props = defineProps({
 
 const page = usePage();
 const { hasRole: currentHasRole } = usePermissions();
+console.log('User roles in Users/Index:', page.props.auth.user?.roles);
 
 const canLockUser = (targetUser) => {
     // 1. Diri sendiri tidak bisa dikunci
@@ -38,15 +39,15 @@ const canLockUser = (targetUser) => {
     // Ambil role target
     const targetRole = targetUser.roles[0]?.name;
 
-    // 2. Superadmin tidak bisa dikunci oleh siapa pun
-    if (targetRole === 'superadmin') return false;
+    // 2. Administrator tidak bisa dikunci oleh siapa pun
+    if (targetRole === 'administrator') return false;
 
-    // 3. Admin hanya bisa dikunci oleh Superadmin
-    if (targetRole === 'admin') {
-        return currentHasRole('superadmin');
+    // 3. Executive Admin hanya bisa dikunci oleh Administrator
+    if (targetRole === 'executive_admin') {
+        return currentHasRole('administrator');
     }
 
-    // 4. Staf biasa bisa dikunci oleh Admin / Superadmin
+    // 4. Staf biasa bisa dikunci oleh Executive Admin / Administrator
     return true;
 };
 
@@ -105,8 +106,8 @@ const toggleLockUser = (id) => router.patch(route('admin.users.toggle-lock', id)
 const toggleRegistration = () => {
     confirm.require({
         message: props.allowRegistration 
-            ? 'Tutup pendaftaran admin baru? Pengguna tidak akan bisa mendaftar secara publik.' 
-            : 'Buka pendaftaran admin baru? Pengguna akan bisa mendaftar secara publik.',
+            ? 'Tutup pendaftaran pengguna baru? Pengguna tidak akan bisa mendaftar secara publik.' 
+            : 'Buka pendaftaran pengguna baru? Pengguna akan bisa mendaftar secara publik.',
         header: 'Konfirmasi Pendaftaran',
         icon: 'pi pi-exclamation-triangle',
         acceptClass: props.allowRegistration ? 'p-button-danger' : 'p-button-success',
@@ -129,7 +130,7 @@ const handleAvatarError = (event) => {
         <PageHeader title="Manajemen Pengguna" subtitle="Kelola akses staf, persetujuan akun, dan penempatan cabang.">
             <div class="flex gap-2">
                 <SecondaryButton 
-                    v-if="currentHasRole('superadmin')"
+                    v-if="currentHasRole('administrator')"
                     :icon="props.allowRegistration ? Unlock : Lock" 
                     :label="props.allowRegistration ? 'Tutup Pendaftaran' : 'Buka Pendaftaran'" 
                     @click="toggleRegistration"
@@ -201,11 +202,12 @@ const handleAvatarError = (event) => {
                             </template>
                         </Column>
 
-                        <Column header="Aksi" :exportable="false" style="width: 12rem" alignFrozen="right" frozen>
+                        <Column header="Aksi" :exportable="false" style="width: 14rem" alignFrozen="right" frozen>
                             <template #body="{ data }">
                                 <div class="flex items-center justify-end gap-2 pr-2">
                                     <template v-if="!isTrash">
                                         <TableActionButton v-if="!data.is_approved" :icon="UserCheck" @click="approveUser(data.user_id)" title="Setujui Akun" severity="success" />
+                                        <TableActionButton :icon="Eye" :href="route('admin.users.show', data.user_id)" title="Detail" severity="success" />
                                         <TableActionButton 
                                             v-if="canLockUser(data)"
                                             :icon="data.is_locked ? Unlock : Lock" 
@@ -247,6 +249,7 @@ const handleAvatarError = (event) => {
                         <div class="flex justify-end gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
                             <template v-if="!isTrash">
                                 <SecondaryButton v-if="!data.is_approved" :icon="UserCheck" label="Setujui" @click="approveUser(data.user_id)" class="!text-xs" severity="success" />
+                                <SecondaryButton :icon="Eye" label="Detail" :href="route('admin.users.show', data.user_id)" class="!text-xs" severity="info" />
                                 <SecondaryButton 
                                     v-if="canLockUser(data)"
                                     :icon="data.is_locked ? Unlock : Lock" 

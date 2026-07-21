@@ -12,19 +12,61 @@ import TextInput from '@/Components/Form/TextInput.vue';
 import DataTable from '@/Components/UI/DataTable.vue';
 import Column from 'primevue/column';
 import Tag from 'primevue/tag';
-import { Plus, Edit, Trash2, Search, Eye, Users, Briefcase, Building, Fingerprint } from 'lucide-vue-next';
+import { Plus, Edit, Trash2, Search, Eye, Users, Briefcase, Building, Fingerprint, Activity, ArchiveRestore, Clock, Filter } from 'lucide-vue-next';
 import throttle from 'lodash/throttle';
+import dayjs from 'dayjs';
+import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
+import SelectInput from '@/Components/Form/SelectInput.vue';
 
 const props = defineProps({
     employees: Object,
+    logs: Object,
     filters: Object,
+    tab: String,
 });
 
+const tabOptions = [
+    { label: 'Daftar Karyawan', value: 'active', icon: Users },
+    { label: 'Tempat Sampah', value: 'trashed', icon: Trash2 },
+    { label: 'Riwayat Aktivitas', value: 'logs', icon: Activity }
+];
+
 const search = ref(props.filters.search || '');
+const status = ref(props.filters.status || 'all');
+
+const statusFilterOptions = [
+    { label: 'Semua Status', value: 'all' },
+    { label: 'Aktif', value: 'active' },
+    { label: 'Non-Aktif', value: 'inactive' },
+    { label: 'Resign', value: 'resigned' },
+    { label: 'Diberhentikan', value: 'terminated' }
+];
 
 const searchData = throttle(() => {
-    router.get(route('admin.employees.index'), { search: search.value }, { preserveState: true, replace: true });
+    const params = { search: search.value, tab: currentTab.value };
+    if (currentTab.value === 'active') {
+        params.status = status.value;
+    }
+    router.get(route('admin.employees.index'), params, { preserveState: true, replace: true });
 }, 300);
+
+const currentTab = ref(props.tab || 'active');
+
+const switchTab = (tab) => {
+    const params = { tab: tab };
+    if (tab === 'active') {
+        params.status = status.value;
+    }
+    router.get(route('admin.employees.index'), params, { preserveState: true, replace: true });
+};
+
+const filterStatus = () => {
+    router.get(route('admin.employees.index'), {
+        tab: currentTab.value,
+        search: search.value,
+        status: status.value
+    }, { preserveState: true, replace: true });
+};
 
 const deleteEmployee = (id) => {
     if (confirm('Apakah Anda yakin ingin menghapus data karyawan ini?')) {
@@ -32,6 +74,18 @@ const deleteEmployee = (id) => {
             preserveScroll: true
         });
     }
+};
+
+const restoreEmployee = (id) => {
+    if (confirm('Apakah Anda yakin ingin memulihkan data karyawan ini?')) {
+        router.post(route('admin.employees.restore', id), {}, {
+            preserveScroll: true
+        });
+    }
+};
+
+const formatTime = (date) => {
+    return date ? dayjs(date).format('DD MMM YYYY, HH:mm') : '-';
 };
 
 const getStatusColor = (status) => {
@@ -56,9 +110,13 @@ const getStatusLabel = (status) => {
 
 const getEmploymentStatusLabel = (status) => {
     const labels = {
-        'permanent': 'Tetap (PKWTT)',
-        'contract': 'Kontrak (PKWT)',
+        'permanent': 'Karyawan Tetap (PKWTT)',
+        'contract': 'Karyawan Kontrak (PKWT)',
         'intern': 'Magang',
+        'probation': 'Masa Percobaan',
+        'freelance': 'Pekerja Lepas',
+        'part_time': 'Paruh Waktu',
+        'daily': 'Pekerja Harian',
     };
     return labels[status] || status;
 };
@@ -75,19 +133,38 @@ const getEmploymentStatusLabel = (status) => {
         </PageHeader>
 
         <CardWrapper>
-            <!-- Toolbar -->
-            <div class="p-4 border-b border-gray-150 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-t-2xl">
-                <div class="flex items-center gap-3 w-full sm:w-auto">
-                    <!-- Custom filters here -->
+            <!-- Tab Switcher -->
+            <div class="px-4 py-3 border-b border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30">
+                <TabSwitcher
+                    v-model="currentTab"
+                    :options="tabOptions"
+                    @update:modelValue="switchTab"
+                />
+            </div>
+
+            <!-- Filters & Search Toolbar -->
+            <div v-if="currentTab === 'active' || currentTab === 'trashed'" class="p-4 border-b border-gray-150 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-end gap-3 bg-white dark:bg-gray-900">
+                <div v-if="currentTab === 'active'" class="w-full sm:w-48 shrink-0">
+                    <SelectInput
+                        v-model="status"
+                        :options="statusFilterOptions"
+                        optionLabel="label"
+                        optionValue="value"
+                        placeholder="Pilih Status..."
+                        :showClear="false"
+                        :filter="false"
+                        @change="filterStatus"
+                    />
                 </div>
-                <div class="w-full sm:w-80 shrink-0">
+                <div class="w-full sm:w-64 lg:w-80 shrink-0">
                     <TextInput v-model="search" :leftIcon="Search" placeholder="Cari NIK atau Nama..." @input="searchData" />
                 </div>
             </div>
 
-            <ResponsiveTable :items="employees.data">
+            <template v-if="currentTab === 'active' || currentTab === 'trashed'">
+            <ResponsiveTable :items="employees?.data || []">
                 <template #desktop>
-                    <DataTable :value="employees.data" dataKey="id" :paginator="false" hoverableRows>
+                    <DataTable :value="employees?.data || []" dataKey="id" :paginator="false" hoverableRows>
                         <Column field="employee_code" header="NIK" sortable>
                             <template #body="{ data }">
                                 <div class="flex items-center gap-1.5">
@@ -132,13 +209,18 @@ const getEmploymentStatusLabel = (status) => {
                         <Column header="Aksi" :exportable="false" style="width: 10rem" alignFrozen="right" frozen>
                             <template #body="{ data }">
                                 <div class="flex items-center justify-end gap-2 pr-2">
-                                    <Link :href="route('admin.employees.show', data.id)">
-                                        <TableActionButton :icon="Eye" title="Detail" severity="secondary" />
-                                    </Link>
-                                    <Link :href="route('admin.employees.edit', data.id)" v-if="$page.props.auth.user?.permissions.includes('edit-employees')">
-                                        <TableActionButton :icon="Edit" title="Edit" severity="info" />
-                                    </Link>
-                                    <TableActionButton v-if="$page.props.auth.user?.permissions.includes('delete-employees')" :icon="Trash2" @click="deleteEmployee(data.id)" title="Hapus" severity="danger" />
+                                    <template v-if="currentTab === 'active'">
+                                        <Link :href="route('admin.employees.show', data.id)">
+                                            <TableActionButton :icon="Eye" title="Detail" severity="secondary" />
+                                        </Link>
+                                        <Link :href="route('admin.employees.edit', data.id)" v-if="$page.props.auth.user?.permissions.includes('edit-employees')">
+                                            <TableActionButton :icon="Edit" title="Edit" severity="info" />
+                                        </Link>
+                                        <TableActionButton v-if="$page.props.auth.user?.permissions.includes('delete-employees')" :icon="Trash2" @click="deleteEmployee(data.id)" title="Hapus" severity="danger" />
+                                    </template>
+                                    <template v-else>
+                                        <TableActionButton v-if="$page.props.auth.user?.permissions.includes('delete-employees')" :icon="ArchiveRestore" @click="restoreEmployee(data.id)" title="Pulihkan" severity="warn" />
+                                    </template>
                                 </div>
                             </template>
                         </Column>
@@ -172,25 +254,67 @@ const getEmploymentStatusLabel = (status) => {
                         </div>
 
                         <div class="flex gap-2">
-                            <Link :href="route('admin.employees.show', item.id)" class="flex-1">
-                                <TableActionButton :icon="Eye" title="Detail" severity="secondary" class="w-full justify-center" />
-                            </Link>
-                            <Link :href="route('admin.employees.edit', item.id)" class="flex-1" v-if="$page.props.auth.user?.permissions.includes('edit-employees')">
-                                <TableActionButton :icon="Edit" title="Edit" severity="info" class="w-full justify-center" />
-                            </Link>
-                            <TableActionButton v-if="$page.props.auth.user?.permissions.includes('delete-employees')" :icon="Trash2" @click="deleteEmployee(item.id)" title="Hapus" severity="danger" class="flex-1 justify-center" />
+                            <template v-if="currentTab === 'active'">
+                                <Link :href="route('admin.employees.show', item.id)" class="flex-1">
+                                    <TableActionButton :icon="Eye" title="Detail" severity="secondary" class="w-full justify-center" />
+                                </Link>
+                                <Link :href="route('admin.employees.edit', item.id)" class="flex-1" v-if="$page.props.auth.user?.permissions.includes('edit-employees')">
+                                    <TableActionButton :icon="Edit" title="Edit" severity="info" class="w-full justify-center" />
+                                </Link>
+                                <TableActionButton v-if="$page.props.auth.user?.permissions.includes('delete-employees')" :icon="Trash2" @click="deleteEmployee(item.id)" title="Hapus" severity="danger" class="flex-1 justify-center" />
+                            </template>
+                            <template v-else>
+                                <TableActionButton v-if="$page.props.auth.user?.permissions.includes('delete-employees')" :icon="ArchiveRestore" @click="restoreEmployee(item.id)" title="Pulihkan" severity="warn" class="flex-1 justify-center" />
+                            </template>
                         </div>
                     </div>
                 </template>
             </ResponsiveTable>
 
             <DataTablePaginator
-                v-if="employees.total > 0"
+                v-if="employees && employees.total > 0"
                 :totalRecords="employees.total"
                 :rows="employees.per_page"
                 :first="(employees.current_page - 1) * employees.per_page"
-                @page="(e) => router.get(route('admin.employees.index'), { page: e.page + 1, search: search.value }, { preserveState: true })"
+                @page="(e) => router.get(route('admin.employees.index'), { page: e.page + 1, search: search.value, tab: currentTab, status: status.value }, { preserveState: true })"
             />
+            </template>
+            
+            <template v-else-if="currentTab === 'logs'">
+                <div class="p-4 overflow-x-auto">
+                    <DataTable :value="logs.data" dataKey="id" :paginator="false" hoverableRows v-if="logs && logs.data && logs.data.length > 0">
+                        <Column field="created_at" header="Waktu" sortable>
+                            <template #body="{ data }">
+                                <div class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ formatTime(data.created_at) }}</div>
+                            </template>
+                        </Column>
+                        <Column field="action" header="Aksi">
+                            <template #body="{ data }">
+                                <Tag :value="data.action" :severity="data.action === 'created' ? 'success' : (data.action === 'updated' ? 'info' : (data.action === 'deleted' ? 'danger' : 'warning'))" />
+                            </template>
+                        </Column>
+                        <Column header="Pengguna">
+                            <template #body="{ data }">
+                                <div class="text-sm text-gray-900 dark:text-gray-100 font-medium">{{ data.user?.full_name || 'System' }}</div>
+                            </template>
+                        </Column>
+                        <Column field="description" header="Deskripsi">
+                            <template #body="{ data }">
+                                <div class="text-sm text-gray-600 dark:text-gray-400 max-w-sm truncate" :title="data.description">{{ data.description }}</div>
+                            </template>
+                        </Column>
+                    </DataTable>
+                    <div v-else class="text-center py-8 text-gray-500">Belum ada riwayat aktivitas.</div>
+                    
+                    <DataTablePaginator
+                        v-if="logs && logs.total > 0"
+                        :totalRecords="logs.total"
+                        :rows="logs.per_page"
+                        :first="(logs.current_page - 1) * logs.per_page"
+                        @page="(e) => router.get(route('admin.employees.index'), { page: e.page + 1, tab: 'logs' }, { preserveState: true })"
+                    />
+                </div>
+            </template>
         </CardWrapper>
     </AuthenticatedLayout>
 </template>

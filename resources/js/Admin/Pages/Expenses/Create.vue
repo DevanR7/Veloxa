@@ -101,6 +101,7 @@ const submit = (actionType) => {
                         v-model="form.attachment" 
                         label="Unggah Nota (JPG/PNG)" 
                         :errorMessage="form.errors.attachment" 
+                        shape="square"
                     />
                 </CardWrapper>
             </div>

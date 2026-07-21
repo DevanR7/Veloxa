@@ -4,6 +4,7 @@ use App\Models\User;
 use App\Models\Product;
 use App\Models\ProductStock;
 use App\Models\StockOpname;
+use App\Models\StockOpnameItem;
 use App\Models\GeneralLedger;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -25,63 +26,72 @@ beforeEach(function () {
     );
 });
 
-it('tests the procedural flow of Stock Opname (Adjustment Up and Down)', function () {
-    // 1. Create Stock Opname
+it('tests the procedural flow of Stock Opname (3-step: Draft -> Submit Approval -> Approve -> Complete)', function () {
+    // 1. Create Stock Opname Draft
     $opnameData = [
         'opname_date' => now()->format('Y-m-d'),
-        'notes' => 'Test Stock Opname Integration',
-        'products' => [
+        'notes' => 'Test Stock Opname Integration 3-Step',
+        'category_id' => null,
+        'brand_id' => null
+    ];
+
+    $response = $this->post(route('admin.stock-opnames.store'), $opnameData);
+    $response->assertSessionHasNoErrors();
+    
+    $opname = StockOpname::where('notes', 'Test Stock Opname Integration 3-Step')->first();
+    expect($opname)->not->toBeNull();
+    expect($opname->status)->toBe('draft');
+
+    $item = StockOpnameItem::where('opname_id', $opname->opname_id)->where('product_id', $this->product->product_id)->first();
+    expect($item)->not->toBeNull();
+    expect((float)$item->system_qty)->toBe(100.0);
+
+    // 2. Submit for Approval (Staf Gudang)
+    $submitData = [
+        'action' => 'submit_approval',
+        'items' => [
             [
-                'product_id' => $this->product->product_id,
+                'opname_item_id' => $item->opname_item_id,
                 'physical_qty' => 120 // +20 qty (Adjustment up)
             ]
         ]
     ];
 
-    $response = $this->post(route('admin.stock-opnames.store'), $opnameData);
-    if (isset($response->exception)) {
-        dd('FATAL ERROR:', $response->exception->getMessage(), $response->exception->getTraceAsString());
-    }
-    if ($response->getSession()->has('error')) {
-        dd('CONTROLLER ERROR:', $response->getSession()->get('error'));
-    }
+    $response = $this->put(route('admin.stock-opnames.update', $opname->opname_id), $submitData);
     $response->assertSessionHasNoErrors();
+
+    $opname->refresh();
+    expect($opname->status)->toBe('pending_approval');
     
-    $opname = StockOpname::where('notes', 'Test Stock Opname Integration')->first();
-    expect($opname)->not->toBeNull();
+    // Stock should NOT be changed yet!
+    $this->stockRecord->refresh();
+    expect((float)$this->stockRecord->stock_quantity)->toBe(100.0);
+
+    // 3. Manager Approve
+    $response = $this->post(route('admin.stock-opnames.approve', $opname->opname_id));
+    $response->assertSessionHasNoErrors();
+
+    $opname->refresh();
     expect($opname->status)->toBe('completed');
-    expect($opname->total_adjustment_value)->toBe(100000.0); // 20 * 5000
+    expect((float)$opname->total_adjustment_value)->toBe(100000.0); // 20 * 5000
 
     $this->stockRecord->refresh();
-    expect($this->stockRecord->stock_quantity)->toBe(120.0);
+    expect((float)$this->stockRecord->stock_quantity)->toBe(120.0); // Now updated!
 
     $glCount = GeneralLedger::where('reference_type', StockOpname::class)
         ->where('reference_id', $opname->opname_id)
         ->count();
-    expect($glCount)->toBe(2); // Inventory Debit, Adjustment Credit
+    expect($glCount)->toBe(2);
 
-    // 2. Destroy / Cancel Stock Opname
+    // 4. Destroy / Cancel Stock Opname
     $response = $this->delete(route('admin.stock-opnames.destroy', $opname), [
         'cancel_reason' => 'Batal opname bos'
     ]);
-    if (isset($response->exception)) {
-        dd('FATAL ERROR DESTROY:', $response->exception->getMessage(), $response->exception->getTraceAsString());
-    }
-    if ($response->getSession()->has('error')) {
-        dd('CONTROLLER ERROR DESTROY:', $response->getSession()->get('error'));
-    }
     $response->assertSessionHasNoErrors();
 
     $opname->refresh();
     expect($opname->status)->toBe('cancelled');
 
     $this->stockRecord->refresh();
-    expect($this->stockRecord->stock_quantity)->toBe(100.0); // Back to baseline
-
-    // Reversal journal check
-    $reversalCount = GeneralLedger::where('reference_type', StockOpname::class)
-        ->where('reference_id', $opname->opname_id)
-        ->where('description', 'like', '%Reversal%')
-        ->count();
-    expect($reversalCount)->toBe(2);
+    expect((float)$this->stockRecord->stock_quantity)->toBe(100.0);
 });

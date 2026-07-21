@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
@@ -14,6 +14,7 @@ import CheckboxInput from '@/Components/Form/CheckboxInput.vue';
 import Password from 'primevue/password';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
+import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
 import { 
     Save, User, UserCheck, ShieldCheck, MapPin, 
     Mail, Lock, KeyRound, AlertCircle, X, Phone, CreditCard 
@@ -22,7 +23,8 @@ import {
 const props = defineProps({
     roles: Array,
     branches: Array,
-    permissions: Object
+    permissions: Object,
+    availableEmployees: Array
 });
 
 const branchOptions = [
@@ -47,6 +49,30 @@ const form = useForm({
     branch_id: null,
     avatar: null,
     permissions: [], // Direct permissions!
+    employee_id: null,
+});
+
+onMounted(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const employeeId = urlParams.get('employee_id');
+    if (employeeId) {
+        // Find if this employee is in the availableEmployees array
+        const emp = props.availableEmployees.find(e => e.value == employeeId);
+        if (emp) {
+            form.employee_id = emp.value;
+        }
+    }
+});
+
+watch(() => form.employee_id, (newVal) => {
+    if (newVal) {
+        const emp = props.availableEmployees.find(e => e.value == newVal);
+        if (emp) {
+            if (!form.full_name) form.full_name = emp.full_name;
+            if (!form.email) form.email = emp.email;
+            if (!form.username) form.username = emp.username_suggestion;
+        }
+    }
 });
 
 const formatModuleName = (name) => {
@@ -115,25 +141,39 @@ const submit = () => {
             <BackButton :href="route('admin.users.index')" />
         </PageHeader>
 
-        <form @submit.prevent="submit" class="max-w-5xl">
+        <form @submit.prevent="submit" class="w-full pb-12 space-y-6">
             <!-- Tab Switcher Navigation -->
             <div class="flex justify-center md:justify-start mb-6">
                 <TabSwitcher v-model="activeTab" :options="tabOptions" />
             </div>
 
-            <div v-show="activeTab === 'account'" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div class="space-y-6">
-                    <CardWrapper>
-                        <CardSection title="Akun & Kredensial" :icon="User">
-                            <div class="space-y-4">
-                                <TextInput 
-                                    label="Nama Lengkap *" 
-                                    v-model="form.full_name" 
-                                    :leftIcon="User" 
-                                    placeholder="Nama Lengkap" 
-                                    required 
-                                    :errorMessage="form.errors.full_name" 
+            <div v-show="activeTab === 'account'" class="space-y-6">
+                <!-- Section 1: Profil & Akun Staf -->
+                <CardWrapper>
+                    <CardSection title="Profil & Kredensial Akun" :icon="User">
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                            <!-- Avatar Uploader (Left, lg:col-span-3) -->
+                            <div class="lg:col-span-3 flex flex-col items-center justify-start border-b lg:border-b-0 lg:border-r border-gray-100 dark:border-gray-800 pb-6 lg:pb-0 lg:pr-6">
+                                <ImageCropperInput 
+                                    v-model="form.avatar"
+                                    label="Unggah Avatar (Opsional)"
+                                    :errorMessage="form.errors.avatar"
                                 />
+                                <p class="text-[10px] text-gray-400 mt-2 text-center">Rekomendasi rasio 1:1, maks 2MB</p>
+                            </div>
+
+                            <!-- Fields (Right, lg:col-span-9) -->
+                            <div class="lg:col-span-9 grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div class="md:col-span-2">
+                                    <TextInput 
+                                        label="Nama Lengkap *" 
+                                        v-model="form.full_name" 
+                                        :leftIcon="User" 
+                                        placeholder="Nama Lengkap" 
+                                        required 
+                                        :errorMessage="form.errors.full_name" 
+                                    />
+                                </div>
                                 
                                 <TextInput 
                                     label="Username *" 
@@ -215,31 +255,20 @@ const submit = () => {
                                     </small>
                                 </div>
                             </div>
-                        </CardSection>
-                    </CardWrapper>
+                        </div>
+                    </CardSection>
+                </CardWrapper>
 
-                    <CardWrapper>
-                        <CardSection title="Foto Profil" :icon="User">
-                            <ImageCropperInput 
-                                v-model="form.avatar"
-                                label="Unggah Avatar (Opsional)"
-                                :errorMessage="form.errors.avatar"
-                            />
-                        </CardSection>
-                    </CardWrapper>
-                </div>
-
-                <div class="space-y-6">
-                    <CardWrapper>
-                        <CardSection title="Otorisasi & Penempatan" :icon="ShieldCheck">
-                            <div class="space-y-4">
-                                <SelectInput label="Role Utama" v-model="form.role" :options="roles" placeholder="Pilih jabatan staf" required :errorMessage="form.errors.role" />
-                                <SelectInput label="Penempatan Cabang" v-model="form.branch_id" :options="branchOptions" placeholder="Pilih cabang kerja" :errorMessage="form.errors.branch_id" />
-                            </div>
-                        </CardSection>
-                    </CardWrapper>
-
-                </div>
+                <!-- Section 2: Otorisasi & Penempatan -->
+                <CardWrapper>
+                    <CardSection title="Otorisasi & Penempatan" :icon="ShieldCheck">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <SelectInput label="Hubungkan ke Profil Karyawan (Opsional)" v-model="form.employee_id" :options="availableEmployees" placeholder="Pilih profil karyawan..." :errorMessage="form.errors.employee_id" :showClear="true" :filter="true" />
+                            <SelectInput label="Role Utama *" v-model="form.role" :options="roles" placeholder="Pilih jabatan staf" required :errorMessage="form.errors.role" />
+                            <SelectInput label="Penempatan Cabang" v-model="form.branch_id" :options="branchOptions" placeholder="Pilih cabang kerja" :errorMessage="form.errors.branch_id" />
+                        </div>
+                    </CardSection>
+                </CardWrapper>
             </div>
 
             <!-- Tab 2: Hak Akses Khusus Tambahan -->
@@ -288,10 +317,12 @@ const submit = () => {
                 </CardWrapper>
             </div>
 
-            <div class="mt-6 flex justify-end gap-3">
-                <BackButton label="Batal" :href="route('admin.users.index')" />
-                <PrimaryButton type="submit" label="Simpan Akun Staf" :icon="Save" :isLoading="form.processing" />
-            </div>
+            <!-- Floating Actions Footer -->
+            <FloatingFormActions 
+                :isProcessing="form.processing"
+                saveLabel="Simpan Akun Staf"
+                :cancelHref="route('admin.users.index')"
+            />
         </form>
     </AuthenticatedLayout>
 </template>

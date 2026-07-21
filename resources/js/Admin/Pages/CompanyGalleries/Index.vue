@@ -82,7 +82,7 @@ const deleteImage = (galleryId) => {
                     
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         <div v-for="(cropper, idx) in croppers" :key="cropper.id" class="p-4 border border-dashed border-gray-300 dark:border-gray-700 rounded-lg relative bg-gray-50 dark:bg-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
-                            <ImageCropperInput v-model="cropper.file" :label="'Gambar ' + (idx + 1)" />
+                            <ImageCropperInput v-model="cropper.file" :label="'Gambar ' + (idx + 1)" shape="square" />
                             
                             <button v-if="croppers.length > 1" type="button" @click="removeCropper(idx)" class="absolute top-3 right-3 text-red-500 hover:text-red-700 bg-white dark:bg-gray-900 rounded-full p-1 shadow-sm border border-gray-200 dark:border-gray-800" title="Hapus Input Gambar">
                                 <X :size="16" />

@@ -10,8 +10,9 @@ import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import SelectInput from '@/Components/Form/SelectInput.vue';
 import DateInput from '@/Components/Form/DateInput.vue';
 import ResponsiveTable from '@/Components/UI/ResponsiveTable.vue';
+import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 
-import { Printer, Package, Layers, TrendingUp, TrendingDown, CheckCircle2 } from 'lucide-vue-next';
+import { Printer, Package, Layers, TrendingUp, TrendingDown, CheckCircle2, RotateCcw } from 'lucide-vue-next';
 
 const props = defineProps({
     products: Array,
@@ -19,8 +20,12 @@ const props = defineProps({
     stockCardData: Array,
     openingStock: Number,
     endingStock: Number,
+    openingValue: Number,
+    endingValue: Number,
     totalIn: Number,
     totalOut: Number,
+    totalInValue: Number,
+    totalOutValue: Number,
     filters: Object,
     branches: Array,
     isGlobalUser: Boolean
@@ -58,16 +63,28 @@ const formatDateString = (dObj) => {
 
 const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 
+const formatCurrency = (val) => {
+    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(val || 0);
+};
+
 const applyFilter = () => {
-    if (!filterForm.value.product_id) return;
-    
     router.get(route('admin.reports.stock-card'), {
-        product_id: filterForm.value.product_id,
-        branch_id: filterForm.value.branch_id,
-        type: filterForm.value.type,
+        product_id: filterForm.value.product_id || '',
+        branch_id: filterForm.value.branch_id || '',
+        type: filterForm.value.type || 'all',
         start_date: formatDateString(filterForm.value.start_date),
         end_date: formatDateString(filterForm.value.end_date),
     }, { preserveState: true, replace: true, preserveScroll: true });
+};
+
+const resetFilter = () => {
+    const now = new Date();
+    filterForm.value.product_id = null;
+    filterForm.value.branch_id = null;
+    filterForm.value.type = 'all';
+    filterForm.value.start_date = new Date(now.getFullYear(), now.getMonth(), 1);
+    filterForm.value.end_date = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    applyFilter();
 };
 
 // Auto-apply filters when any form value changes
@@ -109,6 +126,7 @@ const printPdf = () => {
                 <div class="space-y-1">
                     <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider block">Saldo Awal</span>
                     <span class="text-2xl font-black text-gray-900 dark:text-white font-mono group-hover:scale-105 transition-transform duration-300 inline-block">{{ openingStock }}</span>
+                    <span class="text-xs text-gray-600 dark:text-gray-400 font-mono font-bold block">{{ formatCurrency(openingValue) }}</span>
                     <span class="text-[10px] text-gray-500 dark:text-gray-400 block font-mono">Per {{ formatDate(filters.start_date) }}</span>
                 </div>
                 <div class="w-12 h-12 rounded-lg bg-gray-50 dark:bg-gray-850 flex items-center justify-center shrink-0 border border-gray-100 dark:border-gray-700 text-gray-450 group-hover:text-gray-600 dark:group-hover:text-gray-200 transition-colors">
@@ -121,6 +139,7 @@ const printPdf = () => {
                 <div class="space-y-1">
                     <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider block">Total Masuk (In)</span>
                     <span class="text-2xl font-black text-green-600 dark:text-green-400 font-mono group-hover:scale-105 transition-transform duration-300 inline-block">+{{ totalIn }}</span>
+                    <span class="text-xs text-green-600/80 font-mono font-bold block">+{{ formatCurrency(totalInValue) }}</span>
                     <span class="text-[10px] text-green-500/80 block font-mono">Periode ini</span>
                 </div>
                 <div class="w-12 h-12 rounded-lg bg-green-50 dark:bg-green-950/20 flex items-center justify-center shrink-0 border border-green-100 dark:border-green-900/30 text-green-500">
@@ -133,6 +152,7 @@ const printPdf = () => {
                 <div class="space-y-1">
                     <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider block">Total Keluar (Out)</span>
                     <span class="text-2xl font-black text-red-500 dark:text-red-400 font-mono group-hover:scale-105 transition-transform duration-300 inline-block">-{{ totalOut }}</span>
+                    <span class="text-xs text-red-500/80 font-mono font-bold block">-{{ formatCurrency(totalOutValue) }}</span>
                     <span class="text-[10px] text-red-500/80 block font-mono">Periode ini</span>
                 </div>
                 <div class="w-12 h-12 rounded-lg bg-red-50 dark:bg-red-950/20 flex items-center justify-center shrink-0 border border-red-100 dark:border-red-900/30 text-red-500">
@@ -145,6 +165,7 @@ const printPdf = () => {
                 <div class="space-y-1">
                     <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider block">Saldo Akhir</span>
                     <span class="text-2xl font-black text-indigo-600 dark:text-indigo-400 font-mono group-hover:scale-105 transition-transform duration-300 inline-block">{{ endingStock }}</span>
+                    <span class="text-xs text-indigo-600/80 font-mono font-bold block">{{ formatCurrency(endingValue) }}</span>
                     <span class="text-[10px] text-gray-500 dark:text-gray-400 block font-mono">Per {{ formatDate(filters.end_date) }}</span>
                 </div>
                 <div class="w-12 h-12 rounded-lg bg-indigo-50 dark:bg-indigo-950/20 flex items-center justify-center shrink-0 border border-indigo-100 dark:border-indigo-900/30 text-indigo-500">
@@ -155,12 +176,20 @@ const printPdf = () => {
 
         <CardWrapper class="mb-20 overflow-hidden">
             <!-- Filter Header -->
-            <div class="p-4 bg-gray-50/50 dark:bg-gray-800/30 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 border-b border-gray-100 dark:border-gray-800 items-end rounded-t-2xl">
-                <SelectInput v-model="filterForm.product_id" :options="productOptions" label="Pilih Komoditas Produk *" filter placeholder="Ketik nama produk..." :class="isGlobalUser ? 'sm:col-span-2 lg:col-span-4' : 'sm:col-span-2 lg:col-span-6'" />
-                <SelectInput v-if="isGlobalUser" v-model="filterForm.branch_id" :options="branchOptions" label="Lokasi Gudang" class="sm:col-span-1 lg:col-span-2" />
-                <SelectInput v-model="filterForm.type" :options="typeOptions" label="Tipe Transaksi" class="sm:col-span-1 lg:col-span-2" />
-                <DateInput v-model="filterForm.start_date" label="Dari Tanggal" class="sm:col-span-1 lg:col-span-2" />
-                <DateInput v-model="filterForm.end_date" label="Sampai Tanggal" class="sm:col-span-1 lg:col-span-2" />
+            <div class="bg-gray-50/50 dark:bg-gray-800/30 border-b border-gray-100 dark:border-gray-800 rounded-t-2xl">
+                <!-- Top Tier: Tab Switcher (Kategori Global) & Reset Button -->
+                <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <TabSwitcher v-model="filterForm.type" :options="typeOptions" />
+                    <SecondaryButton @click="resetFilter" :icon="RotateCcw" label="Reset Filter" class="shrink-0 text-xs" />
+                </div>
+                
+                <!-- Bottom Tier: Dynamic Filters -->
+                <div class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 border-t border-gray-200 dark:border-gray-700 items-end">
+                    <SelectInput v-model="filterForm.product_id" :options="productOptions" label="Pilih Komoditas Produk *" filter placeholder="Ketik nama produk..." :class="isGlobalUser ? 'sm:col-span-2 lg:col-span-4' : 'sm:col-span-2 lg:col-span-6'" />
+                    <SelectInput v-if="isGlobalUser" v-model="filterForm.branch_id" :options="branchOptions" label="Lokasi Gudang" :class="isGlobalUser ? 'sm:col-span-2 lg:col-span-4' : 'sm:col-span-1 lg:col-span-2'" />
+                    <DateInput v-model="filterForm.start_date" label="Dari Tanggal" class="sm:col-span-1 lg:col-span-2" />
+                    <DateInput v-model="filterForm.end_date" label="Sampai Tanggal" class="sm:col-span-1 lg:col-span-2" />
+                </div>
             </div>
 
             <!-- Content Area (Table or Empty State) -->
@@ -181,36 +210,47 @@ const printPdf = () => {
                             <table class="w-full text-sm text-left whitespace-nowrap">
                                 <thead class="text-xs uppercase bg-gray-50 dark:bg-gray-800 text-gray-500 tracking-wider font-bold">
                                     <tr>
-                                        <th class="px-6 py-4 w-32">Tanggal</th>
-                                        <th class="px-6 py-4">Nomor Bukti / Referensi</th>
-                                        <th class="px-6 py-4">Keterangan Transaksi</th>
-                                        <th class="px-6 py-4 text-center text-green-600 w-32 border-l border-gray-200 dark:border-gray-700">Masuk (In)</th>
-                                        <th class="px-6 py-4 text-center text-red-600 w-32">Keluar (Out)</th>
-                                        <th class="px-6 py-4 text-right text-indigo-600 w-36 bg-gray-50 dark:bg-gray-900/50">Saldo (Balance)</th>
+                                        <th class="px-4 py-3">Tanggal</th>
+                                        <th class="px-4 py-3">Referensi & Tipe</th>
+                                        <th class="px-4 py-3 text-center text-green-600 border-l border-gray-200 dark:border-gray-700">Masuk</th>
+                                        <th class="px-4 py-3 text-center text-red-600">Keluar</th>
+                                        <th class="px-4 py-3 text-right text-indigo-600 bg-gray-50 dark:bg-gray-900/50">Saldo Qty</th>
+                                        <th class="px-4 py-3 text-right border-l border-gray-200 dark:border-gray-700">Unit Cost</th>
+                                        <th class="px-4 py-3 text-right">Total Value</th>
+                                        <th class="px-4 py-3 text-right text-indigo-600 bg-gray-50 dark:bg-gray-900/50">Saldo Value</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-gray-100 dark:divide-gray-800 bg-white dark:bg-gray-900">
                                     <tr class="bg-amber-50/50 dark:bg-amber-900/10 font-bold text-gray-700 dark:text-gray-300">
-                                        <td colspan="5" class="px-6 py-4 text-right uppercase tracking-wider text-[10px]">Saldo Awal (Per {{ formatDate(filters.start_date) }})</td>
-                                        <td class="px-6 py-4 text-right font-mono">{{ openingStock }}</td>
+                                        <td colspan="4" class="px-4 py-3 text-right uppercase tracking-wider text-[10px]">Saldo Awal (Per {{ formatDate(filters.start_date) }})</td>
+                                        <td class="px-4 py-3 text-right font-mono">{{ openingStock }}</td>
+                                        <td colspan="2" class="px-4 py-3 border-l border-gray-200/50 dark:border-gray-700/50"></td>
+                                        <td class="px-4 py-3 text-right font-mono">{{ formatCurrency(openingValue) }}</td>
                                     </tr>
 
                                     <tr v-for="(row, idx) in stockCardData" :key="idx" class="hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors">
-                                        <td class="px-6 py-3.5 font-mono text-xs">{{ formatDate(row.date) }}</td>
-                                        <td class="px-6 py-3.5 font-bold text-gray-900 dark:text-white tracking-wide">{{ row.reference }}</td>
-                                        <td class="px-6 py-3.5 text-xs text-gray-500 leading-relaxed">{{ row.description }}</td>
-                                        <td class="px-6 py-3.5 text-center font-bold text-green-600 border-l border-gray-100 dark:border-gray-800">{{ row.in > 0 ? '+' + row.in : '-' }}</td>
-                                        <td class="px-6 py-3.5 text-center font-bold text-red-500">{{ row.out > 0 ? '-' + row.out : '-' }}</td>
-                                        <td class="px-6 py-3.5 text-right font-black text-gray-900 dark:text-white font-mono bg-gray-50/50 dark:bg-gray-900/30">{{ row.balance }}</td>
+                                        <td class="px-4 py-3 font-mono text-xs whitespace-nowrap">{{ formatDate(row.date) }}</td>
+                                        <td class="px-4 py-3">
+                                            <div class="font-bold text-gray-900 dark:text-white tracking-wide">{{ row.reference }}</div>
+                                            <div class="text-[10px] text-gray-500 mt-0.5 uppercase tracking-wider">{{ row.type }}</div>
+                                        </td>
+                                        <td class="px-4 py-3 text-center font-bold text-green-600 border-l border-gray-100 dark:border-gray-800">{{ row.in > 0 ? '+' + row.in : '-' }}</td>
+                                        <td class="px-4 py-3 text-center font-bold text-red-500">{{ row.out > 0 ? '-' + row.out : '-' }}</td>
+                                        <td class="px-4 py-3 text-right font-black text-gray-900 dark:text-white font-mono bg-gray-50/50 dark:bg-gray-900/30">{{ row.balance }}</td>
+                                        <td class="px-4 py-3 text-right font-mono text-xs border-l border-gray-100 dark:border-gray-800">{{ formatCurrency(row.unit_cost) }}</td>
+                                        <td class="px-4 py-3 text-right font-mono text-xs" :class="row.in > 0 ? 'text-green-600' : (row.out > 0 ? 'text-red-500' : '')">{{ row.in > 0 ? '+' : (row.out > 0 ? '-' : '') }}{{ formatCurrency(row.tx_value) }}</td>
+                                        <td class="px-4 py-3 text-right font-bold text-indigo-600 dark:text-indigo-400 font-mono bg-gray-50/50 dark:bg-gray-900/30">{{ formatCurrency(row.balance_value) }}</td>
                                     </tr>
 
                                     <tr v-if="stockCardData.length === 0">
-                                        <td colspan="6" class="py-12 text-center text-gray-400 italic">Tidak ada mutasi pergerakan barang pada rentang tanggal ini.</td>
+                                        <td colspan="8" class="py-12 text-center text-gray-400 italic">Tidak ada mutasi pergerakan barang pada rentang tanggal ini.</td>
                                     </tr>
 
                                     <tr class="bg-indigo-50/50 dark:bg-indigo-900/20 font-black text-gray-900 dark:text-white border-t-2 border-indigo-200 dark:border-indigo-800">
-                                        <td colspan="5" class="px-6 py-4 text-right uppercase tracking-wider text-xs text-indigo-800 dark:text-indigo-400">Saldo Akhir (Per {{ formatDate(filters.end_date) }})</td>
-                                        <td class="px-6 py-4 text-right font-mono text-lg text-indigo-700 dark:text-indigo-400">{{ endingStock }}</td>
+                                        <td colspan="4" class="px-4 py-3 text-right uppercase tracking-wider text-xs text-indigo-800 dark:text-indigo-400">Saldo Akhir (Per {{ formatDate(filters.end_date) }})</td>
+                                        <td class="px-4 py-3 text-right font-mono text-lg text-indigo-700 dark:text-indigo-400">{{ endingStock }}</td>
+                                        <td colspan="2" class="px-4 py-3 border-l border-indigo-200/50 dark:border-indigo-800/50"></td>
+                                        <td class="px-4 py-3 text-right font-mono text-lg text-indigo-700 dark:text-indigo-400">{{ formatCurrency(endingValue) }}</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -219,17 +259,33 @@ const printPdf = () => {
 
                     <template #mobile="{ item: row }">
                         <div class="p-4 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 flex flex-col gap-2">
-                            <div class="flex justify-between items-center">
-                                <span class="text-[10px] font-mono text-gray-400">{{ formatDate(row.date) }}</span>
-                                <span class="font-bold text-gray-900 dark:text-white text-xs bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded">{{ row.reference }}</span>
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <span class="font-bold text-gray-900 dark:text-white text-sm bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded">{{ row.reference }}</span>
+                                    <div class="text-[10px] text-gray-500 mt-1 uppercase">{{ row.type }}</div>
+                                </div>
+                                <span class="text-[10px] font-mono text-gray-400 text-right">{{ formatDate(row.date) }}</span>
                             </div>
                             <p class="text-xs text-gray-600 dark:text-gray-400">{{ row.description }}</p>
-                            <div class="flex justify-between items-center pt-2 border-t border-gray-50 dark:border-gray-800 text-xs">
-                                <div class="flex gap-3">
-                                    <span v-if="row.in > 0" class="text-green-600 font-bold">+{{ row.in }}</span>
-                                    <span v-if="row.out > 0" class="text-red-500 font-bold">-{{ row.out }}</span>
+                            
+                            <div class="grid grid-cols-2 gap-2 mt-2 pt-2 border-t border-gray-50 dark:border-gray-800 text-xs">
+                                <div>
+                                    <div class="text-[10px] text-gray-400 uppercase mb-1">Mutasi Qty</div>
+                                    <div class="flex gap-2 items-center">
+                                        <span v-if="row.in > 0" class="text-green-600 font-bold">+{{ row.in }}</span>
+                                        <span v-if="row.out > 0" class="text-red-500 font-bold">-{{ row.out }}</span>
+                                        <span v-if="row.in == 0 && row.out == 0" class="text-gray-400">-</span>
+                                        <span class="text-gray-300">|</span>
+                                        <span class="font-bold">Saldo: {{ row.balance }}</span>
+                                    </div>
                                 </div>
-                                <span class="font-bold text-indigo-600 dark:text-indigo-400">Saldo: {{ row.balance }}</span>
+                                <div>
+                                    <div class="text-[10px] text-gray-400 uppercase mb-1">Valuasi ({{ formatCurrency(row.unit_cost) }})</div>
+                                    <div class="flex flex-col gap-1">
+                                        <span :class="row.in > 0 ? 'text-green-600' : (row.out > 0 ? 'text-red-500' : 'text-gray-400')">{{ row.in > 0 ? '+' : (row.out > 0 ? '-' : '') }}{{ formatCurrency(row.tx_value) }}</span>
+                                        <span class="font-bold text-indigo-600 dark:text-indigo-400 border-t border-gray-100 dark:border-gray-700 pt-1">{{ formatCurrency(row.balance_value) }}</span>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </template>

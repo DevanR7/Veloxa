@@ -12,21 +12,23 @@ import DataTablePaginator from '@/Components/UI/DataTablePaginator.vue';
 import ResponsiveTable from '@/Components/UI/ResponsiveTable.vue';
 import TableActionButton from '@/Components/UI/TableActionButton.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
+import SelectInput from '@/Components/Form/SelectInput.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
-import Modal from '@/Components/UI/Modal.vue';
+import BottomSheet from '@/Components/UI/BottomSheet.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import Column from 'primevue/column';
-import Tag from 'primevue/tag';
 import { useForm } from '@inertiajs/vue3';
-import { Plus, Edit, Trash2, CalendarClock, Search, Archive } from 'lucide-vue-next';
+import { Plus, Edit, Trash2, CalendarClock, Search, Archive, ArchiveRestore } from 'lucide-vue-next';
 
 const props = defineProps({
     schedules: Object,
     filters: Object,
+    branches: Array,
 });
 
 const search = ref(props.filters?.search || '');
 const activeTab = ref(props.filters?.status === 'archived' ? 'archived' : 'active');
+const branchId = ref(props.filters?.branch_id || '');
 
 const tabOptions = [
     { label: 'Aktif', value: 'active', icon: CalendarClock },
@@ -37,6 +39,7 @@ watch(search, throttle((val) => {
     router.get(route('admin.presence-schedules.index'), {
         search: val,
         status: activeTab.value === 'archived' ? 'archived' : null,
+        branch_id: branchId.value || null,
     }, { preserveState: true, replace: true });
 }, 300));
 
@@ -44,6 +47,15 @@ watch(activeTab, (val) => {
     router.get(route('admin.presence-schedules.index'), {
         search: search.value,
         status: val === 'archived' ? 'archived' : null,
+        branch_id: branchId.value || null,
+    }, { preserveState: true });
+});
+
+watch(branchId, (val) => {
+    router.get(route('admin.presence-schedules.index'), {
+        search: search.value,
+        status: activeTab.value === 'archived' ? 'archived' : null,
+        branch_id: val || null,
     }, { preserveState: true });
 });
 
@@ -53,6 +65,7 @@ const onPageChange = (event) => {
         per_page: event.rows,
         search: search.value,
         status: activeTab.value === 'archived' ? 'archived' : null,
+        branch_id: branchId.value || null,
     }, { preserveState: true, preserveScroll: true });
 };
 
@@ -73,6 +86,19 @@ const executeDelete = () => {
     });
 };
 
+const toggleArchive = (item) => {
+    router.put(route('admin.presence-schedules.update', item.id), {
+        name: item.name,
+        day_of_week: item.day_of_week,
+        start_time: item.start_time?.substring(0, 5),
+        end_time: item.end_time?.substring(0, 5),
+        is_auto_close: item.is_auto_close,
+        is_active: !item.is_active,
+    }, {
+        preserveScroll: true,
+    });
+};
+
 const DAYS = ['', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 const getDayName = (day) => DAYS[day] ?? '-';
 </script>
@@ -89,15 +115,36 @@ const getDayName = (day) => DAYS[day] ?? '-';
 
         <CardWrapper>
             <!-- Toolbar -->
-            <div class="p-4 border-b border-gray-150 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-t-2xl">
-                <div class="flex items-center gap-4">
+            <div class="p-4 border-b border-gray-150 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 space-y-4 rounded-t-2xl">
+                <!-- Switcher Row -->
+                <div class="flex items-center">
                     <TabSwitcher v-model="activeTab" :options="tabOptions" />
-                    <div class="text-xs text-gray-500 dark:text-gray-400 hidden lg:block font-medium">
+                </div>
+                
+                <!-- Divider -->
+                <div class="border-t border-gray-150 dark:border-gray-850/60 -mx-4"></div>
+                
+                <!-- Filters Row -->
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
+                    <div class="text-xs text-slate-500 dark:text-slate-400 font-medium flex items-center">
                         {{ schedules.total ?? 0 }} jadwal ditemukan
                     </div>
-                </div>
-                <div class="w-full sm:w-80 shrink-0">
-                    <TextInput v-model="search" :leftIcon="Search" placeholder="Cari nama jadwal..." />
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
+                        <SelectInput
+                            v-if="branches && branches.length > 0"
+                            v-model="branchId"
+                            :options="branches"
+                            optionLabel="name"
+                            optionValue="id"
+                            placeholder="Semua Cabang"
+                            class="!w-full sm:!w-48 text-xs"
+                            showClear
+                            filter
+                        />
+                        <div class="w-full sm:w-80 shrink-0">
+                            <TextInput v-model="search" :leftIcon="Search" placeholder="Cari nama jadwal..." />
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -105,30 +152,68 @@ const getDayName = (day) => DAYS[day] ?? '-';
             <ResponsiveTable :items="schedules.data">
                 <template #desktop>
                     <DataTable :value="schedules.data" dataKey="id" :paginator="false" hoverableRows>
-                        <Column field="name" header="Nama Jadwal" sortable />
+                        <Column field="name" header="Nama Jadwal" sortable>
+                            <template #body="{ data }">
+                                <div class="flex items-center gap-2.5 font-medium text-gray-950 dark:text-gray-100">
+                                    <div class="w-7 h-7 rounded bg-indigo-50 dark:bg-indigo-950/20 flex items-center justify-center border border-indigo-100/50 dark:border-indigo-900/30">
+                                        <CalendarClock :size="14" class="text-indigo-600 dark:text-indigo-400" />
+                                    </div>
+                                    <span>{{ data.name }}</span>
+                                </div>
+                            </template>
+                        </Column>
+                        <Column v-if="branches && branches.length > 0" header="Cabang">
+                            <template #body="{ data }">
+                                <span class="font-medium text-slate-700 dark:text-slate-300">
+                                    {{ data.branch?.name ?? 'Global' }}
+                                </span>
+                            </template>
+                        </Column>
                         <Column header="Hari">
-                            <template #body="{ data }">{{ getDayName(data.day_of_week) }}</template>
+                            <template #body="{ data }">
+                                <span class="font-medium text-gray-700 dark:text-gray-300">{{ getDayName(data.day_of_week) }}</span>
+                            </template>
                         </Column>
                         <Column header="Waktu">
                             <template #body="{ data }">
-                                {{ data.start_time?.substring(0, 5) }} – {{ data.end_time?.substring(0, 5) }}
+                                <span class="font-mono text-xs bg-gray-50 dark:bg-gray-900 px-2 py-1 rounded text-gray-600 dark:text-gray-400 border border-gray-100 dark:border-gray-800">
+                                    {{ data.start_time?.substring(0, 5) }} – {{ data.end_time?.substring(0, 5) }}
+                                </span>
                             </template>
                         </Column>
-                        <Column header="Tutup Otomatis" style="width:12rem">
+                        <Column header="Tutup Otomatis" style="width:10rem">
                             <template #body="{ data }">
-                                <Tag :value="data.is_auto_close ? 'Ya' : 'Tidak'" :severity="data.is_auto_close ? 'info' : 'secondary'" />
+                                <span v-if="data.is_auto_close" class="inline-flex items-center px-2.5 py-0.5 rounded text-[11px] font-bold tracking-wide bg-sky-50 text-sky-750 border border-sky-200/60 dark:bg-sky-950/20 dark:text-sky-400 dark:border-sky-900/30">
+                                    Ya
+                                </span>
+                                <span v-else class="inline-flex items-center px-2.5 py-0.5 rounded text-[11px] font-bold tracking-wide bg-gray-50 text-gray-600 border border-gray-250/50 dark:bg-gray-800/40 dark:text-gray-450 dark:border-gray-700/50">
+                                    Tidak
+                                </span>
                             </template>
                         </Column>
                         <Column header="Status" style="width:8rem">
                             <template #body="{ data }">
-                                <Tag :value="data.is_active ? 'Aktif' : 'Nonaktif'" :severity="data.is_active ? 'success' : 'danger'" />
+                                <span v-if="data.is_active" class="inline-flex items-center px-2.5 py-0.5 rounded text-[11px] font-bold tracking-wide bg-emerald-50 text-emerald-750 border border-emerald-200/60 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-900/30">
+                                    Aktif
+                                </span>
+                                <span v-else class="inline-flex items-center px-2.5 py-0.5 rounded text-[11px] font-bold tracking-wide bg-rose-50 text-rose-750 border border-rose-200/60 dark:bg-rose-950/20 dark:text-rose-450 dark:border-rose-900/30">
+                                    Nonaktif
+                                </span>
                             </template>
                         </Column>
-                        <Column header="Aksi" :exportable="false" style="width:8rem" alignFrozen="right" frozen>
+                        <Column header="Aksi" :exportable="false" style="width:10rem" alignFrozen="right" frozen>
                             <template #body="{ data }">
                                 <div class="flex items-center justify-end gap-2 pr-2">
-                                    <TableActionButton v-if="$can('edit-presence-schedules')" :icon="Edit" :href="route('admin.presence-schedules.edit', data.id)" title="Edit" severity="info" />
-                                    <TableActionButton v-if="$can('delete-presence-schedules')" :icon="Trash2" @click="confirmDelete(data)" title="Hapus" severity="danger" />
+                                    <!-- Jika aktif: Tampilkan Arsipkan & Edit -->
+                                    <template v-if="data.is_active">
+                                        <TableActionButton v-if="$can('edit-presence-schedules')" :icon="Archive" @click="toggleArchive(data)" title="Arsipkan" severity="warn" />
+                                        <TableActionButton v-if="$can('edit-presence-schedules')" :icon="Edit" :href="route('admin.presence-schedules.edit', data.id)" title="Edit" severity="info" />
+                                    </template>
+                                    <!-- Jika diarsipkan: Tampilkan Aktifkan & Hapus Permanen -->
+                                    <template v-else>
+                                        <TableActionButton v-if="$can('edit-presence-schedules')" :icon="ArchiveRestore" @click="toggleArchive(data)" title="Aktifkan" severity="success" />
+                                        <TableActionButton v-if="$can('delete-presence-schedules')" :icon="Trash2" @click="confirmDelete(data)" title="Hapus Permanen" severity="danger" />
+                                    </template>
                                 </div>
                             </template>
                         </Column>
@@ -136,13 +221,41 @@ const getDayName = (day) => DAYS[day] ?? '-';
                 </template>
 
                 <template #mobile="{ item }">
-                    <div class="p-4 space-y-1">
-                        <p class="font-semibold text-gray-900 dark:text-white">{{ item.name }}</p>
-                        <p class="text-sm text-gray-500">{{ getDayName(item.day_of_week) }} · {{ item.start_time?.substring(0,5) }} – {{ item.end_time?.substring(0,5) }}</p>
-                        <Tag :value="item.is_active ? 'Aktif' : 'Nonaktif'" :severity="item.is_active ? 'success' : 'danger'" class="mt-1" />
-                        <div class="flex gap-2 pt-2">
-                            <TableActionButton v-if="$can('edit-presence-schedules')" :icon="Edit" :href="route('admin.presence-schedules.edit', item.id)" title="Edit" severity="info" />
-                            <TableActionButton v-if="$can('delete-presence-schedules')" :icon="Trash2" @click="confirmDelete(item)" title="Hapus" severity="danger" />
+                    <div class="p-4 space-y-2 border-b border-slate-100 dark:border-slate-800 last:border-0">
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <p class="font-bold text-slate-900 dark:text-white">{{ item.name }}</p>
+                                <span v-if="branches && branches.length > 0" class="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-1.5 py-0.5 rounded font-medium mt-0.5 inline-block">
+                                    Cabang: {{ item.branch?.name ?? 'Global' }}
+                                </span>
+                            </div>
+                            <span v-if="item.is_active" class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-250/50 dark:bg-emerald-950/30 dark:text-emerald-400">
+                                Aktif
+                            </span>
+                            <span v-else class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-250/50 dark:bg-rose-950/30 dark:text-rose-450">
+                                Nonaktif
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                            <CalendarClock :size="12" class="text-gray-400" />
+                            {{ getDayName(item.day_of_week) }} · {{ item.start_time?.substring(0,5) }} – {{ item.end_time?.substring(0,5) }} WIB
+                        </p>
+                        <div class="flex items-center justify-between pt-1">
+                            <span class="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
+                                Auto Close: {{ item.is_auto_close ? 'Ya' : 'Tidak' }}
+                            </span>
+                            <div class="flex gap-2">
+                                <!-- Jika aktif: Tampilkan Arsipkan & Edit -->
+                                <template v-if="item.is_active">
+                                    <TableActionButton v-if="$can('edit-presence-schedules')" :icon="Archive" @click="toggleArchive(item)" title="Arsipkan" severity="warn" />
+                                    <TableActionButton v-if="$can('edit-presence-schedules')" :icon="Edit" :href="route('admin.presence-schedules.edit', item.id)" title="Edit" severity="info" />
+                                </template>
+                                <!-- Jika diarsipkan: Tampilkan Aktifkan & Hapus Permanen -->
+                                <template v-else>
+                                    <TableActionButton v-if="$can('edit-presence-schedules')" :icon="ArchiveRestore" @click="toggleArchive(item)" title="Aktifkan" severity="success" />
+                                    <TableActionButton v-if="$can('delete-presence-schedules')" :icon="Trash2" @click="confirmDelete(item)" title="Hapus Permanen" severity="danger" />
+                                </template>
+                            </div>
                         </div>
                     </div>
                 </template>
@@ -159,16 +272,16 @@ const getDayName = (day) => DAYS[day] ?? '-';
         </CardWrapper>
 
         <!-- Delete Modal -->
-        <Modal :show="showDeleteModal" header="Hapus Jadwal" maxWidth="sm" @close="showDeleteModal = false">
-            <p class="text-gray-600 dark:text-gray-400">
+        <BottomSheet :show="showDeleteModal" header="Hapus Jadwal" maxWidth="32rem" @close="showDeleteModal = false">
+            <p class="text-slate-650 dark:text-slate-400 text-sm">
                 Apakah Anda yakin ingin menghapus jadwal <strong>"{{ itemToDelete?.name }}"</strong>? Sesi yang sudah dibuat dari jadwal ini tidak akan terhapus.
             </p>
             <template #footer>
-                <div class="flex justify-end gap-3">
+                <div class="flex justify-end gap-3 w-full">
                     <SecondaryButton label="Batal" @click="showDeleteModal = false" />
                     <PrimaryButton label="Hapus" :isLoading="deleteForm.processing" @click="executeDelete" severity="danger" />
                 </div>
             </template>
-        </Modal>
+        </BottomSheet>
     </AuthenticatedLayout>
 </template>

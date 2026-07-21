@@ -79,7 +79,7 @@ const confirmDelete = (id) => {
                                     <TableActionButton :icon="Edit" :href="route('admin.roles.edit', data.id)" title="Edit Role" severity="info" />
                                     
                                     <TableActionButton 
-                                        v-if="data.name === 'admin' || data.name === 'superadmin'"
+                                        v-if="data.name === 'executive_admin' || data.name === 'administrator'"
                                         :icon="Trash2" 
                                         title="Sistem Terkunci: Role inti tidak dapat dihapus." 
                                         severity="secondary" 
@@ -118,7 +118,7 @@ const confirmDelete = (id) => {
                             <SecondaryButton :icon="Edit" label="Edit" :href="route('admin.roles.edit', data.id)" class="!text-xs" />
                             
                             <SecondaryButton 
-                                v-if="data.name === 'admin' || data.name === 'superadmin'" 
+                                v-if="data.name === 'executive_admin' || data.name === 'administrator'" 
                                 :icon="Trash2" 
                                 label="Terkunci" 
                                 v-tooltip.top="'Role inti tidak dapat dihapus.'"

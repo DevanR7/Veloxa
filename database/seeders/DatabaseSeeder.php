@@ -26,6 +26,8 @@ class DatabaseSeeder extends Seeder
                 // A. System & Auth (Pondasi)
                 RoleAndPermissionSeeder::class, 
                 BranchSeeder::class,
+                DepartmentSeeder::class,
+                JobTitleSeeder::class,
                 UserSeeder::class,
                 EmployeeSeeder::class,
                 
@@ -97,7 +99,7 @@ class DatabaseSeeder extends Seeder
 
             // Level 0 (System Core)
             'model_has_roles', 'model_has_permissions', 'role_has_permissions',
-            'employees', 'users', 'branches', 'roles', 'permissions', 'settings', 'chart_of_accounts',
+            'employee_contracts', 'employees', 'users', 'branches', 'departments', 'job_titles', 'roles', 'permissions', 'settings', 'chart_of_accounts',
             'po_counters', 'invoice_counters', 'client_order_counters', 
             'product_stocks', 'product_histories', 'purchase_return_counters', 'invoice_return_counters', 'bulk_payment_counters', 'sales_targets', 'dashboard_daily_snapshots'
         ];

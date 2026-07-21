@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\EmployeeContract;
 use App\Models\Employee;
+use App\Models\Department;
+use App\Models\JobTitle;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
@@ -13,6 +15,7 @@ use Inertia\Response;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Carbon;
 
 class EmployeeContractController extends Controller implements HasMiddleware
 {
@@ -44,7 +47,26 @@ class EmployeeContractController extends Controller implements HasMiddleware
         }
 
         if ($request->filled('status') && $request->status !== 'all') {
-            $query->where('status', $request->status);
+            if ($request->status === 'trashed') {
+                $query->onlyTrashed();
+            } elseif ($request->status === 'expired') {
+                $query->where(function($q) {
+                    $q->where('status', 'expired')
+                      ->orWhere(function($q2) {
+                          $q2->where('status', 'active')
+                             ->whereNotNull('end_date')
+                             ->where('end_date', '<', \Carbon\Carbon::now());
+                      });
+                });
+            } elseif ($request->status === 'active') {
+                $query->where('status', 'active')
+                      ->where(function($q) {
+                          $q->whereNull('end_date')
+                            ->orWhere('end_date', '>=', \Carbon\Carbon::now());
+                      });
+            } else {
+                $query->where('status', $request->status);
+            }
         }
 
         if ($request->filled('type') && $request->type !== 'all') {
@@ -53,9 +75,17 @@ class EmployeeContractController extends Controller implements HasMiddleware
 
         $contracts = $query->latest('start_date')->paginate(10)->withQueryString();
 
+        $expiringContracts = EmployeeContract::with('employee')
+            ->where('status', 'active')
+            ->whereNotNull('end_date')
+            ->where('end_date', '<=', Carbon::now()->addDays(30))
+            ->where('end_date', '>=', Carbon::now()->subDays(1)) // Termasuk yang expired kemarin tapi belum di update
+            ->get();
+
         return Inertia::render('EmployeeContracts/Index', [
             'contracts' => $contracts,
             'filters' => $request->only(['search', 'status', 'type']),
+            'expiringContracts' => $expiringContracts,
         ]);
     }
 
@@ -63,10 +93,14 @@ class EmployeeContractController extends Controller implements HasMiddleware
     {
         Gate::authorize('create-employee-contracts');
 
-        $employees = Employee::where('status', 'active')->orderBy('first_name')->get();
+        $employees = Employee::orderBy('first_name')->get();
+        $departments = Department::orderBy('name')->get();
+        $jobTitles = JobTitle::orderBy('name')->get();
 
         return Inertia::render('EmployeeContracts/Create', [
             'employees' => $employees,
+            'departments' => $departments,
+            'jobTitles' => $jobTitles,
         ]);
     }
 
@@ -76,17 +110,27 @@ class EmployeeContractController extends Controller implements HasMiddleware
 
         $validator = Validator::make($request->all(), [
             'employee_id' => 'required|exists:employees,id',
-            'contract_number' => 'required|string|max:50|unique:employee_contracts,contract_number',
+            'parent_contract_id' => 'nullable|exists:employee_contracts,contract_id',
+            'department_id' => 'nullable|exists:departments,id',
+            'job_title_id' => 'nullable|exists:job_titles,id',
+            'basic_salary' => 'nullable|numeric|min:0',
             'contract_type' => 'required|in:pkwt,pkwtt,internship,freelance,daily',
+            'contract_category' => 'required|in:new,renewal,addendum,amendment',
             'start_date' => 'required|date',
+            'effective_date' => 'nullable|date|after_or_equal:start_date',
             'end_date' => 'nullable|date|after_or_equal:start_date',
-            'status' => 'required|in:active,expired,terminated',
+            'probation_end_date' => 'nullable|date|after_or_equal:start_date',
             'notes' => 'nullable|string',
-            'document_file' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120', // Max 5MB
+            'document_files' => 'nullable|array',
+            'document_files.*' => 'file|mimes:pdf,jpg,jpeg,png|max:5120', // Max 5MB
         ]);
 
         $validator->sometimes('end_date', 'required|date|after_or_equal:start_date', function ($input) {
             return in_array($input->contract_type, ['pkwt', 'internship', 'freelance', 'daily']);
+        });
+
+        $validator->sometimes('probation_end_date', 'required|date|after_or_equal:start_date', function ($input) {
+            return $input->contract_type === 'pkwtt';
         });
 
         if ($validator->fails()) {
@@ -94,14 +138,59 @@ class EmployeeContractController extends Controller implements HasMiddleware
         }
 
         $data = $validator->validated();
+        
+        $data['contract_number'] = $this->generateContractNumber();
 
-        if ($request->hasFile('document_file')) {
-            $data['document_path'] = $request->file('document_file')->store('contracts', 'public');
+        $data['start_date'] = Carbon::parse($data['start_date'])->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s');
+        if (!empty($data['effective_date'])) {
+            $data['effective_date'] = Carbon::parse($data['effective_date'])->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s');
+        }
+        if (!empty($data['end_date'])) {
+            $data['end_date'] = Carbon::parse($data['end_date'])->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s');
+        }
+        if (!empty($data['probation_end_date'])) {
+            $data['probation_end_date'] = Carbon::parse($data['probation_end_date'])->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s');
         }
 
-        EmployeeContract::create($data);
+        $documentPaths = [];
+        if ($request->hasFile('document_files')) {
+            foreach ($request->file('document_files') as $file) {
+                $documentPaths[] = $file->store('contracts', 'public');
+            }
+        }
+        $data['document_path'] = $documentPaths;
+        
+        $data['status'] = 'draft';
 
-        return redirect()->route('admin.employee-contracts.index')->with('success', 'Kontrak karyawan berhasil ditambahkan.');
+        // Auto-calculate sequence_number per employee
+        $lastSeq = EmployeeContract::where('employee_id', $data['employee_id'])
+            ->max('sequence_number');
+        $data['sequence_number'] = ($lastSeq ?? 0) + 1;
+
+        // Effective date defaults to start_date if not specified
+        if (empty($data['effective_date'])) {
+            $data['effective_date'] = Carbon::parse($data['start_date'])->format('Y-m-d');
+        }
+
+        $contract = EmployeeContract::create($data);
+
+        $this->syncEmployeeStatus($data['employee_id']);
+
+        return redirect()->route('admin.employee-contracts.show', $contract->contract_id)->with('success', 'Kontrak karyawan berhasil ditambahkan.');
+    }
+
+    public function show(EmployeeContract $employee_contract): Response
+    {
+        Gate::authorize('view-employee-contracts');
+        $employee_contract->load(['employee', 'department', 'jobTitle', 'parentContract', 'childContracts']);
+
+        // Build contract chain for timeline display
+        $contractChain = $employee_contract->getContractChain();
+        
+        return Inertia::render('EmployeeContracts/Show', [
+            'contract' => $employee_contract,
+            'contractChain' => $contractChain,
+        ]);
     }
 
     public function edit(EmployeeContract $employee_contract): Response
@@ -109,10 +198,14 @@ class EmployeeContractController extends Controller implements HasMiddleware
         Gate::authorize('edit-employee-contracts');
 
         $employees = Employee::orderBy('first_name')->get();
+        $departments = Department::orderBy('name')->get();
+        $jobTitles = JobTitle::orderBy('name')->get();
 
         return Inertia::render('EmployeeContracts/Edit', [
             'contract' => $employee_contract,
             'employees' => $employees,
+            'departments' => $departments,
+            'jobTitles' => $jobTitles,
         ]);
     }
 
@@ -122,17 +215,31 @@ class EmployeeContractController extends Controller implements HasMiddleware
 
         $validator = Validator::make($request->all(), [
             'employee_id' => 'required|exists:employees,id',
-            'contract_number' => 'required|string|max:50|unique:employee_contracts,contract_number,' . $employee_contract->contract_id . ',contract_id',
+            'parent_contract_id' => 'nullable|exists:employee_contracts,contract_id',
+            'department_id' => 'nullable|exists:departments,id',
+            'job_title_id' => 'nullable|exists:job_titles,id',
+            'basic_salary' => 'nullable|numeric|min:0',
             'contract_type' => 'required|in:pkwt,pkwtt,internship,freelance,daily',
+            'contract_category' => 'required|in:new,renewal,addendum,amendment',
             'start_date' => 'required|date',
+            'effective_date' => 'nullable|date|after_or_equal:start_date',
             'end_date' => 'nullable|date|after_or_equal:start_date',
-            'status' => 'required|in:active,expired,terminated',
+            'probation_end_date' => 'nullable|date|after_or_equal:start_date',
             'notes' => 'nullable|string',
-            'document_file' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'existing_documents' => 'nullable|array',
+            'existing_documents.*' => 'string',
+            'document_files' => 'nullable|array',
+            'document_files.*' => 'file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'status' => 'nullable|in:draft,pending,active,rejected,expired,terminated',
+
         ]);
 
         $validator->sometimes('end_date', 'required|date|after_or_equal:start_date', function ($input) {
             return in_array($input->contract_type, ['pkwt', 'internship', 'freelance', 'daily']);
+        });
+
+        $validator->sometimes('probation_end_date', 'required|date|after_or_equal:start_date', function ($input) {
+            return $input->contract_type === 'pkwtt';
         });
 
         if ($validator->fails()) {
@@ -141,28 +248,304 @@ class EmployeeContractController extends Controller implements HasMiddleware
 
         $data = $validator->validated();
 
-        if ($request->hasFile('document_file')) {
-            if ($employee_contract->document_path) {
-                Storage::disk('public')->delete($employee_contract->document_path);
-            }
-            $data['document_path'] = $request->file('document_file')->store('contracts', 'public');
+        $data['start_date'] = Carbon::parse($data['start_date'])->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s');
+        if (!empty($data['effective_date'])) {
+            $data['effective_date'] = Carbon::parse($data['effective_date'])->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s');
         }
+        if (!empty($data['end_date'])) {
+            $data['end_date'] = Carbon::parse($data['end_date'])->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s');
+        }
+        if (!empty($data['probation_end_date'])) {
+            $data['probation_end_date'] = Carbon::parse($data['probation_end_date'])->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s');
+        }
+
+        $existingDocuments = $request->input('existing_documents', []);
+        $currentDocuments = $employee_contract->document_path ?? [];
+        
+        // Remove documents that are not in the new existing_documents array
+        $documentsToDelete = array_diff($currentDocuments, $existingDocuments);
+        foreach ($documentsToDelete as $docToDelete) {
+            Storage::disk('public')->delete($docToDelete);
+        }
+
+        $finalDocuments = $existingDocuments;
+
+        if ($request->hasFile('document_files')) {
+            foreach ($request->file('document_files') as $file) {
+                $finalDocuments[] = $file->store('contracts', 'public');
+            }
+        }
+        
+        $data['document_path'] = $finalDocuments;
+
+        // remove status from data so it doesn't get updated unauthorized
+        unset($data['status']);
 
         $employee_contract->update($data);
 
-        return redirect()->route('admin.employee-contracts.index')->with('success', 'Kontrak karyawan berhasil diperbarui.');
+        $this->syncEmployeeStatus($employee_contract->employee_id);
+
+        return redirect()->route('admin.employee-contracts.show', $employee_contract->contract_id)->with('success', 'Kontrak karyawan berhasil diperbarui.');
     }
 
     public function destroy(EmployeeContract $employee_contract)
     {
         Gate::authorize('delete-employee-contracts');
 
-        if ($employee_contract->document_path) {
-            Storage::disk('public')->delete($employee_contract->document_path);
-        }
-
         $employee_contract->delete();
 
-        return redirect()->route('admin.employee-contracts.index')->with('success', 'Kontrak karyawan berhasil dihapus.');
+        $this->syncEmployeeStatus($employee_contract->employee_id);
+
+        return redirect()->route('admin.employee-contracts.index')->with('success', 'Kontrak karyawan berhasil dipindahkan ke tempat sampah.');
+    }
+
+    public function submit(EmployeeContract $employee_contract)
+    {
+        Gate::authorize('edit-employee-contracts');
+        
+        $employee_contract->update(['status' => 'pending']);
+        
+        return redirect()->back()->with('success', 'Kontrak diajukan untuk persetujuan.');
+    }
+
+    public function approve(EmployeeContract $employee_contract)
+    {
+        Gate::authorize('edit-employee-contracts');
+        
+        $employee_contract->update(['status' => 'active']);
+        $this->syncEmployeeStatus($employee_contract->employee_id);
+        
+        return redirect()->back()->with('success', 'Kontrak berhasil disetujui dan diaktifkan.');
+    }
+
+    public function reject(Request $request, EmployeeContract $employee_contract)
+    {
+        Gate::authorize('edit-employee-contracts');
+        
+        $employee_contract->update(['status' => 'rejected']);
+        
+        return redirect()->back()->with('success', 'Kontrak ditolak.');
+    }
+
+    public function revertToDraft(EmployeeContract $employee_contract)
+    {
+        Gate::authorize('edit-employee-contracts');
+        
+        $employee_contract->update(['status' => 'draft']);
+        $this->syncEmployeeStatus($employee_contract->employee_id);
+        
+        return redirect()->back()->with('success', 'Kontrak berhasil dikembalikan ke Draft. Sekarang Anda dapat mengeditnya.');
+    }
+
+    public function restore($id)
+    {
+        Gate::authorize('delete-employee-contracts');
+        
+        $contract = EmployeeContract::withTrashed()->findOrFail($id);
+        $contract->restore();
+        
+        $this->syncEmployeeStatus($contract->employee_id);
+
+        return redirect()->back()->with('success', 'Kontrak berhasil dipulihkan.');
+    }
+
+    public function forceDestroy($id)
+    {
+        Gate::authorize('delete-employee-contracts');
+        
+        $contract = EmployeeContract::withTrashed()->findOrFail($id);
+
+        if ($contract->document_path && is_array($contract->document_path)) {
+            foreach ($contract->document_path as $path) {
+                Storage::disk('public')->delete($path);
+            }
+        }
+
+        $employeeId = $contract->employee_id;
+        $contract->forceDelete();
+
+        $this->syncEmployeeStatus($employeeId);
+
+        return redirect()->back()->with('success', 'Kontrak berhasil dihapus secara permanen.');
+    }
+
+    public function generateNumber(Request $request)
+    {
+        $date = $request->input('date', Carbon::now()->format('Y-m-d'));
+        $parsedDate = Carbon::parse($date);
+        
+        $prefix = 'CTR-' . $parsedDate->format('Ymd') . '-';
+        
+        $lastContract = EmployeeContract::withTrashed()
+            ->where('contract_number', 'like', $prefix . '%')
+            ->orderBy('contract_id', 'desc')
+            ->first();
+            
+        $nextNumber = 1;
+        if ($lastContract) {
+            $lastSequence = (int) substr($lastContract->contract_number, -3);
+            $nextNumber = $lastSequence + 1;
+        }
+        
+        return response()->json([
+            'contract_number' => $prefix . str_pad($nextNumber, 3, '0', STR_PAD_LEFT)
+        ]);
+    }
+
+    /**
+     * Contract type → Employment status mapping.
+     * SAP-aligned: contract type determines the employment classification.
+     */
+    private const CONTRACT_TYPE_MAP = [
+        'pkwt'       => 'contract',
+        'pkwtt'      => 'permanent',
+        'internship' => 'intern',
+        'freelance'  => 'freelance',
+        'daily'      => 'daily',
+    ];
+
+    private function syncEmployeeStatus($employeeId)
+    {
+        $today = Carbon::now();
+        $activeContract = EmployeeContract::where('employee_id', $employeeId)
+            ->where('status', 'active')
+            ->where('start_date', '<=', $today)
+            ->where(function($query) use ($today) {
+                $query->where('end_date', '>=', $today)
+                      ->orWhereNull('end_date');
+            })
+            ->orderBy('start_date', 'desc')
+            ->first();
+
+        $employee = Employee::with('user')->find($employeeId);
+        if ($employee) {
+            if ($activeContract) {
+                // Map contract type to employment status using constant mapping
+                $employmentStatus = self::CONTRACT_TYPE_MAP[$activeContract->contract_type] ?? 'contract';
+
+                // Check for probation period (PKWTT with active probation)
+                if ($activeContract->contract_type === 'pkwtt' 
+                    && $activeContract->probation_end_date 
+                    && Carbon::parse($activeContract->probation_end_date)->isFuture()) {
+                    $employmentStatus = 'probation';
+                }
+                
+                $employee->update([
+                    'status' => 'active',
+                    'employment_status' => $employmentStatus,
+                    'department_id' => $activeContract->department_id,
+                    'job_title_id' => $activeContract->job_title_id,
+                ]);
+                
+                if ($employee->user) {
+                    $employee->user->update([
+                        'is_locked' => false,
+                        'is_approved' => true
+                    ]);
+                }
+            } else {
+                if (!in_array($employee->status, ['terminated', 'resigned'])) {
+                    $employee->update(['status' => 'inactive']);
+                }
+                if ($employee->user) {
+                    if (!$employee->user->hasAnyRole(['administrator', 'executive_admin'])) {
+                        $employee->user->update(['is_locked' => true]);
+                    }
+                }
+            }
+        }
+    }
+
+    public function renew(EmployeeContract $employee_contract)
+    {
+        Gate::authorize('create-employee-contracts');
+        
+        $newContract = $employee_contract->replicate(['contract_id', 'contract_number', 'document_path', 'status', 'created_at', 'updated_at', 'deleted_at']);
+        $newContract->status = 'draft';
+        $newContract->parent_contract_id = $employee_contract->contract_id;
+        $newContract->contract_category = 'renewal';
+        $newContract->start_date = Carbon::now()->format('Y-m-d H:i:s');
+        $newContract->end_date = null;
+        $newContract->effective_date = Carbon::now()->format('Y-m-d H:i:s');
+        
+        // Auto-calculate sequence_number
+        $lastSeq = EmployeeContract::where('employee_id', $employee_contract->employee_id)
+            ->max('sequence_number');
+        $newContract->sequence_number = ($lastSeq ?? 0) + 1;
+        
+        // Generate new contract number
+        $prefix = 'CTR-' . Carbon::now()->format('Ymd') . '-';
+        $lastContract = EmployeeContract::withTrashed()
+            ->where('contract_number', 'like', $prefix . '%')
+            ->orderBy('contract_id', 'desc')
+            ->first();
+            
+        $nextNumber = 1;
+        if ($lastContract) {
+            $lastSequence = (int) substr($lastContract->contract_number, -3);
+            $nextNumber = $lastSequence + 1;
+        }
+        $newContract->contract_number = $prefix . str_pad($nextNumber, 3, '0', STR_PAD_LEFT);
+        
+        $newContract->save();
+        
+        return redirect()->route('admin.employee-contracts.edit', $newContract->contract_id)->with('success', 'Draf kontrak perpanjangan berhasil dibuat dari kontrak sebelumnya.');
+    }
+
+    /**
+     * Buat addendum/amendment dari kontrak yang ada.
+     * Addendum mewarisi data dari kontrak induk tapi memungkinkan perubahan parsial
+     * (misalnya: naik gaji, pindah departemen, pindah jabatan).
+     */
+    public function createAddendum(EmployeeContract $employee_contract)
+    {
+        Gate::authorize('create-employee-contracts');
+        
+        $newContract = $employee_contract->replicate(['contract_id', 'contract_number', 'document_path', 'status', 'created_at', 'updated_at', 'deleted_at']);
+        $newContract->status = 'draft';
+        $newContract->parent_contract_id = $employee_contract->contract_id;
+        $newContract->contract_category = 'addendum';
+        $newContract->start_date = $employee_contract->start_date; // Same period as parent
+        $newContract->end_date = $employee_contract->end_date;     // Same period as parent
+        $newContract->effective_date = Carbon::now()->format('Y-m-d H:i:s');
+        
+        // Auto-calculate sequence_number
+        $lastSeq = EmployeeContract::where('employee_id', $employee_contract->employee_id)
+            ->max('sequence_number');
+        $newContract->sequence_number = ($lastSeq ?? 0) + 1;
+        
+        // Generate new contract number with ADD prefix
+        $prefix = 'ADD-' . Carbon::now()->format('Ymd') . '-';
+        $lastAddendum = EmployeeContract::withTrashed()
+            ->where('contract_number', 'like', $prefix . '%')
+            ->orderBy('contract_id', 'desc')
+            ->first();
+            
+        $nextNumber = 1;
+        if ($lastAddendum) {
+            $lastSequence = (int) substr($lastAddendum->contract_number, -3);
+            $nextNumber = $lastSequence + 1;
+        }
+        $newContract->contract_number = $prefix . str_pad($nextNumber, 3, '0', STR_PAD_LEFT);
+        
+        $newContract->save();
+        
+        return redirect()->route('admin.employee-contracts.edit', $newContract->contract_id)->with('success', 'Draf addendum berhasil dibuat. Silakan ubah detail yang perlu diamandemen.');
+    }
+
+    private function generateContractNumber(): string
+    {
+        $prefix = 'CTR-' . Carbon::now()->format('Ymd') . '-';
+        $lastContract = EmployeeContract::withTrashed()
+            ->where('contract_number', 'like', $prefix . '%')
+            ->orderBy('contract_id', 'desc')
+            ->first();
+            
+        $nextNumber = 1;
+        if ($lastContract) {
+            $lastSequence = (int) substr($lastContract->contract_number, -3);
+            $nextNumber = $lastSequence + 1;
+        }
+        return $prefix . str_pad($nextNumber, 3, '0', STR_PAD_LEFT);
     }
 }

@@ -284,6 +284,43 @@ const loanOption = computed(() => ({
     ]
 }));
 
+// D. Budget vs Actual Utilization (Bar Chart Horizontal)
+const budgetUtilizationOption = computed(() => {
+    const data = props.charts.budget_utilization || [];
+    const limitedData = data.slice(0, 10).reverse(); // Ambil top 10 cost center
+    
+    return {
+        tooltip: {
+            trigger: 'axis',
+            axisPointer: { type: 'shadow' },
+            formatter: (params) => {
+                let html = `<div class="font-bold mb-1">${params[0]?.axisValue}</div>`;
+                params.forEach(p => {
+                    if (p.seriesName === 'Utilisasi %') {
+                        html += `<div>${p.marker} ${p.seriesName}: <strong>${p.value}%</strong></div>`;
+                    } else {
+                        const val = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(p.value || 0);
+                        html += `<div>${p.marker} ${p.seriesName}: <strong>${val}</strong></div>`;
+                    }
+                });
+                return html;
+            }
+        },
+        legend: { data: ['Anggaran', 'Aktual', 'Utilisasi %'], top: 4, left: 'center' },
+        grid: { left: '3%', right: '4%', bottom: '3%', top: '15%', containLabel: true },
+        xAxis: [
+            { type: 'value', name: 'Nominal', axisLabel: { formatter: formatShortAmount }, splitLine: { lineStyle: { type: 'dashed' } } },
+            { type: 'value', name: '%', min: 0, max: 150, axisLabel: { formatter: '{value} %' }, splitLine: { show: false } }
+        ],
+        yAxis: { type: 'category', data: limitedData.map(item => item.cost_center_name), axisLabel: { width: 120, overflow: 'truncate' } },
+        series: [
+            { name: 'Anggaran', type: 'bar', data: limitedData.map(item => item.budget), itemStyle: { color: '#3b82f6', borderRadius: [0, 4, 4, 0] } },
+            { name: 'Aktual', type: 'bar', data: limitedData.map(item => item.actual), itemStyle: { color: '#f59e0b', borderRadius: [0, 4, 4, 0] } },
+            { name: 'Utilisasi %', type: 'line', xAxisIndex: 1, data: limitedData.map(item => item.percentage), itemStyle: { color: '#ef4444' }, smooth: true, symbolSize: 8, lineStyle: { width: 2, type: 'dashed' } }
+        ]
+    };
+});
+
 const handleExpensePieClick = (params) => {
     let categoryMap = {
         'Beban Ops': 'operational',
@@ -583,6 +620,16 @@ const handleCashflowClick = async (params) => {
                 </div>
             </div>
         </div>
+
+        <!-- ================================================================
+             ROW 8: Budget vs Actual Utilization
+        ================================================================ -->
+        <ChartCard 
+            title="Utilisasi Anggaran per Cost Center (Budget vs Actual)" 
+            subtitle="Top Cost Centers berdasarkan utilisasi"
+            :option="budgetUtilizationOption" 
+            height="400px"
+        />
 
         <DrilldownModal 
             :show="drilldown.show"

@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use App\Models\PresenceSchedule;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Auth;
 
 class PresenceScheduleController extends Controller
 {
@@ -15,7 +16,7 @@ class PresenceScheduleController extends Controller
     {
         Gate::authorize('view-presence-schedules');
 
-        $query = PresenceSchedule::query();
+        $query = PresenceSchedule::with('branch');
 
         if ($request->filled('search')) {
             $query->where('name', 'like', '%' . $request->search . '%');
@@ -27,18 +28,34 @@ class PresenceScheduleController extends Controller
             $query->where('is_active', true);
         }
 
-        $schedules = $query->orderBy('day_of_week')->orderBy('start_time')->paginate(10)->withQueryString();
+        $user = Auth::user();
+        if ($user->isGlobal() && $request->filled('branch_id')) {
+            $query->where('branch_id', $request->branch_id);
+        }
+
+        $schedules = $query->orderBy('day_of_week')
+            ->orderBy('start_time')
+            ->paginate(10)
+            ->withQueryString();
+
+        $branches = $user->isGlobal() ? \App\Models\Branch::orderBy('name')->get() : [];
 
         return Inertia::render('PresenceSchedules/Index', [
             'schedules' => $schedules,
-            'filters'   => $request->only('search', 'status')
+            'filters'   => $request->only('search', 'status', 'branch_id'),
+            'branches'  => $branches,
         ]);
     }
 
     public function create()
     {
         Gate::authorize('create-presence-schedules');
-        return Inertia::render('PresenceSchedules/Create');
+        $user = Auth::user();
+        $branches = $user->isGlobal() ? \App\Models\Branch::orderBy('name')->get() : [];
+
+        return Inertia::render('PresenceSchedules/Create', [
+            'branches' => $branches
+        ]);
     }
 
     public function store(Request $request)
@@ -52,6 +69,7 @@ class PresenceScheduleController extends Controller
             'end_time' => 'required|date_format:H:i|after:start_time',
             'is_auto_close' => 'boolean',
             'is_active' => 'boolean',
+            'branch_id' => 'nullable|exists:branches,id',
         ]);
 
         if ($validator->fails()) {
@@ -67,8 +85,12 @@ class PresenceScheduleController extends Controller
     public function edit(PresenceSchedule $presence_schedule)
     {
         Gate::authorize('edit-presence-schedules');
+        $user = Auth::user();
+        $branches = $user->isGlobal() ? \App\Models\Branch::orderBy('name')->get() : [];
+
         return Inertia::render('PresenceSchedules/Edit', [
-            'schedule' => $presence_schedule
+            'schedule' => $presence_schedule,
+            'branches' => $branches
         ]);
     }
 
@@ -83,6 +105,7 @@ class PresenceScheduleController extends Controller
             'end_time' => 'required|date_format:H:i|after:start_time',
             'is_auto_close' => 'boolean',
             'is_active' => 'boolean',
+            'branch_id' => 'nullable|exists:branches,id',
         ]);
 
         if ($validator->fails()) {

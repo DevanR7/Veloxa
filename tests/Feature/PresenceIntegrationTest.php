@@ -68,7 +68,7 @@ it('tests the procedural flow of Presence (Schedule -> Session -> Clock in -> Ca
     $response->assertSessionHasNoErrors();
 
     $log = PresenceLog::where('presence_session_id', $session->id)
-        ->where('user_id', $this->superadmin->user_id)
+        ->where('employee_id', $this->superadmin->employee->id)
         ->first();
     
     expect($log)->not->toBeNull();

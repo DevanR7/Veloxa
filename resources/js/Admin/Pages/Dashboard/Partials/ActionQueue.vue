@@ -7,12 +7,13 @@ import {
 } from 'lucide-vue-next';
 
 const props = defineProps({
-    systemAlerts: Object,
-    pendingActions: Object,
-    lowStockProducts: Array,
+    systemAlerts: { type: Object, default: () => ({}) },
+    pendingActions: { type: Object, default: () => ({}) },
+    lowStockProducts: { type: Array, default: () => [] },
     canViewFinancials: Boolean,
     canViewInventory: Boolean,
     expiringContracts: { type: Array, default: () => [] },
+    creditExposureAlerts: { type: Array, default: () => [] },
     totalPendingCount: { type: Number, default: 0 },
     isOpen: { type: Boolean, default: true },
 });
@@ -154,16 +155,19 @@ const getDaysRemaining = (endDate) => {
                         </div>
                     </div>
 
-                    <!-- 5. SO Change Requests -->
-                    <div v-if="pendingActions.so_change_requests_pending > 0"
+                    <!-- 5. SO Change Requests & Pending Review -->
+                    <div v-if="pendingActions.so_change_requests_pending > 0 || pendingActions.so_pending_review_count > 0"
                         class="p-4 bg-blue-50/60 dark:bg-blue-950/10 border border-blue-200 dark:border-blue-900/30 rounded-lg flex items-start gap-3 hover:shadow-sm transition-all">
                         <div class="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                             <RefreshCw :size="16" />
                         </div>
                         <div class="flex-1 min-w-0">
-                            <p class="text-xs font-bold text-blue-900 dark:text-blue-400 leading-tight">Perubahan SO</p>
+                            <p class="text-xs font-bold text-blue-900 dark:text-blue-400 leading-tight">Review SO & Portal</p>
                             <p class="text-[11px] text-blue-700 dark:text-blue-400/80 mt-1 leading-normal">
-                                <b>{{ pendingActions.so_change_requests_pending }} permintaan</b> dari klien menunggu review.
+                                <span v-if="pendingActions.so_change_requests_pending > 0"><b>{{ pendingActions.so_change_requests_pending }} SO Change</b></span>
+                                <span v-if="pendingActions.so_change_requests_pending > 0 && pendingActions.so_pending_review_count > 0"> & </span>
+                                <span v-if="pendingActions.so_pending_review_count > 0"><b>{{ pendingActions.so_pending_review_count }} Pesanan Baru / Tertahan</b></span>
+                                menunggu persetujuan (Maker-Checker).
                             </p>
                             <Link :href="route('admin.client-order-reviews.index')" class="text-[11px] font-bold text-blue-800 dark:text-blue-400 mt-1.5 hover:underline inline-flex items-center gap-0.5">
                                 Review & Setujui →
@@ -251,6 +255,30 @@ const getDaysRemaining = (endDate) => {
                             </div>
                             <Link :href="route('admin.employee-contracts.index', { status: 'active' })" class="text-[11px] font-bold text-orange-800 dark:text-orange-500 mt-1.5 hover:underline inline-flex items-center gap-0.5">
                                 Cek Kontrak →
+                            </Link>
+                        </div>
+                    </div>
+
+                    <!-- 10. Credit Exposure Alerts -->
+                    <div v-if="canViewFinancials && creditExposureAlerts && creditExposureAlerts.length > 0"
+                        class="p-4 bg-red-50/60 dark:bg-red-950/10 border border-red-200 dark:border-red-900/30 rounded-lg flex items-start gap-3 hover:shadow-sm transition-all">
+                        <div class="w-8 h-8 rounded-lg bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                            <AlertTriangle :size="16" />
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-xs font-bold text-red-900 dark:text-red-400 leading-tight">Peringatan Limit Kredit</p>
+                            <p class="text-[11px] text-red-700 dark:text-red-400/80 mt-1 leading-normal">
+                                <b>{{ creditExposureAlerts.length }} Klien</b> telah mencapai batas limit kredit &ge; 80%.
+                            </p>
+                            <!-- Show top 1 -->
+                            <div class="mt-1.5 p-1.5 bg-white/60 dark:bg-black/20 rounded border border-red-100 dark:border-red-900/20">
+                                <p class="text-[10px] font-medium text-red-800 dark:text-red-300 flex justify-between">
+                                    <span class="truncate">{{ creditExposureAlerts[0].client_name }}</span>
+                                    <span class="font-bold">{{ creditExposureAlerts[0].percentage }}%</span>
+                                </p>
+                            </div>
+                            <Link :href="route('admin.clients.index')" class="text-[11px] font-bold text-red-800 dark:text-red-500 mt-1.5 hover:underline inline-flex items-center gap-0.5">
+                                Cek Klien →
                             </Link>
                         </div>
                     </div>

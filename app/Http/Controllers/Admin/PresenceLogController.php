@@ -12,13 +12,15 @@ use App\Models\Employee;
 use Illuminate\Support\Facades\Validator;
 use Carbon\Carbon;
 
+use Illuminate\Support\Facades\Auth;
+
 class PresenceLogController extends Controller
 {
     public function index(Request $request)
     {
         Gate::authorize('view-presence-logs');
 
-        $query = PresenceLog::with(['session', 'employee']);
+        $query = PresenceLog::with(['session', 'employee', 'branch']);
 
         if ($request->filled('session_id')) {
             $query->where('presence_session_id', $request->session_id);
@@ -35,25 +37,46 @@ class PresenceLogController extends Controller
             });
         }
 
+        $user = Auth::user();
+        if ($user->isGlobal() && $request->filled('branch_id')) {
+            $query->where('branch_id', $request->branch_id);
+        }
+
         $logs = $query->orderBy('attended_at', 'desc')->paginate(10)->withQueryString();
-        $sessions = PresenceSession::orderBy('date', 'desc')->orderBy('start_time', 'desc')->limit(50)->get();
+
+        // Get sessions list for the filter dropdown
+        $sessionsQuery = PresenceSession::orderBy('date', 'desc')->orderBy('start_time', 'desc')->limit(50);
+        if (!$user->isGlobal()) {
+            $sessionsQuery->where('branch_id', $user->branch_id);
+        }
+        $sessions = $sessionsQuery->get();
+
+        $branches = $user->isGlobal() ? \App\Models\Branch::orderBy('name')->get() : [];
 
         return Inertia::render('PresenceLogs/Index', [
             'logs' => $logs,
             'sessions' => $sessions,
-            'filters' => $request->only('search', 'session_id', 'status')
+            'filters' => $request->only('search', 'session_id', 'status', 'branch_id'),
+            'branches' => $branches
         ]);
     }
 
     public function create()
     {
         Gate::authorize('manage-presence-logs');
-        $sessions = PresenceSession::orderBy('date', 'desc')->orderBy('start_time', 'desc')->limit(50)->get();
-        $employees = Employee::where('status', 'active')->orderBy('first_name')->get();
+        $user = Auth::user();
+
+        $sessionsQuery = PresenceSession::with('branch')->orderBy('date', 'desc')->orderBy('start_time', 'desc')->limit(50);
+        $employeesQuery = Employee::with('branch')->where('status', 'active')->orderBy('first_name');
+
+        if (!$user->isGlobal()) {
+            $sessionsQuery->where('branch_id', $user->branch_id);
+            $employeesQuery->where('branch_id', $user->branch_id);
+        }
 
         return Inertia::render('PresenceLogs/Create', [
-            'sessions' => $sessions,
-            'employees' => $employees
+            'sessions' => $sessionsQuery->get(),
+            'employees' => $employeesQuery->get()
         ]);
     }
 
@@ -67,14 +90,22 @@ class PresenceLogController extends Controller
             'attended_at' => 'required|date',
             'status' => 'required|in:on_time,late,cancelled',
             'notes' => 'nullable|string|max:255',
+            'ip_address' => 'nullable|string|max:45',
+            'latitude' => 'nullable|string|max:50',
+            'longitude' => 'nullable|string|max:50',
         ]);
 
         if ($validator->fails()) {
             return redirect()->back()->withErrors($validator)->withInput();
         }
 
-        // Validate uniqueness if status is not cancelled
         $data = $validator->validated();
+
+        // Enforce branch_id from the employee's branch to ensure data integrity
+        $employee = Employee::findOrFail($data['employee_id']);
+        $data['branch_id'] = $employee->branch_id;
+
+        // Validate uniqueness if status is not cancelled
         if ($data['status'] !== 'cancelled') {
             $exists = PresenceLog::where('presence_session_id', $data['presence_session_id'])
                 ->where('employee_id', $data['employee_id'])
@@ -95,13 +126,20 @@ class PresenceLogController extends Controller
     {
         Gate::authorize('manage-presence-logs');
         $presence_log->load(['session', 'employee']);
-        $sessions = PresenceSession::orderBy('date', 'desc')->orderBy('start_time', 'desc')->limit(50)->get();
-        $employees = Employee::where('status', 'active')->orderBy('first_name')->get();
+        $user = Auth::user();
+
+        $sessionsQuery = PresenceSession::with('branch')->orderBy('date', 'desc')->orderBy('start_time', 'desc')->limit(50);
+        $employeesQuery = Employee::with('branch')->where('status', 'active')->orderBy('first_name');
+
+        if (!$user->isGlobal()) {
+            $sessionsQuery->where('branch_id', $user->branch_id);
+            $employeesQuery->where('branch_id', $user->branch_id);
+        }
 
         return Inertia::render('PresenceLogs/Edit', [
             'log'      => $presence_log,
-            'sessions' => $sessions,
-            'employees' => $employees
+            'sessions' => $sessionsQuery->get(),
+            'employees' => $employeesQuery->get()
         ]);
     }
 
@@ -115,6 +153,9 @@ class PresenceLogController extends Controller
             'attended_at' => 'required|date',
             'status' => 'required|in:on_time,late,cancelled',
             'notes' => 'nullable|string|max:255',
+            'ip_address' => 'nullable|string|max:45',
+            'latitude' => 'nullable|string|max:50',
+            'longitude' => 'nullable|string|max:50',
         ]);
 
         if ($validator->fails()) {
@@ -122,6 +163,10 @@ class PresenceLogController extends Controller
         }
 
         $data = $validator->validated();
+
+        // Enforce branch_id from the employee's branch
+        $employee = Employee::findOrFail($data['employee_id']);
+        $data['branch_id'] = $employee->branch_id;
 
         if ($data['status'] !== 'cancelled') {
             $exists = PresenceLog::where('presence_session_id', $data['presence_session_id'])

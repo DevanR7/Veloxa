@@ -11,6 +11,7 @@ class Budget extends Model
     protected $fillable = [
         'chart_of_account_id',
         'branch_id',
+        'cost_center_id',
         'year',
         'month',
         'amount',
@@ -29,5 +30,10 @@ class Budget extends Model
     public function branch()
     {
         return $this->belongsTo(\App\Models\Branch::class, 'branch_id', 'id');
+    }
+
+    public function costCenter()
+    {
+        return $this->belongsTo(\App\Models\CostCenter::class, 'cost_center_id', 'id');
     }
 }

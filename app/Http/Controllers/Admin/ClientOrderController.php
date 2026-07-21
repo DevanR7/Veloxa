@@ -25,9 +25,9 @@ class ClientOrderController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('can:view-sales-orders', only: ['index', 'show', 'printOrder']),
-            new Middleware('can:create-sales-orders', only: ['create', 'store']),
-            new Middleware('can:edit-sales-orders', only: ['edit', 'update', 'cancel']),
+            new Middleware('can:view-client-orders', only: ['index', 'show', 'printOrder']),
+            new Middleware('can:create-client-orders', only: ['create', 'store']),
+            new Middleware('can:edit-client-orders', only: ['edit', 'update', 'cancel']),
         ];
     }
     
@@ -45,9 +45,9 @@ class ClientOrderController extends Controller implements HasMiddleware
             $query->where('status', '!=', 'rejected');
         }
 
-        if ($user->hasRole('sales')) {
+        if ($user->hasRole(['sales', 'sales_executive', 'branch_sales'])) {
             $employeeId = $user->employee ? $user->employee->id : null;
-            $query->where('salesperson_employee_id', $employeeId);
+            $query->where('employee_id_sales', $employeeId);
         }
 
         $uniqueDatesQuery = ClientOrder::where('order_source', 'sales');
@@ -57,9 +57,9 @@ class ClientOrderController extends Controller implements HasMiddleware
             $uniqueDatesQuery->where('status', '!=', 'rejected');
         }
         
-        if ($user->hasRole('sales')) {
+        if ($user->hasRole(['sales', 'sales_executive', 'branch_sales'])) {
             $employeeId = $user->employee ? $user->employee->id : null;
-            $uniqueDatesQuery->where('salesperson_employee_id', $employeeId);
+            $uniqueDatesQuery->where('employee_id_sales', $employeeId);
         }
 
         $uniqueDates = $uniqueDatesQuery
@@ -137,6 +137,19 @@ class ClientOrderController extends Controller implements HasMiddleware
         ]);
     }
 
+    public function predictNumber(Request $request)
+    {
+        Gate::authorize('create', ClientOrder::class);
+        $date = $request->get('order_date') ?: now();
+        $salesId = $request->get('sales_id');
+        
+        $predictedNumber = ClientOrder::generateOrderNumber($salesId, $date);
+        
+        return response()->json([
+            'predicted_number' => $predictedNumber
+        ]);
+    }
+
     public function store(Request $request): RedirectResponse
     {
         Gate::authorize('create', ClientOrder::class);
@@ -149,35 +162,46 @@ class ClientOrderController extends Controller implements HasMiddleware
             'products' => 'required|array|min:1', 
             'products.*.product_id' => 'required|exists:products,product_id',
             'products.*.quantity' => 'required|numeric|min:0.01', 
+            'products.*.selling_price' => 'required|numeric|min:0',
         ]);
 
         try {
             DB::beginTransaction();
 
             $order = new ClientOrder();
-            // Otomatis suntik branch_id dari sales yang login untuk isolasi multitenant
-            $order->branch_id = Auth::user()->branch_id;
             $order->client_id = $validated['client_id'];
             $order->order_date = $validated['order_date'];
             $order->notes = $validated['notes'] ?? null;
             
-            if (Auth::user()->hasRole('sales')) {
-                $order->salesperson_employee_id = Auth::user()->employee ? Auth::user()->employee->id : null;
+            if (Auth::user()->hasRole(['sales', 'sales_executive', 'branch_sales'])) {
+                $order->employee_id_sales = Auth::user()->employee ? Auth::user()->employee->id : null;
             } else {
-                $order->salesperson_employee_id = $validated['sales_id'] ?? null;
+                $order->employee_id_sales = $validated['sales_id'] ?? null;
             }
-            $order->order_number = ClientOrder::generateOrderNumber($order->salesperson_employee_id, $order->order_date);
+
+            if (Auth::user()->branch_id !== null) {
+                $order->branch_id = Auth::user()->branch_id;
+            } elseif ($order->employee_id_sales) {
+                $salesEmployee = Employee::find($order->employee_id_sales);
+                $order->branch_id = $salesEmployee ? $salesEmployee->branch_id : null;
+            } else {
+                $order->branch_id = null;
+            }
+
+            $order->order_number = ClientOrder::generateOrderNumber($order->employee_id_sales, $order->order_date);
             
             $order->status = 'pending';
             $order->order_source = 'sales';
             $order->total_amount = 0;
+            
+            // Check Credit Limit Later
             $order->save();
 
             $totalAmount = 0;
 
             foreach ($validated['products'] as $itemData) {
                 $product = Product::find($itemData['product_id']);
-                $price = $product->selling_price; 
+                $price = $itemData['selling_price']; 
                 $subtotal = $itemData['quantity'] * $price;
                 $totalAmount += $subtotal;
 
@@ -190,7 +214,21 @@ class ClientOrderController extends Controller implements HasMiddleware
                 ]);
             }
 
-            $order->update(['total_amount' => $totalAmount]);
+            // Credit Limit Check (Hard Block 100%)
+            $client = Client::find($validated['client_id']);
+            if ($client && $client->has_credit_limit && $client->credit_limit > 0) {
+                $exposure = $client->getCreditExposure();
+                if (($exposure + $totalAmount) > $client->credit_limit) {
+                    $order->status = 'pending_review';
+                    $order->notes = ($order->notes ? $order->notes . "\n\n" : "") . "[Sistem: Pesanan DIBLOKIR otomatis karena estimasi eksposur kredit (Rp " . number_format($exposure + $totalAmount, 2, ',', '.') . ") melebihi Limit Kredit (Rp " . number_format($client->credit_limit, 2, ',', '.') . "). Menunggu Persetujuan Manajer.]";
+                }
+            }
+
+            $order->update([
+                'total_amount' => $totalAmount,
+                'status' => $order->status,
+                'notes' => $order->notes
+            ]);
 
             DB::commit();
 
@@ -208,7 +246,7 @@ class ClientOrderController extends Controller implements HasMiddleware
     public function show(ClientOrder $order): Response
     {
         Gate::authorize('view', $order);
-        $order->load(['client', 'sales', 'items.product.unit']); 
+        $order->load(['client', 'salesperson', 'items.product.unit']); 
 
         if ($order->status === 'rejected') {
             $order->load('cancellationLog.user');
@@ -257,17 +295,18 @@ class ClientOrderController extends Controller implements HasMiddleware
             'products' => 'required|array|min:1', 
             'products.*.product_id' => 'required|exists:products,product_id',
             'products.*.quantity' => 'required|numeric|min:0.01',
+            'products.*.selling_price' => 'required|numeric|min:0',
         ]);
 
         try {
             DB::beginTransaction();
             
-            if (Auth::user()->hasRole('sales')) {
+            if (Auth::user()->hasRole(['sales', 'sales_executive', 'branch_sales'])) {
                 $newSalesId = Auth::user()->employee ? Auth::user()->employee->id : null;
             } else {
                 $newSalesId = $validated['sales_id'] ?? null;
             }
-            $oldSalesId = $order->salesperson_employee_id;
+            $oldSalesId = $order->employee_id_sales;
 
             $newOrderDate = \Carbon\Carbon::parse($validated['order_date']);
             $oldOrderDate = \Carbon\Carbon::parse($order->order_date);
@@ -293,7 +332,7 @@ class ClientOrderController extends Controller implements HasMiddleware
             $updateData = [
                 'order_number' => $newOrderNumber,
                 'client_id' => $validated['client_id'],
-                'salesperson_employee_id' => $newSalesId, 
+                'employee_id_sales' => $newSalesId, 
                 'order_date' => $validated['order_date'],
                 'notes' => trim($finalNotes),
             ];
@@ -304,7 +343,7 @@ class ClientOrderController extends Controller implements HasMiddleware
             $totalAmount = 0;
             foreach ($validated['products'] as $itemData) {
                 $product = Product::find($itemData['product_id']);
-                $price = $product->selling_price; 
+                $price = $itemData['selling_price']; 
                 $subtotal = $itemData['quantity'] * $price;
                 $totalAmount += $subtotal;
 
@@ -317,7 +356,34 @@ class ClientOrderController extends Controller implements HasMiddleware
                 ]);
             }
 
-            $order->update(['total_amount' => $totalAmount]);
+            // Credit Limit Check (Hard Block 100%)
+            $client = Client::find($validated['client_id']);
+            $finalStatus = $order->status;
+            $finalNotesStr = $finalNotes;
+            
+            if ($client && $client->has_credit_limit && $client->credit_limit > 0) {
+                // Ignore current order's old amount in exposure since it's being updated
+                // The new totalAmount is added. Actually, getCreditExposure will sum ALL orders
+                // including this one (since we haven't updated total_amount yet? Wait, getCreditExposure 
+                // reads from DB. The DB still has the old `total_amount` for this order.
+                // It's safer to subtract old total_amount, then add new totalAmount)
+                $oldAmount = $order->total_amount;
+                $exposure = $client->getCreditExposure() - $oldAmount;
+                
+                if (($exposure + $totalAmount) > $client->credit_limit) {
+                    $finalStatus = 'pending_review';
+                    $finalNotesStr = ($finalNotes ? $finalNotes . "\n\n" : "") . "[Sistem: Pesanan DIBLOKIR otomatis karena estimasi eksposur kredit (Rp " . number_format($exposure + $totalAmount, 2, ',', '.') . ") melebihi Limit Kredit (Rp " . number_format($client->credit_limit, 2, ',', '.') . "). Menunggu Persetujuan Manajer.]";
+                } else if ($finalStatus === 'pending_review') {
+                    // If it was pending_review but now it's fine (e.g. quantity reduced), revert to pending
+                    $finalStatus = 'pending';
+                }
+            }
+
+            $order->update([
+                'total_amount' => $totalAmount,
+                'status' => $finalStatus,
+                'notes' => $finalNotesStr
+            ]);
             DB::commit();
 
             return redirect()

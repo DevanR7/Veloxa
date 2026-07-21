@@ -237,6 +237,21 @@ class InvoiceReturnController extends Controller implements HasMiddleware
                     $stockRecord->stock_quantity = $totalQty;
                     $stockRecord->average_cost   = round($newAvgCost, 4);
                     $stockRecord->save();
+
+                    // [NEW] Record stock movement (Masuk)
+                    \App\Services\InventoryService::recordMovement(
+                        $originalItem->product_id,
+                        $invoice->branch_id,
+                        'invoice_return',
+                        $invoiceReturn->return_id,
+                        $invoiceReturn->return_number,
+                        'Retur Penjualan',
+                        $qtyReturned,
+                        0,
+                        $stockRecord->average_cost,
+                        Auth::id(),
+                        $invoiceReturn->return_date
+                    );
                 }
             }
 
@@ -427,6 +442,21 @@ class InvoiceReturnController extends Controller implements HasMiddleware
                 $stockRecord = getStockRecord($item->product_id, true, $branchIdToUse);
                 if ($stockRecord) {
                     $stockRecord->decrement('stock_quantity', $item->quantity); 
+
+                    // [NEW] Record stock movement (Keluar)
+                    \App\Services\InventoryService::recordMovement(
+                        $item->product_id,
+                        $branchIdToUse,
+                        'invoice_return',
+                        $invoiceReturn->return_id,
+                        $invoiceReturn->return_number,
+                        'Batal Retur Penjualan',
+                        0,
+                        $item->quantity,
+                        $stockRecord->average_cost,
+                        Auth::id(),
+                        now()
+                    );
                 }
 
                 $invItem = InvoiceItem::where('invoice_id', $invoiceReturn->invoice_id)

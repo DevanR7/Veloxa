@@ -14,17 +14,34 @@ class DepartmentController extends Controller
     {
         Gate::authorize('view-departments');
 
-        $departments = Department::withCount('employees')
+        $query = Department::withCount('employees')
+            ->with('parent')
             ->when($request->search, function ($query, $search) {
                 $query->where('name', 'like', "%{$search}%")
                       ->orWhere('code', 'like', "%{$search}%");
-            })
-            ->latest()
+            });
+
+        // Build flat list with parent info for table view
+        $departments = $query->latest()
             ->paginate(10)
             ->withQueryString();
 
+        // Build tree structure for hierarchy display
+        $departmentTree = Department::roots()
+            ->with('allChildren')
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        // All departments for parent dropdown (exclude current when editing)
+        $allDepartments = Department::where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'level', 'parent_department_id']);
+
         return Inertia::render('Departments/Index', [
             'departments' => $departments,
+            'departmentTree' => $departmentTree,
+            'allDepartments' => $allDepartments,
             'filters' => $request->only(['search'])
         ]);
     }
@@ -36,8 +53,17 @@ class DepartmentController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'code' => 'nullable|string|max:50|unique:departments,code',
+            'parent_department_id' => 'nullable|exists:departments,id',
+            'description' => 'nullable|string',
             'is_active' => 'boolean',
         ]);
+
+        // Auto-calculate level
+        $validated['level'] = 0;
+        if (!empty($validated['parent_department_id'])) {
+            $parent = Department::find($validated['parent_department_id']);
+            $validated['level'] = $parent ? $parent->level + 1 : 0;
+        }
 
         Department::create($validated);
 
@@ -51,10 +77,32 @@ class DepartmentController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'code' => 'nullable|string|max:50|unique:departments,code,' . $department->id,
+            'parent_department_id' => 'nullable|exists:departments,id',
+            'description' => 'nullable|string',
             'is_active' => 'boolean',
         ]);
 
+        // Prevent setting parent to self or own descendant
+        if (!empty($validated['parent_department_id'])) {
+            if ($validated['parent_department_id'] == $department->id) {
+                return back()->with('error', 'Departemen tidak bisa menjadi parent dari dirinya sendiri.');
+            }
+            
+            $descendantIds = $department->getAllDescendantIds();
+            if (in_array($validated['parent_department_id'], $descendantIds)) {
+                return back()->with('error', 'Tidak bisa memilih sub-departemen sebagai parent (circular reference).');
+            }
+
+            $parent = Department::find($validated['parent_department_id']);
+            $validated['level'] = $parent ? $parent->level + 1 : 0;
+        } else {
+            $validated['level'] = 0;
+        }
+
         $department->update($validated);
+
+        // Update children levels recursively
+        $this->updateChildLevels($department);
 
         return back()->with('success', 'Departemen berhasil diperbarui.');
     }
@@ -67,8 +115,25 @@ class DepartmentController extends Controller
             return back()->with('error', 'Tidak dapat menghapus departemen yang masih memiliki karyawan.');
         }
 
+        if ($department->children()->count() > 0) {
+            return back()->with('error', 'Tidak dapat menghapus departemen yang masih memiliki sub-departemen.');
+        }
+
         $department->delete();
 
         return back()->with('success', 'Departemen berhasil dihapus.');
+    }
+
+    /**
+     * Recursively update child department levels when parent changes.
+     */
+    private function updateChildLevels(Department $department): void
+    {
+        $children = Department::where('parent_department_id', $department->id)->get();
+        
+        foreach ($children as $child) {
+            $child->update(['level' => $department->level + 1]);
+            $this->updateChildLevels($child);
+        }
     }
 }

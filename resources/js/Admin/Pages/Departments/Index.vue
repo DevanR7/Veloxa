@@ -20,6 +20,8 @@ import throttle from 'lodash/throttle';
 
 const props = defineProps({
     departments: Object,
+    departmentTree: Array,
+    allDepartments: Array,
     filters: Object,
 });
 
@@ -37,6 +39,7 @@ const editingId = ref(null);
 const form = useForm({
     name: '',
     code: '',
+    parent_department_id: null,
     is_active: '1',
 });
 
@@ -58,6 +61,7 @@ const openEditModal = (department) => {
     editingId.value = department.id;
     form.name = department.name;
     form.code = department.code || '';
+    form.parent_department_id = department.parent_department_id || null;
     form.is_active = (department.is_active === 1 || department.is_active === true) ? '1' : '0';
     form.clearErrors();
     isModalOpen.value = true;
@@ -72,6 +76,7 @@ const submit = () => {
     const submitData = {
         name: form.name,
         code: form.code,
+        parent_department_id: form.parent_department_id,
         is_active: form.is_active === '1'
     };
 
@@ -130,6 +135,15 @@ const deleteDepartment = (id) => {
                                 <div class="flex items-center gap-2">
                                     <Hash class="w-4 h-4 text-gray-400 shrink-0" />
                                     <span class="text-gray-600 dark:text-gray-400">{{ data.code || '-' }}</span>
+                                </div>
+                            </template>
+                        </Column>
+                        <Column field="parent.name" header="Induk Departemen" sortable>
+                            <template #body="{ data }">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-gray-600 dark:text-gray-400">
+                                        {{ data.parent ? data.parent.name : '-' }}
+                                    </span>
                                 </div>
                             </template>
                         </Column>
@@ -205,6 +219,17 @@ const deleteDepartment = (id) => {
                     :leftIcon="Hash"
                     placeholder="Contoh: HRD"
                     :errorMessage="form.errors.code"
+                />
+
+                <SelectInput
+                    v-model="form.parent_department_id"
+                    label="Induk Departemen (Parent)"
+                    :leftIcon="Building"
+                    :options="allDepartments.filter(d => d.id !== editingId)"
+                    optionLabel="name"
+                    optionValue="id"
+                    placeholder="Pilih Induk (Paling atas jika kosong)"
+                    :errorMessage="form.errors.parent_department_id"
                 />
 
                 <SelectInput

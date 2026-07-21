@@ -57,4 +57,15 @@ class GeneralLedger extends Model
     {
         return $this->belongsTo(Branch::class, 'branch_id');
     }
+
+    protected static function booted()
+    {
+        static::saved(function ($ledger) {
+            \Illuminate\Support\Facades\Cache::increment('dashboard_cache_version');
+        });
+
+        static::deleted(function ($ledger) {
+            \Illuminate\Support\Facades\Cache::increment('dashboard_cache_version');
+        });
+    }
 }

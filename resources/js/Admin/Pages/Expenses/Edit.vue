@@ -106,6 +106,7 @@ const submit = () => {
                         label="Unggah Nota Baru (Opsional)" 
                         :currentImageUrl="isOldAttachmentPdf ? null : oldAttachmentUrl"
                         :errorMessage="form.errors.attachment" 
+                        shape="square"
                     />
                 </CardWrapper>
             </div>

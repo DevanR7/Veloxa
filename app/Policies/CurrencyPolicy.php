@@ -61,6 +61,6 @@ class CurrencyPolicy
      */
     public function forceDelete(User $user, Currency $currency): bool
     {
-        return $user->hasRole('super-admin'); // Only super admin can force delete master data
+        return $user->hasRole('administrator'); // Only super admin can force delete master data
     }
 }

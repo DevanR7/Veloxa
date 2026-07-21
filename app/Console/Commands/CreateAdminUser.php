@@ -20,7 +20,7 @@ class CreateAdminUser extends Command
     /**
      * Deskripsi dari command.
      */
-    protected $description = 'Membuat user baru dengan role sebagai Admin';
+    protected $description = 'Membuat user baru dengan role sebagai Executive Admin';
 
     /**
      * Jalankan logic command.
@@ -64,10 +64,10 @@ class CreateAdminUser extends Command
             'password' => Hash::make($password),
         ]);
 
-        // 4. Berikan role 'admin'
-        // firstOrCreate akan membuat role 'admin' jika belum ada
-        Role::firstOrCreate(['name' => 'admin']);
-        $user->assignRole('admin');
+        // 4. Berikan role 'executive_admin'
+        // firstOrCreate akan membuat role 'executive_admin' jika belum ada
+        Role::firstOrCreate(['name' => 'executive_admin']);
+        $user->assignRole('executive_admin');
 
         // 5. Beri pesan sukses
         $this->info('User admin berhasil dibuat!');

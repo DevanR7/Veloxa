@@ -75,16 +75,21 @@ const formatDate = (dateString) => new Date(dateString).toLocaleString('id-ID', 
     <AuthenticatedLayout>
         <PageHeader title="Ajuan Perubahan Order Klien" subtitle="Kelola dan berikan persetujuan untuk permintaan revisi atau pembatalan SO dari klien." />
 
-        <div class="mb-5">
-            <TabSwitcher :modelValue="viewTab" @update:modelValue="changeTab" :options="tabOptions" />
-        </div>
-
         <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
-            <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 grid grid-cols-1 md:grid-cols-4 gap-4 rounded-t-2xl">
-                <TextInput v-model="search" :leftIcon="Search" placeholder="Cari Kode REQ / No. SO / Klien..." />
-                <SelectInput v-model="date_filter" :options="dateOptions" :filter="false" />
-                <SelectInput v-model="type_filter" :options="typeOptions" :filter="false" />
-                <SelectInput v-model="sort" :options="sortOptions" :filter="false" />
+            <!-- TOOLBAR & FILTERS BAR -->
+            <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col gap-4 rounded-t-2xl">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <TabSwitcher :modelValue="viewTab" @update:modelValue="changeTab" :options="tabOptions" />
+                    <div class="text-xs text-gray-500 dark:text-gray-400 hidden sm:block">
+                        <span>{{ changeRequests?.total || 0 }} ajuan ditemukan</span>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 pt-2 border-t border-gray-150 dark:border-gray-800">
+                    <TextInput v-model="search" :leftIcon="Search" placeholder="Cari Kode REQ / No. SO / Klien..." />
+                    <SelectInput v-model="date_filter" :options="dateOptions" :filter="false" />
+                    <SelectInput v-model="type_filter" :options="typeOptions" :filter="false" />
+                    <SelectInput v-model="sort" :options="sortOptions" :filter="false" />
+                </div>
             </div>
 
             <ResponsiveTable :items="changeRequests.data">

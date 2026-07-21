@@ -10,35 +10,23 @@ import { CheckCircle2, XCircle, AlertTriangle, Info, X } from 'lucide-vue-next';
 const page = usePage();
 const toast = useToast();
 
-// Variabel untuk melacak pesan agar tidak muncul ganda saat navigasi "Back" 
-// atau saat layout re-render. Karena diletakkan secara global,
-// toast tidak akan mati / terputus ketika pindah halaman.
-let lastFlashStr = '';
 let removeErrorListener = null;
-
-// Kita hapus listener router.on('start') yang mereset lastFlashStr = ''
-// Ini akan mencegah Inertia menampilkan ulang Toast lama saat user klik tombol Back browser,
-// karena flash messages dari history state akan sama persis dengan lastFlashStr.
 
 const showFlashMessages = () => {
     const flash = page.props.flash;
     if (!flash) return;
 
-    // Cek apakah pesan flash ini sama dengan sebelumnya
-    const currentFlashStr = JSON.stringify(flash);
-    if (currentFlashStr === lastFlashStr) return;
-    
-    // Simpan pesan saat ini agar tidak tereksekusi dua kali untuk string flash yg sama
-    lastFlashStr = currentFlashStr;
-
     if (flash.success) {
         toast.add({ severity: 'success', summary: 'Berhasil', detail: flash.success, life: 4000 });
+        flash.success = null;
     }
     if (flash.error) {
         toast.add({ severity: 'error', summary: 'Gagal', detail: flash.error, life: 5000 });
+        flash.error = null;
     }
     if (flash.message) {
         toast.add({ severity: 'info', summary: 'Info', detail: flash.message, life: 4000 });
+        flash.message = null;
     }
 };
 
@@ -87,21 +75,11 @@ watch(
     { deep: true }
 );
 
-// Reset lastFlashStr HANYA ketika sukses visit halaman baru TANPA pesan flash.
-// Sehingga jika nantinya user mensubmit form yang gagal dan menghasilkan pesan error yg sama persis, 
-// toast tetap bisa dimunculkan.
-router.on('success', (event) => {
-    // page.props.flash di event detail
-    const flash = event.detail.page.props.flash;
-    if (!flash || (!flash.success && !flash.error && !flash.message)) {
-        lastFlashStr = '';
-    }
-});
 </script>
 
 <template>
     <Toast position="top-right" :pt="{ 
-        root: { class: '!top-4 !right-4 md:!top-6 md:!right-6 !z-[9999]' },
+        root: { class: '!fixed !top-4 !left-1/2 !-translate-x-1/2 !right-auto !w-[92%] max-w-sm md:!left-auto md:!translate-x-0 md:!right-6 md:!top-6 md:!w-[340px] !z-[9999]' },
         message: { class: '!bg-transparent !border-0 !shadow-none !p-0 !mb-3 overflow-visible origin-top-right' },
         transition: {
             enterFromClass: 'opacity-0 scale-75',
@@ -112,7 +90,7 @@ router.on('success', (event) => {
     }">
         <template #container="{ message, closeCallback }">
             <div 
-                class="flex relative w-full max-w-sm rounded-lg border border-gray-200/80 dark:border-gray-800/80 bg-white dark:bg-slate-900 shadow-xl p-4 pl-7 overflow-hidden group transition-all duration-300"
+                class="flex relative w-full max-w-sm mx-auto md:mr-0 rounded-lg border border-gray-200/80 dark:border-gray-800/80 bg-white dark:bg-slate-900 shadow-xl p-4 pl-7 overflow-hidden group transition-all duration-300"
             >
                 <!-- Indicator / Timer Bar (Vertical) -->
                 <div class="absolute left-3 top-3 bottom-3 w-1.5 rounded-full overflow-hidden bg-gray-100 dark:bg-gray-800">

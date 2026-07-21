@@ -199,8 +199,11 @@ Route::middleware(['auth'])->group(function () {
     // Stock Opname
     Route::prefix('stock-opnames')->name('stock-opnames.')->controller(StockOpnameController::class)->group(function() {
         Route::get('/worksheet', 'printWorksheet')->name('worksheet');
+        Route::post('/{stockOpname}/approve', 'approve')->name('approve');
+        Route::post('/{stockOpname}/reject', 'reject')->name('reject');
+        Route::delete('/{stockOpname}/force-delete', 'forceDestroy')->name('forceDelete');
     });
-    Route::resource('stock-opnames', StockOpnameController::class)->only(['index', 'create', 'store', 'show', 'destroy']);
+    Route::resource('stock-opnames', StockOpnameController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy']);
 
     // 2. Clients
     Route::prefix('clients')->name('clients.')->controller(ClientController::class)->group(function () {
@@ -230,6 +233,7 @@ Route::middleware(['auth'])->group(function () {
 
     // 1. Sales Orders (Input by Sales/Admin)
     Route::prefix('client-orders')->name('client-orders.')->controller(ClientOrderController::class)->group(function () {
+        Route::get('/predict-number', 'predictNumber')->name('predict-number');
         Route::delete('/{order}/cancel', 'cancel')->name('cancel');
         Route::delete('/{order}/force-delete', 'forceDestroy')->name('forceDelete');
         Route::get('/{order}/print', 'printOrder')->name('print');
@@ -319,6 +323,9 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('stock-transfers')->name('stock-transfers.')->controller(StockTransferController::class)->group(function () {
         Route::post('/{id}/send', 'send')->name('send');
         Route::post('/{id}/receive', 'receive')->name('receive');
+        Route::post('/{id}/process-return', 'processReturn')->name('processReturn');
+        Route::post('/{id}/create-replacement', 'createReplacement')->name('createReplacement');
+        Route::post('/{id}/create-return', 'createReturn')->name('createReturn');
         Route::delete('/{id}/cancel', 'cancel')->name('cancel');
         Route::delete('/{id}/force-delete', 'forceDestroy')->name('forceDelete');
     });
@@ -475,7 +482,21 @@ Route::middleware(['auth'])->group(function () {
     // --- HUMAN RESOURCES (HR) ---
     Route::resource('departments', DepartmentController::class)->except(['show', 'create', 'edit']);
     Route::resource('job-titles', JobTitleController::class)->except(['show', 'create', 'edit']);
+    Route::post('employees/{employee}/restore', [EmployeeController::class, 'restore'])->name('employees.restore');
+    Route::put('employees/{employee}/status', [EmployeeController::class, 'updateStatus'])->name('employees.update-status');
     Route::resource('employees', EmployeeController::class);
+    Route::prefix('employee-contracts')->name('employee-contracts.')->controller(EmployeeContractController::class)->group(function () {
+        Route::get('/generate-number', 'generateNumber')->name('generate-number');
+        Route::patch('/{employee_contract}/submit', 'submit')->name('submit');
+        Route::patch('/{employee_contract}/approve', 'approve')->name('approve');
+        Route::patch('/{employee_contract}/reject', 'reject')->name('reject');
+        Route::patch('/{employee_contract}/revert-to-draft', 'revertToDraft')->name('revert-to-draft');
+
+        Route::post('/{employee_contract}/renew', 'renew')->name('renew');
+        Route::post('/{employee_contract}/addendum', 'createAddendum')->name('addendum');
+        Route::patch('/{id}/restore', 'restore')->name('restore')->withTrashed();
+        Route::delete('/{id}/force-delete', 'forceDestroy')->name('force-delete')->withTrashed();
+    });
     Route::resource('employee-contracts', EmployeeContractController::class);
 
     // --- PRESENCE (PRESENSI) ---
@@ -630,7 +651,7 @@ Route::middleware(['auth'])->group(function () {
 
     // Fallback: URL tidak dikenal dalam area Admin → tampil halaman 404 Inertia (Vue)
     Route::fallback(function () {
-        return \Inertia\Inertia::render('Error/NotFound');
+        return \Inertia\Inertia::render('Error/Index', ['status' => 404]);
     });
 
 });

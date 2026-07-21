@@ -52,6 +52,7 @@ class GeneratePresenceSessions extends Command
                     'end_time' => $schedule->end_time,
                     'is_auto_close' => $schedule->is_auto_close,
                     'status' => 'open',
+                    'branch_id' => $schedule->branch_id,
                 ]);
                 $count++;
             }

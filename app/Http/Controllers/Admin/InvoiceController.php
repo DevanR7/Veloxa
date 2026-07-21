@@ -388,13 +388,13 @@ class InvoiceController extends Controller implements HasMiddleware
 
             $calcResult = \App\Services\InvoiceCalculator::calculate($calcOptions);
 
-            $salesUserId = $validated['salesperson_employee_id'] ?? null;
+            $salesUserId = $validated['employee_id_sales'] ?? null;
             $orderSource = 'sales';
             
             if ($originOrder) {
                 $orderSource = $originOrder->order_source;
-                if (!array_key_exists('salesperson_employee_id', $validated) && $originOrder->salesperson_employee_id) {
-                    $salesUserId = $originOrder->salesperson_employee_id;
+                if (!array_key_exists('employee_id_sales', $validated) && $originOrder->employee_id_sales) {
+                    $salesUserId = $originOrder->employee_id_sales;
                 }
             }
 
@@ -425,7 +425,7 @@ class InvoiceController extends Controller implements HasMiddleware
                 'total_amount' => $calcResult['grand_total'],
                 'delivery_status' => $validated['delivery_status'] ?? 'pending',
                 'status' => 'draft',
-                'salesperson_employee_id' => $salesUserId,
+                'employee_id_sales' => $salesUserId,
                 'amount_paid' => 0,
                 'notes' => $validated['notes'] ?? null,
                 'currency_code' => $validated['currency_code'] ?? 'IDR',
@@ -492,7 +492,7 @@ class InvoiceController extends Controller implements HasMiddleware
 
         $validated = $request->validate([
             'client_id' => 'required|exists:clients,client_id',
-            'salesperson_employee_id' => 'nullable|exists:employees,id',
+            'employee_id_sales' => 'nullable|exists:employees,id',
             'order_date' => 'required|date',
             'due_date' => 'required|date',
             'total_coly' => 'nullable|integer|min:0',
@@ -522,8 +522,8 @@ class InvoiceController extends Controller implements HasMiddleware
             // =======================================================================
             // FIX BUG 1062: GENERATE ULANG NOMOR FAKTUR JIKA SALES BERUBAH
             // =======================================================================
-            $newSalesId = $validated['salesperson_employee_id'] ?? null;
-            $oldSalesId = $invoice->salesperson_employee_id;
+            $newSalesId = $validated['employee_id_sales'] ?? null;
+            $oldSalesId = $invoice->employee_id_sales;
 
             $oldOrderDate = \Carbon\Carbon::parse($invoice->order_date);
             $newOrderDate = \Carbon\Carbon::parse($validated['order_date']);
@@ -683,7 +683,7 @@ class InvoiceController extends Controller implements HasMiddleware
                 'ppn' => $calcResult['ppn'],
                 'total_amount' => $calcResult['grand_total'],
                 'delivery_status' => $validated['delivery_status'] ?? $invoice->delivery_status,
-                'salesperson_employee_id' => $newSalesId,
+                'employee_id_sales' => $newSalesId,
                 'notes' => $validated['notes'] ?? null,
                 'currency_code' => $validated['currency_code'] ?? $invoice->currency_code,
                 'exchange_rate' => $validated['exchange_rate'] ?? $invoice->exchange_rate,
@@ -822,6 +822,21 @@ class InvoiceController extends Controller implements HasMiddleware
 
                 $stockRecord->decrement('stock_quantity', $item->quantity);
 
+                // [NEW] Record stock movement (Sales)
+                \App\Services\InventoryService::recordMovement(
+                    $item->product_id,
+                    $invoice->branch_id,
+                    'invoice',
+                    $invoice->invoice_id,
+                    $invoice->invoice_number,
+                    'Penjualan Invoice',
+                    0,
+                    $item->quantity,
+                    $stockRecord->average_cost,
+                    Auth::id(),
+                    $invoice->order_date
+                );
+
                 $currentHpp = $stockRecord->average_cost;
                 $item->update(['hpp' => $currentHpp]);
 
@@ -945,6 +960,21 @@ class InvoiceController extends Controller implements HasMiddleware
                     $stockRecord = getStockRecord($item->product_id, true, $invoice->branch_id);
                     if ($stockRecord) {
                         $stockRecord->increment('stock_quantity', $item->quantity);
+
+                        // [NEW] Record stock movement (Cancel Sales)
+                        \App\Services\InventoryService::recordMovement(
+                            $item->product_id,
+                            $invoice->branch_id,
+                            'invoice',
+                            $invoice->invoice_id,
+                            $invoice->invoice_number,
+                            'Batal Penjualan',
+                            $item->quantity,
+                            0,
+                            $stockRecord->average_cost,
+                            Auth::id(),
+                            now()
+                        );
                     }
                 }
             }

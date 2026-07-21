@@ -10,7 +10,7 @@ defineProps({
     placeholder: { type: String, default: '' },
     errorMessage: { type: String, default: null },
     required: { type: Boolean, default: false },
-    rows: { type: Number, default: 3 }, // Default tinggi kotak (3 baris)
+    rows: { type: [Number, String], default: 3 }, // Default tinggi kotak (3 baris)
 });
 
 const autoId = useId();

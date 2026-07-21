@@ -9,7 +9,7 @@ import { AlertTriangle } from 'lucide-vue-next';
             <h5 class="font-bold text-red-800 dark:text-red-400 flex items-center gap-1.5 mb-1.5">
                 <AlertTriangle :size="16" /> Peringatan Tingkat Tinggi (Merah)
             </h5>
-            <p class="text-red-700 dark:text-red-300 text-xs text-justify leading-relaxed">Sangat diwajibkan hanya level <b>Chief Accountant</b> atau <b>Superadmin/Owner</b> yang diperbolehkan mengubah pemetaan COA Default. Otak otomasi jurnal aplikasi ini (seperti pencatatan Penjualan, HPP, Deposit) berpatokan 100% pada akun-akun yang Anda tunjuk di menu ini. Mengganti akun di tengah periode yang sedang berjalan berisiko besar mengacaukan struktur Laporan Neraca & Laba Rugi Anda ke ruang hampa.</p>
+            <p class="text-red-700 dark:text-red-300 text-xs text-justify leading-relaxed">Sangat diwajibkan hanya level <b>Chief Accountant</b> atau <b>Administrator/Owner</b> yang diperbolehkan mengubah pemetaan COA Default. Otak otomasi jurnal aplikasi ini (seperti pencatatan Penjualan, HPP, Deposit) berpatokan 100% pada akun-akun yang Anda tunjuk di menu ini. Mengganti akun di tengah periode yang sedang berjalan berisiko besar mengacaukan struktur Laporan Neraca & Laba Rugi Anda ke ruang hampa.</p>
         </div>
     </div>
 </template>

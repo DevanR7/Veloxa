@@ -30,6 +30,8 @@ class User extends Authenticatable implements MustVerifyEmail
         'is_locked',
         'avatar_path',
         'branch_id',
+        'last_login_at',
+        'last_login_ip',
     ];
 
     protected $hidden = [
@@ -39,6 +41,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'last_login_at' => 'datetime',
         'password' => 'hashed',
         'is_locked' => 'boolean',
         'is_approved' => 'boolean',

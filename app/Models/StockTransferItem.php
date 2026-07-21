@@ -11,11 +11,21 @@ class StockTransferItem extends Model
     use HasFactory;
     protected $primaryKey = 'item_id';
 
-    protected $fillable = ['transfer_id', 'product_id', 'quantity', 'cost_per_unit'];
+    protected $fillable = [
+        'transfer_id', 
+        'product_id', 
+        'quantity', 
+        'cost_per_unit',
+        'received_quantity',
+        'rejected_quantity',
+        'reject_reason'
+    ];
 
     protected $casts = [
         'quantity' => 'float',
         'cost_per_unit' => 'float',
+        'received_quantity' => 'float',
+        'rejected_quantity' => 'float',
     ];
 
     public function product(): BelongsTo

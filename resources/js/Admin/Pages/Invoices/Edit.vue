@@ -85,7 +85,7 @@ const form = useForm({
     client_id: props.invoice.client_id,
     order_date: new Date(props.invoice.order_date),
     due_date: new Date(props.invoice.due_date),
-    salesperson_employee_id: props.invoice.salesperson_employee_id,
+    employee_id_sales: props.invoice.employee_id_sales,
     total_coly: props.invoice.total_coly || 1,
     notes: props.invoice.notes || '',
     products: initialProducts,
@@ -332,11 +332,11 @@ const submit = () => {
                             :errorMessage="form.errors.client_id"
                         />
                         <SelectInput 
-                            v-model="form.salesperson_employee_id" 
+                            v-model="form.employee_id_sales" 
                             :options="salesOptions" 
                             label="Sales Lapangan" 
                             placeholder="Sistem Default" 
-                            :errorMessage="form.errors.salesperson_employee_id" 
+                            :errorMessage="form.errors.employee_id_sales" 
                         />
                         <DateInput 
                             v-model="form.order_date" 

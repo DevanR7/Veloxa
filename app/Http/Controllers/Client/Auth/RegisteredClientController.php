@@ -11,12 +11,16 @@ use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Http; // <-- WAJIB IMPORT INI
+use Inertia\Inertia;
+use Inertia\Response;
 
 class RegisteredClientController extends Controller
 {
-    public function create(): View
+    public function create(): Response
     {
-        return view('client.auth.register');
+        return Inertia::render('Client/Auth/Register', [
+            'recaptchaSiteKey' => config('services.recaptcha.site_key')
+        ]);
     }
 
     public function store(Request $request): RedirectResponse

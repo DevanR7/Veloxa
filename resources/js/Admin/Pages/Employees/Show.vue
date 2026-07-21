@@ -1,14 +1,20 @@
 <script setup>
-import { Link, Head } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import { Link, Head, useForm, router } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
 import CardWrapper from '@/Components/Card/CardWrapper.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
+import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
+import ActionMenu from '@/Components/UI/ActionMenu.vue';
 import Tag from 'primevue/tag';
+import Dialog from 'primevue/dialog';
+import SelectInput from '@/Components/Form/SelectInput.vue';
+import DateInput from '@/Components/Form/DateInput.vue';
 import { 
     ArrowLeft, Edit, UserSquare, Briefcase, Wallet, 
-    Mail, Phone, Building2, UserCog, Fingerprint, 
-    ShieldCheck, CheckCircle2, User, FileText
+    Mail, Phone, Building2, UserCog,
+    CheckCircle2, FileText, Activity
 } from 'lucide-vue-next';
 import dayjs from 'dayjs';
 import 'dayjs/locale/id';
@@ -17,6 +23,7 @@ dayjs.locale('id');
 
 const props = defineProps({
     employee: Object,
+    hasActiveContract: Boolean,
 });
 
 const getStatusColor = (status) => {
@@ -46,16 +53,60 @@ const getEmploymentStatusLabel = (status) => {
         'intern': 'Magang',
         'probation': 'Masa Percobaan',
         'freelance': 'Pekerja Lepas',
-        'part_time': 'Paruh Waktu'
+        'part_time': 'Paruh Waktu',
+        'daily': 'Pekerja Harian',
     };
-    return labels[status] || status;
+    return labels[status] || (status ?? 'Belum ada Kontrak');
 };
 
 const formatDate = (dateString) => {
     if (!dateString) return '-';
-    // Menghapus bagian waktu dan milidetik kotor jika ada, lalu memformat
     return dayjs(dateString).format('DD MMMM YYYY');
 };
+
+// Status Modal state
+const showStatusModal = ref(false);
+const statusOptions = [
+    { label: 'Aktif', value: 'active' },
+    { label: 'Non-Aktif', value: 'inactive' },
+    { label: 'Resign', value: 'resigned' },
+    { label: 'Diberhentikan', value: 'terminated' },
+];
+
+const statusForm = useForm({
+    status: props.employee.status,
+    resignation_date: props.employee.resignation_date || '',
+});
+
+const openStatusModal = () => {
+    statusForm.status = props.employee.status;
+    statusForm.resignation_date = props.employee.resignation_date || '';
+    showStatusModal.value = true;
+};
+
+const submitStatus = () => {
+    statusForm.put(route('admin.employees.update-status', props.employee.id), {
+        onSuccess: () => {
+            showStatusModal.value = false;
+        },
+        preserveScroll: true,
+    });
+};
+
+const actionItems = [
+    {
+        label: 'Ubah Status',
+        icon: Activity,
+        command: () => openStatusModal(),
+        visible: true
+    },
+    {
+        label: 'Edit Data',
+        icon: Edit,
+        command: () => router.get(route('admin.employees.edit', props.employee.id)),
+        visible: true
+    }
+];
 </script>
 
 <template>
@@ -63,173 +114,199 @@ const formatDate = (dateString) => {
 
     <AuthenticatedLayout>
         <PageHeader 
-            :title="`Detail Karyawan: ${employee.first_name} ${employee.last_name || ''}`" 
-            :subtitle="`ID: ${employee.employee_code}`"
+            :title="`${employee.first_name} ${employee.last_name || ''}`" 
+            :subtitle="`ID Karyawan: ${employee.employee_code}`"
         >
             <div class="flex gap-2">
                 <Link :href="route('admin.employees.index')">
                     <SecondaryButton label="Kembali" :icon="ArrowLeft" />
                 </Link>
-                <Link :href="route('admin.employees.edit', employee.id)" v-if="$page.props.auth.user?.permissions.includes('edit-employees')">
-                    <SecondaryButton label="Edit Data" :icon="Edit" />
-                </Link>
+                <ActionMenu :items="actionItems" label="Aksi" />
             </div>
         </PageHeader>
 
-        <div class="space-y-4 pb-12">
-            <!-- Header Summary Card -->
-            <CardWrapper class="p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 border-l-4 border-indigo-500">
-                <div class="flex items-center gap-5">
-                    <div class="w-16 h-16 rounded-lg bg-indigo-100 dark:bg-indigo-900/50 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-bold text-2xl shrink-0 shadow-sm border border-indigo-200 dark:border-indigo-800">
-                        {{ employee.first_name.charAt(0) }}
+        <!-- Modern Two-Column Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start pb-12">
+            
+            <!-- Left Side: Profile Card & Quick Bio -->
+            <div class="lg:col-span-1 space-y-6">
+                <CardWrapper class="p-6 flex flex-col items-center text-center">
+                    <!-- Photo Frame with modern border radius matching design.md (semi-rounded) -->
+                    <div class="w-24 h-24 rounded-lg bg-gray-50 border border-gray-200 overflow-hidden flex items-center justify-center shadow-inner mb-4">
+                        <img v-if="employee.photo_url" :src="employee.photo_url" :alt="employee.first_name" class="w-full h-full object-cover" />
+                        <span v-else class="text-3xl font-bold text-gray-400 select-none">{{ employee.first_name.charAt(0) }}</span>
                     </div>
-                    <div>
-                        <h3 class="text-xl font-bold text-gray-900 dark:text-gray-100 mb-1 flex items-center gap-2">
-                            {{ employee.first_name }} {{ employee.last_name }}
-                            <Tag :value="getStatusLabel(employee.status)" :severity="getStatusColor(employee.status)" class="text-xs" />
-                        </h3>
-                        <p class="text-sm font-medium text-gray-600 dark:text-gray-400 flex items-center gap-2">
-                            <Briefcase class="w-4 h-4" /> 
-                            <span :class="employee.job_title ? '' : 'italic text-gray-400 font-normal'">{{ employee.job_title?.name || 'Tidak ada jabatan' }}</span> 
-                            &bull; 
-                            <span :class="employee.department ? '' : 'italic text-gray-400 font-normal'">{{ employee.department?.name || 'Tidak ada departemen' }}</span>
-                        </p>
-                    </div>
-                </div>
-                
-                <div class="flex flex-col md:items-end gap-2 text-sm text-gray-600 dark:text-gray-400 w-full md:w-auto bg-gray-50 dark:bg-gray-800/50 p-3 rounded-lg border border-gray-100 dark:border-gray-700">
-                    <div class="flex items-center gap-2">
-                        <Mail class="w-4 h-4 text-gray-400" /> 
-                        <span :class="employee.email ? 'font-medium text-gray-900 dark:text-gray-100' : 'italic text-gray-400 font-normal'">{{ employee.email || 'Tidak ada email' }}</span>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <Phone class="w-4 h-4 text-gray-400" /> 
-                        <span :class="employee.phone ? 'font-medium text-gray-900 dark:text-gray-100' : 'italic text-gray-400 font-normal'">{{ employee.phone || 'Tidak ada no telp' }}</span>
-                    </div>
-                </div>
-            </CardWrapper>
 
-            <!-- Detailed Info Grid -->
-            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                
-                <!-- Employment Info -->
-                <CardWrapper class="p-0 overflow-hidden h-full">
-                    <div class="px-4 py-3 border-b border-gray-150 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex items-center justify-between">
-                        <div class="flex items-center gap-2">
-                            <Briefcase class="w-4 h-4 text-indigo-500" />
-                            <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">Informasi Pekerjaan</h3>
-                        </div>
-                        <Tag :value="getEmploymentStatusLabel(employee.employment_status)" severity="info" class="text-xs" />
-                    </div>
-                    <div class="p-5 grid grid-cols-2 gap-y-5 gap-x-4 text-sm">
-                        <div class="col-span-1">
-                            <span class="block text-xs text-gray-500 mb-1">ID Karyawan</span>
-                            <span class="font-medium text-gray-900 dark:text-gray-100">{{ employee.employee_code }}</span>
-                        </div>
-                        <div class="col-span-1">
-                            <span class="block text-xs text-gray-500 mb-1">Kode Sales/Agen</span>
-                            <span :class="employee.agent_code ? 'font-medium text-gray-900 dark:text-gray-100' : 'italic text-gray-400 font-normal'">{{ employee.agent_code || 'Tidak ada kode' }}</span>
-                        </div>
-                        <div class="col-span-2">
-                            <span class="block text-xs text-gray-500 mb-1">Penempatan Cabang</span>
-                            <span class="font-medium text-gray-900 dark:text-gray-100 flex items-center gap-1.5"><Building2 class="w-4 h-4 text-gray-400"/> {{ employee.branch?.name || 'Kantor Pusat' }}</span>
-                        </div>
-                        <div class="col-span-1">
-                            <span class="block text-xs text-gray-500 mb-1">Tanggal Gabung</span>
-                            <span :class="employee.hire_date ? 'font-medium text-gray-900 dark:text-gray-100' : 'italic text-gray-400 font-normal'">{{ employee.hire_date ? formatDate(employee.hire_date) : 'Tidak ada data' }}</span>
-                        </div>
-                        <div class="col-span-1" v-if="employee.resignation_date">
-                            <span class="block text-xs text-red-500 mb-1">Tanggal Keluar</span>
-                            <span class="font-medium text-red-600">{{ formatDate(employee.resignation_date) }}</span>
-                        </div>
-                    </div>
-                </CardWrapper>
+                    <h2 class="text-xl font-bold text-gray-900 dark:text-gray-100 flex items-center justify-center gap-2">
+                        {{ employee.first_name }} {{ employee.last_name || '' }}
+                    </h2>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 font-mono mt-1 bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded">
+                        {{ employee.employee_code }}
+                    </p>
 
-                <!-- Personal Info -->
-                <CardWrapper class="p-0 overflow-hidden h-full">
-                    <div class="px-4 py-3 border-b border-gray-150 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex items-center gap-2">
-                        <UserSquare class="w-4 h-4 text-indigo-500" />
-                        <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">Informasi Pribadi</h3>
+                    <div class="mt-4">
+                        <Tag :value="getStatusLabel(employee.status)" :severity="getStatusColor(employee.status)" class="text-xs font-semibold px-2.5 py-0.5" />
                     </div>
-                    <div class="p-5 grid grid-cols-2 gap-y-5 gap-x-4 text-sm">
-                        <div class="col-span-2">
-                            <span class="block text-xs text-gray-500 mb-1">NIK KTP</span>
-                            <span :class="employee.nik ? 'font-medium font-mono text-gray-900 dark:text-gray-100' : 'italic text-gray-400 font-normal'">{{ employee.nik || 'Tidak ada NIK' }}</span>
+
+                    <!-- Quick Info List -->
+                    <div class="w-full border-t border-gray-100 dark:border-gray-850 mt-6 pt-6 space-y-3.5 text-left text-sm">
+                        <div class="flex items-center justify-between">
+                            <span class="text-gray-400 dark:text-gray-500 text-xs">Email</span>
+                            <span class="font-medium text-gray-700 dark:text-gray-300 truncate max-w-[170px]" :title="employee.email">{{ employee.email || '-' }}</span>
                         </div>
-                        <div class="col-span-1">
-                            <span class="block text-xs text-gray-500 mb-1">Jenis Kelamin</span>
-                            <span :class="employee.gender ? 'font-medium text-gray-900 dark:text-gray-100 flex items-center gap-1.5' : 'italic text-gray-400 font-normal'">
-                                <UserCog class="w-4 h-4 text-gray-400" v-if="employee.gender"/> 
-                                {{ employee.gender === 'L' ? 'Laki-laki' : (employee.gender === 'P' ? 'Perempuan' : 'Tidak ada data') }}
+                        <div class="flex items-center justify-between">
+                            <span class="text-gray-400 dark:text-gray-500 text-xs">No. Telepon</span>
+                            <span class="font-medium text-gray-700 dark:text-gray-300">{{ employee.phone || '-' }}</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-gray-400 dark:text-gray-500 text-xs">Penempatan</span>
+                            <span class="font-medium text-gray-700 dark:text-gray-300 flex items-center gap-1">
+                                <Building2 class="w-3.5 h-3.5 text-gray-400" />
+                                {{ employee.branch?.name || 'Kantor Pusat' }}
                             </span>
                         </div>
-                        <div class="col-span-1">
-                            <span class="block text-xs text-gray-500 mb-1">Tempat Lahir</span>
-                            <span :class="employee.birth_place ? 'font-medium text-gray-900 dark:text-gray-100' : 'italic text-gray-400 font-normal'">{{ employee.birth_place || 'Tidak ada data' }}</span>
+                        <div class="flex items-center justify-between">
+                            <span class="text-gray-400 dark:text-gray-500 text-xs">Tanggal Gabung</span>
+                            <span class="font-medium text-gray-700 dark:text-gray-300">{{ formatDate(employee.hire_date) }}</span>
                         </div>
-                        <div class="col-span-2">
-                            <span class="block text-xs text-gray-500 mb-1">Tanggal Lahir</span>
-                            <span :class="employee.birth_date ? 'font-medium text-gray-900 dark:text-gray-100' : 'italic text-gray-400 font-normal'">{{ employee.birth_date ? formatDate(employee.birth_date) : 'Tidak ada data' }}</span>
+                        <div v-if="employee.resignation_date" class="flex items-center justify-between border-t border-dashed border-red-200 dark:border-red-900/50 pt-3">
+                            <span class="text-red-500 text-xs font-semibold">Tanggal Keluar</span>
+                            <span class="font-semibold text-red-600 dark:text-red-400">{{ formatDate(employee.resignation_date) }}</span>
                         </div>
-                        <div class="col-span-2">
-                            <span class="block text-xs text-gray-500 mb-1">Alamat Lengkap</span>
-                            <span :class="employee.address ? 'font-medium text-gray-900 dark:text-gray-100 leading-relaxed block bg-gray-50 dark:bg-gray-800/50 p-2.5 rounded-lg border border-gray-100 dark:border-gray-700' : 'italic text-gray-400 font-normal block'">{{ employee.address || 'Tidak ada data alamat' }}</span>
+                    </div>
+                </CardWrapper>
+            </div>
+
+            <!-- Right Side: Details in Dense Cards -->
+            <div class="lg:col-span-2 space-y-6">
+                
+                <!-- Section: Pekerjaan & Jabatan -->
+                <CardWrapper class="p-6">
+                    <h3 class="text-sm font-bold text-gray-900 dark:text-gray-100 border-b border-gray-100 dark:border-gray-800 pb-3 mb-4 flex items-center gap-2 uppercase tracking-wider">
+                        <Briefcase class="w-4 h-4 text-skybrand-500" />
+                        Detail Pekerjaan & Jabatan
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
+                        <div>
+                            <span class="block text-gray-400 dark:text-gray-500 text-xs mb-0.5">Jabatan Utama</span>
+                            <span class="font-semibold text-gray-800 dark:text-gray-200">{{ employee.job_title?.name || '-' }}</span>
+                        </div>
+                        <div>
+                            <span class="block text-gray-400 dark:text-gray-500 text-xs mb-0.5">Departemen</span>
+                            <span class="font-semibold text-gray-800 dark:text-gray-200">{{ employee.department?.name || '-' }}</span>
+                        </div>
+                        <div>
+                            <span class="block text-gray-400 dark:text-gray-500 text-xs mb-0.5">Status Hubungan Kerja</span>
+                            <span class="font-semibold text-gray-800 dark:text-gray-200">{{ getEmploymentStatusLabel(employee.employment_status) }}</span>
+                        </div>
+                        <div>
+                            <span class="block text-gray-400 dark:text-gray-500 text-xs mb-0.5">Kode Sales / Agen</span>
+                            <span class="font-semibold text-gray-850 dark:text-gray-200 font-mono">{{ employee.agent_code || '-' }}</span>
                         </div>
                     </div>
                 </CardWrapper>
 
-                <!-- Financial & System Info -->
-                <div class="flex flex-col gap-4 h-full xl:col-span-1 md:col-span-2">
-                    <CardWrapper class="p-0 overflow-hidden">
-                        <div class="px-4 py-3 border-b border-gray-150 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex items-center gap-2">
-                            <Wallet class="w-4 h-4 text-indigo-500" />
-                            <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">Finansial & Pajak</h3>
+                <!-- Section: Informasi Pribadi -->
+                <CardWrapper class="p-6">
+                    <h3 class="text-sm font-bold text-gray-900 dark:text-gray-100 border-b border-gray-100 dark:border-gray-800 pb-3 mb-4 flex items-center gap-2 uppercase tracking-wider">
+                        <UserSquare class="w-4 h-4 text-skybrand-500" />
+                        Informasi Pribadi & Kependudukan
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
+                        <div>
+                            <span class="block text-gray-400 dark:text-gray-500 text-xs mb-0.5">NIK KTP</span>
+                            <span class="font-semibold text-gray-800 dark:text-gray-200 font-mono tracking-wider">{{ employee.nik || '-' }}</span>
                         </div>
-                        <div class="p-5 grid grid-cols-2 gap-y-5 gap-x-4 text-sm">
-                            <div class="col-span-1">
-                                <span class="block text-xs text-gray-500 mb-1">Nama Bank</span>
-                                <span :class="employee.bank_name ? 'font-medium text-gray-900 dark:text-gray-100' : 'italic text-gray-400 font-normal'">{{ employee.bank_name || 'Tidak ada bank' }}</span>
+                        <div>
+                            <span class="block text-gray-400 dark:text-gray-500 text-xs mb-0.5">Jenis Kelamin</span>
+                            <span class="font-semibold text-gray-800 dark:text-gray-200">
+                                {{ employee.gender === 'L' ? 'Laki-laki' : (employee.gender === 'P' ? 'Perempuan' : '-') }}
+                            </span>
+                        </div>
+                        <div>
+                            <span class="block text-gray-400 dark:text-gray-500 text-xs mb-0.5">Tempat & Tanggal Lahir</span>
+                            <span class="font-semibold text-gray-800 dark:text-gray-200">
+                                {{ employee.birth_place || '-' }}{{ employee.birth_date ? `, ${formatDate(employee.birth_date)}` : '' }}
+                            </span>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <span class="block text-gray-400 dark:text-gray-500 text-xs mb-1">Alamat Lengkap</span>
+                            <div class="bg-gray-50 dark:bg-gray-800/40 p-3 rounded border border-gray-200/50 dark:border-gray-700/50 text-gray-700 dark:text-gray-300 leading-relaxed font-normal">
+                                {{ employee.address || 'Belum ada data alamat lengkap' }}
                             </div>
-                            <div class="col-span-1">
-                                <span class="block text-xs text-gray-500 mb-1">Nomor Rekening</span>
-                                <span :class="employee.bank_account_number ? 'font-medium font-mono text-gray-900 dark:text-gray-100' : 'italic text-gray-400 font-normal'">{{ employee.bank_account_number || 'Tidak ada rekening' }}</span>
-                            </div>
-                            <div class="col-span-2">
-                                <span class="block text-xs text-gray-500 mb-1">NPWP</span>
-                                <span :class="employee.npwp ? 'font-medium font-mono text-gray-900 dark:text-gray-100 flex items-center gap-1.5' : 'italic text-gray-400 font-normal'">
-                                    <FileText class="w-4 h-4 text-gray-400" v-if="employee.npwp"/> 
-                                    {{ employee.npwp || 'Tidak ada data NPWP' }}
+                        </div>
+                    </div>
+                </CardWrapper>
+
+                <!-- Section: Finansial & Sistem Akses -->
+                <CardWrapper class="p-6">
+                    <h3 class="text-sm font-bold text-gray-900 dark:text-gray-100 border-b border-gray-100 dark:border-gray-800 pb-3 mb-4 flex items-center gap-2 uppercase tracking-wider">
+                        <Wallet class="w-4 h-4 text-skybrand-500" />
+                        Informasi Finansial & Akun
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
+                        <div>
+                            <span class="block text-gray-400 dark:text-gray-500 text-xs mb-0.5">Metode / Nama Bank</span>
+                            <span class="font-semibold text-gray-800 dark:text-gray-200">{{ employee.bank_name || '-' }}</span>
+                        </div>
+                        <div>
+                            <span class="block text-gray-400 dark:text-gray-500 text-xs mb-0.5">Nomor Rekening Bank</span>
+                            <span class="font-semibold text-gray-800 dark:text-gray-200 font-mono">{{ employee.bank_account_number || '-' }}</span>
+                        </div>
+                        <div>
+                            <span class="block text-gray-400 dark:text-gray-500 text-xs mb-0.5">NPWP</span>
+                            <span class="font-semibold text-gray-800 dark:text-gray-200 font-mono">{{ employee.npwp || '-' }}</span>
+                        </div>
+                        <div>
+                            <span class="block text-gray-400 dark:text-gray-500 text-xs mb-1">Akses Login Sistem</span>
+                            <div v-if="employee.user" class="flex items-center gap-2">
+                                <CheckCircle2 class="w-4 h-4 text-green-500 shrink-0" />
+                                <span class="font-medium text-xs bg-green-50 dark:bg-green-950/20 text-green-700 dark:text-green-400 px-2 py-0.5 rounded border border-green-200 dark:border-green-900/50">
+                                    {{ employee.user.username }}
                                 </span>
                             </div>
+                            <span v-else class="text-gray-400 dark:text-gray-500 italic">Tidak memiliki akun login portal</span>
                         </div>
-                    </CardWrapper>
+                    </div>
+                </CardWrapper>
 
-                    <CardWrapper class="p-0 overflow-hidden flex-1 flex flex-col">
-                        <div class="px-4 py-3 border-b border-gray-150 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex items-center gap-2 shrink-0">
-                            <ShieldCheck class="w-4 h-4 text-indigo-500" />
-                            <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">Akun Sistem</h3>
-                        </div>
-                        <div class="p-4 flex-1 flex flex-col justify-center">
-                            <div v-if="employee.user" class="flex items-start gap-3 bg-green-50 dark:bg-green-900/10 p-3.5 rounded-lg border border-green-100 dark:border-green-800/40">
-                                <CheckCircle2 class="w-5 h-5 text-green-500 shrink-0 mt-0.5" />
-                                <div>
-                                    <p class="text-sm font-semibold text-green-900 dark:text-green-300">{{ employee.user.full_name }}</p>
-                                    <p class="text-xs text-green-700 dark:text-green-400 mt-1 font-mono bg-green-100/50 dark:bg-green-900/30 inline-block px-1.5 py-0.5 rounded">{{ employee.user.email }}</p>
-                                    <p class="text-[10px] text-green-600 dark:text-green-500 mt-2 uppercase tracking-wider font-bold">Terhubung & Aktif</p>
-                                </div>
-                            </div>
-                            <div v-else class="flex items-center gap-3 bg-gray-50 dark:bg-gray-800/50 p-4 rounded-lg border border-gray-200 dark:border-gray-700">
-                                <User class="w-5 h-5 text-gray-400 shrink-0" />
-                                <div>
-                                    <p class="text-sm font-medium text-gray-700 dark:text-gray-300">Belum memiliki akun login</p>
-                                    <p class="text-xs text-gray-500 mt-1">Karyawan ini tidak bisa login ke sistem.</p>
-                                </div>
-                            </div>
-                        </div>
-                    </CardWrapper>
-                </div>
             </div>
         </div>
+
+        <!-- Dialog Ubah Status -->
+        <Dialog v-model:visible="showStatusModal" modal header="Ubah Status Karyawan" :style="{ width: '25rem' }">
+            <form @submit.prevent="submitStatus" class="mt-2 space-y-4">
+                <p class="text-sm text-gray-600 dark:text-gray-400 mb-2">
+                    Perubahan status kepegawaian. Jika diubah menjadi Resign/Diberhentikan, akun akses login portal akan otomatis diblokir.
+                </p>
+                <div>
+                    <SelectInput 
+                        v-model="statusForm.status" 
+                        label="Status Baru *" 
+                        :options="statusOptions" 
+                        optionLabel="label" 
+                        optionValue="value"
+                        :showClear="false" 
+                        required 
+                        :errorMessage="statusForm.errors.status"
+                    />
+                </div>
+                
+                <div v-if="['resigned', 'terminated'].includes(statusForm.status)">
+                    <DateInput 
+                        v-model="statusForm.resignation_date" 
+                        label="Tanggal Berhenti *" 
+                        required
+                        :errorMessage="statusForm.errors.resignation_date"
+                    />
+                </div>
+                
+                <div class="flex justify-end gap-2 pt-4 mt-2 border-t border-gray-150 dark:border-gray-800">
+                    <SecondaryButton label="Batal" @click="showStatusModal = false" type="button" />
+                    <PrimaryButton label="Simpan" type="submit" :loading="statusForm.processing" />
+                </div>
+            </form>
+        </Dialog>
+
     </AuthenticatedLayout>
 </template>
-

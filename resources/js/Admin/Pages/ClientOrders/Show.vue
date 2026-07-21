@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue';
 import { Head, Link, useForm, router } from '@inertiajs/vue3';
 import { useConfirm } from "primevue/useconfirm";
+import { usePermissions } from '@/Admin/Composables/usePermissions';
 
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
@@ -11,7 +12,7 @@ import CardSection from '@/Components/Card/CardSection.vue';
 import ResponsiveTable from '@/Components/UI/ResponsiveTable.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
-import Modal from '@/Components/UI/Modal.vue';
+import BottomSheet from '@/Components/UI/BottomSheet.vue';
 import TextareaInput from '@/Components/Form/TextareaInput.vue';
 import ActionMenu from '@/Components/UI/ActionMenu.vue';
 import SOStatusTracker from '@/Components/UI/SOStatusTracker.vue';
@@ -23,6 +24,9 @@ const props = defineProps({
 });
 
 const confirm = useConfirm();
+const { hasPermission } = usePermissions();
+
+const cancelLog = computed(() => props.order.cancellation_log || props.order.cancellationLog);
 
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
 const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
@@ -48,13 +52,17 @@ const submitCancel = () => {
     });
 };
 
-const forceDeleteOrder = () => {
-    confirm.require({
-        message: 'HAPUS PERMANEN Client Order ini? Data dan log pembatalannya akan dihapus secara fisik dari database. Tindakan ini tidak dapat dibatalkan.',
-        header: 'Force Delete Client Order',
-        icon: 'pi pi-exclamation-triangle',
-        acceptClass: 'p-button-danger',
-        accept: () => router.delete(route('admin.client-orders.forceDelete', props.order.order_id))
+const showForceDeleteModal = ref(false);
+
+const openForceDeleteModal = () => {
+    showForceDeleteModal.value = true;
+};
+
+const submitForceDelete = () => {
+    router.delete(route('admin.client-orders.forceDelete', props.order.order_id), {
+        onSuccess: () => {
+            showForceDeleteModal.value = false;
+        }
     });
 };
 
@@ -76,7 +84,7 @@ const actionMenuItems = computed(() => {
         items.push({
             label: 'Hapus Permanen',
             icon: Trash2,
-            command: forceDeleteOrder,
+            command: openForceDeleteModal,
             class: 'text-red-600 dark:text-red-400 font-bold'
         });
     }
@@ -105,16 +113,16 @@ const actionMenuItems = computed(() => {
                     <h4 class="font-bold text-red-800 dark:text-red-400">Client Order Dibatalkan</h4>
                     <p class="text-xs text-red-700 dark:text-red-300 mt-0.5">Dokumen pemesanan ini telah divoid.</p>
                     
-                    <div v-if="order.cancellation_log" class="mt-3 bg-white/60 dark:bg-gray-800/60 p-3 rounded border border-red-100 dark:border-red-900/50 text-sm">
-                        <div class="grid grid-cols-[100px_1fr] gap-1">
+                    <div v-if="cancelLog" class="mt-3 bg-white/60 dark:bg-gray-800/60 p-3.5 rounded-lg border border-red-200 dark:border-red-900/50 text-sm shadow-sm">
+                        <div class="grid grid-cols-[110px_1fr] gap-2">
                             <span class="text-red-800/70 dark:text-red-400/70 font-medium">Dibatalkan Oleh:</span>
-                            <span class="text-red-900 dark:text-red-300 font-bold">{{ order.cancellation_log.user?.full_name || 'Sistem' }}</span>
+                            <span class="text-red-900 dark:text-red-300 font-bold">{{ cancelLog.user?.full_name || 'Sistem' }}</span>
                             
                             <span class="text-red-800/70 dark:text-red-400/70 font-medium">Tanggal Batal:</span>
-                            <span class="text-red-900 dark:text-red-300">{{ new Date(order.cancellation_log.created_at).toLocaleString('id-ID') }}</span>
+                            <span class="text-red-900 dark:text-red-300 font-mono">{{ formatDate(cancelLog.created_at) }}</span>
                             
                             <span class="text-red-800/70 dark:text-red-400/70 font-medium">Alasan:</span>
-                            <span class="text-red-900 dark:text-red-300 italic">"{{ order.cancellation_log.cancel_reason }}"</span>
+                            <span class="text-red-900 dark:text-red-300 italic">"{{ cancelLog.cancel_reason }}"</span>
                         </div>
                     </div>
                 </div>
@@ -168,9 +176,11 @@ const actionMenuItems = computed(() => {
                 </div>
                 
                 <div class="mt-6 pt-4 border-t border-blue-100 dark:border-gray-800">
-                    <Link v-if="order.status === 'approved' || order.status === 'pending'" :href="route('admin.invoices.createFromOrder', order.order_id)">
-                        <PrimaryButton :icon="FileSignature" label="Terbitkan Faktur (Invoice)" class="w-full justify-center !bg-blue-600 hover:!bg-blue-700 shadow-md" />
-                    </Link>
+                    <template v-if="hasPermission('create-invoices')">
+                        <Link v-if="order.status === 'approved' || order.status === 'pending'" :href="route('admin.invoices.createFromOrder', order.order_id)">
+                            <PrimaryButton :icon="FileSignature" label="Terbitkan Faktur (Invoice)" class="w-full justify-center !bg-blue-600 hover:!bg-blue-700 shadow-md" />
+                        </Link>
+                    </template>
                     <div v-else-if="order.status === 'invoiced'" class="p-3 bg-blue-100 text-blue-800 text-xs font-bold text-center rounded-lg border border-blue-200 inline-flex items-center justify-center gap-1.5 w-full dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-800">
                         <CheckCircle2 :size="14" /> Nota Tagihan Telah Terbit
                     </div>
@@ -254,14 +264,10 @@ const actionMenuItems = computed(() => {
 
     </AuthenticatedLayout>
 
-    <Modal :show="isCancelModalVisible" @close="isCancelModalVisible = false" maxWidth="md">
-        <div class="p-6">
-            <div class="flex items-center gap-3 mb-4 text-red-600">
-                <Ban class="w-8 h-8" />
-                <h2 class="text-lg font-bold">Batalkan Client Order</h2>
-            </div>
-            
-            <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
+    <!-- BottomSheet Pembatalan Order (Responsive Modal di Desktop / Bottom Sheet di Mobile) -->
+    <BottomSheet :show="isCancelModalVisible" header="Batalkan Client Order" maxWidth="32rem" @close="isCancelModalVisible = false">
+        <div class="p-2 space-y-4">
+            <p class="text-sm text-gray-600 dark:text-gray-400">
                 Apakah Anda yakin ingin membatalkan pesanan ini? Dokumen akan dikunci menjadi <span class="font-bold text-red-500">Rejected (Void)</span>.
             </p>
 
@@ -289,6 +295,30 @@ const actionMenuItems = computed(() => {
                 </div>
             </form>
         </div>
-    </Modal>
+    </BottomSheet>
+
+    <!-- BottomSheet Force Delete Order -->
+    <BottomSheet :show="showForceDeleteModal" header="Hapus Permanen Dokumen" maxWidth="32rem" @close="showForceDeleteModal = false">
+        <div class="p-2 space-y-4">
+            <div class="flex items-start gap-3">
+                <div class="p-2 bg-red-50 dark:bg-red-900/20 text-red-600 rounded-lg shrink-0">
+                    <Trash2 :size="24" />
+                </div>
+                <p class="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
+                    Apakah Anda yakin ingin <strong class="text-red-600 dark:text-red-400">MENGHAPUS PERMANEN</strong> Client Order ini? Data transaksi dan log pembatalannya akan dihapus secara fisik dari database. Tindakan ini tidak dapat dibatalkan.
+                </p>
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <SecondaryButton type="button" @click="showForceDeleteModal = false" label="Batal" />
+                <PrimaryButton 
+                    type="button" 
+                    @click="submitForceDelete" 
+                    label="Ya, Hapus Permanen" 
+                    :icon="Trash2"
+                    class="!bg-red-600 hover:!bg-red-700 !border-red-600"
+                />
+            </div>
+        </div>
+    </BottomSheet>
 </template>
 

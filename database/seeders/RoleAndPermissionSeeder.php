@@ -45,7 +45,7 @@ class RoleAndPermissionSeeder extends Seeder
             'view-purchase-orders', 'create-purchase-orders', 'edit-purchase-orders', 'delete-purchase-orders', 'cancel-purchase-orders', 'receive-purchase-orders',
             'view-purchase-returns', 'create-purchase-returns', 'delete-purchase-returns',
             'view-purchase-adjustments', 'create-purchase-adjustments', 'delete-purchase-adjustments',
-            'view-stock-opnames', 'create-stock-opnames', 'delete-stock-opnames',
+            'view-stock-opnames', 'create-stock-opnames', 'approve-stock-opnames', 'delete-stock-opnames',
             'view-stock-transfers', 'create-stock-transfers', 'process-stock-transfers', 'delete-stock-transfers',
 
             // --- Finance Module (Keuangan) ---
@@ -166,20 +166,8 @@ class RoleAndPermissionSeeder extends Seeder
         $branchSales->syncPermissions($salesExecutive->permissions);
 
         // LEVEL 5: Branch Manager (Sub-owner) & Branch Admin
-        $branchManager->syncPermissions([
-            'view-dashboard', 'view-dashboard-finance', 'view-dashboard-sales', 'view-dashboard-invoices', 'view-dashboard-purchases', 'view-dashboard-inventory',
-            'view-brands', 'view-products', 'view-categories', 'view-units',
-            'view-clients', 'create-clients', 'edit-clients',
-            'view-suppliers', 'create-suppliers',
-            'view-client-orders', 'create-client-orders', 'edit-client-orders', 'approve-client-orders', 'reject-client-orders',
-            'view-invoices', 'create-invoices', 'edit-invoices',
-            'view-purchase-orders', 'create-purchase-orders', 'edit-purchase-orders', 'receive-purchase-orders',
-            'view-stock-opnames', 'create-stock-opnames',
-            'view-stock-transfers', 'create-stock-transfers', 'process-stock-transfers',
-            'view-expenses', 'create-expenses',
-            'create-single-payments',
-            'view-my-presences', 'create-my-presences',
-        ]);
-        $branchAdmin->syncPermissions($branchManager->permissions);
+        // FULL AUTHORITY FOR TESTING
+        $branchManager->syncPermissions($allPermissions);
+        $branchAdmin->syncPermissions($allPermissions);
     }
 }

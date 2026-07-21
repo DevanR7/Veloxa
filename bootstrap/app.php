@@ -101,7 +101,7 @@ return Application::configure(basePath: dirname(__DIR__))
             
             // 1. Jika nyasar di area Admin (prefix /velx/)
             if ($request->is('velx') || $request->is('velx/*')) {
-                return response()->view('errors.404-admin', [], 404);
+                return \Inertia\Inertia::render('Error/Index', ['status' => 404])->toResponse($request)->setStatusCode(404);
             }
             
             // 2. Jika nyasar di area Client
@@ -115,17 +115,28 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Mencegat Error 403 (Forbidden / Akses Ditolak)
         $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException $e, Request $request) {
+            if ($request->is('velx') || $request->is('velx/*')) {
+                return \Inertia\Inertia::render('Error/Index', ['status' => 403])->toResponse($request)->setStatusCode(403);
+            }
             return response()->view('errors.403', [], 403);
         });
 
         // Mencegat Error 419 (CSRF Token Expired)
         $exceptions->render(function (\Illuminate\Session\TokenMismatchException $e, Request $request) {
+            if ($request->is('velx') || $request->is('velx/*')) {
+                return \Inertia\Inertia::render('Error/Index', ['status' => 419])->toResponse($request)->setStatusCode(419);
+            }
             return response()->view('errors.419', [], 419);
         });
 
         // Mencegat Error 500 (Internal Server Error)
         $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, Request $request) {
             $code = $e->getStatusCode();
+            
+            if ($request->is('velx') || $request->is('velx/*')) {
+                return \Inertia\Inertia::render('Error/Index', ['status' => $code])->toResponse($request)->setStatusCode($code);
+            }
+
             if ($code === 500 && view()->exists('errors.500')) {
                 return response()->view('errors.500', [], 500);
             }

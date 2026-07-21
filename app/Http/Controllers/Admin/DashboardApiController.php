@@ -99,7 +99,11 @@ class DashboardApiController extends Controller
         }
         
         $f = $this->getFilters($request);
-        extract($f);
+        $cacheVersion = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
+        $cacheKey = 'dashboard_finance_v' . $cacheVersion . '_' . md5(json_encode($f));
+
+        $data = \Illuminate\Support\Facades\Cache::remember($cacheKey, 60 * 15, function () use ($f) {
+            extract($f);
 
         // 1. REVENUE & EXPENSES
         $inc_sales = Payment::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
@@ -303,31 +307,63 @@ class DashboardApiController extends Controller
                 ];
             })->toArray();
 
+        // 10. BUDGET VS ACTUAL UTILIZATION (BY CHART OF ACCOUNT)
+        $budget_utilization = [];
+        $budgets = \App\Models\Budget::with(['account'])
+            ->where('year', $selectedYear)
+            ->when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
+            ->select('chart_of_account_id', DB::raw('SUM(amount) as total_budget'))
+            ->groupBy('chart_of_account_id')
+            ->get();
+            
+        foreach ($budgets as $b) {
+            if (!$b->chart_of_account_id) continue;
+            
+            $actual_expense = \App\Models\Expense::where('chart_of_account_id', $b->chart_of_account_id)
+                ->whereYear('expense_date', $selectedYear)
+                ->when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
+                ->sum('amount');
+                
+            $percentage = $b->total_budget > 0 ? round(($actual_expense / $b->total_budget) * 100, 1) : 0;
+            
+            $budget_utilization[] = [
+                'cost_center_name' => $b->account ? $b->account->account_name : 'Unknown',
+                'budget' => (float) $b->total_budget,
+                'actual' => (float) $actual_expense,
+                'percentage' => $percentage
+            ];
+        }
+        usort($budget_utilization, fn($a, $b) => $b['percentage'] <=> $a['percentage']);
+
         $months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-        return response()->json([
-            'stats' => [
-                'revenue' => $revenue,
-                'expense' => $expense,
-                'net_profit' => $net_profit,
-                'liquidity_balance' => $liquidity_balance,
-                'leakage_this_month' => $leakage_this_month,
-                'growth_revenue' => $growth_revenue,
-                'growth_profit' => $growth_profit,
-                'prevYear' => $prevYear,
-                'receivables_global' => $receivables_global,
-                'payables' => $payables,
-                'assets' => $assets,
-                'loans' => $loans,
-                'current_ratio' => $current_ratio,
-                'ccc' => $ccc,
-                'dio' => round($dio, 1),
-                'dso' => round($dso, 1),
-                'dpo' => round($dpo, 1),
-            ],
-            'charts' => compact('months', 'trend_data_income', 'trend_data_expense', 'trend_data_cogs', 'loan_data_in', 'loan_data_out', 'expense_composition', 'financial_health', 'ar_aging'),
-            'forecast' => $forecast
-        ]);
+            return [
+                'stats' => [
+                    'revenue' => $revenue,
+                    'expense' => $expense,
+                    'net_profit' => $net_profit,
+                    'liquidity_balance' => $liquidity_balance,
+                    'leakage_this_month' => $leakage_this_month,
+                    'growth_revenue' => $growth_revenue,
+                    'growth_profit' => $growth_profit,
+                    'prevYear' => $prevYear,
+                    'receivables_global' => $receivables_global,
+                    'payables' => $payables,
+                    'assets' => $assets,
+                    'loans' => $loans,
+                    'current_ratio' => $current_ratio,
+                    'ccc' => $ccc,
+                    'dio' => round($dio, 1),
+                    'dso' => round($dso, 1),
+                    'dpo' => round($dpo, 1),
+                ],
+                'charts' => compact('months', 'trend_data_income', 'trend_data_expense', 'trend_data_cogs', 'loan_data_in', 'loan_data_out', 'expense_composition', 'financial_health', 'ar_aging', 'budget_utilization'),
+                'forecast' => $forecast
+            ];
+        });
+
+        $data['timestamp'] = now()->format('H:i') . ' WIB';
+        return response()->json($data);
     }
 
     public function getSalesData(Request $request)
@@ -338,13 +374,17 @@ class DashboardApiController extends Controller
         }
 
         $f = $this->getFilters($request);
-        extract($f);
+        $cacheVersion = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
+        $cacheKey = 'dashboard_sales_v' . $cacheVersion . '_' . md5(json_encode($f));
+
+        $data = \Illuminate\Support\Facades\Cache::remember($cacheKey, 60 * 15, function () use ($f) {
+            extract($f);
 
         $soStatsRaw = ClientOrder::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
             ->when($selectedUserId, function($q) use ($selectedUserId) {
-                // Gunakan relasi employee karena client_orders sudah pake salesperson_employee_id
+                // Gunakan relasi employee karena client_orders sudah pake employee_id_sales
                 $employeeId = \App\Models\Employee::where('user_id', $selectedUserId)->value('id');
-                if ($employeeId) $q->where('salesperson_employee_id', $employeeId);
+                if ($employeeId) $q->where('employee_id_sales', $employeeId);
             })
             ->when(true, fn($q) => $this->applyDateFilter($q, 'order_date', $f))
             ->selectRaw("
@@ -373,7 +413,7 @@ class DashboardApiController extends Controller
             ->join('products', 'invoice_items.product_id', '=', 'products.product_id')
             ->when(true, fn($q) => $this->applyDateFilter($q, 'invoices.order_date', $f))
             ->where('invoices.status', '!=', 'cancelled')
-            ->when($employeeIdFilter, fn($q) => $q->where('invoices.salesperson_employee_id', $employeeIdFilter))
+            ->when($employeeIdFilter, fn($q) => $q->where('invoices.employee_id_sales', $employeeIdFilter))
             ->when($selectedBranchId, fn($q) => $q->where('invoices.branch_id', $selectedBranchId))
             ->select('products.product_name', DB::raw('SUM(invoice_items.quantity) as total_qty'))
             ->groupBy('products.product_id', 'products.product_name')->orderByDesc('total_qty')->limit(15)->get();
@@ -382,7 +422,7 @@ class DashboardApiController extends Controller
         $top_products_data = $topProducts->pluck('total_qty')->toArray();
 
         $recentClientOrders = ClientOrder::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
-            ->when($employeeIdFilter, fn($q) => $q->where('salesperson_employee_id', $employeeIdFilter))
+            ->when($employeeIdFilter, fn($q) => $q->where('employee_id_sales', $employeeIdFilter))
             ->with(['client', 'salesperson'])
             ->latest('order_date')->take(5)->get();
 
@@ -392,7 +432,7 @@ class DashboardApiController extends Controller
             ->join('clients', 'invoices.client_id', '=', 'clients.client_id')
             ->when(true, fn($q) => $this->applyDateFilter($q, 'invoices.order_date', $f))
             ->where('invoices.status', '!=', 'cancelled')
-            ->when($employeeIdFilter, fn($q) => $q->where('invoices.salesperson_employee_id', $employeeIdFilter))
+            ->when($employeeIdFilter, fn($q) => $q->where('invoices.employee_id_sales', $employeeIdFilter))
             ->when($selectedBranchId, fn($q) => $q->where('invoices.branch_id', $selectedBranchId))
             ->select('clients.client_name', DB::raw('SUM(invoices.total_amount) as total_revenue'))
             ->groupBy('clients.client_id', 'clients.client_name')
@@ -411,11 +451,15 @@ class DashboardApiController extends Controller
             $pareto_cumulative[] = round(($cumulative / $total_sales_revenue) * 100, 1);
         }
 
-        return response()->json([
-            'stats' => compact('so_breakdown'),
-            'charts' => compact('top_products_labels', 'top_products_data', 'pareto_labels', 'pareto_data', 'pareto_cumulative'),
-            'recent' => $recentClientOrders
-        ]);
+            return [
+                'stats' => compact('so_breakdown'),
+                'charts' => compact('top_products_labels', 'top_products_data', 'pareto_labels', 'pareto_data', 'pareto_cumulative'),
+                'recent' => $recentClientOrders
+            ];
+        });
+
+        $data['timestamp'] = now()->format('H:i') . ' WIB';
+        return response()->json($data);
     }
 
     public function getInvoiceData(Request $request)
@@ -433,7 +477,7 @@ class DashboardApiController extends Controller
         $baseSalesQuery = Invoice::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
             ->when(true, fn($q) => $this->applyDateFilter($q, 'order_date', $f))->where('status', '!=', 'cancelled');
             
-        if ($employeeIdFilter) $baseSalesQuery->where('salesperson_employee_id', $employeeIdFilter);
+        if ($employeeIdFilter) $baseSalesQuery->where('employee_id_sales', $employeeIdFilter);
 
         $salesStatsRaw = (clone $baseSalesQuery)->selectRaw("
             COUNT(CASE WHEN status = 'paid' THEN 1 END) as paid,
@@ -483,14 +527,14 @@ class DashboardApiController extends Controller
         $recentInvoices = (clone $baseSalesQuery)->with(['client', 'salesperson'])->latest('order_date')->take(5)->get();
 
         $topClients = Invoice::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
-                ->when($employeeIdFilter, fn($q) => $q->where('salesperson_employee_id', $employeeIdFilter))
+                ->when($employeeIdFilter, fn($q) => $q->where('employee_id_sales', $employeeIdFilter))
                 ->when(true, fn($q) => $this->applyDateFilter($q, 'order_date', $f))->where('status', '!=', 'cancelled')
                 ->select('client_id', DB::raw('SUM(total_amount) as total_spent'))
                 ->with('client:client_id,client_name')->groupBy('client_id')->orderByDesc('total_spent')->take(5)->get();
 
         // 7. AGING SCHEDULE AR (Optimized)
         $arAgingQuery = Invoice::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
-            ->when($employeeIdFilter, fn($q) => $q->where('salesperson_employee_id', $employeeIdFilter))
+            ->when($employeeIdFilter, fn($q) => $q->where('employee_id_sales', $employeeIdFilter))
             ->whereIn('status', ['unpaid', 'partially_paid'])
             ->where('status', '!=', 'cancelled')
             ->selectRaw("
@@ -667,15 +711,19 @@ class DashboardApiController extends Controller
     public function getSystemAlerts(Request $request)
     {
         $f = $this->getFilters($request);
-        extract($f);
+        $cacheVersion = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
+        $cacheKey = 'dashboard_system_alerts_v' . $cacheVersion . '_' . md5(json_encode($f));
 
-        $pendingSalesPayments = Payment::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))->whereIn('status', ['pending_clearance', 'pending_verification'])->get();
-        $pendingPoPayments = PurchaseOrderPayment::when($selectedBranchId, fn($q) => $q->whereHas('purchaseOrder', fn($sq) => $sq->where('branch_id', $selectedBranchId)))->whereIn('status', ['pending_clearance', 'pending_verification'])->get();
+        $data = \Illuminate\Support\Facades\Cache::remember($cacheKey, 60 * 15, function () use ($f) {
+            extract($f);
+
+            $pendingSalesPayments = Payment::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))->whereIn('status', ['pending_clearance', 'pending_verification'])->get();
+            $pendingPoPayments = PurchaseOrderPayment::when($selectedBranchId, fn($q) => $q->whereHas('purchaseOrder', fn($sq) => $sq->where('branch_id', $selectedBranchId)))->whereIn('status', ['pending_clearance', 'pending_verification'])->get();
         
         $employeeIdFilter = \App\Models\Employee::where('user_id', $selectedUserId)->value('id');
         
         $pendingActions = [
-            'invoice_draft' => Invoice::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))->where('status', 'draft')->when($employeeIdFilter, fn($q) => $q->where('salesperson_employee_id', $employeeIdFilter))->count(),
+            'invoice_draft' => Invoice::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))->where('status', 'draft')->when($employeeIdFilter, fn($q) => $q->where('employee_id_sales', $employeeIdFilter))->count(),
             'po_draft' => ($isAdmin) ? PurchaseOrder::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))->where('status', 'draft')->count() : 0,
             'pending_clearance_count' => $pendingSalesPayments->count() + $pendingPoPayments->count(),
             'pending_clearance_amount' => $pendingSalesPayments->sum('amount') + $pendingPoPayments->sum('amount'),
@@ -683,7 +731,27 @@ class DashboardApiController extends Controller
             'stock_transfers_pending' => StockTransfer::when($selectedBranchId, fn($q) => $q->where(function($q2) use ($selectedBranchId) { $q2->where('origin_branch_id', $selectedBranchId)->orWhere('destination_branch_id', $selectedBranchId); }))->where('status', 'pending')->count(),
             'stock_opnames_draft' => StockOpname::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))->where('status', 'draft')->count(),
             'so_pending_count' => ClientOrder::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))->where('status', 'pending')->count(),
+            'so_pending_review_count' => ClientOrder::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))->where('status', 'pending_review')->count(),
         ];
+
+        // CREDIT EXPOSURE ALERTS
+        $creditExposureAlerts = [];
+        if ($isAdmin) {
+            $clientsWithLimit = \App\Models\Client::where('has_credit_limit', true)->where('credit_limit', '>', 0)->get();
+            foreach ($clientsWithLimit as $client) {
+                $exposure = $client->getCreditExposure();
+                if ($exposure >= (0.8 * $client->credit_limit)) {
+                    $creditExposureAlerts[] = [
+                        'client_id' => $client->client_id,
+                        'client_name' => $client->client_name,
+                        'exposure' => $exposure,
+                        'credit_limit' => $client->credit_limit,
+                        'percentage' => round(($exposure / $client->credit_limit) * 100, 1)
+                    ];
+                }
+            }
+            usort($creditExposureAlerts, fn($a, $b) => $b['percentage'] <=> $a['percentage']);
+        }
 
         // CLOSING BOOK & RECON ALERTS (Smart Detection)
         $prevMonthDate = Carbon::now()->subMonth();
@@ -710,12 +778,24 @@ class DashboardApiController extends Controller
             }
         }
 
+        $latestClosedPeriod = \App\Models\ManualJournal::where('description', 'LIKE', 'Jurnal Penutup Bulan%')
+            ->orderBy('entry_date', 'desc')
+            ->first();
+        if ($latestClosedPeriod) {
+            $activePeriod = Carbon::parse($latestClosedPeriod->entry_date)->addMonth()->isoFormat('MMMM YYYY');
+        } else {
+            // Jika belum pernah tutup buku, ambil bulan transaksi pertama atau default bulan ini
+            $firstGL = GeneralLedger::orderBy('entry_date', 'asc')->first();
+            $activePeriod = $firstGL ? Carbon::parse($firstGL->entry_date)->isoFormat('MMMM YYYY') : Carbon::now()->isoFormat('MMMM YYYY');
+        }
+
         $systemAlerts = [
             'needs_recon' => $needsRecon,
             'unreconciled_count' => $unreconciledCount,
-            'needs_closing' => !$isPrevYearClosed,
+            'needs_closing' => !$isPrevYearClosed, // Bisa dibiarkan untuk alert yearly, tapi period utamanya pakai activePeriod
             'prev_month_name' => $prevMonthDate->isoFormat('MMMM YYYY'),
-            'prev_year' => Carbon::now()->subYear()->year
+            'prev_year' => Carbon::now()->subYear()->year,
+            'active_period' => $activePeriod
         ];
 
         // EMPLOYEE CONTRACTS REMINDERS (<= 45 days)
@@ -729,11 +809,16 @@ class DashboardApiController extends Controller
                 ->get();
         }
 
-        return response()->json([
-            'pendingActions' => $pendingActions,
-            'systemAlerts' => $systemAlerts,
-            'expiringContracts' => $expiringContracts
-        ]);
+            return [
+                'pendingActions' => $pendingActions,
+                'systemAlerts' => $systemAlerts,
+                'expiringContracts' => $expiringContracts,
+                'creditExposureAlerts' => $creditExposureAlerts
+            ];
+        });
+
+        $data['timestamp'] = now()->format('H:i') . ' WIB';
+        return response()->json($data);
     }
 
     public function getDrilldownData(Request $request)

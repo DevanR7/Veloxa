@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use App\Models\PresenceSession;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
 
 class PresenceSessionController extends Controller
@@ -16,24 +17,36 @@ class PresenceSessionController extends Controller
     {
         Gate::authorize('view-presence-sessions');
 
-        $query = PresenceSession::query();
+        $query = PresenceSession::with('branch');
 
         if ($request->filled('search')) {
             $query->where('name', 'like', '%' . $request->search . '%');
         }
 
+        $user = Auth::user();
+        if ($user->isGlobal() && $request->filled('branch_id')) {
+            $query->where('branch_id', $request->branch_id);
+        }
+
         $sessions = $query->orderBy('date', 'desc')->orderBy('start_time', 'desc')->paginate(10)->withQueryString();
+        $branches = $user->isGlobal() ? \App\Models\Branch::orderBy('name')->get() : [];
 
         return Inertia::render('PresenceSessions/Index', [
             'sessions' => $sessions,
-            'filters' => $request->only('search')
+            'filters' => $request->only('search', 'branch_id'),
+            'branches' => $branches,
         ]);
     }
 
     public function create()
     {
         Gate::authorize('manage-presence-sessions');
-        return Inertia::render('PresenceSessions/Create');
+        $user = Auth::user();
+        $branches = $user->isGlobal() ? \App\Models\Branch::orderBy('name')->get() : [];
+
+        return Inertia::render('PresenceSessions/Create', [
+            'branches' => $branches
+        ]);
     }
 
     public function store(Request $request)
@@ -47,6 +60,7 @@ class PresenceSessionController extends Controller
             'end_time' => 'required|date_format:H:i|after:start_time',
             'is_auto_close' => 'boolean',
             'status' => 'required|in:open,closed',
+            'branch_id' => 'nullable|exists:branches,id',
         ]);
 
         if ($validator->fails()) {
@@ -55,8 +69,15 @@ class PresenceSessionController extends Controller
 
         $data = $validator->validated();
 
-        // Check for overlaps
+        // For non-global users, branch_id is automatically handled by Tenantable, but we can set it explicitly to be safe during validation checks
+        $user = Auth::user();
+        if (!$user->isGlobal()) {
+            $data['branch_id'] = $user->branch_id;
+        }
+
+        // Check for overlaps (scoped to the same branch)
         $overlap = PresenceSession::where('date', $data['date'])
+            ->where('branch_id', $data['branch_id'] ?? null)
             ->where(function($q) use ($data) {
                 $q->whereBetween('start_time', [$data['start_time'], $data['end_time']])
                   ->orWhereBetween('end_time', [$data['start_time'], $data['end_time']])
@@ -68,7 +89,7 @@ class PresenceSessionController extends Controller
             ->exists();
 
         if ($overlap) {
-            return redirect()->back()->withErrors(['start_time' => 'Rentang waktu bertabrakan dengan sesi lain di hari yang sama.'])->withInput();
+            return redirect()->back()->withErrors(['start_time' => 'Rentang waktu bertabrakan dengan sesi lain di hari yang sama pada cabang ini.'])->withInput();
         }
 
         PresenceSession::create($data);
@@ -80,8 +101,12 @@ class PresenceSessionController extends Controller
     public function edit(PresenceSession $presence_session)
     {
         Gate::authorize('manage-presence-sessions');
+        $user = Auth::user();
+        $branches = $user->isGlobal() ? \App\Models\Branch::orderBy('name')->get() : [];
+
         return Inertia::render('PresenceSessions/Edit', [
-            'session' => $presence_session
+            'session' => $presence_session,
+            'branches' => $branches
         ]);
     }
 
@@ -96,6 +121,7 @@ class PresenceSessionController extends Controller
             'end_time' => 'required|date_format:H:i|after:start_time',
             'is_auto_close' => 'boolean',
             'status' => 'required|in:open,closed',
+            'branch_id' => 'nullable|exists:branches,id',
         ]);
 
         if ($validator->fails()) {
@@ -104,9 +130,15 @@ class PresenceSessionController extends Controller
 
         $data = $validator->validated();
 
-        // Check for overlaps
+        $user = Auth::user();
+        if (!$user->isGlobal()) {
+            $data['branch_id'] = $user->branch_id;
+        }
+
+        // Check for overlaps (scoped to the same branch, excluding this session)
         $overlap = PresenceSession::where('date', $data['date'])
             ->where('id', '!=', $presence_session->id)
+            ->where('branch_id', $data['branch_id'] ?? null)
             ->where(function($q) use ($data) {
                 $q->whereBetween('start_time', [$data['start_time'], $data['end_time']])
                   ->orWhereBetween('end_time', [$data['start_time'], $data['end_time']])
@@ -118,7 +150,7 @@ class PresenceSessionController extends Controller
             ->exists();
 
         if ($overlap) {
-            return redirect()->back()->withErrors(['start_time' => 'Rentang waktu bertabrakan dengan sesi lain di hari yang sama.'])->withInput();
+            return redirect()->back()->withErrors(['start_time' => 'Rentang waktu bertabrakan dengan sesi lain di hari yang sama pada cabang ini.'])->withInput();
         }
 
         $presence_session->update($data);

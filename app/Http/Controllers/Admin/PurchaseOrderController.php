@@ -800,6 +800,21 @@ class PurchaseOrderController extends Controller implements HasMiddleware
                 $stockRecord->stock_quantity = $totalNewStock;
                 $stockRecord->average_cost = round($newAvgCost, 4);
                 $stockRecord->save();
+
+                // [NEW] Record stock movement
+                \App\Services\InventoryService::recordMovement(
+                    $item->product_id,
+                    $targetBranchId,
+                    'purchase_order',
+                    $purchaseOrder->po_id,
+                    $purchaseOrder->po_number,
+                    'Pembelian Barang',
+                    $qtyReceived,
+                    0,
+                    $pricePerUnit,
+                    Auth::id(),
+                    $purchaseOrder->order_date
+                );
             }
 
             $purchaseOrder->status = 'completed';
@@ -870,7 +885,24 @@ class PurchaseOrderController extends Controller implements HasMiddleware
                 // Kembalikan Stok jika sudah diterima
                 foreach ($purchaseOrder->items as $item) {
                     $stockRecord = \App\Models\ProductStock::where('product_id', $item->product_id)->where('branch_id', $purchaseOrder->branch_id)->first();
-                    if ($stockRecord) $stockRecord->decrement('stock_quantity', $item->quantity);
+                    if ($stockRecord) {
+                        $stockRecord->decrement('stock_quantity', $item->quantity);
+                        
+                        // [NEW] Record stock movement (Pembatalan Penerimaan)
+                        \App\Services\InventoryService::recordMovement(
+                            $item->product_id,
+                            $purchaseOrder->branch_id,
+                            'purchase_order',
+                            $purchaseOrder->po_id,
+                            $purchaseOrder->po_number,
+                            'Batal Terima Pembelian',
+                            0,
+                            $item->quantity,
+                            $stockRecord->average_cost,
+                            Auth::id(),
+                            now()
+                        );
+                    }
                 }
 
                 // Hapus Jurnal Penerimaan Barang 

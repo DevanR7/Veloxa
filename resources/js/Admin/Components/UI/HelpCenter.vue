@@ -7,7 +7,7 @@ import {
     WalletCards, RefreshCcw, CreditCard, LineChart, Network, NotebookPen, 
     Building2, ShieldCheck, LockKeyhole, FileBarChart, Settings, Store, 
     Landmark, Shield, Megaphone, HardDriveDownload, ChevronLeft, Banknote,
-    CalendarClock, Clock, UserCheck
+    CalendarClock, Clock, UserCheck, FileSignature, Building, Images, BadgeCheck
 } from 'lucide-vue-next';
 
 // IMPORT INDIVIDUAL MODULAR HELP COMPONENTS
@@ -50,6 +50,11 @@ import PresenceSchedulesHelp from './HelpPartials/PresenceSchedulesHelp.vue';
 import PresenceSessionsHelp from './HelpPartials/PresenceSessionsHelp.vue';
 import PresenceLogsHelp from './HelpPartials/PresenceLogsHelp.vue';
 import MyPresenceHelp from './HelpPartials/MyPresenceHelp.vue';
+import EmployeesHelp from './HelpPartials/EmployeesHelp.vue';
+import EmployeeContractsHelp from './HelpPartials/EmployeeContractsHelp.vue';
+import JobTitlesHelp from './HelpPartials/JobTitlesHelp.vue';
+import DepartmentsHelp from './HelpPartials/DepartmentsHelp.vue';
+import CompanyGalleriesHelp from './HelpPartials/CompanyGalleriesHelp.vue';
 
 const helpComponents = {
     dashboard: DashboardHelp,
@@ -90,7 +95,12 @@ const helpComponents = {
     presence_schedules: PresenceSchedulesHelp,
     presence_sessions: PresenceSessionsHelp,
     presence_logs: PresenceLogsHelp,
-    my_presence: MyPresenceHelp
+    my_presence: MyPresenceHelp,
+    employees: EmployeesHelp,
+    employee_contracts: EmployeeContractsHelp,
+    job_titles: JobTitlesHelp,
+    departments: DepartmentsHelp,
+    company_galleries: CompanyGalleriesHelp
 };
 
 const isOpen = ref(false);
@@ -449,6 +459,51 @@ const modules = [
         routes: ['admin.my-presence.*'],
         color: 'text-teal-600 dark:text-teal-400',
         bg: 'bg-teal-100 dark:bg-teal-900/30'
+    },
+    {
+        key: 'employees',
+        title: 'Daftar Karyawan',
+        category: 'HR',
+        icon: Users,
+        routes: ['admin.employees.*'],
+        color: 'text-blue-600 dark:text-blue-400',
+        bg: 'bg-blue-100 dark:bg-blue-900/30'
+    },
+    {
+        key: 'employee_contracts',
+        title: 'Kontrak Kerja',
+        category: 'HR',
+        icon: FileSignature,
+        routes: ['admin.employee-contracts.*'],
+        color: 'text-amber-600 dark:text-amber-400',
+        bg: 'bg-amber-100 dark:bg-amber-900/30'
+    },
+    {
+        key: 'job_titles',
+        title: 'Jabatan Karyawan',
+        category: 'HR',
+        icon: BadgeCheck,
+        routes: ['admin.job-titles.*'],
+        color: 'text-emerald-600 dark:text-emerald-400',
+        bg: 'bg-emerald-100 dark:bg-emerald-900/30'
+    },
+    {
+        key: 'departments',
+        title: 'Departemen / Divisi',
+        category: 'HR',
+        icon: Building,
+        routes: ['admin.departments.*'],
+        color: 'text-purple-600 dark:text-purple-400',
+        bg: 'bg-purple-100 dark:bg-purple-900/30'
+    },
+    {
+        key: 'company_galleries',
+        title: 'Galeri Perusahaan',
+        category: 'Konfigurasi',
+        icon: Images,
+        routes: ['admin.company-gallery.*'],
+        color: 'text-teal-600 dark:text-teal-400',
+        bg: 'bg-teal-100 dark:bg-teal-900/30'
     }
 ];
 
@@ -599,7 +654,7 @@ onUnmounted(() => {
                                         <!-- Category Filters Tabs (Pills style with flex-wrap to avoid cutoff/clipping issues) -->
                                         <div class="px-5 py-3.5 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 flex flex-wrap gap-1.5 shrink-0">
                                             <button 
-                                                v-for="cat in ['Semua', 'Utama', 'Kehadiran', 'Inventori', 'Sales', 'Relasi', 'Transaksi Jual', 'Pembelian', 'Pembayaran', 'Akuntansi', 'Konfigurasi', 'Utilities']" 
+                                                v-for="cat in ['Semua', 'Utama', 'HR', 'Kehadiran', 'Inventori', 'Sales', 'Relasi', 'Transaksi Jual', 'Pembelian', 'Pembayaran', 'Akuntansi', 'Konfigurasi', 'Utilities']" 
                                                 :key="cat"
                                                 @click="activeCategoryFilter = cat"
                                                 type="button"

@@ -85,11 +85,12 @@ trait HasDocumentNumbering
         string $columnName,
         callable $formatClosure,
         ?int $branchId = null,
-        ?string $counterGroup = null
+        ?string $counterGroup = null,
+        ?callable $sequenceCheckClosure = null
     ): string {
         $yearMonth = $date->format('Ym');
         
-        return DB::transaction(function() use ($date, $prefix, $tableName, $columnName, $formatClosure, $branchId, $counterGroup, $yearMonth) {
+        return DB::transaction(function() use ($date, $prefix, $tableName, $columnName, $formatClosure, $branchId, $counterGroup, $yearMonth, $sequenceCheckClosure) {
             
             // 1. Get all used numbers in the same month that do NOT have -CANC
             // We use a LIKE pattern to filter. 
@@ -118,7 +119,20 @@ trait HasDocumentNumbering
             while (!$isUnique) {
                 $documentNumber = $formatClosure($nextSeq);
                 
-                $exists = DB::table($tableName)->where($columnName, $documentNumber)->exists();
+                $query = DB::table($tableName)->where($columnName, 'NOT LIKE', '%-CANC%');
+
+                if (!is_null($branchId) && \Illuminate\Support\Facades\Schema::hasColumn($tableName, 'branch_id')) {
+                    $query->where('branch_id', $branchId);
+                }
+
+                if ($sequenceCheckClosure) {
+                    $pattern = $sequenceCheckClosure($nextSeq);
+                    $query->where($columnName, 'LIKE', $pattern);
+                } else {
+                    $query->where($columnName, $documentNumber);
+                }
+                
+                $exists = $query->exists();
                 if (!$exists) {
                     $isUnique = true; 
                 } else {

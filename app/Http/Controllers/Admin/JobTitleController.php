@@ -16,15 +16,25 @@ class JobTitleController extends Controller
 
         $jobTitles = JobTitle::withCount('employees')
             ->when($request->search, function ($query, $search) {
-                $query->where('name', 'like', "%{$search}%");
+                $query->where('name', 'like', "%{$search}%")
+                      ->orWhere('code', 'like', "%{$search}%");
             })
             ->latest()
             ->paginate(10)
             ->withQueryString();
+            
+        // Map level label and salary range for frontend
+        $jobTitles->getCollection()->transform(function ($jobTitle) {
+            return array_merge($jobTitle->toArray(), [
+                'level_label' => $jobTitle->level_label,
+                'salary_range' => $jobTitle->salary_range,
+            ]);
+        });
 
         return Inertia::render('JobTitles/Index', [
             'jobTitles' => $jobTitles,
-            'filters' => $request->only(['search'])
+            'filters' => $request->only(['search']),
+            'levelOptions' => array_map(fn($k, $v) => ['value' => $k, 'label' => $v], array_keys(JobTitle::LEVEL_LABELS), array_values(JobTitle::LEVEL_LABELS))
         ]);
     }
 
@@ -33,7 +43,12 @@ class JobTitleController extends Controller
         Gate::authorize('create-job-titles');
 
         $validated = $request->validate([
+            'code' => 'nullable|string|max:20|unique:job_titles,code',
             'name' => 'required|string|max:255',
+            'level' => 'required|integer|min:1|max:5',
+            'min_salary' => 'nullable|numeric|min:0',
+            'max_salary' => 'nullable|numeric|min:0|gte:min_salary',
+            'description' => 'nullable|string',
             'is_active' => 'boolean',
         ]);
 
@@ -47,7 +62,12 @@ class JobTitleController extends Controller
         Gate::authorize('edit-job-titles');
 
         $validated = $request->validate([
+            'code' => 'nullable|string|max:20|unique:job_titles,code,' . $jobTitle->id,
             'name' => 'required|string|max:255',
+            'level' => 'required|integer|min:1|max:5',
+            'min_salary' => 'nullable|numeric|min:0',
+            'max_salary' => 'nullable|numeric|min:0|gte:min_salary',
+            'description' => 'nullable|string',
             'is_active' => 'boolean',
         ]);
 

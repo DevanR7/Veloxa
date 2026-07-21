@@ -16,29 +16,51 @@ import {
 
 const props = defineProps({
     availableYears: Array,
-    closedYears: Array,
+    availableYears: Array,
+    closedPeriods: Array,
 });
 
 const form = ref({
     year: props.availableYears.length ? props.availableYears[0] : new Date().getFullYear(),
+    month: new Date().getMonth() + 1,
 });
 
 const isProcessing = ref(false);
 const showConfirmation = ref(false);
 const confirmationText = ref('');
-const requiredConfirmationText = computed(() => `TUTUP BUKU ${form.value.year}`);
+const requiredConfirmationText = computed(() => `TUTUP BUKU ${form.value.month}-${form.value.year}`);
 
 const canSubmit = computed(() => {
     return confirmationText.value === requiredConfirmationText.value;
 });
 
+const getPaddedMonth = (m) => String(m).padStart(2, '0');
+
+const isPeriodClosed = computed(() => {
+    return props.closedPeriods.includes(`${getPaddedMonth(form.value.month)}-${form.value.year}`);
+});
+
 const yearOptions = computed(() => {
     return props.availableYears.map(y => ({
-        label: props.closedYears.includes(y) ? `${y} (Sudah Ditutup)` : String(y),
+        label: String(y),
         value: y,
-        disabled: props.closedYears.includes(y)
     }));
 });
+
+const monthOptions = [
+    { label: '01 - Januari', value: 1 },
+    { label: '02 - Februari', value: 2 },
+    { label: '03 - Maret', value: 3 },
+    { label: '04 - April', value: 4 },
+    { label: '05 - Mei', value: 5 },
+    { label: '06 - Juni', value: 6 },
+    { label: '07 - Juli', value: 7 },
+    { label: '08 - Agustus', value: 8 },
+    { label: '09 - September', value: 9 },
+    { label: '10 - Oktober', value: 10 },
+    { label: '11 - November', value: 11 },
+    { label: '12 - Desember', value: 12 },
+];
 
 const submitClosing = () => {
     if (!canSubmit.value) return;
@@ -66,8 +88,8 @@ const submitClosing = () => {
     <AuthenticatedLayout>
         <!-- Page Header -->
         <PageHeader 
-            title="Tutup Buku Tahunan" 
-            subtitle="Proses penguncian saldo laba/rugi ke Laba Ditahan (Retained Earnings) pada akhir tahun periode." 
+            title="Tutup Buku Bulanan (Period Closing)" 
+            subtitle="Proses penguncian saldo laba/rugi ke Laba Ditahan (Retained Earnings) pada akhir bulan periode." 
         />
         
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -87,8 +109,8 @@ const submitClosing = () => {
                                 <p>Proses Tutup Buku adalah operasi <strong class="uppercase font-bold underline decoration-red-400 decoration-wavy underline-offset-4">permanen</strong>. Sistem akan melakukan hal-hal berikut secara otomatis:</p>
                                 <ul class="list-disc pl-5 space-y-1.5 font-medium">
                                     <li>Memindahkan seluruh saldo akun Laba/Rugi (Pendapatan, HPP, Beban) ke akun <strong class="bg-red-200 dark:bg-red-800/50 px-1 rounded">Laba Ditahan (Retained Earnings)</strong>.</li>
-                                    <li>Mengunci dan membekukan (freeze) seluruh transaksi Jurnal, Invoice, dan Purchase Order pada tahun tersebut.</li>
-                                    <li>Anda tidak akan dapat menambah, mengubah, atau menghapus transaksi apapun pada tahun yang sudah ditutup.</li>
+                                    <li>Mengunci dan membekukan (freeze) seluruh transaksi Jurnal, Invoice, dan Purchase Order pada bulan tersebut.</li>
+                                    <li>Anda tidak akan dapat menambah, mengubah, atau menghapus transaksi apapun pada bulan yang sudah ditutup.</li>
                                 </ul>
                                 <div class="mt-4 p-3 bg-red-100 dark:bg-red-900/30 rounded-lg flex gap-2 items-start text-xs border border-red-200 dark:border-red-800">
                                     <Info :size="16" class="shrink-0 mt-0.5" />
@@ -106,24 +128,30 @@ const submitClosing = () => {
                     </CardHeader>
 
                     <div class="p-6 space-y-6">
-                        <div class="max-w-xl">
+                        <div class="grid grid-cols-2 gap-4 max-w-xl">
                             <SelectInput 
-                                label="Pilih Tahun untuk Ditutup" 
+                                label="Pilih Bulan" 
+                                v-model="form.month" 
+                                :options="monthOptions" 
+                                class="w-full" 
+                            />
+                            <SelectInput 
+                                label="Pilih Tahun" 
                                 v-model="form.year" 
                                 :options="yearOptions" 
                                 class="w-full" 
-                                helper="Hanya tahun buku yang masih aktif (berjalan) yang dapat dipilih."
                             />
                         </div>
+                        <div class="text-xs text-gray-500 max-w-xl">Hanya bulan yang masih aktif yang dapat ditutup.</div>
                         
                         <div v-if="!showConfirmation" class="max-w-xl border-t border-gray-100 dark:border-gray-800 pt-6">
                             <button 
                                 @click="showConfirmation = true" 
                                 type="button" 
-                                :disabled="props.closedYears.includes(form.year)"
+                                :disabled="isPeriodClosed"
                                 class="flex items-center justify-center gap-2 w-full px-4 py-3.5 bg-gray-900 hover:bg-black dark:bg-gray-100 dark:hover:bg-white text-white dark:text-gray-900 font-bold rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-md hover:shadow-lg hover:-translate-y-0.5">
                                 <Lock :size="18" />
-                                Mulai Proses Tutup Buku {{ form.year }}
+                                Mulai Proses Tutup Buku {{ getPaddedMonth(form.month) }}-{{ form.year }}
                             </button>
                         </div>
                         
@@ -171,32 +199,25 @@ const submitClosing = () => {
             <!-- Right Side: Status/History -->
             <div class="space-y-6">
                 <CardWrapper>
-                    <CardHeader title="Status Tahun Buku" description="Daftar histori tahun buku.">
+                    <CardHeader title="Status Periode (Terbaru)" description="Daftar histori bulan buku yang telah ditutup.">
                         <template #icon><CalendarCheck :size="20" class="text-indigo-500" /></template>
                     </CardHeader>
                     
                     <div class="p-5 space-y-3">
+                        <div v-if="closedPeriods.length === 0" class="text-sm text-gray-500 text-center py-4">Belum ada periode yang ditutup.</div>
                         <div 
-                            v-for="year in availableYears" 
-                            :key="year" 
-                            class="flex items-center justify-between p-3.5 rounded-lg border transition-colors"
-                            :class="closedYears.includes(year) 
-                                ? 'bg-gray-50 dark:bg-gray-800/40 border-gray-200 dark:border-gray-700 opacity-75' 
-                                : 'bg-white dark:bg-gray-900 border-indigo-200 dark:border-indigo-900/50 shadow-sm'"
+                            v-for="period in closedPeriods.slice(0, 12)" 
+                            :key="period" 
+                            class="flex items-center justify-between p-3.5 rounded-lg border transition-colors bg-gray-50 dark:bg-gray-800/40 border-gray-200 dark:border-gray-700 opacity-75"
                         >
                             <div class="flex items-center gap-3">
-                                <div class="w-10 h-10 rounded-lg flex items-center justify-center font-bold font-mono text-sm"
-                                     :class="closedYears.includes(year) ? 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-400' : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300'">
-                                    {{ year }}
+                                <div class="w-16 h-10 rounded-lg flex items-center justify-center font-bold font-mono text-sm bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-400">
+                                    {{ period }}
                                 </div>
                             </div>
-                            <div class="flex items-center gap-1.5" :class="closedYears.includes(year) ? 'text-gray-500' : 'text-green-600 dark:text-green-500'">
-                                <CheckCircle :size="18" v-if="closedYears.includes(year)" />
-                                <div v-else class="relative flex h-3 w-3 mr-1">
-                                  <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                                  <span class="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
-                                </div>
-                                <span class="text-sm font-bold uppercase tracking-wider">{{ closedYears.includes(year) ? 'Terkunci' : 'Aktif' }}</span>
+                            <div class="flex items-center gap-1.5 text-gray-500">
+                                <CheckCircle :size="18" />
+                                <span class="text-sm font-bold uppercase tracking-wider">Terkunci</span>
                             </div>
                         </div>
                     </div>

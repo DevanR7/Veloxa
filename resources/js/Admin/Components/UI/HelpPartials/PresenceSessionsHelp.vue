@@ -26,6 +26,7 @@ import { Clock, Info } from 'lucide-vue-next';
                     <li>Jika Anda membuat jadwal baru di tengah hari, otomatisasi tersebut sudah terlewat untuk hari ini.</li>
                     <li>Untuk mengatasi hal tersebut di hari H, Anda bisa langsung membuat sesi dadakan/manual dengan mengklik tombol <b>Tambah Sesi Manual</b>. Sesi otomatisnya baru akan berjalan pada tengah malam berikutnya.</li>
                     <li>Di server <i>production</i>, otomatisasi ini berjalan mandiri. Namun jika Anda menggunakan <i>local development</i>, perintah penjadwalan <code>php artisan schedule:work</code> harus dijalankan agar sistem bisa memicu cron job.</li>
+                    <li><b>Sesi Bertarget Cabang:</b> Jika Anda menargetkan sesi presensi ke cabang tertentu (misal: Cabang TDS-HQ), sesi tersebut hanya akan tampil untuk karyawan di bawah Cabang TDS-HQ. Akun global/HQ yang tidak terikat cabang (branch_id = null) tidak akan melihat sesi ini di halaman "Presensi Saya" mereka.</li>
                 </ul>
             </div>
         </div>

@@ -20,6 +20,7 @@ import throttle from 'lodash/throttle';
 
 const props = defineProps({
     jobTitles: Object,
+    levelOptions: Array,
     filters: Object,
 });
 
@@ -36,6 +37,11 @@ const editingId = ref(null);
 
 const form = useForm({
     name: '',
+    code: '',
+    level: 1,
+    min_salary: null,
+    max_salary: null,
+    description: '',
     is_active: '1',
 });
 
@@ -56,6 +62,11 @@ const openEditModal = (jobTitle) => {
     modalMode.value = 'edit';
     editingId.value = jobTitle.id;
     form.name = jobTitle.name;
+    form.code = jobTitle.code || '';
+    form.level = jobTitle.level || 1;
+    form.min_salary = jobTitle.min_salary;
+    form.max_salary = jobTitle.max_salary;
+    form.description = jobTitle.description || '';
     form.is_active = (jobTitle.is_active === 1 || jobTitle.is_active === true) ? '1' : '0';
     form.clearErrors();
     isModalOpen.value = true;
@@ -69,6 +80,11 @@ const closeModal = () => {
 const submit = () => {
     const submitData = {
         name: form.name,
+        code: form.code,
+        level: form.level,
+        min_salary: form.min_salary,
+        max_salary: form.max_salary,
+        description: form.description,
         is_active: form.is_active === '1'
     };
 
@@ -114,12 +130,22 @@ const deleteJobTitle = (id) => {
             <ResponsiveTable :items="jobTitles.data">
                 <template #desktop>
                     <DataTable :value="jobTitles.data" dataKey="id" :paginator="false" hoverableRows>
+                        <Column field="code" header="Kode" sortable>
+                            <template #body="{ data }">
+                                <span class="text-gray-600 dark:text-gray-400">{{ data.code || '-' }}</span>
+                            </template>
+                        </Column>
                         <Column field="name" header="Nama Jabatan" sortable>
                             <template #body="{ data }">
                                 <div class="flex items-center gap-2">
                                     <Briefcase class="w-4 h-4 text-gray-400 shrink-0" />
                                     <span class="font-medium text-gray-900 dark:text-gray-100">{{ data.name }}</span>
                                 </div>
+                            </template>
+                        </Column>
+                        <Column field="level" header="Level (Grade)" sortable>
+                            <template #body="{ data }">
+                                <Tag :value="data.level_label || ('Level ' + data.level)" severity="info" class="!text-xs" />
                             </template>
                         </Column>
                         <Column field="employees_count" header="Jml. Karyawan" sortable>
@@ -174,15 +200,53 @@ const deleteJobTitle = (id) => {
 
         <!-- Create/Edit Modal -->
         <Modal :show="isModalOpen" :header="modalMode === 'create' ? 'Tambah Jabatan' : 'Edit Jabatan'" maxWidth="md" @close="closeModal">
-            <form @submit.prevent="submit" class="space-y-5 p-2">
-                <TextInput
-                    v-model="form.name"
-                    label="Nama Jabatan"
-                    :leftIcon="Briefcase"
-                    placeholder="Contoh: Manager Operasional"
-                    :errorMessage="form.errors.name"
+            <form @submit.prevent="submit" class="space-y-4 p-2">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <TextInput
+                        v-model="form.code"
+                        label="Kode Jabatan"
+                        placeholder="Contoh: MGR"
+                        :errorMessage="form.errors.code"
+                    />
+
+                    <TextInput
+                        v-model="form.name"
+                        label="Nama Jabatan"
+                        :leftIcon="Briefcase"
+                        placeholder="Contoh: Manager Operasional"
+                        :errorMessage="form.errors.name"
+                        required
+                    />
+                </div>
+
+                <SelectInput
+                    v-model="form.level"
+                    label="Level / Grade"
+                    :options="levelOptions"
+                    optionLabel="label"
+                    optionValue="value"
+                    :showClear="false"
+                    :errorMessage="form.errors.level"
                     required
                 />
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <TextInput
+                        v-model="form.min_salary"
+                        label="Gaji Minimum (Opsional)"
+                        type="number"
+                        placeholder="0"
+                        :errorMessage="form.errors.min_salary"
+                    />
+
+                    <TextInput
+                        v-model="form.max_salary"
+                        label="Gaji Maksimum (Opsional)"
+                        type="number"
+                        placeholder="0"
+                        :errorMessage="form.errors.max_salary"
+                    />
+                </div>
 
                 <SelectInput
                     v-model="form.is_active"

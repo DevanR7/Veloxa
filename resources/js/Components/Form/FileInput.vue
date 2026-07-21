@@ -5,7 +5,7 @@ import { AlertCircle } from 'lucide-vue-next';
 
 const model = defineModel();
 
-defineProps({
+const props = defineProps({
     label: { type: String, default: null },
     errorMessage: { type: String, default: null },
     required: { type: Boolean, default: false },

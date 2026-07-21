@@ -15,7 +15,7 @@ import TextInput from '@/Components/Form/TextInput.vue';
 import SelectInput from '@/Components/Form/SelectInput.vue';
 import Column from 'primevue/column';
 
-import { Search, Eye, ShoppingCart, Inbox, History } from 'lucide-vue-next';
+import { Search, Eye, ShoppingCart, Inbox, History, AlertCircle } from 'lucide-vue-next';
 
 const props = defineProps({
     clientOrders: Object,
@@ -58,6 +58,7 @@ watch([search, date_filter, status_filter, sort], throttle(([s, d, sf, st]) => {
 
 const tabOptions = [
     { label: 'Menunggu Tinjauan', value: 'pending', icon: Inbox },
+    { label: 'Blokir Limit Kredit', value: 'credit_limit_block', icon: AlertCircle },
     { label: 'Riwayat Diproses', value: 'history', icon: History }
 ];
 
@@ -75,17 +76,21 @@ const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-I
     <AuthenticatedLayout>
         <PageHeader title="Tinjauan Pesanan Portal Klien" subtitle="Verifikasi ketersediaan stok dan validasi pesanan masuk dari portal klien." />
 
-        <div class="mb-5">
-            <TabSwitcher :modelValue="viewTab" @update:modelValue="changeTab" :options="tabOptions" />
-        </div>
-
         <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
-            <!-- FILTERS BAR -->
-            <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 grid grid-cols-1 md:grid-cols-4 gap-4 rounded-t-2xl">
-                <TextInput v-model="search" :leftIcon="Search" placeholder="Cari No. Order atau Klien..." />
-                <SelectInput v-model="date_filter" :options="dateOptions" :filter="false" />
-                <SelectInput v-model="status_filter" :options="statusOptions" :filter="false" :disabled="viewTab === 'pending'" />
-                <SelectInput v-model="sort" :options="sortOptions" :filter="false" />
+            <!-- TOOLBAR & FILTERS BAR -->
+            <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col gap-4 rounded-t-2xl">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <TabSwitcher :modelValue="viewTab" @update:modelValue="changeTab" :options="tabOptions" />
+                    <div class="text-xs text-gray-500 dark:text-gray-400 hidden sm:block">
+                        <span>{{ clientOrders?.total || 0 }} dokumen ditemukan</span>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 pt-2 border-t border-gray-150 dark:border-gray-800">
+                    <TextInput v-model="search" :leftIcon="Search" placeholder="Cari No. Order atau Klien..." />
+                    <SelectInput v-model="date_filter" :options="dateOptions" :filter="false" />
+                    <SelectInput v-model="status_filter" :options="statusOptions" :filter="false" :disabled="viewTab === 'pending' || viewTab === 'credit_limit_block'" />
+                    <SelectInput v-model="sort" :options="sortOptions" :filter="false" />
+                </div>
             </div>
 
             <ResponsiveTable :items="clientOrders.data">
@@ -108,7 +113,10 @@ const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-I
 
                         <Column field="status" header="Status" align="center" sortable>
                             <template #body="{ data }">
-                                <span v-if="data.status === 'pending_review'" class="inline-flex items-center gap-1.5 text-[10px] bg-amber-50 text-amber-600 border border-amber-200 px-2.5 py-1 rounded-md font-bold uppercase tracking-wider dark:bg-amber-900/30 dark:border-amber-800">
+                                <span v-if="data.status === 'pending_review' && viewTab === 'credit_limit_block'" class="inline-flex items-center gap-1.5 text-[10px] bg-red-50 text-red-600 border border-red-200 px-2.5 py-1 rounded-md font-bold uppercase tracking-wider dark:bg-red-900/30 dark:border-red-800">
+                                    <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span> Terblokir Limit
+                                </span>
+                                <span v-else-if="data.status === 'pending_review'" class="inline-flex items-center gap-1.5 text-[10px] bg-amber-50 text-amber-600 border border-amber-200 px-2.5 py-1 rounded-md font-bold uppercase tracking-wider dark:bg-amber-900/30 dark:border-amber-800">
                                     <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span> Perlu Ditinjau
                                 </span>
                                 <span v-else-if="data.status === 'invoiced' || data.status === 'approved'" class="text-[10px] bg-blue-50 text-blue-600 border border-blue-200 px-2 py-0.5 rounded font-bold uppercase dark:bg-blue-900/30 dark:border-blue-800">

@@ -1,6 +1,6 @@
 <script setup>
 import { ref, watch } from 'vue';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { useConfirm } from "primevue/useconfirm";
 import throttle from 'lodash/throttle';
 
@@ -26,6 +26,7 @@ const props = defineProps({
 });
 
 const { hasRole: currentHasRole } = usePermissions();
+console.log('User roles in Clients/Index:', usePage().props.auth.user?.roles);
 
 const confirm = useConfirm();
 
@@ -82,7 +83,7 @@ const getInitials = (name) => {
         <PageHeader title="Database Klien Resmi" subtitle="Kelola pelanggan perusahaan, pengaturan limit piutang, dan akses portal.">
             <div class="flex gap-2">
                 <SecondaryButton 
-                    v-if="currentHasRole('superadmin')"
+                    v-if="currentHasRole('administrator')"
                     :icon="props.allowRegistration ? Unlock : Lock" 
                     :label="props.allowRegistration ? 'Tutup Pendaftaran' : 'Buka Pendaftaran'" 
                     @click="toggleRegistration"

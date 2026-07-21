@@ -11,8 +11,13 @@ use App\Http\Controllers\Admin\Auth\PasswordController;
 use App\Http\Controllers\Admin\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Admin\Auth\RegisteredUserController;
 use App\Http\Controllers\Admin\Auth\VerifyOtpController;
+use App\Http\Controllers\Admin\Auth\AdminGoogleController;
 
 Route::middleware('guest')->group(function () {
+
+    // === LOGIN GOOGLE ===
+    Route::get('auth/google', [AdminGoogleController::class, 'redirectToGoogle'])->name('auth.google');
+    Route::get('auth/google/callback', [AdminGoogleController::class, 'handleGoogleCallback']);
 
     $allowRegistration = config('app.allow_registration');
     try {

@@ -1,8 +1,6 @@
 <script setup>
 import { ref } from 'vue';
 import { Head, useForm, Link } from '@inertiajs/vue3';
-import { useConfirm } from "primevue/useconfirm";
-
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
@@ -11,32 +9,28 @@ import CardSection from '@/Components/Card/CardSection.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
-import Modal from '@/Components/UI/Modal.vue';
+import BottomSheet from '@/Components/UI/BottomSheet.vue';
 import { FileText, ShoppingBag, Store, CheckCircle, XCircle, Calculator, PackageCheck } from 'lucide-vue-next';
 
 const props = defineProps({
     order: Object
 });
 
-const confirm = useConfirm();
-
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
 const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
 
-// Setup Form Penolakan
+const isApproveModalOpen = ref(false);
 const isRejectModalOpen = ref(false);
+
+const approveForm = useForm({});
 const rejectForm = useForm({
     rejection_notes: ''
 });
 
-const approveOrder = () => {
-    confirm.require({
-        message: 'Menyetujui pesanan ini akan otomatis memotong stok gudang, menerbitkan tagihan (Invoice), dan mencatat jurnal penjualan. Anda yakin?',
-        header: 'Konfirmasi Persetujuan',
-        icon: 'pi pi-check-circle',
-        acceptClass: 'p-button-success',
-        accept: () => {
-            useForm().post(route('admin.client-order-reviews.approve', props.order.order_id));
+const executeApprove = () => {
+    approveForm.post(route('admin.client-order-reviews.approve', props.order.order_id), {
+        onSuccess: () => {
+            isApproveModalOpen.value = false;
         }
     });
 };
@@ -110,7 +104,7 @@ const executeReject = () => {
                 <CardWrapper v-if="order.status === 'pending_review'" class="border-t-4 border-t-indigo-500 shadow-lg">
                     <CardSection title="Keputusan Admin" :icon="PackageCheck">
                         <div class="flex flex-col gap-3">
-                            <PrimaryButton @click="approveOrder" :icon="CheckCircle" label="Setujui & Proses Invoice" class="w-full justify-center !bg-green-600 hover:!bg-green-700 !border-green-600 py-3 text-sm shadow-md" />
+                            <PrimaryButton @click="isApproveModalOpen = true" :icon="CheckCircle" label="Setujui & Proses Invoice" class="w-full justify-center !bg-green-600 hover:!bg-green-700 !border-green-600 py-3 text-sm shadow-md" />
                             <SecondaryButton @click="isRejectModalOpen = true" :icon="XCircle" label="Tolak Pesanan Ini" class="w-full justify-center !text-red-600 !border-red-200 hover:!bg-red-50 py-3 text-sm" />
                         </div>
                     </CardSection>
@@ -162,30 +156,49 @@ const executeReject = () => {
             </CardWrapper>
         </div>
 
-        <!-- MODAL PENOLAKAN -->
-        <Modal :show="isRejectModalOpen" @close="isRejectModalOpen = false" header="Penolakan Pesanan Klien" maxWidth="32rem">
-            <div class="space-y-4 pt-2">
-                <p class="text-sm text-gray-600 dark:text-gray-400">
-                    Silakan berikan alasan mengapa Anda menolak pesanan ini (misal: stok habis, harga berubah). Alasan ini akan tercatat dalam log sistem.
-                </p>
-
-                <TextInput 
-                    label="Alasan Penolakan *" 
-                    v-model="rejectForm.rejection_notes" 
-                    :errorMessage="rejectForm.errors.rejection_notes" 
-                    placeholder="Tulis alasan penolakan..."
-                    @keyup.enter="executeReject"
-                    required
-                />
-            </div>
-
-            <template #footer>
-                <div class="flex justify-end gap-3 w-full">
-                    <SecondaryButton label="Batal" @click="isRejectModalOpen = false" />
-                    <PrimaryButton label="Konfirmasi Tolak" :icon="XCircle" @click="executeReject" :isLoading="rejectForm.processing" class="!bg-red-600 hover:!bg-red-700 !border-red-600" />
+    <!-- BOTTOM SHEET APPROVE -->
+    <BottomSheet :show="isApproveModalOpen" header="Konfirmasi Persetujuan Pesanan" maxWidth="32rem" @close="isApproveModalOpen = false">
+        <div class="p-2 space-y-4">
+            <div class="flex items-start gap-3">
+                <div class="p-2 bg-green-50 dark:bg-green-900/20 text-green-600 rounded-lg shrink-0">
+                    <CheckCircle :size="24" />
                 </div>
-            </template>
-        </Modal>
+                <p class="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
+                    Menyetujui pesanan ini akan otomatis memotong stok gudang, menerbitkan tagihan (<strong class="text-gray-900 dark:text-white">Invoice</strong>), dan mencatat jurnal penjualan. Anda yakin ingin melanjutkan?
+                </p>
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <SecondaryButton label="Batal" @click="isApproveModalOpen = false" />
+                <PrimaryButton label="Setujui & Terbitkan Invoice" :icon="CheckCircle" @click="executeApprove" :isLoading="approveForm.processing" class="!bg-green-600 hover:!bg-green-700 !border-green-600" />
+            </div>
+        </div>
+    </BottomSheet>
+
+    <!-- BOTTOM SHEET REJECT -->
+    <BottomSheet :show="isRejectModalOpen" header="Penolakan Pesanan Klien" maxWidth="32rem" @close="isRejectModalOpen = false">
+        <div class="p-2 space-y-4">
+            <p class="text-sm text-gray-600 dark:text-gray-400">
+                Silakan berikan alasan mengapa Anda menolak pesanan ini (misal: stok habis, harga berubah). Alasan ini akan tercatat dalam log sistem.
+            </p>
+
+            <form @submit.prevent="executeReject">
+                <div class="mb-4">
+                    <TextInput 
+                        label="Alasan Penolakan *" 
+                        v-model="rejectForm.rejection_notes" 
+                        :errorMessage="rejectForm.errors.rejection_notes" 
+                        placeholder="Tulis alasan penolakan..."
+                        required
+                    />
+                </div>
+
+                <div class="flex justify-end gap-3 pt-2">
+                    <SecondaryButton label="Batal" @click="isRejectModalOpen = false" />
+                    <PrimaryButton type="submit" label="Konfirmasi Tolak" :icon="XCircle" :isLoading="rejectForm.processing" class="!bg-red-600 hover:!bg-red-700 !border-red-600" />
+                </div>
+            </form>
+        </div>
+    </BottomSheet>
 
     </AuthenticatedLayout>
 </template>

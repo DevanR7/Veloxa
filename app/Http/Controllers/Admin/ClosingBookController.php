@@ -53,15 +53,18 @@ class ClosingBookController extends Controller implements HasMiddleware
             $availableYears[] = $currentYear;
         }
 
-        $closedYears = ManualJournal::where('description', 'LIKE', 'Jurnal Penutup Tahun%')
-                        ->select(DB::raw('YEAR(entry_date) as year'))
+        $closedPeriods = ManualJournal::where('description', 'LIKE', 'Jurnal Penutup Bulan%')
+                        ->select(DB::raw('MONTH(entry_date) as month'), DB::raw('YEAR(entry_date) as year'))
                         ->distinct()
-                        ->pluck('year')
+                        ->get()
+                        ->map(function ($item) {
+                            return str_pad($item->month, 2, '0', STR_PAD_LEFT) . '-' . $item->year;
+                        })
                         ->toArray();
 
         return Inertia::render('ClosingBook/Index', [
             'availableYears' => $availableYears,
-            'closedYears' => $closedYears
+            'closedPeriods' => $closedPeriods
         ]);
     }
 
@@ -69,35 +72,38 @@ class ClosingBookController extends Controller implements HasMiddleware
     {
         $validated = $request->validate([
             'year' => 'required|numeric|min:2020|max:' . now()->year,
+            'month' => 'required|numeric|min:1|max:12',
         ]);
 
         $year = $validated['year'];
-        $startDate = Carbon::create($year, 1, 1)->startOfDay();
-        $endDate = Carbon::create($year, 12, 31)->endOfDay();
+        $month = $validated['month'];
+        $paddedMonth = str_pad($month, 2, '0', STR_PAD_LEFT);
+        $startDate = Carbon::create($year, $month, 1)->startOfDay();
+        $endDate = Carbon::create($year, $month, 1)->endOfMonth()->endOfDay();
         $retainedEarningsAccount = $this->accountingSettings->getRetainedEarningsId();
 
         if (!$retainedEarningsAccount) {
             return back()->with('error', 'Gagal: Akun "Laba Ditahan" belum diatur di Pengaturan -> Akun Default.');
         }
 
-        $isClosed = ManualJournal::where('description', 'LIKE', 'Jurnal Penutup Tahun ' . $year)->exists();
+        $isClosed = ManualJournal::where('description', 'LIKE', 'Jurnal Penutup Bulan ' . $paddedMonth . ' Tahun ' . $year)->exists();
         if ($isClosed) {
-            return back()->with('error', "Gagal: Tahun $year sudah ditutup sebelumnya.");
+            return back()->with('error', "Gagal: Bulan $paddedMonth Tahun $year sudah ditutup sebelumnya.");
         }
 
         // ========================================================
         // PRE-CLOSING CHECKLIST VALIDATION
         // ========================================================
-        $unpaidInvoices = \App\Models\Invoice::whereYear('order_date', $year)
+        $unpaidInvoices = \App\Models\Invoice::whereYear('order_date', $year)->whereMonth('order_date', $month)
             ->whereIn('status', ['unpaid', 'overdue', 'partial'])
             ->count();
         
-        $pendingPOs = \App\Models\PurchaseOrder::whereYear('order_date', $year)
+        $pendingPOs = \App\Models\PurchaseOrder::whereYear('order_date', $year)->whereMonth('order_date', $month)
             ->whereIn('status', ['draft', 'pending_approval'])
             ->count();
             
         if ($unpaidInvoices > 0 || $pendingPOs > 0) {
-            $msg = "PRE-CLOSING FAILED: Tidak dapat melakukan tutup buku untuk tahun $year. ";
+            $msg = "PRE-CLOSING FAILED: Tidak dapat melakukan tutup buku untuk bulan $paddedMonth tahun $year. ";
             if ($unpaidInvoices > 0) $msg .= "Terdapat $unpaidInvoices Invoice yang belum lunas. ";
             if ($pendingPOs > 0) $msg .= "Terdapat $pendingPOs Purchase Order yang belum diproses. ";
             $msg .= "Harap selesaikan seluruh dokumen ini atau batalkan sebelum tutup buku.";
@@ -145,9 +151,9 @@ class ClosingBookController extends Controller implements HasMiddleware
         } else {
              // Masukkan selisihnya ke Laba Ditahan (Retained Earnings)
              if ($totalNetIncome > 0) {
-                 $creditEntriesForGL[] = [$retainedEarningsAccount, $totalNetIncome, "Tutup Buku: Laba Bersih Tahun " . $year];
+                 $creditEntriesForGL[] = [$retainedEarningsAccount, $totalNetIncome, "Tutup Buku: Laba Bersih Bulan " . $paddedMonth . " Tahun " . $year];
              } elseif ($totalNetIncome < 0) {
-                 $debitEntriesForGL[] = [$retainedEarningsAccount, abs($totalNetIncome), "Tutup Buku: Rugi Bersih Tahun " . $year];
+                 $debitEntriesForGL[] = [$retainedEarningsAccount, abs($totalNetIncome), "Tutup Buku: Rugi Bersih Bulan " . $paddedMonth . " Tahun " . $year];
              }
         }
         
@@ -160,7 +166,7 @@ class ClosingBookController extends Controller implements HasMiddleware
                 'branch_id' => null, // KONSOLIDASI GLOBAL
                 'journal_number' => ManualJournal::generateJournalNumber(),
                 'entry_date' => $endDate,
-                'description' => "Jurnal Penutup Tahun " . $year,
+                'description' => "Jurnal Penutup Bulan " . $paddedMonth . " Tahun " . $year,
                 'total_debit' => $totalDebit,
                 'total_credit' => $totalCredit,
                 'user_id' => Auth::id(),
@@ -184,7 +190,7 @@ class ClosingBookController extends Controller implements HasMiddleware
             }
 
             DB::commit();
-            return redirect()->route('admin.closing-book.index')->with('success', "Tutup Buku Tahun $year berhasil dikunci secara permanen.");
+            return redirect()->route('admin.closing-book.index')->with('success', "Tutup Buku Bulan $paddedMonth Tahun $year berhasil dikunci secara permanen.");
 
         } catch (\Exception $e) {
             DB::rollBack();

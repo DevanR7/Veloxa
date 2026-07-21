@@ -34,7 +34,7 @@ const formatModuleName = (name) => {
 
 // AUTO SLUG GENERATOR
 const handleNameInput = () => {
-    if (props.role.name !== 'admin' && props.role.name !== 'superadmin') {
+    if (props.role.name !== 'executive_admin' && props.role.name !== 'administrator') {
         form.name = form.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
     }
 };
@@ -94,9 +94,9 @@ const toggleModule = (perms, checked) => {
                                 placeholder="contoh: manager-sales" 
                                 required
                                 :errorMessage="form.errors.name"
-                                :disabled="role.name === 'admin' || role.name === 'superadmin'"
+                                :disabled="role.name === 'executive_admin' || role.name === 'administrator'"
                             />
-                            <p v-if="role.name === 'admin' || role.name === 'superadmin'" class="text-xs text-red-500 font-medium mt-2">
+                            <p v-if="role.name === 'executive_admin' || role.name === 'administrator'" class="text-xs text-red-500 font-medium mt-2">
                                 Nama role sistem inti tidak dapat diubah.
                             </p>
                             <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-2 leading-relaxed">

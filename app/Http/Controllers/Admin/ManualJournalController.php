@@ -72,7 +72,7 @@ class ManualJournalController extends Controller implements HasMiddleware
             $isReconciled = \App\Models\GeneralLedger::where('journal_group_id', $journal->journal_number)
                 ->whereNotNull('bank_reconciliation_id')
                 ->exists();
-            $isSystemClosing = str_contains($journal->description, 'Jurnal Penutup Tahun');
+            $isSystemClosing = str_contains($journal->description, 'Jurnal Penutup Bulan');
 
             $journal->is_locked = $isClosed || $isReconciled || $isSystemClosing;
             return $journal;
@@ -190,7 +190,7 @@ class ManualJournalController extends Controller implements HasMiddleware
         $isReconciled = \App\Models\GeneralLedger::where('journal_group_id', $manualJournal->journal_number)
             ->whereNotNull('bank_reconciliation_id')
             ->exists();
-        $isSystemClosing = str_contains($manualJournal->description, 'Jurnal Penutup Tahun');
+        $isSystemClosing = str_contains($manualJournal->description, 'Jurnal Penutup Bulan');
 
         $manualJournal->is_locked = $isClosed || $isReconciled || $isSystemClosing;
         $manualJournal->lock_reason = $isClosed 
@@ -215,7 +215,7 @@ class ManualJournalController extends Controller implements HasMiddleware
         $isReconciled = \App\Models\GeneralLedger::where('journal_group_id', $manualJournal->journal_number)
             ->whereNotNull('bank_reconciliation_id')
             ->exists();
-        $isSystemClosing = str_contains($manualJournal->description, 'Jurnal Penutup Tahun');
+        $isSystemClosing = str_contains($manualJournal->description, 'Jurnal Penutup Bulan');
 
         $manualJournal->is_locked = $isClosed || $isReconciled || $isSystemClosing;
         $manualJournal->lock_reason = $isClosed 

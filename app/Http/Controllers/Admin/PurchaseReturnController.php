@@ -248,6 +248,21 @@ class PurchaseReturnController extends Controller implements HasMiddleware
                         ['stock_quantity' => 0, 'purchase_price' => 0, 'selling_price' => 0, 'average_cost' => 0]
                     );
                     $stockRecord->decrement('stock_quantity', $qty);
+
+                    // [NEW] Record stock movement (Keluar)
+                    \App\Services\InventoryService::recordMovement(
+                        $originalItem->product_id,
+                        $targetBranchId,
+                        'purchase_return',
+                        $purchaseReturn->return_id,
+                        $purchaseReturn->return_number,
+                        'Retur Pembelian',
+                        0,
+                        $qty,
+                        $stockRecord->average_cost,
+                        Auth::id(),
+                        $purchaseReturn->return_date
+                    );
                 }
             }
 
@@ -422,6 +437,21 @@ class PurchaseReturnController extends Controller implements HasMiddleware
                         ['stock_quantity' => 0, 'purchase_price' => 0, 'selling_price' => 0, 'average_cost' => 0]
                     );
                     $stockRecord->increment('stock_quantity', $item->quantity); 
+
+                    // [NEW] Record stock movement (Masuk kembali)
+                    \App\Services\InventoryService::recordMovement(
+                        $item->product_id,
+                        $targetBranchId,
+                        'purchase_return',
+                        $purchaseReturn->return_id,
+                        $purchaseReturn->return_number,
+                        'Batal Retur Pembelian',
+                        $item->quantity,
+                        0,
+                        $stockRecord->average_cost,
+                        Auth::id(),
+                        now()
+                    );
                 }
 
                 $poItem = PurchaseOrderItem::where('po_id', $purchaseReturn->purchase_order_id)

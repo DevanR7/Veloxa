@@ -19,17 +19,22 @@ import Modal from '@/Components/UI/Modal.vue';
 import Column from 'primevue/column';
 import Tag from 'primevue/tag';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
-import { Plus, Edit, Trash2, Search, FileText, Download, CheckCircle, AlertTriangle, ListFilter, Fingerprint, Calendar } from 'lucide-vue-next';
+import { Plus, Edit, Trash2, Search, FileText, Download, CheckCircle, AlertTriangle, ListFilter, Fingerprint, Calendar, Eye, Clock, XCircle, FileSignature, RotateCcw } from 'lucide-vue-next';
 
 const props = defineProps({
     contracts: Object,
     filters: Object,
+    expiringContracts: { type: Array, default: () => [] }
 });
 
 const statusOptions = [
     { label: 'Semua', value: 'all', icon: ListFilter },
+    { label: 'Draft', value: 'draft', icon: FileSignature },
+    { label: 'Pending', value: 'pending', icon: Clock },
     { label: 'Aktif', value: 'active', icon: CheckCircle },
-    { label: 'Kedaluwarsa', value: 'expired', icon: AlertTriangle }
+    { label: 'Ditolak', value: 'rejected', icon: XCircle },
+    { label: 'Kedaluwarsa', value: 'expired', icon: AlertTriangle },
+    { label: 'Sampah', value: 'trashed', icon: Trash2 },
 ];
 
 const search = ref(props.filters?.search || '');
@@ -88,14 +93,34 @@ const executeDelete = () => {
     });
 };
 
+const showForceDeleteModal = ref(false);
+const confirmForceDelete = (item) => {
+    itemToDelete.value = item;
+    showForceDeleteModal.value = true;
+};
+const executeForceDelete = () => {
+    deleteForm.delete(route('admin.employee-contracts.force-delete', itemToDelete.value.contract_id), {
+        onSuccess: () => { showForceDeleteModal.value = false; },
+    });
+};
+
+const restoreForm = useForm({});
+const executeRestore = (item) => {
+    restoreForm.patch(route('admin.employee-contracts.restore', item.contract_id));
+};
+
 const formatDateTime = (date) => {
     if (!date) return '-';
     return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(date));
 };
 
 const getStatusSeverity = (status) => {
+    if (!status) return 'danger';
     switch (status) {
         case 'active': return 'success';
+        case 'pending': return 'warning';
+        case 'draft': return 'secondary';
+        case 'rejected': return 'danger';
         case 'expired': return 'danger';
         case 'terminated': return 'secondary';
         default: return 'info';
@@ -103,8 +128,12 @@ const getStatusSeverity = (status) => {
 };
 
 const getStatusLabel = (status) => {
+    if (!status) return 'Dihapus';
     switch (status) {
         case 'active': return 'Aktif';
+        case 'pending': return 'Pending';
+        case 'draft': return 'Draft';
+        case 'rejected': return 'Ditolak';
         case 'expired': return 'Kedaluwarsa';
         case 'terminated': return 'Dihentikan';
         default: return status;
@@ -133,23 +162,45 @@ const getTypeLabel = (type) => {
             </Link>
         </PageHeader>
 
-        <CardWrapper>
-            <div class="p-4 border-b border-gray-150 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-t-2xl">
-                <div class="flex items-center gap-3 w-full sm:w-auto overflow-x-auto">
-                    <TabSwitcher v-model="statusFilter" :options="statusOptions" />
-                    
-                    <div class="w-48 shrink-0">
-                        <SelectInput
-                            v-model="typeFilter"
-                            :options="typeOptions"
-                            optionLabel="label"
-                            optionValue="value"
-                            :filter="false"
-                            :showClear="false"
-                        />
-                    </div>
+        <!-- Alert Kontrak Akan Habis -->
+        <div v-if="expiringContracts && expiringContracts.length > 0" class="mb-6 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/50 rounded-xl p-4">
+            <div class="flex items-start gap-3">
+                <div class="p-2 bg-amber-100 dark:bg-amber-800/50 rounded-lg shrink-0">
+                    <AlertTriangle class="w-5 h-5 text-amber-600 dark:text-amber-400" />
                 </div>
-                <div class="w-full sm:w-80 shrink-0">
+                <div class="flex-1">
+                    <h3 class="text-sm font-semibold text-amber-800 dark:text-amber-400 mb-2">
+                        Perhatian: Terdapat {{ expiringContracts.length }} kontrak yang akan berakhir dalam 30 hari!
+                    </h3>
+                    <ul class="text-xs text-amber-700 dark:text-amber-500/80 space-y-1 pl-4 list-disc">
+                        <li v-for="c in expiringContracts" :key="c.contract_id">
+                            <strong>{{ c.employee ? `${c.employee.first_name} ${c.employee.last_name || ''}`.trim() : 'Unknown' }}</strong> 
+                            (No: {{ c.contract_number }}) - Berakhir pada {{ formatDateTime(c.end_date) }}
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <CardWrapper>
+            <!-- Status Switcher -->
+            <div class="px-4 py-3 border-b border-gray-150 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 rounded-t-2xl overflow-x-auto">
+                <TabSwitcher v-model="statusFilter" :options="statusOptions" />
+            </div>
+
+            <!-- Filters & Search Toolbar -->
+            <div class="p-4 border-b border-gray-150 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-end gap-3 bg-white dark:bg-gray-900">
+                <div class="w-full sm:w-48 shrink-0">
+                    <SelectInput
+                        v-model="typeFilter"
+                        :options="typeOptions"
+                        optionLabel="label"
+                        optionValue="value"
+                        :filter="false"
+                        :showClear="false"
+                    />
+                </div>
+                <div class="w-full sm:w-64 lg:w-80 shrink-0">
                     <TextInput v-model="search" :leftIcon="Search" placeholder="Cari no. kontrak, nama/kode karyawan..." />
                 </div>
             </div>
@@ -160,7 +211,7 @@ const getTypeLabel = (type) => {
                         <Column header="Karyawan">
                             <template #body="{ data }">
                                 <div class="flex items-center gap-2">
-                                    <div class="h-8 w-8 rounded-full bg-indigo-100 dark:bg-indigo-900/50 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-bold shrink-0">
+                                    <div class="h-8 w-8 rounded-full bg-skybrand-100 dark:bg-skybrand-900/50 flex items-center justify-center text-skybrand-600 dark:text-skybrand-400 font-bold shrink-0">
                                         {{ data.employee ? data.employee.first_name.charAt(0) : '?' }}
                                     </div>
                                     <div class="flex flex-col">
@@ -205,11 +256,15 @@ const getTypeLabel = (type) => {
                         <Column header="Aksi" :exportable="false" style="width:11rem" alignFrozen="right" frozen>
                             <template #body="{ data }">
                                 <div class="flex items-center justify-end gap-2 pr-2">
-                                    <a v-if="data.document_path" :href="`/storage/${data.document_path}`" target="_blank" class="p-2 text-indigo-500 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:hover:bg-indigo-900/50 rounded-lg transition-colors" title="Lihat/Unduh Dokumen">
-                                        <Download class="w-4 h-4" />
-                                    </a>
-                                    <TableActionButton v-if="$can('edit-employee-contracts')" :icon="Edit" :href="route('admin.employee-contracts.edit', data.contract_id)" title="Edit" severity="info" />
-                                    <TableActionButton v-if="$can('delete-employee-contracts')" :icon="Trash2" @click="confirmDelete(data)" title="Hapus" severity="danger" />
+                                    <template v-if="statusFilter === 'trashed'">
+                                        <TableActionButton v-if="$can('delete-employee-contracts')" :icon="RotateCcw" @click="executeRestore(data)" title="Pulihkan" severity="success" />
+                                        <TableActionButton v-if="$can('delete-employee-contracts')" :icon="Trash2" @click="confirmForceDelete(data)" title="Hapus Permanen" severity="danger" />
+                                    </template>
+                                    <template v-else>
+                                        <TableActionButton :icon="Eye" :href="route('admin.employee-contracts.show', data.contract_id)" title="Detail" severity="secondary" />
+                                        <TableActionButton v-if="$can('edit-employee-contracts')" :icon="Edit" :href="route('admin.employee-contracts.edit', data.contract_id)" title="Edit" severity="info" />
+                                        <TableActionButton v-if="$can('delete-employee-contracts')" :icon="Trash2" @click="confirmDelete(data)" title="Hapus" severity="danger" />
+                                    </template>
                                 </div>
                             </template>
                         </Column>
@@ -232,11 +287,15 @@ const getTypeLabel = (type) => {
                             </span>
                         </div>
                         <div class="flex gap-2 pt-2">
-                            <a v-if="item.document_path" :href="`/storage/${item.document_path}`" target="_blank" class="flex-1 flex justify-center items-center gap-1 p-2 text-sm text-indigo-600 bg-indigo-50 hover:bg-indigo-100 dark:text-indigo-400 dark:bg-indigo-900/30 rounded-lg">
-                                <Download class="w-4 h-4" /> Dokumen
-                            </a>
-                            <TableActionButton v-if="$can('edit-employee-contracts')" :icon="Edit" :href="route('admin.employee-contracts.edit', item.contract_id)" title="Edit" severity="info" class="flex-1 justify-center" />
-                            <TableActionButton v-if="$can('delete-employee-contracts')" :icon="Trash2" @click="confirmDelete(item)" title="Hapus" severity="danger" class="flex-1 justify-center" />
+                            <template v-if="statusFilter === 'trashed'">
+                                <TableActionButton v-if="$can('delete-employee-contracts')" :icon="RotateCcw" @click="executeRestore(item)" title="Pulihkan" severity="success" class="flex-1 justify-center" />
+                                <TableActionButton v-if="$can('delete-employee-contracts')" :icon="Trash2" @click="confirmForceDelete(item)" title="Hapus Permanen" severity="danger" class="flex-1 justify-center" />
+                            </template>
+                            <template v-else>
+                                <TableActionButton :icon="Eye" :href="route('admin.employee-contracts.show', item.contract_id)" title="Detail" severity="secondary" class="flex-1 justify-center" />
+                                <TableActionButton v-if="$can('edit-employee-contracts')" :icon="Edit" :href="route('admin.employee-contracts.edit', item.contract_id)" title="Edit" severity="info" class="flex-1 justify-center" />
+                                <TableActionButton v-if="$can('delete-employee-contracts')" :icon="Trash2" @click="confirmDelete(item)" title="Hapus" severity="danger" class="flex-1 justify-center" />
+                            </template>
                         </div>
                     </div>
                 </template>
@@ -253,12 +312,25 @@ const getTypeLabel = (type) => {
 
         <Modal :show="showDeleteModal" header="Hapus Kontrak" maxWidth="sm" @close="showDeleteModal = false">
             <p class="text-gray-600 dark:text-gray-400">
-                Apakah Anda yakin ingin menghapus data kontrak ini? File dokumen (jika ada) juga akan dihapus. Tindakan ini tidak dapat dibatalkan.
+                Apakah Anda yakin ingin menghapus data kontrak ini? Data akan dipindahkan ke tempat sampah (Trash).
             </p>
             <template #footer>
                 <div class="flex justify-end gap-3">
                     <SecondaryButton label="Batal" @click="showDeleteModal = false" />
                     <PrimaryButton label="Hapus" :isLoading="deleteForm.processing" @click="executeDelete" severity="danger" />
+                </div>
+            </template>
+        </Modal>
+
+        <!-- Force Delete Modal -->
+        <Modal :show="showForceDeleteModal" header="Hapus Permanen" maxWidth="sm" @close="showForceDeleteModal = false">
+            <p class="text-gray-600 dark:text-gray-400">
+                Apakah Anda yakin ingin menghapus data kontrak ini SECARA PERMANEN? File dokumen (jika ada) juga akan dihapus. Tindakan ini tidak dapat dibatalkan.
+            </p>
+            <template #footer>
+                <div class="flex justify-end gap-3">
+                    <SecondaryButton label="Batal" @click="showForceDeleteModal = false" />
+                    <PrimaryButton label="Hapus Permanen" :isLoading="deleteForm.processing" @click="executeForceDelete" severity="danger" />
                 </div>
             </template>
         </Modal>

@@ -21,6 +21,10 @@ const props = defineProps({
     required: { type: Boolean, default: false },
     // URL gambar saat ini (misal saat Edit User)
     currentImageUrl: { type: String, default: null }, 
+    shape: { type: String, default: 'circle' }, // 'circle' | 'square'
+    cropperAspectRatio: { type: Number, default: NaN }, // Rasio awal cropper (NaN = Bebas)
+    previewContainerClass: { type: String, default: 'w-28 h-28' }, // Class khusus untuk ukuran kotak preview
+    previewObjectFit: { type: String, default: 'cover' }, // object-cover | object-contain
 });
 
 const model = defineModel(); // Akan menampung objek File (Blob) hasil crop
@@ -72,7 +76,7 @@ const initCropper = () => {
     cropperInstance.value = new Cropper(imageRef.value, {
         viewMode: 1, // Membatasi crop box agar tidak keluar dari kanvas
         dragMode: 'move', // Menggeser gambar
-        aspectRatio: NaN, // Default: Bebas
+        aspectRatio: props.cropperAspectRatio,
         autoCropArea: 0.8,
         restore: false,
         guides: true,
@@ -82,7 +86,17 @@ const initCropper = () => {
         cropBoxResizable: true,
         toggleDragModeOnDblclick: false,
     });
-    activeRatio.value = 'free';
+    
+    // Sesuaikan active ratio di toolbar berdasarkan prop
+    if (Number.isNaN(props.cropperAspectRatio)) {
+        activeRatio.value = 'free';
+    } else if (props.cropperAspectRatio === 1) {
+        activeRatio.value = '1:1';
+    } else if (props.cropperAspectRatio === 16/9) {
+        activeRatio.value = '16:9';
+    } else {
+        activeRatio.value = 'custom';
+    }
 };
 
 // 4. Fungsi-fungsi Toolbar Cropper
@@ -152,29 +166,47 @@ onUnmounted(() => {
 
 <template>
     <div class="flex flex-col gap-2 w-full text-left">
-        <label v-if="label" class="text-sm font-medium text-gray-700 dark:text-gray-300">
+        <label v-if="label" 
+            :class="[
+                'text-sm font-medium transition-colors duration-200',
+                errorMessage ? 'text-red-500 dark:text-red-400' : 'text-gray-700 dark:text-gray-300'
+            ]"
+        >
             {{ label }} <span v-if="required" class="text-red-500">*</span>
         </label>
 
         <input type="file" ref="fileInput" @change="onFileSelect" accept="image/jpeg, image/png, image/webp" class="hidden" />
 
-        <div class="flex items-start gap-4">
-            <div class="w-24 h-24 shrink-0 rounded-lg overflow-hidden border-2 border-dashed flex items-center justify-center bg-gray-50 dark:bg-gray-800/50 transition-colors"
-                :class="errorMessage ? 'border-red-300' : 'border-gray-200 dark:border-gray-700'">
-                <img v-if="previewUrl" :src="previewUrl" class="w-full h-full object-cover" alt="Preview" />
-                <ImageIcon v-else :size="32" class="text-gray-300 dark:text-gray-600" />
+        <div class="flex flex-col items-center justify-center w-full">
+            <div class="relative shrink-0 overflow-hidden border-2 border-dashed flex items-center justify-center bg-white dark:bg-gray-900 transition-colors cursor-pointer group"
+                :class="[
+                    previewContainerClass,
+                    errorMessage ? '!border-red-500 dark:!border-red-400' : 'border-gray-300 dark:border-gray-600 hover:border-blue-400 dark:hover:border-blue-500',
+                    shape === 'circle' ? 'rounded-full' : 'rounded-md'
+                ]"
+                @click="triggerFileSelect">
+                <template v-if="previewUrl">
+                    <img :src="previewUrl" class="w-full h-full transition-opacity duration-200" :class="[`object-${previewObjectFit}`]" alt="Preview" />
+                    <!-- Hover overlay -->
+                    <div class="absolute inset-0 flex flex-col items-center justify-center bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-white text-[10px] font-semibold">
+                        <UploadCloud :size="18" class="mb-1" />
+                        <span>Ubah Foto</span>
+                    </div>
+                </template>
+                <div v-else class="flex flex-col items-center text-gray-400 dark:text-gray-500 group-hover:text-blue-500 transition-colors duration-200">
+                    <UploadCloud :size="24" class="mb-1" stroke-width="1.5" />
+                    <span class="text-[10px] font-medium text-center px-2">Pilih Foto</span>
+                </div>
             </div>
 
-            <div class="flex flex-col gap-2 justify-center py-1">
-                <div class="flex flex-wrap gap-2">
-                    <SecondaryButton :icon="UploadCloud" label="Pilih Gambar" @click="triggerFileSelect" />
-                    <DangerButton v-if="previewUrl" :icon="Trash2" label="Hapus" outlined @click="removeImage" class="!px-3" />
-                </div>
-                <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
-                    Format didukung: JPG, PNG. Gambar akan dipotong secara otomatis.
-                </p>
-                <div v-if="model" class="text-xs font-bold text-green-600 dark:text-green-400 flex items-center gap-1 mt-1">
-                    <CheckCircle2 :size="14" /> Siap diunggah
+            <div class="flex flex-col items-center gap-1.5 mt-3 text-center">
+                <div class="flex items-center gap-2">
+                    <button v-if="previewUrl" type="button" @click.stop="removeImage" class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-red-600 bg-red-50 hover:bg-red-100 border border-red-100 rounded-md transition-colors dark:text-red-400 dark:bg-red-900/20 dark:border-red-900/30 dark:hover:bg-red-900/40">
+                        <Trash2 :size="12" /> Hapus
+                    </button>
+                    <div v-if="model" class="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 bg-emerald-50 border border-emerald-100 dark:bg-emerald-900/20 dark:border-emerald-900/30 px-2 py-1 rounded-md">
+                        <CheckCircle2 :size="12" /> Siap diunggah
+                    </div>
                 </div>
             </div>
         </div>
