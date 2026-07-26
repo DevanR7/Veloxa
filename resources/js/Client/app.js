@@ -25,6 +25,10 @@ import Tooltip from 'primevue/tooltip';
 import Particles from "@tsparticles/vue3";
 import { loadSlim } from "@tsparticles/slim"; 
 
+// IMPORT ECHARTS
+import ECharts from 'vue-echarts';
+import * as echarts from 'echarts'; 
+
 // 1. BUAT PRESET KUSTOM (Mengganti warna hijau menjadi warna Slate/Brand TDS)
 const TDSPreset = definePreset(Aura, {
     semantic: {
@@ -151,12 +155,13 @@ createInertiaApp({
            })
            .directive('tooltip', Tooltip);
 
-        // Register PrimeVue Components Globals
+        // Register PrimeVue & ECharts Components Globals
         app.component('InputText', InputText);
         app.component('Password', Password);
         app.component('Button', Button);
         app.component('Checkbox', Checkbox);
         app.component('Message', Message);
+        app.component('v-chart', ECharts);
 
         app.mount(el);
     },

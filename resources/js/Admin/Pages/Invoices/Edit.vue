@@ -13,6 +13,7 @@ import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
 import TableActionButton from '@/Components/UI/TableActionButton.vue';
+import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
 
 // Form Components
 import SelectInput from '@/Components/Form/SelectInput.vue';
@@ -90,6 +91,9 @@ const form = useForm({
     notes: props.invoice.notes || '',
     products: initialProducts,
     additional_costs: initialAdditionalCosts,
+    
+    discount_percentage: props.invoice.discount_percentage ? parseFloat(props.invoice.discount_percentage) : null,
+    discount_amount: props.invoice.discount_amount ? parseFloat(props.invoice.discount_amount) : null,
     
     apply_disc_fee: props.invoice.apply_disc_fee,
     disc_fee_percent: props.invoice.disc_fee_percent ? parseFloat(props.invoice.disc_fee_percent) : null,
@@ -227,14 +231,23 @@ const getRowSubtotal = (item) => roundCurrency((item.quantity || 0) * getItemFin
 const calcSubtotalProducts = computed(() => roundCurrency(form.products.reduce((sum, item) => sum + getRowSubtotal(item), 0)));
 const calcAdditionalCostsTotal = computed(() => roundCurrency(form.additional_costs.reduce((sum, c) => sum + (parseFloat(c.amount) || 0), 0)));
 
+const calcDiscountAmount = computed(() => {
+    if (form.discount_percentage > 0) return roundCurrency(calcSubtotalProducts.value * (form.discount_percentage / 100));
+    return roundCurrency(form.discount_amount || 0);
+});
+
 const calcDiscFeeAmount = computed(() => {
     if (!form.apply_disc_fee) return 0;
-    if (form.disc_fee_percent > 0) return roundCurrency(calcSubtotalProducts.value * (form.disc_fee_percent / 100));
+    if (form.disc_fee_percent > 0) {
+        // Diskon khusus dihitung dari subtotal SETELAH dikurangi diskon global
+        const baseAfterGlobalDisc = calcSubtotalProducts.value - calcDiscountAmount.value;
+        return roundCurrency(baseAfterGlobalDisc * (form.disc_fee_percent / 100));
+    }
     return roundCurrency(form.disc_fee_amount || 0);
 });
 
 const calcRoundingDiscount = computed(() => form.apply_rounding_discount ? roundCurrency(form.rounding_discount_amount || 0) : 0);
-const calcTaxableBase = computed(() => Math.max(0, calcSubtotalProducts.value - calcDiscFeeAmount.value - calcRoundingDiscount.value));
+const calcTaxableBase = computed(() => Math.max(0, calcSubtotalProducts.value - calcDiscountAmount.value - calcDiscFeeAmount.value - calcRoundingDiscount.value));
 
 const calcDpp = computed(() => {
     if (form.use_custom_dpp_factor && form.custom_dpp_factor > 0) {
@@ -600,10 +613,26 @@ const submit = () => {
                                 <span class="font-semibold text-gray-900 dark:text-white">{{ formatCurrency(calcSubtotalProducts) }}</span>
                             </div>
 
+                            <div class="flex flex-col gap-2 mt-2">
+                                <label class="text-sm font-semibold text-gray-700 dark:text-gray-300">Diskon Global</label>
+                                <div class="flex items-center gap-3 pl-6 border-l-2 border-indigo-200 dark:border-indigo-800">
+                                    <div class="w-1/3">
+                                        <InputNumber v-model="form.discount_percentage" :min="0" :max="100" suffix=" %" :minFractionDigits="0" :maxFractionDigits="2" placeholder="0%" fluid />
+                                    </div>
+                                    <span class="text-xs text-gray-400 font-bold">ATAU</span>
+                                    <div class="flex-1">
+                                        <CurrencyInput v-model="form.discount_amount" />
+                                    </div>
+                                </div>
+                                <div v-if="calcDiscountAmount > 0" class="flex justify-end text-sm text-indigo-500 font-bold">
+                                    - {{ formatCurrency(calcDiscountAmount) }}
+                                </div>
+                            </div>
+
                             <Divider class="!my-2" />
 
                             <div class="flex flex-col gap-2">
-                                <CheckboxInput v-model="form.apply_disc_fee" label="Terapkan Diskon Dokumen" />
+                                <CheckboxInput v-model="form.apply_disc_fee" label="Terapkan Potongan Khusus" />
                                 <div v-if="form.apply_disc_fee" class="flex items-center gap-3 pl-6 border-l-2 border-red-200 dark:border-red-800">
                                     <div class="w-1/3">
                                         <InputNumber v-model="form.disc_fee_percent" :min="0" :max="100" suffix=" %" :minFractionDigits="0" :maxFractionDigits="2" placeholder="0%" fluid />
@@ -693,20 +722,14 @@ const submit = () => {
 
             <div class="h-10"></div>
 
-            <div class="fixed bottom-0 left-0 lg:left-64 right-0 z-40 p-4 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-t border-gray-200 dark:border-gray-700 shadow-[0_-8px_30px_rgba(0,0,0,0.12)] transition-all">
-                <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
-                    <div class="flex items-center gap-3 w-full md:w-auto justify-center md:justify-start">
-                        <span v-if="lastSaved" class="text-[11px] text-gray-500 italic hidden md:block">Draft: {{ lastSaved }}</span>
-                        <button v-if="hasDraftLoaded" type="button" @click="clearDraftAndReload" class="text-[11px] text-red-500 hover:text-red-700 font-bold underline transition-colors">
-                            Reset Form
-                        </button>
-                    </div>
-                    <div class="flex items-center gap-3 w-full md:w-auto">
-                        <BackButton :href="route('admin.invoices.index')" label="Batal" class="flex-1 md:flex-none justify-center" />
-                        <PrimaryButton type="submit" :icon="Save" label="Simpan Perubahan (Draf)" :isLoading="form.processing" :disabled="calcGrandTotal <= 0 || form.products.length === 0" class="flex-1 md:flex-none justify-center shadow-md !bg-amber-600 hover:!bg-amber-700 !border-amber-600" />
-                    </div>
-                </div>
-            </div>
+            <FloatingFormActions 
+                :cancelHref="route('admin.invoices.index')" 
+                saveLabel="Simpan Perubahan (Draf)" 
+                :isProcessing="form.processing"
+                :lastSaved="lastSaved"
+                :hasDraftLoaded="hasDraftLoaded"
+                @clearDraft="clearDraftAndReload"
+            />
 
         </form>
     </AuthenticatedLayout>

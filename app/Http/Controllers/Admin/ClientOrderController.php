@@ -41,8 +41,15 @@ class ClientOrderController extends Controller implements HasMiddleware
         $tab = $request->get('tab', 'active');
         if ($tab === 'cancelled') {
             $query->where('status', 'rejected');
+        } elseif ($tab === 'draft') {
+            $query->where('status', 'draft');
+            $isAdminOrManager = $user->hasRole(['administrator', 'executive_admin', 'general_manager', 'operations_manager', 'branch_manager']) || $user->can('approve-client-orders');
+            if (!$isAdminOrManager) {
+                $employeeId = $user->employee ? $user->employee->id : null;
+                $query->where('employee_id_sales', $employeeId);
+            }
         } else {
-            $query->where('status', '!=', 'rejected');
+            $query->whereNotIn('status', ['rejected', 'draft']);
         }
 
         if ($user->hasRole(['sales', 'sales_executive', 'branch_sales'])) {
@@ -53,8 +60,15 @@ class ClientOrderController extends Controller implements HasMiddleware
         $uniqueDatesQuery = ClientOrder::where('order_source', 'sales');
         if ($tab === 'cancelled') {
             $uniqueDatesQuery->where('status', 'rejected');
+        } elseif ($tab === 'draft') {
+            $uniqueDatesQuery->where('status', 'draft');
+            $isAdminOrManager = $user->hasRole(['administrator', 'executive_admin', 'general_manager', 'operations_manager', 'branch_manager']) || $user->can('approve-client-orders');
+            if (!$isAdminOrManager) {
+                $employeeId = $user->employee ? $user->employee->id : null;
+                $uniqueDatesQuery->where('employee_id_sales', $employeeId);
+            }
         } else {
-            $uniqueDatesQuery->where('status', '!=', 'rejected');
+            $uniqueDatesQuery->whereNotIn('status', ['rejected', 'draft']);
         }
         
         if ($user->hasRole(['sales', 'sales_executive', 'branch_sales'])) {
@@ -154,15 +168,35 @@ class ClientOrderController extends Controller implements HasMiddleware
     {
         Gate::authorize('create', ClientOrder::class);
 
+        $isDraft = $request->boolean('is_draft');
+
         $validated = $request->validate([
             'client_id' => 'required|exists:clients,client_id',
             'order_date' => 'required|date',
             'sales_id' => 'nullable|exists:employees,id',
             'notes' => 'nullable|string',
-            'products' => 'required|array|min:1', 
-            'products.*.product_id' => 'required|exists:products,product_id',
-            'products.*.quantity' => 'required|numeric|min:0.01', 
-            'products.*.selling_price' => 'required|numeric|min:0',
+            'subtotal' => 'nullable|numeric|min:0',
+            'discount_percentage' => 'nullable|numeric|min:0|max:100',
+            'discount_amount' => 'nullable|numeric|min:0',
+            'apply_disc_fee' => 'nullable|boolean',
+            'disc_fee_percent' => 'nullable|numeric|min:0|max:100',
+            'disc_fee_amount' => 'nullable|numeric|min:0',
+            'apply_rounding_discount' => 'nullable|boolean',
+            'rounding_discount_amount' => 'nullable|numeric',
+            'use_custom_dpp_factor' => 'nullable|boolean',
+            'custom_dpp_factor' => 'nullable|numeric',
+            'taxable_amount' => 'nullable|numeric|min:0',
+            'dpp' => 'nullable|numeric|min:0',
+            'ppn' => 'nullable|numeric|min:0',
+            'total_amount' => 'nullable|numeric|min:0',
+            'products' => $isDraft ? 'nullable|array' : 'required|array|min:1', 
+            'products.*.product_id' => 'required_with:products|exists:products,product_id',
+            'products.*.quantity' => 'required_with:products|numeric|min:0.01', 
+            'products.*.selling_price' => 'required_with:products|numeric|min:0',
+            'products.*.discounts' => 'nullable|array',
+            'products.*.discounts.*.type' => 'nullable|string',
+            'products.*.discounts.*.value' => 'nullable|numeric',
+            'products.*.subtotal' => 'required_with:products|numeric',
         ]);
 
         try {
@@ -190,37 +224,51 @@ class ClientOrderController extends Controller implements HasMiddleware
 
             $order->order_number = ClientOrder::generateOrderNumber($order->employee_id_sales, $order->order_date);
             
-            $order->status = 'pending';
+            $order->status = $isDraft ? 'draft' : 'pending';
             $order->order_source = 'sales';
-            $order->total_amount = 0;
             
-            // Check Credit Limit Later
+            $order->subtotal = $validated['subtotal'] ?? 0;
+            $order->discount_percentage = $validated['discount_percentage'] ?? 0;
+            $order->discount_amount = $validated['discount_amount'] ?? 0;
+            $order->apply_disc_fee = $validated['apply_disc_fee'] ?? false;
+            $order->disc_fee_percent = $validated['disc_fee_percent'] ?? null;
+            $order->disc_fee_amount = $validated['disc_fee_amount'] ?? null;
+            $order->apply_rounding_discount = $validated['apply_rounding_discount'] ?? false;
+            $order->rounding_discount_amount = $validated['rounding_discount_amount'] ?? null;
+            $order->use_custom_dpp_factor = $validated['use_custom_dpp_factor'] ?? false;
+            $order->custom_dpp_factor = $validated['custom_dpp_factor'] ?? null;
+            $order->taxable_amount = $validated['taxable_amount'] ?? null;
+            $order->dpp = $validated['dpp'] ?? null;
+            $order->ppn = $validated['ppn'] ?? null;
+            
+            $order->total_amount = $validated['total_amount'] ?? 0;
+            
             $order->save();
 
-            $totalAmount = 0;
+            $totalAmount = $order->total_amount;
 
-            foreach ($validated['products'] as $itemData) {
-                $product = Product::find($itemData['product_id']);
-                $price = $itemData['selling_price']; 
-                $subtotal = $itemData['quantity'] * $price;
-                $totalAmount += $subtotal;
-
-                ClientOrderItem::create([
-                    'order_id' => $order->order_id,
-                    'product_id' => $itemData['product_id'],
-                    'quantity' => $itemData['quantity'],
-                    'price_per_unit' => $price,
-                    'subtotal' => $subtotal,
-                ]);
+            if (!empty($validated['products'])) {
+                foreach ($validated['products'] as $itemData) {
+                    ClientOrderItem::create([
+                        'order_id' => $order->order_id,
+                        'product_id' => $itemData['product_id'],
+                        'quantity' => $itemData['quantity'],
+                        'price_per_unit' => $itemData['selling_price'],
+                        'discounts' => $itemData['discounts'] ?? null,
+                        'subtotal' => $itemData['subtotal'],
+                    ]);
+                }
             }
 
-            // Credit Limit Check (Hard Block 100%)
-            $client = Client::find($validated['client_id']);
-            if ($client && $client->has_credit_limit && $client->credit_limit > 0) {
-                $exposure = $client->getCreditExposure();
-                if (($exposure + $totalAmount) > $client->credit_limit) {
-                    $order->status = 'pending_review';
-                    $order->notes = ($order->notes ? $order->notes . "\n\n" : "") . "[Sistem: Pesanan DIBLOKIR otomatis karena estimasi eksposur kredit (Rp " . number_format($exposure + $totalAmount, 2, ',', '.') . ") melebihi Limit Kredit (Rp " . number_format($client->credit_limit, 2, ',', '.') . "). Menunggu Persetujuan Manajer.]";
+            // Credit Limit Check only if NOT draft
+            if (!$isDraft) {
+                $client = Client::where('client_id', $validated['client_id'])->lockForUpdate()->first();
+                if ($client && $client->has_credit_limit && $client->credit_limit > 0) {
+                    $exposure = $client->getCreditExposure();
+                    if (($exposure + $totalAmount) > $client->credit_limit) {
+                        $order->status = 'pending_review';
+                        $order->notes = ($order->notes ? $order->notes . "\n\n" : "") . "[Sistem: Pesanan DIBLOKIR otomatis karena estimasi eksposur kredit (Rp " . number_format($exposure + $totalAmount, 2, ',', '.') . ") melebihi Limit Kredit (Rp " . number_format($client->credit_limit, 2, ',', '.') . "). Menunggu Persetujuan Manajer.]";
+                    }
                 }
             }
 
@@ -232,9 +280,13 @@ class ClientOrderController extends Controller implements HasMiddleware
 
             DB::commit();
 
+            $message = $isDraft 
+                ? 'Draf Pesanan Penjualan berhasil disimpan.' 
+                : 'Pesanan Penjualan berhasil dibuat.';
+
             return redirect()
                 ->route('admin.client-orders.show', $order->order_id)
-                ->with('success', 'Pesanan Penjualan berhasil dibuat.');
+                ->with('success', $message);
         } catch (\Exception $e) {
             DB::rollBack();
             return back()
@@ -246,7 +298,20 @@ class ClientOrderController extends Controller implements HasMiddleware
     public function show(ClientOrder $order): Response
     {
         Gate::authorize('view', $order);
-        $order->load(['client', 'salesperson', 'items.product.unit']); 
+
+        // Isolasi draf: hanya pembuat (Sales terkait), pengguna role manajemen/admin, atau yang punya hak approve yang bisa melihat draf
+        if ($order->status === 'draft') {
+            $user = Auth::user();
+            $isAdminOrManager = $user->hasRole(['administrator', 'executive_admin', 'general_manager', 'operations_manager', 'branch_manager']) || $user->can('approve-client-orders');
+            if (!$isAdminOrManager) {
+                $employeeId = $user->employee ? $user->employee->id : null;
+                if ($order->employee_id_sales !== $employeeId) {
+                    abort(403, 'Anda tidak diizinkan melihat draf milik pengguna lain.');
+                }
+            }
+        }
+
+        $order->load(['client', 'salesperson', 'items.product.unit', 'activities.user', 'changeRequests.items.product.unit', 'changeRequests.processor']); 
 
         if ($order->status === 'rejected') {
             $order->load('cancellationLog.user');
@@ -261,7 +326,7 @@ class ClientOrderController extends Controller implements HasMiddleware
     {
         Gate::authorize('update', $order);
         
-        if ($order->status !== 'pending') {
+        if (!in_array($order->status, ['draft', 'pending', 'pending_review'])) {
             abort(403, 'Pesanan yang sudah diproses tidak dapat diedit.');
         }
         
@@ -283,19 +348,39 @@ class ClientOrderController extends Controller implements HasMiddleware
     {
         Gate::authorize('update', $order);
         
-        if ($order->status !== 'pending') {
+        if (!in_array($order->status, ['draft', 'pending', 'pending_review'])) {
             return back()->with('error', 'Pesanan yang sudah diproses tidak dapat diedit.');
         }
+
+        $isDraft = $request->boolean('is_draft');
 
         $validated = $request->validate([
             'client_id' => 'required|exists:clients,client_id',
             'order_date' => 'required|date',
             'sales_id' => 'nullable|exists:employees,id',
             'notes' => 'nullable|string',
-            'products' => 'required|array|min:1', 
-            'products.*.product_id' => 'required|exists:products,product_id',
-            'products.*.quantity' => 'required|numeric|min:0.01',
-            'products.*.selling_price' => 'required|numeric|min:0',
+            'subtotal' => 'nullable|numeric|min:0',
+            'discount_percentage' => 'nullable|numeric|min:0|max:100',
+            'discount_amount' => 'nullable|numeric|min:0',
+            'apply_disc_fee' => 'nullable|boolean',
+            'disc_fee_percent' => 'nullable|numeric|min:0|max:100',
+            'disc_fee_amount' => 'nullable|numeric|min:0',
+            'apply_rounding_discount' => 'nullable|boolean',
+            'rounding_discount_amount' => 'nullable|numeric',
+            'use_custom_dpp_factor' => 'nullable|boolean',
+            'custom_dpp_factor' => 'nullable|numeric',
+            'taxable_amount' => 'nullable|numeric|min:0',
+            'dpp' => 'nullable|numeric|min:0',
+            'ppn' => 'nullable|numeric|min:0',
+            'total_amount' => 'nullable|numeric|min:0',
+            'products' => $isDraft ? 'nullable|array' : 'required|array|min:1', 
+            'products.*.product_id' => 'required_with:products|exists:products,product_id',
+            'products.*.quantity' => 'required_with:products|numeric|min:0.01', 
+            'products.*.selling_price' => 'required_with:products|numeric|min:0',
+            'products.*.discounts' => 'nullable|array',
+            'products.*.discounts.*.type' => 'nullable|string',
+            'products.*.discounts.*.value' => 'nullable|numeric',
+            'products.*.subtotal' => 'required_with:products|numeric',
         ]);
 
         try {
@@ -335,60 +420,73 @@ class ClientOrderController extends Controller implements HasMiddleware
                 'employee_id_sales' => $newSalesId, 
                 'order_date' => $validated['order_date'],
                 'notes' => trim($finalNotes),
+                'subtotal' => $validated['subtotal'] ?? 0,
+                'discount_percentage' => $validated['discount_percentage'] ?? 0,
+                'discount_amount' => $validated['discount_amount'] ?? 0,
+                'apply_disc_fee' => $validated['apply_disc_fee'] ?? false,
+                'disc_fee_percent' => $validated['disc_fee_percent'] ?? null,
+                'disc_fee_amount' => $validated['disc_fee_amount'] ?? null,
+                'apply_rounding_discount' => $validated['apply_rounding_discount'] ?? false,
+                'rounding_discount_amount' => $validated['rounding_discount_amount'] ?? null,
+                'use_custom_dpp_factor' => $validated['use_custom_dpp_factor'] ?? false,
+                'custom_dpp_factor' => $validated['custom_dpp_factor'] ?? null,
+                'taxable_amount' => $validated['taxable_amount'] ?? null,
+                'dpp' => $validated['dpp'] ?? null,
+                'ppn' => $validated['ppn'] ?? null,
+                'total_amount' => $validated['total_amount'] ?? 0,
             ];
 
             $order->update($updateData);
             $order->items()->delete();
             
-            $totalAmount = 0;
-            foreach ($validated['products'] as $itemData) {
-                $product = Product::find($itemData['product_id']);
-                $price = $itemData['selling_price']; 
-                $subtotal = $itemData['quantity'] * $price;
-                $totalAmount += $subtotal;
+            if (!empty($validated['products'])) {
+                foreach ($validated['products'] as $itemData) {
+                    $product = Product::find($itemData['product_id']);
+                    $price = $itemData['selling_price']; 
+                    $subtotal = $itemData['subtotal'];
 
-                ClientOrderItem::create([
-                    'order_id' => $order->order_id,
-                    'product_id' => $itemData['product_id'],
-                    'quantity' => $itemData['quantity'],
-                    'price_per_unit' => $price,
-                    'subtotal' => $subtotal,
-                ]);
+                    ClientOrderItem::create([
+                        'order_id' => $order->order_id,
+                        'product_id' => $itemData['product_id'],
+                        'quantity' => $itemData['quantity'],
+                        'price_per_unit' => $price,
+                        'discounts' => $itemData['discounts'] ?? null,
+                        'subtotal' => $subtotal,
+                    ]);
+                }
             }
 
-            // Credit Limit Check (Hard Block 100%)
-            $client = Client::find($validated['client_id']);
-            $finalStatus = $order->status;
+            $calculatedTotal = $validated['total_amount'] ?? 0;
+            $finalStatus = $isDraft ? 'draft' : 'pending';
             $finalNotesStr = $finalNotes;
             
-            if ($client && $client->has_credit_limit && $client->credit_limit > 0) {
-                // Ignore current order's old amount in exposure since it's being updated
-                // The new totalAmount is added. Actually, getCreditExposure will sum ALL orders
-                // including this one (since we haven't updated total_amount yet? Wait, getCreditExposure 
-                // reads from DB. The DB still has the old `total_amount` for this order.
-                // It's safer to subtract old total_amount, then add new totalAmount)
-                $oldAmount = $order->total_amount;
-                $exposure = $client->getCreditExposure() - $oldAmount;
-                
-                if (($exposure + $totalAmount) > $client->credit_limit) {
-                    $finalStatus = 'pending_review';
-                    $finalNotesStr = ($finalNotes ? $finalNotes . "\n\n" : "") . "[Sistem: Pesanan DIBLOKIR otomatis karena estimasi eksposur kredit (Rp " . number_format($exposure + $totalAmount, 2, ',', '.') . ") melebihi Limit Kredit (Rp " . number_format($client->credit_limit, 2, ',', '.') . "). Menunggu Persetujuan Manajer.]";
-                } else if ($finalStatus === 'pending_review') {
-                    // If it was pending_review but now it's fine (e.g. quantity reduced), revert to pending
-                    $finalStatus = 'pending';
+            if (!$isDraft) {
+                $client = Client::where('client_id', $validated['client_id'])->lockForUpdate()->first();
+                if ($client && $client->has_credit_limit && $client->credit_limit > 0) {
+                    $oldAmount = $order->total_amount;
+                    $exposure = $client->getCreditExposure() - $oldAmount;
+                    
+                    if (($exposure + $calculatedTotal) > $client->credit_limit) {
+                        $finalStatus = 'pending_review';
+                        $finalNotesStr = ($finalNotes ? $finalNotes . "\n\n" : "") . "[Sistem: Pesanan DIBLOKIR otomatis karena estimasi eksposur kredit (Rp " . number_format($exposure + $calculatedTotal, 2, ',', '.') . ") melebihi Limit Kredit (Rp " . number_format($client->credit_limit, 2, ',', '.') . "). Menunggu Persetujuan Manajer.]";
+                    }
                 }
             }
 
             $order->update([
-                'total_amount' => $totalAmount,
+                'total_amount' => $calculatedTotal,
                 'status' => $finalStatus,
                 'notes' => $finalNotesStr
             ]);
             DB::commit();
 
+            $message = $isDraft 
+                ? 'Draf Pesanan Penjualan berhasil diperbarui.' 
+                : 'Pesanan Penjualan berhasil diperbarui.';
+
             return redirect()
-                ->route('admin.client-orders.index')
-                ->with('success', 'Pesanan Penjualan berhasil diperbarui.');
+                ->route('admin.client-orders.show', $order->order_id)
+                ->with('success', $message);
         } catch (\Exception $e) {
             DB::rollBack();
             return back()
@@ -397,12 +495,64 @@ class ClientOrderController extends Controller implements HasMiddleware
         }
     }
 
+    public function submitOrder(ClientOrder $order): RedirectResponse
+    {
+        Gate::authorize('update', $order);
+
+        if ($order->status !== 'draft') {
+            return back()->with('error', 'Hanya order berstatus Draf yang dapat diajukan.');
+        }
+
+        $order->update([
+            'status' => 'pending',
+            'notes' => trim(($order->notes ? $order->notes . "\n\n" : "") . "[Sistem: Order diajukan ke kantor oleh " . Auth::user()->full_name . " pada " . now()->format('d/m/Y H:i') . "]")
+        ]);
+
+        return back()->with('success', 'Order berhasil diajukan ke kantor.');
+    }
+
+    public function approve(ClientOrder $order): RedirectResponse
+    {
+        Gate::authorize('update', $order);
+
+        if (!in_array($order->status, ['draft', 'pending', 'pending_review'])) {
+            return back()->with('error', 'Pesanan ini tidak dalam status yang dapat disetujui.');
+        }
+
+        $order->update([
+            'status' => 'approved',
+            'notes'  => trim(($order->notes ? $order->notes . "\n\n" : "") . "[Sistem: Disetujui oleh " . Auth::user()->full_name . " pada " . now()->format('d/m/Y H:i') . "]")
+        ]);
+
+        return back()->with('success', "Pesanan Penjualan {$order->order_number} berhasil disetujui.");
+    }
+
+    public function unapprove(ClientOrder $order): RedirectResponse
+    {
+        Gate::authorize('update', $order);
+
+        if ($order->status !== 'approved') {
+            return back()->with('error', 'Hanya pesanan berstatus Disetujui (Approved) yang dapat dibatalkan persetujuannya.');
+        }
+
+        if ($order->status === 'invoiced' || $order->invoice_id) {
+            return back()->with('error', 'Pesanan ini telah diterbitkan Nota Invoice. Batalkan Nota Invoice terlebih dahulu untuk membatalkan persetujuan.');
+        }
+
+        $order->update([
+            'status' => 'pending',
+            'notes'  => trim(($order->notes ? $order->notes . "\n\n" : "") . "[Sistem: Persetujuan dibatalkan (Unapproved) oleh " . Auth::user()->full_name . " pada " . now()->format('d/m/Y H:i') . "]")
+        ]);
+
+        return back()->with('success', "Persetujuan Pesanan Penjualan {$order->order_number} berhasil dibatalkan. Status kembali ke Pending.");
+    }
+
     public function cancel(Request $request, ClientOrder $order): RedirectResponse
     {
         Gate::authorize('update', $order);
         
-        if ($order->status !== 'pending') {
-            return back()->with('error', 'Hanya pesanan dengan status Pending yang dapat dibatalkan.');
+        if (!in_array($order->status, ['draft', 'pending', 'pending_review', 'approved'])) {
+            return back()->with('error', 'Hanya pesanan berstatus Draf, Pending, atau Disetujui yang dapat dibatalkan.');
         }
 
         $request->validate([
@@ -450,5 +600,29 @@ class ClientOrderController extends Controller implements HasMiddleware
             DB::rollBack();
             return back()->with('error', 'Gagal hapus permanen: ' . $e->getMessage());
         }
+    }
+
+    public function printOrder(ClientOrder $order)
+    {
+        Gate::authorize('view', $order);
+
+        $order->load(['client', 'salesperson', 'items.product.unit']);
+
+        $html = view('admin.client-orders.print', compact('order'))->render();
+
+        // Continuous form 9.5" x 5.5" (241.3mm x 139.7mm)
+        $pdf = new \TCPDF('L', 'mm', [139.7, 241.3], true, 'UTF-8', false);
+        $pdf->SetCreator('Veloxa ERP');
+        $pdf->SetAuthor('Sistem ERP Veloxa');
+        $pdf->SetTitle('Sales Order - ' . $order->order_number);
+        $pdf->SetMargins(10, 8, 10);
+        $pdf->setPrintHeader(false);
+        $pdf->setPrintFooter(false);
+        $pdf->SetAutoPageBreak(TRUE, 8);
+        $pdf->AddPage();
+        $pdf->writeHTML($html, true, false, true, false, '');
+
+        return response($pdf->Output('SO-' . $order->order_number . '.pdf', 'I'))
+            ->header('Content-Type', 'application/pdf');
     }
 }

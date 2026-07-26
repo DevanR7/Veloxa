@@ -44,10 +44,10 @@ defineEmits(['cancel', 'clearDraft']);
         
         <!-- Left Side: Draft Indicator & Actions -->
         <div class="flex items-center gap-2 text-xs">
-            <template v-if="hasDraftLoaded">
+            <template v-if="hasDraftLoaded || lastSaved">
                 <span class="inline-flex items-center gap-1.5 bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 px-2.5 py-1 rounded-md border border-amber-200/50 dark:border-amber-900/30">
                     <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-                    Draft dipulihkan ({{ lastSaved }})
+                    {{ hasDraftLoaded ? 'Draft dipulihkan' : 'Draft tersimpan' }} ({{ lastSaved }})
                 </span>
                 <button 
                     type="button" 
@@ -56,12 +56,6 @@ defineEmits(['cancel', 'clearDraft']);
                 >
                     Buang Draft
                 </button>
-            </template>
-            <template v-else-if="lastSaved">
-                <span class="inline-flex items-center gap-1.5 text-gray-400 dark:text-gray-500 font-medium">
-                    <Cloud class="w-3.5 h-3.5" />
-                    Draft disimpan {{ lastSaved }}
-                </span>
             </template>
         </div>
 

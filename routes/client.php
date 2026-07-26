@@ -111,10 +111,16 @@ Route::prefix('client')->name('client.')->group(function () {
                 Route::get('/create', [ClientOnlineOrderController::class, 'create'])->name('create'); 
                 Route::post('/', [ClientOnlineOrderController::class, 'store'])->name('store'); 
                 Route::get('/{order}', [ClientOnlineOrderController::class, 'show'])->name('show'); 
+                Route::post('/{order}', [ClientOnlineOrderController::class, 'submit'])->name('submit');
+                Route::get('/{order}/edit', [ClientOnlineOrderController::class, 'edit'])->name('edit');
+                Route::put('/{order}', [ClientOnlineOrderController::class, 'update'])->name('update');
+                Route::delete('/{order}', [ClientOnlineOrderController::class, 'destroy'])->name('destroy');
+                Route::get('/{order}/request-change', [OrderChangeRequestController::class, 'create'])->name('requestChange.create'); 
+                Route::post('/{order}/request-change', [OrderChangeRequestController::class, 'store'])->name('requestChange.store'); 
             });
 
             // Sales Placed Orders
-            Route::prefix('client-orders')->name('client-orders.')->group(function() {
+            Route::prefix('sales-orders')->name('sales-orders.')->group(function() {
                 Route::get('/', [SalesPlacedOrderController::class, 'index'])->name('index'); 
                 Route::get('/{order}', [SalesPlacedOrderController::class, 'show'])->name('show'); 
                 

@@ -10,7 +10,7 @@ import TextInput from '@/Components/Form/TextInput.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import BottomSheet from '@/Components/UI/BottomSheet.vue';
-import { FileText, ShoppingBag, Store, CheckCircle, XCircle, Calculator, PackageCheck } from 'lucide-vue-next';
+import { FileText, ShoppingBag, Store, CheckCircle, XCircle, Calculator, PackageCheck, FileEdit } from 'lucide-vue-next';
 
 const props = defineProps({
     order: Object
@@ -151,6 +151,106 @@ const executeReject = () => {
                                 </tr>
                             </tbody>
                         </table>
+                    </div>
+                </CardSection>
+            </CardWrapper>
+
+            <!-- Change Requests History Section -->
+            <CardWrapper v-if="order?.change_requests?.length" class="mb-6">
+                <CardSection :title="`Riwayat Permintaan Perubahan (${order.change_requests.length})`" :icon="FileEdit">
+                    <div class="space-y-4 mt-2">
+                        <div 
+                            v-for="req in order.change_requests" 
+                            :key="req.request_id"
+                            class="p-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/40"
+                        >
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-bold text-sm text-gray-900 dark:text-white">
+                                        REQ-{{ String(req.request_id).padStart(4, '0') }}
+                                    </span>
+                                    <span 
+                                        class="px-2 py-0.5 rounded text-xs font-semibold"
+                                        :class="req.request_type === 'cancel' ? 'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300' : 'bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300'"
+                                    >
+                                        {{ req.request_type === 'cancel' ? 'Pembatalan Total' : 'Perubahan Item' }}
+                                    </span>
+                                </div>
+                                <span 
+                                    class="px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wide"
+                                    :class="{
+                                        'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300': req.status === 'pending',
+                                        'bg-green-100 text-green-800 dark:bg-green-950/50 dark:text-green-300': req.status === 'approved',
+                                        'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300': req.status === 'rejected'
+                                    }"
+                                >
+                                    {{ req.status === 'pending' ? 'Menunggu Review' : (req.status === 'approved' ? 'Disetujui' : 'Ditolak') }}
+                                </span>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs mb-3 text-gray-600 dark:text-gray-400">
+                                <div>
+                                    <span class="font-semibold block text-gray-700 dark:text-gray-300">Diajukan Pada:</span>
+                                    {{ new Date(req.created_at).toLocaleString('id-ID') }}
+                                </div>
+                                <div v-if="req.processed_at">
+                                    <span class="font-semibold block text-gray-700 dark:text-gray-300">Diproses Oleh:</span>
+                                    {{ req.processor ? req.processor.full_name : 'Admin' }} ({{ new Date(req.processed_at).toLocaleString('id-ID') }})
+                                </div>
+                            </div>
+
+                            <div v-if="req.client_notes" class="text-xs mb-3">
+                                <span class="font-semibold text-gray-700 dark:text-gray-300 block mb-0.5">Catatan Klien:</span>
+                                <p class="italic text-gray-600 dark:text-gray-400 bg-white dark:bg-gray-900 p-2 rounded border border-gray-200 dark:border-gray-700">
+                                    "{{ req.client_notes }}"
+                                </p>
+                            </div>
+
+                            <div v-if="req.admin_notes" class="text-xs mb-3">
+                                <span class="font-semibold text-red-600 dark:text-red-400 block mb-0.5">Catatan Admin:</span>
+                                <p class="text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 p-2 rounded border border-red-200 dark:border-red-900/50">
+                                    "{{ req.admin_notes }}"
+                                </p>
+                            </div>
+
+                            <div v-if="req.request_type === 'modify' && req.items?.length" class="mt-3 border border-gray-200 dark:border-gray-700 rounded overflow-hidden">
+                                <table class="w-full text-left text-xs">
+                                    <thead class="bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-gray-700">
+                                        <tr>
+                                            <th class="py-2 px-3">Produk</th>
+                                            <th class="py-2 px-3 text-center">Aksi</th>
+                                            <th class="py-2 px-3 text-center">Qty Asli</th>
+                                            <th class="py-2 px-3 text-center">Qty Diajukan</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700 bg-white dark:bg-gray-900">
+                                        <tr v-for="item in req.items" :key="item.item_id">
+                                            <td class="py-2 px-3 font-medium text-gray-900 dark:text-white">
+                                                {{ item.product?.product_name || 'Produk' }}
+                                            </td>
+                                            <td class="py-2 px-3 text-center">
+                                                <span 
+                                                    class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase"
+                                                    :class="{
+                                                        'bg-blue-100 text-blue-700': item.action === 'add',
+                                                        'bg-red-100 text-red-700': item.action === 'remove',
+                                                        'bg-amber-100 text-amber-700': item.action === 'update_qty'
+                                                    }"
+                                                >
+                                                    {{ item.action === 'add' ? 'Tambah' : (item.action === 'remove' ? 'Hapus' : 'Ubah Qty') }}
+                                                </span>
+                                            </td>
+                                            <td class="py-2 px-3 text-center text-gray-500">
+                                                {{ item.original_quantity || '-' }}
+                                            </td>
+                                            <td class="py-2 px-3 text-center font-bold text-gray-900 dark:text-white">
+                                                {{ item.requested_quantity }}
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
                     </div>
                 </CardSection>
             </CardWrapper>

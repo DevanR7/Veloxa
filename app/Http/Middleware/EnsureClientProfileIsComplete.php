@@ -25,7 +25,7 @@ class EnsureClientProfileIsComplete
             return $next($request);
         }
 
-        $requiredFields = ['client_name', 'address', 'phone_number', 'person_in_charge'];
+        $requiredFields = ['client_name', 'address', 'phone_numbers', 'person_in_charge'];
         foreach ($requiredFields as $field) {
         if (empty($client->$field)) {
             return redirect()->route('client.profile.edit')

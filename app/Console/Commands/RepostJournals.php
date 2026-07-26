@@ -190,8 +190,8 @@ class RepostJournals extends Command
         $totalHpp = $invoice->items()->sum(DB::raw('quantity * hpp'));
         $totalAdditionalCosts = $invoice->additionalCosts()->sum('amount');
         
-        // PPN (Revisi: Ambil dari pivot table)
-        $totalTax = $invoice->taxes()->sum('invoice_tax.amount');
+        // PPN (Single tax system)
+        $totalTax = $invoice->ppn ?? 0;
         
         // Revenue Murni = Total - Biaya Tambahan - Pajak
         $revenueProducts = $invoice->total_amount - $totalAdditionalCosts - $totalTax;

@@ -17,10 +17,12 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class InvoiceController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $client = Auth::guard('client')->user();
         $query = $client->invoices()->where('status', '!=', 'draft')->with(['deductingReturns', 'adjustments']);
@@ -28,16 +30,20 @@ class InvoiceController extends Controller
         
         $uniqueOrderDates = $client->invoices()->select(DB::raw('DISTINCT DATE(order_date) as order_date'))->pluck('order_date');
         $uniqueDueDates = $client->invoices()->select(DB::raw('DISTINCT DATE(due_date) as due_date'))->pluck('due_date');
-        return view('client.invoices.index', compact('invoices', 'uniqueOrderDates', 'uniqueDueDates'));
+        return Inertia::render('Client/Invoices/Index', [
+            'invoices' => $invoices,
+            'uniqueOrderDates' => $uniqueOrderDates,
+            'uniqueDueDates' => $uniqueDueDates,
+            'filters' => $request->only(['status', 'search'])
+        ]);
     }
 
-    public function show(Invoice $invoice): View
+    public function show(Invoice $invoice): Response
     {
         if ($invoice->client_id !== Auth::guard('client')->id() || $invoice->status === 'draft') {
             abort(403, 'Akses Ditolak');
         }
-        $invoice->load(['items.product', 'taxes', 'payments.receivedBy', 'payments.paymentMethod', 'deductingReturns', 'adjustments.user', 'returns.items.product']);
-        $salesUsers = User::role('sales')->get();
+        $invoice->load(['items.product', 'tax', 'payments.receivedBy', 'payments.paymentMethod', 'deductingReturns', 'adjustments.user', 'returns.items.product']);
         
         // PERBAIKAN BUG: Tambahkan filter is_available_for_client = true
         $paymentMethods = PaymentMethod::where('is_active', true)
@@ -55,10 +61,15 @@ class InvoiceController extends Controller
             ->orderBy('bank_name')
             ->get();
             
-        return view('client.invoices.show', compact('invoice', 'salesUsers', 'paymentMethods', 'companyBankAccounts', 'gatewayMethod'));
+        return Inertia::render('Client/Invoices/Show', [
+            'invoice' => $invoice,
+            'paymentMethods' => $paymentMethods,
+            'companyBankAccounts' => $companyBankAccounts,
+            'gatewayMethod' => $gatewayMethod
+        ]);
     }
 
-    public function showBulkPay(): View
+    public function showBulkPay(): Response
     {
         $client = Auth::guard('client')->user();
         $invoices = $client->invoices()
@@ -79,7 +90,14 @@ class InvoiceController extends Controller
         $companyBankAccounts = CompanyBankAccount::where('is_active', true)
             ->orderBy('bank_name')
             ->get();
-        return view('client.invoices.bulk_pay', compact('invoices', 'availableBalance', 'pendingBalance', 'paymentMethods', 'companyBankAccounts', 'gatewayMethod'));
+        return Inertia::render('Client/Invoices/BulkPay', [
+            'invoices' => $invoices,
+            'availableBalance' => $availableBalance,
+            'pendingBalance' => $pendingBalance,
+            'paymentMethods' => $paymentMethods,
+            'companyBankAccounts' => $companyBankAccounts,
+            'gatewayMethod' => $gatewayMethod
+        ]);
     }
 
     public function uploadProof(Request $request, Invoice $invoice): RedirectResponse

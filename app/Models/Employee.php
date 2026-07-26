@@ -47,7 +47,13 @@ class Employee extends Model
 
     protected $appends = [
         'photo_url',
+        'full_name',
     ];
+
+    public function getFullNameAttribute()
+    {
+        return trim(($this->first_name ?? '') . ' ' . ($this->last_name ?? ''));
+    }
 
     /**
      * Foto karyawan dengan fallback chain:

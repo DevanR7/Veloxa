@@ -1,7 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue';
 import { Head, Link, useForm, router } from '@inertiajs/vue3';
-import { useConfirm } from "primevue/useconfirm";
 import { usePermissions } from '@/Admin/Composables/usePermissions';
 
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
@@ -9,143 +8,200 @@ import PageHeader from '@/Components/UI/PageHeader.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
 import CardWrapper from '@/Components/Card/CardWrapper.vue';
 import CardSection from '@/Components/Card/CardSection.vue';
-import ResponsiveTable from '@/Components/UI/ResponsiveTable.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
-import BottomSheet from '@/Components/UI/BottomSheet.vue';
+import ResponsiveTable from '@/Components/UI/ResponsiveTable.vue';
 import TextareaInput from '@/Components/Form/TextareaInput.vue';
-import ActionMenu from '@/Components/UI/ActionMenu.vue';
 import SOStatusTracker from '@/Components/UI/SOStatusTracker.vue';
+import Modal from '@/Components/UI/Modal.vue';
+import ActionMenu from '@/Components/UI/ActionMenu.vue';
 
-import { FileText, User, Calendar, Calculator, ShoppingBag, Ban, Edit, FileSignature, Contact, MapPin, CreditCard, CheckCircle2, AlertCircle, XCircle, Trash2 } from 'lucide-vue-next';
+import { FileText, MapPin, Contact, Calendar, CheckCircle2, User, Edit, ShieldCheck, Ban, Calculator, FileSignature, Receipt, ShoppingBag, Printer, MoreVertical, Undo2, Send } from 'lucide-vue-next';
 
 const props = defineProps({
     order: Object
 });
 
-const confirm = useConfirm();
 const { hasPermission } = usePermissions();
-
-const cancelLog = computed(() => props.order.cancellation_log || props.order.cancellationLog);
-
-const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
-const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
-
-const isCancelled = computed(() => props.order.status === 'rejected');
+const showCancelModal = ref(false);
 
 const cancelForm = useForm({
     cancel_reason: ''
 });
-const isCancelModalVisible = ref(false);
-
-const openCancelModal = () => {
-    cancelForm.reset();
-    isCancelModalVisible.value = true;
-};
 
 const submitCancel = () => {
-    cancelForm.delete(route('admin.client-orders.cancel', props.order.order_id), {
-        preserveScroll: true,
+    cancelForm.post(route('admin.client-orders.cancel', props.order.order_id), {
         onSuccess: () => {
-            isCancelModalVisible.value = false;
+            showCancelModal.value = false;
         }
     });
 };
 
-const showForceDeleteModal = ref(false);
-
-const openForceDeleteModal = () => {
-    showForceDeleteModal.value = true;
+const submitOrder = () => {
+    router.post(route('admin.client-orders.submit', props.order.order_id));
 };
 
-const submitForceDelete = () => {
-    router.delete(route('admin.client-orders.forceDelete', props.order.order_id), {
-        onSuccess: () => {
-            showForceDeleteModal.value = false;
-        }
-    });
+const approveOrder = () => {
+    router.post(route('admin.client-orders.approve', props.order.order_id));
 };
 
+const unapproveOrder = () => {
+    router.post(route('admin.client-orders.unapprove', props.order.order_id));
+};
+
+const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
+
+const getStatusBadge = (status) => {
+    switch (status) {
+        case 'draft': return { label: 'Draf Pesanan', variant: 'warning' };
+        case 'pending': return { label: 'Pending Approval', variant: 'warning' };
+        case 'pending_review': return { label: 'Menunggu Persetujuan Manajer', variant: 'warning' };
+        case 'approved': return { label: 'Disetujui', variant: 'info' };
+        case 'invoiced': return { label: 'Ditagihkan', variant: 'success' };
+        case 'rejected': return { label: 'Ditolak / Batal', variant: 'danger' };
+        default: return { label: status, variant: 'secondary' };
+    }
+};
+
+const formatDate = (dateStr) => {
+    if (!dateStr) return '-';
+    return new Date(dateStr).toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' });
+};
+
+const getSalesName = computed(() => {
+    if (!props.order?.salesperson) return 'Tanpa Sales (Langsung)';
+    const first = props.order.salesperson.first_name || '';
+    const last = props.order.salesperson.last_name || '';
+    return `${first} ${last}`.trim() || 'Tanpa Sales (Langsung)';
+});
+
+const customerNotes = computed(() => {
+    if (!props.order?.notes) return '';
+    return props.order.notes
+        .split('\n')
+        .filter(line => !line.trim().startsWith('[Sistem:'))
+        .join('\n')
+        .trim();
+});
+
+const systemAuditLogs = computed(() => {
+    if (!props.order?.notes) return [];
+    return props.order.notes
+        .split('\n')
+        .filter(line => line.trim().startsWith('[Sistem:'))
+        .map(line => line.replace(/^\[Sistem:\s*/, '').replace(/\]$/, '').trim())
+        .filter(Boolean);
+});
+
+// Options Menu Aksi Sekunder
 const actionMenuItems = computed(() => {
-    const items = [];
-    if (props.order.status === 'pending') {
-        items.push({
-            label: 'Ubah Order (Edit)',
+    const list = [
+        {
+            label: 'Cetak PDF',
+            icon: Printer,
+            command: () => {
+                window.open(route('admin.client-orders.print', props.order.order_id), '_blank');
+            }
+        }
+    ];
+
+    if (['draft', 'pending', 'pending_review'].includes(props.order.status)) {
+        list.push({
+            label: 'Edit Order',
             icon: Edit,
-            command: () => router.get(route('admin.client-orders.edit', props.order.order_id))
-        });
-        items.push({
-            label: 'Batalkan Order',
-            icon: Ban,
-            class: 'text-red-600 dark:text-red-400',
-            command: openCancelModal
-        });
-    } else if (isCancelled.value) {
-        items.push({
-            label: 'Hapus Permanen',
-            icon: Trash2,
-            command: openForceDeleteModal,
-            class: 'text-red-600 dark:text-red-400 font-bold'
+            command: () => {
+                router.visit(route('admin.client-orders.edit', props.order.order_id));
+            }
         });
     }
-    return items;
+
+    if (props.order.status === 'pending_review' && hasPermission('approve-client-orders')) {
+        list.push({
+            label: 'Tinjau Kelayakan (Manajer)',
+            icon: ShieldCheck,
+            class: 'text-orange-600 font-bold',
+            command: () => {
+                router.visit(route('admin.client-order-reviews.show', props.order.order_id));
+            }
+        });
+    }
+
+    if (props.order.status === 'approved' && !props.order.invoice_id && hasPermission('approve-client-orders')) {
+        list.push({
+            label: 'Batalkan Persetujuan (Unapprove)',
+            icon: Undo2,
+            class: 'text-amber-600 font-bold',
+            command: () => {
+                unapproveOrder();
+            }
+        });
+    }
+
+    if (['draft', 'pending', 'pending_review', 'approved'].includes(props.order.status)) {
+        list.push({
+            label: 'Batalkan Order',
+            icon: Ban,
+            class: 'text-red-600 font-bold',
+            command: () => {
+                showCancelModal.value = true;
+            }
+        });
+    }
+
+    if (['approved', 'invoiced'].includes(props.order.status)) {
+        list.push({
+            label: 'Pengajuan Edit / Batal',
+            icon: FileSignature,
+            command: () => {
+                router.visit(route('admin.order-change-requests.create', props.order.order_id));
+            }
+        });
+    }
+
+    return list;
 });
 </script>
 
 <template>
-    <Head :title="`SO: ${order.order_number}`" />
+    <Head :title="`Sales Order - ${order.order_number}`" />
 
     <AuthenticatedLayout>
-        <PageHeader :title="`Client Order: ${order.order_number}`" subtitle="Dokumen persetujuan booking item pesanan pelanggan.">
-            <div class="flex items-center gap-2">
-                <ActionMenu v-if="actionMenuItems.length > 0" :items="actionMenuItems" label="Opsi" />
-                <BackButton :href="route('admin.client-orders.index')" />
-            </div>
+        <PageHeader title="Detail Sales Order" subtitle="Pemeriksaan mendalam untuk berkas transaksi pemesanan." :badge="getStatusBadge(order.status).label" :badgeVariant="getStatusBadge(order.status).variant">
+            <ActionMenu :items="actionMenuItems" label="Opsi & Aksi" :icon="MoreVertical" />
+            <BackButton :href="route('admin.client-orders.index')" />
         </PageHeader>
 
-        <!-- STEPPER TRACKER: Alur Berkas Client Order (Sangat Premium & ERP Standard) -->
+        <!-- Tracker Progress Status SO -->
         <SOStatusTracker :status="order.status" class="mb-6" />
 
-        <div v-if="isCancelled" class="mb-6 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-4 rounded-lg flex flex-col md:flex-row items-start gap-4">
-            <div class="flex items-start gap-3 flex-1">
-                <XCircle class="text-red-500 shrink-0 mt-0.5" />
-                <div>
-                    <h4 class="font-bold text-red-800 dark:text-red-400">Client Order Dibatalkan</h4>
-                    <p class="text-xs text-red-700 dark:text-red-300 mt-0.5">Dokumen pemesanan ini telah divoid.</p>
-                    
-                    <div v-if="cancelLog" class="mt-3 bg-white/60 dark:bg-gray-800/60 p-3.5 rounded-lg border border-red-200 dark:border-red-900/50 text-sm shadow-sm">
-                        <div class="grid grid-cols-[110px_1fr] gap-2">
-                            <span class="text-red-800/70 dark:text-red-400/70 font-medium">Dibatalkan Oleh:</span>
-                            <span class="text-red-900 dark:text-red-300 font-bold">{{ cancelLog.user?.full_name || 'Sistem' }}</span>
-                            
-                            <span class="text-red-800/70 dark:text-red-400/70 font-medium">Tanggal Batal:</span>
-                            <span class="text-red-900 dark:text-red-300 font-mono">{{ formatDate(cancelLog.created_at) }}</span>
-                            
-                            <span class="text-red-800/70 dark:text-red-400/70 font-medium">Alasan:</span>
-                            <span class="text-red-900 dark:text-red-300 italic">"{{ cancelLog.cancel_reason }}"</span>
-                        </div>
-                    </div>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+            <!-- Card Informasi Pokok Transaksi -->
+            <CardWrapper class="lg:col-span-2 relative overflow-hidden">
+                <!-- Watermark Void -->
+                <div v-if="order.status === 'rejected'" class="absolute -top-10 -right-10 opacity-10 pointer-events-none transform rotate-12">
+                    <Ban :size="200" class="text-red-600" />
                 </div>
-            </div>
-        </div>
-
-        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
-            
-            <CardWrapper class="xl:col-span-2">
-                <CardSection title="Kredensial Dokumen" :icon="FileText">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 text-sm">
-                        <div class="space-y-3.5">
-                            <div class="flex justify-between border-b pb-2 border-gray-100 dark:border-gray-800">
-                                <span class="text-gray-400">Nomor Registrasi SO:</span>
-                                <span class="font-black font-mono text-gray-900 dark:text-white">{{ order.order_number }}</span>
+                
+                <CardSection title="Informasi Pokok Transaksi" :icon="FileText">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+                        <!-- Grup Data Utama -->
+                        <div class="space-y-4">
+                            <div>
+                                <span class="text-xs font-bold text-gray-400 uppercase tracking-widest block mb-1">Nomor Registrasi SO</span>
+                                <div class="font-mono text-base font-black text-gray-900 dark:text-white bg-gray-50 dark:bg-gray-800/50 p-2.5 rounded-lg border border-gray-100 dark:border-gray-800 inline-block shadow-sm">
+                                    {{ order.order_number }}
+                                </div>
                             </div>
-                            <div class="flex justify-between border-b pb-2 border-gray-100 dark:border-gray-800">
-                                <span class="text-gray-400">Tanggal Transaksi:</span>
-                                <span class="font-bold text-gray-800 dark:text-gray-200">{{ formatDate(order.order_date) }}</span>
-                            </div>
-                            <div class="flex justify-between border-b pb-2 border-gray-100 dark:border-gray-800">
-                                <span class="text-gray-400">Sales Lapangan:</span>
-                                <span class="font-medium text-gray-800 dark:text-gray-200">{{ order.salesperson ? `${order.salesperson.first_name} ${order.salesperson.last_name || ''}`.trim() : 'Input Sistem Default' }}</span>
+                            
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1 flex items-center gap-1"><Calendar :size="10"/> Tanggal Valid</span>
+                                    <span class="font-medium text-gray-800 dark:text-gray-200">{{ formatDate(order.order_date) }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1 flex items-center gap-1"><User :size="10"/> Sales in Charge</span>
+                                    <span class="font-medium text-gray-800 dark:text-gray-200">{{ getSalesName }}</span>
+                                </div>
                             </div>
                         </div>
 
@@ -175,16 +231,22 @@ const actionMenuItems = computed(() => {
                     <h2 class="text-3xl font-black font-mono text-blue-600 dark:text-blue-400 mt-2">{{ formatCurrency(order.total_amount) }}</h2>
                 </div>
                 
-                <div class="mt-6 pt-4 border-t border-blue-100 dark:border-gray-800">
-                    <template v-if="hasPermission('create-invoices')">
-                        <Link v-if="order.status === 'approved' || order.status === 'pending'" :href="route('admin.invoices.createFromOrder', order.order_id)">
-                            <PrimaryButton :icon="FileSignature" label="Terbitkan Faktur (Invoice)" class="w-full justify-center !bg-blue-600 hover:!bg-blue-700 shadow-md" />
-                        </Link>
-                    </template>
-                    <div v-else-if="order.status === 'invoiced'" class="p-3 bg-blue-100 text-blue-800 text-xs font-bold text-center rounded-lg border border-blue-200 inline-flex items-center justify-center gap-1.5 w-full dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-800">
+                <div class="mt-6 pt-4 border-t border-blue-100 dark:border-gray-800 space-y-2">
+                    <!-- Tombol Ajukan Order (Push ke Kantor) -->
+                    <PrimaryButton v-if="order.status === 'draft'" :icon="Send" label="Ajukan Order (Kirim ke Kantor)" @click="submitOrder" class="!bg-indigo-600 hover:!bg-indigo-700 !border-indigo-600 !text-white shadow-md w-full justify-center text-sm font-bold py-2.5" />
+
+                    <!-- Tombol Setujui Order (Hanya untuk Atasan/Admin) -->
+                    <PrimaryButton v-if="['pending', 'pending_review'].includes(order.status) && hasPermission('approve-client-orders')" :icon="CheckCircle2" label="Setujui Order" @click="approveOrder" class="!bg-blue-600 hover:!bg-blue-700 !border-blue-600 !text-white shadow-md w-full justify-center text-sm font-bold py-2.5" />
+
+                    <!-- Tombol Utama Terbitkan Invoice di Area Akumulasi Tagihan (Hanya untuk Finance/Kasir) -->
+                    <Link v-if="order.status === 'approved' && hasPermission('create-invoices')" :href="route('admin.invoices.createFromOrder', order.order_id)" class="block w-full">
+                        <PrimaryButton :icon="Receipt" label="Terbitkan Invoice" class="!bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600 !text-white shadow-md w-full justify-center text-sm font-bold py-2.5" />
+                    </Link>
+
+                    <div v-if="order.status === 'invoiced'" class="p-3 bg-blue-100 text-blue-800 text-xs font-bold text-center rounded-lg border border-blue-200 inline-flex items-center justify-center gap-1.5 w-full dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-800">
                         <CheckCircle2 :size="14" /> Nota Tagihan Telah Terbit
                     </div>
-                    <div v-else class="p-3 bg-red-50 text-red-700 text-xs font-bold text-center rounded-lg border border-red-200 dark:bg-red-950/20 dark:text-red-400 dark:border-red-800 w-full">
+                    <div v-else-if="order.status === 'rejected'" class="p-3 bg-red-50 text-red-700 text-xs font-bold text-center rounded-lg border border-red-200 dark:bg-red-950/20 dark:text-red-400 dark:border-red-800 w-full">
                         Berkas SO Dibatalkan
                     </div>
                 </div>
@@ -197,28 +259,37 @@ const actionMenuItems = computed(() => {
                 <ResponsiveTable :items="order.items">
                     <template #desktop>
                         <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg mt-2">
-                            <table class="w-full text-left text-sm text-gray-600 whitespace-nowrap">
+                            <table class="w-full text-left text-sm text-gray-600 whitespace-nowrap table-fixed">
                                 <thead class="text-[11px] text-gray-500 uppercase bg-gray-50 dark:bg-gray-800 dark:text-gray-300">
                                     <tr>
                                         <th class="p-3 w-12 text-center">#</th>
-                                        <th class="p-3">Rincian Komoditas Item</th>
-                                        <th class="p-3 text-center w-40">Kuantitas</th>
+                                        <th class="p-3 w-auto">Rincian Komoditas Item</th>
+                                        <th class="p-3 text-center w-36">Kuantitas</th>
                                         <th class="p-3 text-right w-44">Harga Katalog</th>
+                                        <th class="p-3 text-right w-40">Total Diskon</th>
                                         <th class="p-3 text-right w-44 font-bold text-gray-900 dark:text-white">Subtotal</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-gray-100 dark:divide-gray-800 bg-white dark:bg-gray-900">
-                                    <tr v-for="(item, idx) in order.items" :key="item.item_id" class="hover:bg-gray-50/30 transition-colors">
+                                    <tr v-for="(item, idx) in order.items" :key="item.item_id" class="hover:bg-gray-50/30 transition-colors align-middle">
                                         <td class="p-3 text-center font-bold text-gray-400">{{ idx + 1 }}</td>
                                         <td class="p-3">
                                             <div class="font-bold text-gray-900 dark:text-white">{{ item.product?.product_name }}</div>
                                             <div class="text-[10px] font-mono text-gray-500 mt-0.5">{{ item.product?.product_code || '-' }}</div>
                                         </td>
                                         <td class="p-3 text-center font-black text-gray-800 dark:text-gray-200 bg-gray-50/50 dark:bg-gray-800/10">
-                                            {{ item.quantity }} <span class="text-[10px] font-normal uppercase ml-0.5 text-gray-400">{{ item.product?.unit?.name || 'Pcs' }}</span>
+                                            {{ parseFloat(item.quantity) }} <span class="text-xs font-bold text-gray-500 uppercase ml-1">{{ item.product?.unit?.name || 'Pcs' }}</span>
                                         </td>
                                         <td class="p-3 text-right font-mono">{{ formatCurrency(item.price_per_unit) }}</td>
-                                        <td class="p-3 text-right font-black text-gray-900 dark:text-white font-mono text-base">{{ formatCurrency(item.subtotal) }}</td>
+                                        <td class="p-3 text-right font-mono">
+                                            <div v-if="item.discounts && item.discounts.length > 0" class="flex flex-col items-end gap-1">
+                                                <span v-for="(d, dIdx) in item.discounts" :key="dIdx" class="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-800">
+                                                    {{ (typeof d === 'object' && d !== null) ? (d.type === 'percentage' ? d.value + '%' : formatCurrency(d.value)) : d + '%' }}
+                                                </span>
+                                            </div>
+                                            <span v-else class="text-gray-400 text-xs">-</span>
+                                        </td>
+                                        <td class="p-3 text-right font-black font-mono text-gray-900 dark:text-white font-mono text-base">{{ formatCurrency(item.subtotal) }}</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -235,8 +306,8 @@ const actionMenuItems = computed(() => {
                             </div>
                             <div class="grid grid-cols-2 gap-2 text-xs border-t border-dashed border-gray-200 dark:border-gray-700 pt-2.5">
                                 <div>
-                                    <span class="text-gray-400 block uppercase text-[9px] font-bold">Qty</span>
-                                    <span class="font-black text-gray-800 dark:text-gray-200">{{ item.quantity }} {{ item.product?.unit?.name || 'Pcs' }}</span>
+                                    <span class="text-gray-400 block uppercase text-[9px] font-bold">Qty & Satuan</span>
+                                    <span class="font-black text-gray-800 dark:text-gray-200">{{ parseFloat(item.quantity) }} {{ item.product?.unit?.name || 'Pcs' }}</span>
                                 </div>
                                 <div class="text-right">
                                     <span class="text-gray-400 block uppercase text-[9px] font-bold">Harga Katalog</span>
@@ -251,74 +322,191 @@ const actionMenuItems = computed(() => {
                     </template>
                 </ResponsiveTable>
 
+                <!-- Footer Tabel: Catatan (Kiri) & Ringkasan Biaya (Kanan) -->
+                <div class="mt-8 flex flex-col md:flex-row justify-between items-start gap-8 bg-gray-50/50 dark:bg-gray-900/20 p-6 rounded-xl border border-gray-200 dark:border-gray-800">
+                    <!-- Kiri: Catatan Penjualan & Internal Audit Log -->
+                    <div class="flex-1 w-full space-y-4">
+                        <div>
+                            <span class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider block mb-2 flex items-center gap-1.5">
+                                <FileText :size="14" class="text-amber-500" /> Catatan Penjualan / Instruksi (Tampil di PDF)
+                            </span>
+                            <div v-if="customerNotes" class="p-4 bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50 rounded-lg text-xs text-gray-700 dark:text-gray-300 whitespace-pre-line leading-relaxed italic shadow-sm">
+                                "{{ customerNotes }}"
+                            </div>
+                            <div v-else class="p-4 bg-white dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700 rounded-lg text-xs text-gray-400 italic">
+                                Tidak ada catatan khusus untuk pesanan ini.
+                            </div>
+                        </div>
+
+                        <!-- Card Khusus: Log Audit & Catatan Internal Sistem -->
+                        <div v-if="systemAuditLogs.length > 0">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                                    <ShieldCheck :size="14" class="text-slate-500" /> Log Audit & Catatan Internal Sistem
+                                </span>
+                                <span class="text-[10px] font-bold text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">
+                                    Internal System (Tidak dicetak di PDF)
+                                </span>
+                            </div>
+                            <div class="p-3 bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-lg space-y-1.5 text-xs font-mono text-slate-700 dark:text-slate-300 shadow-sm">
+                                <div v-for="(log, lIdx) in systemAuditLogs" :key="lIdx" class="flex items-start gap-2">
+                                    <span class="text-slate-400 select-none">•</span>
+                                    <span>{{ log }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Kanan: Ringkasan Biaya -->
+                    <div class="w-full md:w-1/3 min-w-[300px]">
+                        <div class="flex items-center gap-2 mb-4 text-gray-800 dark:text-gray-200">
+                            <Receipt class="w-5 h-5 text-emerald-500" />
+                            <h3 class="font-bold">Ringkasan Biaya</h3>
+                        </div>
+                        <div class="space-y-3">
+                            <div class="flex justify-between items-center text-sm font-medium text-gray-600 dark:text-gray-400">
+                                <span>Subtotal Item</span>
+                                <span class="font-mono">{{ formatCurrency(order.subtotal) }}</span>
+                            </div>
+                            
+                            <div v-if="order.discount_amount > 0" class="flex justify-between items-center text-sm">
+                                <span class="text-gray-500">Diskon Global ({{ parseFloat(order.discount_percentage) }}%)</span>
+                                <span class="font-mono text-red-500">- {{ formatCurrency(order.discount_amount) }}</span>
+                            </div>
+
+                            <div v-if="order.apply_disc_fee && order.disc_fee_amount > 0" class="flex justify-between items-center text-sm">
+                                <span class="text-gray-500">Potongan Khusus ({{ parseFloat(order.disc_fee_percent) }}%)</span>
+                                <span class="font-mono text-red-500">- {{ formatCurrency(order.disc_fee_amount) }}</span>
+                            </div>
+
+                            <div v-if="order.apply_rounding_discount && order.rounding_discount_amount > 0" class="flex justify-between items-center text-sm">
+                                <span class="text-gray-500">Pembulatan Harga</span>
+                                <span class="font-mono text-red-500">- {{ formatCurrency(order.rounding_discount_amount) }}</span>
+                            </div>
+
+                            <div class="pt-4 border-t border-gray-200 dark:border-gray-700 flex justify-between items-center">
+                                <span class="font-bold text-gray-800 dark:text-gray-200">TOTAL KESELURUHAN</span>
+                                <span class="text-xl font-black font-mono text-emerald-600 dark:text-emerald-400">{{ formatCurrency(order.total_amount) }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
             </CardSection>
         </CardWrapper>
 
-        <CardWrapper>
-            <CardSection title="Catatan Memo Tambahan" :icon="FileText">
-                <div class="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-800 text-sm text-gray-700 dark:text-gray-300 min-h-[80px] whitespace-pre-wrap leading-relaxed">
-                    {{ order.notes || 'Tidak ada instruksi khusus yang dilampirkan.' }}
+        <!-- Change Requests History Section -->
+        <CardWrapper v-if="order?.change_requests?.length" class="mb-6">
+            <CardSection :title="`Riwayat Permintaan Perubahan (${order.change_requests.length})`" :icon="FileEdit">
+                <div class="space-y-4 mt-2">
+                    <div 
+                        v-for="req in order.change_requests" 
+                        :key="req.request_id"
+                        class="p-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/40"
+                    >
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-sm text-gray-900 dark:text-white">
+                                    REQ-{{ String(req.request_id).padStart(4, '0') }}
+                                </span>
+                                <span 
+                                    class="px-2 py-0.5 rounded text-xs font-semibold"
+                                    :class="req.request_type === 'cancel' ? 'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300' : 'bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300'"
+                                >
+                                    {{ req.request_type === 'cancel' ? 'Pembatalan Total' : 'Perubahan Item' }}
+                                </span>
+                            </div>
+                            <span 
+                                class="px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wide"
+                                :class="{
+                                    'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300': req.status === 'pending',
+                                    'bg-green-100 text-green-800 dark:bg-green-950/50 dark:text-green-300': req.status === 'approved',
+                                    'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300': req.status === 'rejected'
+                                }"
+                            >
+                                {{ req.status === 'pending' ? 'Menunggu Review' : (req.status === 'approved' ? 'Disetujui' : 'Ditolak') }}
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs mb-3 text-gray-600 dark:text-gray-400">
+                            <div>
+                                <span class="font-semibold block text-gray-700 dark:text-gray-300">Diajukan Pada:</span>
+                                {{ new Date(req.created_at).toLocaleString('id-ID') }}
+                            </div>
+                            <div v-if="req.processed_at">
+                                <span class="font-semibold block text-gray-700 dark:text-gray-300">Diproses Oleh:</span>
+                                {{ req.processor ? req.processor.full_name : 'Admin' }} ({{ new Date(req.processed_at).toLocaleString('id-ID') }})
+                            </div>
+                        </div>
+
+                        <div v-if="req.client_notes" class="text-xs mb-3">
+                            <span class="font-semibold text-gray-700 dark:text-gray-300 block mb-0.5">Catatan Klien:</span>
+                            <p class="italic text-gray-600 dark:text-gray-400 bg-white dark:bg-gray-900 p-2 rounded border border-gray-200 dark:border-gray-700">
+                                "{{ req.client_notes }}"
+                            </p>
+                        </div>
+
+                        <div v-if="req.admin_notes" class="text-xs mb-3">
+                            <span class="font-semibold text-red-600 dark:text-red-400 block mb-0.5">Catatan Admin:</span>
+                            <p class="text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 p-2 rounded border border-red-200 dark:border-red-900/50">
+                                "{{ req.admin_notes }}"
+                            </p>
+                        </div>
+
+                        <div v-if="req.request_type === 'modify' && req.items?.length" class="mt-3 border border-gray-200 dark:border-gray-700 rounded overflow-hidden">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-gray-700">
+                                    <tr>
+                                        <th class="py-2 px-3">Produk</th>
+                                        <th class="py-2 px-3 text-center">Aksi</th>
+                                        <th class="py-2 px-3 text-center">Qty Asli</th>
+                                        <th class="py-2 px-3 text-center">Qty Diajukan</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-200 dark:divide-gray-700 bg-white dark:bg-gray-900">
+                                    <tr v-for="item in req.items" :key="item.item_id">
+                                        <td class="py-2 px-3 font-medium text-gray-900 dark:text-white">
+                                            {{ item.product?.product_name || 'Produk' }}
+                                        </td>
+                                        <td class="py-2 px-3 text-center">
+                                            <span 
+                                                class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase"
+                                                :class="{
+                                                    'bg-blue-100 text-blue-700': item.action === 'add',
+                                                    'bg-red-100 text-red-700': item.action === 'remove',
+                                                    'bg-amber-100 text-amber-700': item.action === 'update_qty'
+                                                }"
+                                            >
+                                                {{ item.action === 'add' ? 'Tambah' : (item.action === 'remove' ? 'Hapus' : 'Ubah Qty') }}
+                                            </span>
+                                        </td>
+                                        <td class="py-2 px-3 text-center text-gray-500">
+                                            {{ item.original_quantity || '-' }}
+                                        </td>
+                                        <td class="py-2 px-3 text-center font-bold text-gray-900 dark:text-white">
+                                            {{ item.requested_quantity }}
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             </CardSection>
         </CardWrapper>
 
-    </AuthenticatedLayout>
-
-    <!-- BottomSheet Pembatalan Order (Responsive Modal di Desktop / Bottom Sheet di Mobile) -->
-    <BottomSheet :show="isCancelModalVisible" header="Batalkan Client Order" maxWidth="32rem" @close="isCancelModalVisible = false">
-        <div class="p-2 space-y-4">
-            <p class="text-sm text-gray-600 dark:text-gray-400">
-                Apakah Anda yakin ingin membatalkan pesanan ini? Dokumen akan dikunci menjadi <span class="font-bold text-red-500">Rejected (Void)</span>.
-            </p>
-
-            <form @submit.prevent="submitCancel">
-                <div class="mb-4">
-                    <TextareaInput 
-                        v-model="cancelForm.cancel_reason" 
-                        label="Alasan Pembatalan *" 
-                        placeholder="Contoh: Klien batal beli, stok tidak ada..." 
-                        :rows="3"
-                        :errorMessage="cancelForm.errors.cancel_reason"
-                        required
-                    />
-                </div>
-                
-                <div class="flex justify-end gap-3 mt-6">
-                    <SecondaryButton type="button" @click="isCancelModalVisible = false" label="Tutup" />
-                    <PrimaryButton 
-                        type="submit" 
-                        label="Konfirmasi Batal" 
-                        :icon="Ban"
-                        :isLoading="cancelForm.processing"
-                        class="!bg-red-600 hover:!bg-red-700 !border-red-600"
-                    />
+        <!-- Modal Konfirmasi Pembatalan Order (Void) -->
+        <Modal :show="showCancelModal" header="Konfirmasi Pembatalan Order (Void)" maxWidth="md" @close="showCancelModal = false">
+            <form @submit.prevent="submitCancel" class="space-y-4 pt-2">
+                <p class="text-sm text-gray-600 dark:text-gray-400">
+                    Membatalkan (Void) pesanan ini akan membuatnya tidak dapat diproses lebih lanjut. Mohon isi alasan pembatalan di bawah ini.
+                </p>
+                <TextareaInput v-model="cancelForm.cancel_reason" label="Alasan Pembatalan *" placeholder="Alasan pembatalan (wajib diisi)..." rows="3" required />
+                <div class="flex justify-end gap-3 pt-3">
+                    <SecondaryButton type="button" label="Batal" @click="showCancelModal = false" />
+                    <PrimaryButton type="submit" :icon="Ban" label="Ya, Batalkan SO" class="!bg-red-600 hover:!bg-red-700 !text-white shadow-md" :disabled="cancelForm.processing" />
                 </div>
             </form>
-        </div>
-    </BottomSheet>
-
-    <!-- BottomSheet Force Delete Order -->
-    <BottomSheet :show="showForceDeleteModal" header="Hapus Permanen Dokumen" maxWidth="32rem" @close="showForceDeleteModal = false">
-        <div class="p-2 space-y-4">
-            <div class="flex items-start gap-3">
-                <div class="p-2 bg-red-50 dark:bg-red-900/20 text-red-600 rounded-lg shrink-0">
-                    <Trash2 :size="24" />
-                </div>
-                <p class="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-                    Apakah Anda yakin ingin <strong class="text-red-600 dark:text-red-400">MENGHAPUS PERMANEN</strong> Client Order ini? Data transaksi dan log pembatalannya akan dihapus secara fisik dari database. Tindakan ini tidak dapat dibatalkan.
-                </p>
-            </div>
-            <div class="flex justify-end gap-3 pt-2">
-                <SecondaryButton type="button" @click="showForceDeleteModal = false" label="Batal" />
-                <PrimaryButton 
-                    type="button" 
-                    @click="submitForceDelete" 
-                    label="Ya, Hapus Permanen" 
-                    :icon="Trash2"
-                    class="!bg-red-600 hover:!bg-red-700 !border-red-600"
-                />
-            </div>
-        </div>
-    </BottomSheet>
+        </Modal>
+    </AuthenticatedLayout>
 </template>
-

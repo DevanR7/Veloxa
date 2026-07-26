@@ -87,22 +87,35 @@ class HandleInertiaRequests extends Middleware
             
             // 5. Informasi User & Spatie Permissions yang dipetakan secara presisi
             'auth' => [
-                'user' => fn () => $request->user() ? [
-                    'id'          => $request->user()->user_id, 
-                    'full_name'   => $request->user()->full_name,
-                    'username'    => $request->user()->username,
-                    'email'       => $request->user()->email,
-                    'avatar_url'  => $request->user()->avatar_url,
-                    'isGlobal'    => $request->user()->isGlobal(),
-                    'branch'      => $request->user()->branch,
-                    'roles'       => $request->user()->getRoleNames(),
-                    'permissions' => $request->user()->getAllPermissions()->pluck('name'),
-                    'employee_id' => $request->user()->employee ? $request->user()->employee->id : null,
-                ] : null,
+                'user' => fn () => $request->user() ? (
+                    $request->user() instanceof \App\Models\User ? [
+                        'id'          => $request->user()->user_id, 
+                        'full_name'   => $request->user()->full_name,
+                        'username'    => $request->user()->username,
+                        'email'       => $request->user()->email,
+                        'avatar_url'  => $request->user()->avatar_url,
+                        'isGlobal'    => $request->user()->isGlobal(),
+                        'branch'      => $request->user()->branch,
+                        'roles'       => $request->user()->getRoleNames(),
+                        'permissions' => $request->user()->getAllPermissions()->pluck('name'),
+                        'employee_id' => $request->user()->employee ? $request->user()->employee->id : null,
+                    ] : [
+                        'id'          => $request->user()->client_id,
+                        'full_name'   => $request->user()->client_name,
+                        'username'    => $request->user()->client_name,
+                        'email'       => $request->user()->email,
+                        'avatar_url'  => $request->user()->avatar_url,
+                        'isGlobal'    => false,
+                        'branch'      => null,
+                        'roles'       => [],
+                        'permissions' => [],
+                        'employee_id' => null,
+                    ]
+                ) : null,
             ],
 
             // 6. Badges / Beacons data untuk Sidebar (Lazy-loaded)
-            'badges' => fn () => $request->user() 
+            'badges' => fn () => ($request->user() instanceof \App\Models\User)
                 ? [
                     // Client Order badges
                     'badgePendingOrders' => $this->getPendingOrdersCount(),

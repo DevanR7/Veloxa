@@ -201,6 +201,24 @@ const updateDeliveryStatus = (statusValue) => {
     });
 };
 
+const customerNotes = computed(() => {
+    if (!props.invoice?.notes) return '';
+    return props.invoice.notes
+        .split('\n')
+        .filter(line => !line.trim().startsWith('[Sistem:'))
+        .join('\n')
+        .trim();
+});
+
+const systemAuditLogs = computed(() => {
+    if (!props.invoice?.notes) return [];
+    return props.invoice.notes
+        .split('\n')
+        .filter(line => line.trim().startsWith('[Sistem:'))
+        .map(line => line.replace(/^\[Sistem:\s*/, '').replace(/\]$/, '').trim())
+        .filter(Boolean);
+});
+
 // ==========================================
 // TABS LOGIC
 // ==========================================
@@ -450,9 +468,26 @@ const tabs = computed(() => [
                             </div>
                         </div>
                         
-                        <div v-if="invoice.notes">
-                            <h4 class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2 border-b border-gray-200 dark:border-gray-700 pb-1 w-fit">Catatan / Instruksi:</h4>
-                            <div class="text-sm text-gray-700 dark:text-gray-400 whitespace-pre-wrap leading-relaxed">{{ invoice.notes }}</div>
+                        <div v-if="customerNotes">
+                            <h4 class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2 border-b border-gray-200 dark:border-gray-700 pb-1 w-fit">Catatan / Instruksi (Tampil di PDF):</h4>
+                            <div class="text-sm text-gray-700 dark:text-gray-400 whitespace-pre-wrap leading-relaxed">{{ customerNotes }}</div>
+                        </div>
+
+                        <div v-if="systemAuditLogs.length > 0" class="mt-4">
+                            <div class="flex items-center justify-between mb-2">
+                                <h4 class="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1.5 border-b border-slate-200 dark:border-slate-700 pb-1">
+                                    <ShieldCheck :size="14" class="text-slate-400" /> Log Audit & Catatan Internal Sistem
+                                </h4>
+                                <span class="text-[9px] font-bold text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">
+                                    Internal System (Tidak dicetak di PDF)
+                                </span>
+                            </div>
+                            <div class="p-3 bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-lg space-y-1.5 text-xs font-mono text-slate-700 dark:text-slate-300 shadow-sm">
+                                <div v-for="(log, lIdx) in systemAuditLogs" :key="lIdx" class="flex items-start gap-2">
+                                    <span class="text-slate-400 select-none">•</span>
+                                    <span>{{ log }}</span>
+                                </div>
+                            </div>
                         </div>
                     </div>
 

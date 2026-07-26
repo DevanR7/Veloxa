@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Http\RedirectResponse;
+use Inertia\Inertia;
+use Inertia\Response;
 use Midtrans\Config;
 use Midtrans\Snap;
 use Exception;
@@ -309,7 +311,7 @@ class ClientPaymentController extends Controller
     /**
      * Menampilkan daftar riwayat Bulk Payment Klien
      */
-    public function bulkIndex(Request $request): \Illuminate\View\View
+    public function bulkIndex(Request $request): Response
     {
         $client = Auth::guard('client')->user();
         
@@ -323,13 +325,16 @@ class ClientPaymentController extends Controller
 
         $bulkPayments = $query->paginate(15)->appends($request->query());
 
-        return view('client.bulk_payments.index', compact('bulkPayments'));
+        return Inertia::render('Client/BulkPayments/Index', [
+            'bulkPayments' => $bulkPayments,
+            'filters' => $request->only(['search'])
+        ]);
     }
 
     /**
      * Menampilkan detail spesifik satu Bulk Payment Klien
      */
-    public function bulkShow(BulkInvoicePayment $bulkPayment): \Illuminate\View\View
+    public function bulkShow(BulkInvoicePayment $bulkPayment): Response
     {
         // Proteksi: Pastikan ini benar-benar milik klien yang sedang login
         if ($bulkPayment->client_id !== Auth::guard('client')->id()) {
@@ -342,6 +347,9 @@ class ClientPaymentController extends Controller
         $invoiceIds = $bulkPayment->details['invoice_ids'] ?? [];
         $invoices = Invoice::whereIn('invoice_id', $invoiceIds)->get();
 
-        return view('client.bulk_payments.show', compact('bulkPayment', 'invoices'));
+        return Inertia::render('Client/BulkPayments/Show', [
+            'bulkPayment' => $bulkPayment,
+            'invoices' => $invoices
+        ]);
     }
 }

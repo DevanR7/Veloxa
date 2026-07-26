@@ -40,6 +40,7 @@ const activeTab = ref(props.tab || 'active');
 
 const tabOptions = [
     { label: 'Pesanan Aktif', value: 'active', icon: FileText },
+    { label: 'Draf Pesanan', value: 'draft', icon: Edit },
     { label: 'Riwayat Dibatalkan', value: 'cancelled', icon: Ban }
 ];
 
@@ -141,7 +142,7 @@ const sortOptions = [
                         <span>{{ orders?.total || 0 }} dokumen ditemukan</span>
                     </div>
                 </div>
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 pt-3 border-t border-gray-200/70 dark:border-gray-800">
                     <TextInput v-model="search" :leftIcon="Search" placeholder="Cari No. Order atau Klien..." />
                     <SelectInput v-model="date" :options="dateOptions" :filter="false" />
                     <SelectInput v-model="status_filter" :options="statusOptions" :filter="false" :disabled="activeTab === 'cancelled'" />
@@ -172,7 +173,9 @@ const sortOptions = [
 
                         <Column field="status" header="Status" align="center" sortable>
                             <template #body="{ data }">
-                                <span v-if="data.status === 'pending'" class="text-[10px] bg-amber-50 text-amber-600 border border-amber-200 px-2 py-0.5 rounded font-bold uppercase dark:bg-amber-900/20">Pending Approval</span>
+                                <span v-if="data.status === 'draft'" class="text-[10px] bg-purple-50 text-purple-600 border border-purple-200 px-2 py-0.5 rounded font-bold uppercase dark:bg-purple-900/20">Draf</span>
+                                <span v-else-if="data.status === 'pending'" class="text-[10px] bg-amber-50 text-amber-600 border border-amber-200 px-2 py-0.5 rounded font-bold uppercase dark:bg-amber-900/20">Pending Approval</span>
+                                <span v-else-if="data.status === 'pending_review'" class="text-[10px] bg-orange-50 text-orange-600 border border-orange-200 px-2 py-0.5 rounded font-bold uppercase dark:bg-orange-900/20">Credit Review</span>
                                 <span v-else-if="data.status === 'approved'" class="text-[10px] bg-green-50 text-green-600 border border-green-200 px-2 py-0.5 rounded font-bold uppercase dark:bg-green-900/20">Approved</span>
                                 <span v-else-if="data.status === 'invoiced'" class="text-[10px] bg-blue-50 text-blue-600 border border-blue-200 px-2 py-0.5 rounded font-bold uppercase dark:bg-blue-900/20">Invoiced</span>
                                 <span v-else class="text-[10px] bg-red-50 text-red-600 border border-red-200 px-2 py-0.5 rounded font-bold uppercase dark:bg-red-900/20">Rejected / Batal</span>
@@ -189,7 +192,7 @@ const sortOptions = [
                             <template #body="{ data }">
                                 <div class="flex items-center justify-end gap-1.5 pr-2">
                                     <TableActionButton :icon="Eye" :href="route('admin.client-orders.show', data.order_id)" title="Detail SO" severity="info" />
-                                    <TableActionButton v-if="data.status === 'pending' && hasPermission('edit-client-orders')" :icon="Edit" :href="route('admin.client-orders.edit', data.order_id)" title="Ubah SO" severity="warn" />
+                                    <TableActionButton v-if="['pending', 'draft', 'pending_review'].includes(data.status) && hasPermission('edit-client-orders')" :icon="Edit" :href="route('admin.client-orders.edit', data.order_id)" title="Ubah SO" severity="warn" />
                                     <TableActionButton v-if="data.status === 'pending' && hasPermission('edit-client-orders')" :icon="Ban" @click="openCancelModal(data.order_id)" title="Batalkan SO" severity="danger" />
                                 </div>
                             </template>
@@ -204,7 +207,7 @@ const sortOptions = [
                                 <span class="font-bold font-mono text-gray-900">{{ item.order_number }}</span>
                                 <span class="text-xs text-gray-500 mt-0.5">{{ item.client?.client_name }}</span>
                             </div>
-                            <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-gray-100" :class="item.status === 'pending' ? 'text-amber-600 bg-amber-50' : (item.status === 'approved' ? 'text-green-600 bg-green-50' : 'text-blue-600 bg-blue-50')">
+                            <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-gray-100" :class="item.status === 'draft' ? 'text-purple-600 bg-purple-50' : (item.status === 'pending' ? 'text-amber-600 bg-amber-50' : (item.status === 'approved' ? 'text-green-600 bg-green-50' : 'text-blue-600 bg-blue-50'))">
                                 {{ item.status }}
                             </span>
                         </div>
@@ -214,7 +217,7 @@ const sortOptions = [
                         </div>
                         <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-gray-100 dark:border-gray-800">
                             <TableActionButton :icon="Eye" :href="route('admin.client-orders.show', item.order_id)" title="Detail SO" severity="info" />
-                            <TableActionButton v-if="item.status === 'pending' && hasPermission('edit-client-orders')" :icon="Edit" :href="route('admin.client-orders.edit', item.order_id)" title="Ubah SO" severity="warn" />
+                            <TableActionButton v-if="['pending', 'draft', 'pending_review'].includes(item.status) && hasPermission('edit-client-orders')" :icon="Edit" :href="route('admin.client-orders.edit', item.order_id)" title="Ubah SO" severity="warn" />
                             <TableActionButton v-if="item.status === 'pending' && hasPermission('edit-client-orders')" :icon="Ban" @click="openCancelModal(item.order_id)" title="Batalkan SO" severity="danger" />
                         </div>
                     </div>

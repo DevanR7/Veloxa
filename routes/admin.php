@@ -234,6 +234,9 @@ Route::middleware(['auth'])->group(function () {
     // 1. Sales Orders (Input by Sales/Admin)
     Route::prefix('client-orders')->name('client-orders.')->controller(ClientOrderController::class)->group(function () {
         Route::get('/predict-number', 'predictNumber')->name('predict-number');
+        Route::post('/{order}/submit', 'submitOrder')->name('submit');
+        Route::post('/{order}/approve', 'approve')->name('approve');
+        Route::post('/{order}/unapprove', 'unapprove')->name('unapprove');
         Route::delete('/{order}/cancel', 'cancel')->name('cancel');
         Route::delete('/{order}/force-delete', 'forceDestroy')->name('forceDelete');
         Route::get('/{order}/print', 'printOrder')->name('print');

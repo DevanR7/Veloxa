@@ -365,19 +365,16 @@ class InvoiceController extends Controller implements HasMiddleware
                 }
             }
 
-            // Fallback for older frontend using discount_percentage
             $applyDiscFee = $validated['apply_disc_fee'] ?? false;
             $discFeePercent = $validated['disc_fee_percent'] ?? null;
-            if (!$applyDiscFee && !empty($validated['discount_percentage'])) {
-                $applyDiscFee = true;
-                $discFeePercent = $validated['discount_percentage'];
-            }
 
             $calcOptions = [
                 'subtotal' => $subtotalProducts,
+                'discount_percentage' => $validated['discount_percentage'] ?? null,
+                'discount_amount' => $validated['discount_amount'] ?? null,
                 'apply_disc_fee' => $applyDiscFee,
                 'disc_fee_percent' => $discFeePercent,
-                'disc_fee_amount' => $validated['disc_fee_amount'] ?? $validated['discount_amount'] ?? null,
+                'disc_fee_amount' => $validated['disc_fee_amount'] ?? null,
                 'apply_rounding_discount' => $validated['apply_rounding_discount'] ?? false,
                 'rounding_discount_amount' => $validated['rounding_discount_amount'] ?? null,
                 'use_custom_dpp_factor' => $validated['use_custom_dpp_factor'] ?? false,
@@ -410,8 +407,8 @@ class InvoiceController extends Controller implements HasMiddleware
                 'due_date' => $validated['due_date'],
                 'total_coly' => $request->input('total_coly', 1), 
                 'subtotal' => $calcResult['subtotal'],
-                'discount_percentage' => $request->input('discount_percentage', $calcResult['disc_fee_amount'] > 0 ? 1 : 0), 
-                'discount_amount' => $calcResult['disc_fee_amount'],
+                'discount_percentage' => $validated['discount_percentage'] ?? 0, 
+                'discount_amount' => $calcResult['global_discount_amount'] ?? 0,
                 'apply_disc_fee' => $applyDiscFee,
                 'disc_fee_percent' => $discFeePercent,
                 'disc_fee_amount' => $calcResult['disc_fee_amount'],
@@ -635,19 +632,16 @@ class InvoiceController extends Controller implements HasMiddleware
                 $invoice->additionalCosts()->createMany($costsToSave);
             }
 
-            // Fallback for older frontend using discount_percentage
             $applyDiscFee = $validated['apply_disc_fee'] ?? false;
             $discFeePercent = $validated['disc_fee_percent'] ?? null;
-            if (!$applyDiscFee && !empty($validated['discount_percentage'])) {
-                $applyDiscFee = true;
-                $discFeePercent = $validated['discount_percentage'];
-            }
 
             $calcOptions = [
                 'subtotal' => $subtotalProducts,
+                'discount_percentage' => $validated['discount_percentage'] ?? null,
+                'discount_amount' => $validated['discount_amount'] ?? null,
                 'apply_disc_fee' => $applyDiscFee,
                 'disc_fee_percent' => $discFeePercent,
-                'disc_fee_amount' => $validated['disc_fee_amount'] ?? $validated['discount_amount'] ?? null,
+                'disc_fee_amount' => $validated['disc_fee_amount'] ?? null,
                 'apply_rounding_discount' => $validated['apply_rounding_discount'] ?? false,
                 'rounding_discount_amount' => $validated['rounding_discount_amount'] ?? null,
                 'use_custom_dpp_factor' => $validated['use_custom_dpp_factor'] ?? false,
@@ -669,8 +663,8 @@ class InvoiceController extends Controller implements HasMiddleware
                 'due_date' => $validated['due_date'],
                 'total_coly' => $request->input('total_coly', 1), 
                 'subtotal' => $calcResult['subtotal'],
-                'discount_percentage' => $request->input('discount_percentage', $calcResult['disc_fee_amount'] > 0 ? 1 : 0), 
-                'discount_amount' => $calcResult['disc_fee_amount'],
+                'discount_percentage' => $validated['discount_percentage'] ?? 0, 
+                'discount_amount' => $calcResult['global_discount_amount'] ?? 0,
                 'apply_disc_fee' => $applyDiscFee,
                 'disc_fee_percent' => $discFeePercent,
                 'disc_fee_amount' => $calcResult['disc_fee_amount'],

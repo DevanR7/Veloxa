@@ -8,18 +8,21 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
+use Inertia\Inertia;
+use Inertia\Response;
 use Illuminate\Support\Facades\DB; 
 use Carbon\Carbon;
 
 class SalesPlacedOrderController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $client = Auth::guard('client')->user();
-        $query = $client->orders()->where('order_source', 'sales');
+        $query = $client->orders()->where('order_source', 'sales')->where('status', '!=', 'draft');
 
         $uniqueDates = $client->orders()
             ->where('order_source', 'sales')
+            ->where('status', '!=', 'draft')
             ->select(DB::raw("DATE_FORMAT(order_date, '%Y-%m') as ym"))
             ->distinct()
             ->orderBy('ym', 'desc')
@@ -44,16 +47,22 @@ class SalesPlacedOrderController extends Controller
 
         $clientOrders = $query->paginate(15)->appends($request->query());
 
-        return view('client.client_orders.index', compact('clientOrders', 'uniqueDates'));
+        return Inertia::render('Client/SalesOrders/Index', [
+            'clientOrders' => $clientOrders,
+            'uniqueDates' => $uniqueDates,
+            'filters' => $request->only(['search', 'date_filter', 'status_filter', 'sort'])
+        ]);
     }
 
-    public function show(ClientOrder $order): View|RedirectResponse
+    public function show(ClientOrder $order): Response|RedirectResponse
     {
-        if ($order->client_id !== Auth::guard('client')->id() || $order->order_source !== 'sales') {
+        if ($order->client_id !== Auth::guard('client')->id() || $order->status === 'draft') {
             return redirect()->route('client.sales-orders.index')->with('error', 'Pesanan tidak ditemukan.');
         }
 
-        $order->load(['items.product', 'salesperson', 'changeRequests']);
-        return view('client.client_orders.show', compact('order'));
+        $order->load(['items.product', 'salesperson', 'changeRequests.items.product', 'changeRequests.processor']);
+        return Inertia::render('Client/SalesOrders/Show', [
+            'order' => $order
+        ]);
     }
 }

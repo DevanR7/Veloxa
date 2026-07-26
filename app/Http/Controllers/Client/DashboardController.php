@@ -22,18 +22,28 @@ class DashboardController extends Controller
         // ========================================================
         // 1. FILTER TAHUN (PERIOD)
         // ========================================================
-        $selectedYear = $request->input('year', date('Y'));
+        $currentYear = (int) date('Y');
+        $selectedYear = (int) $request->input('year', $currentYear);
         
-        // Ambil daftar tahun dari invoice klien
-        $availableYears = Invoice::where('client_id', $clientId)
+        // Ambil daftar tahun dari invoice & order klien
+        $invoiceYears = Invoice::where('client_id', $clientId)
+            ->whereNotNull('order_date')
             ->selectRaw('YEAR(order_date) as year')
             ->distinct()
-            ->orderBy('year', 'desc')
             ->pluck('year')
+            ->map(fn($y) => (int)$y)
+            ->toArray();
+
+        $orderYears = $client->orders()
+            ->whereNotNull('order_date')
+            ->selectRaw('YEAR(order_date) as year')
+            ->distinct()
+            ->pluck('year')
+            ->map(fn($y) => (int)$y)
             ->toArray();
             
-        if (empty($availableYears)) $availableYears = [date('Y')];
-        if (!in_array($selectedYear, $availableYears)) $availableYears[] = $selectedYear;
+        // Penggabungan unik tahun aktivitas + tahun berjalan & tahun terpilih
+        $availableYears = array_values(array_unique(array_merge($invoiceYears, $orderYears, [$currentYear, $selectedYear])));
         rsort($availableYears);
 
         // ========================================================
@@ -114,7 +124,7 @@ class DashboardController extends Controller
         }
 
         // ========================================================
-        // 5. TOP 5 PRODUK YANG SERING DIBELI (TAHUN TERPILIH)
+        // 5. TOP 10 PRODUK YANG SERING DIBELI (TAHUN TERPILIH)
         // ========================================================
         $topProducts = InvoiceItem::join('invoices', 'invoice_items.invoice_id', '=', 'invoices.invoice_id')
             ->join('products', 'invoice_items.product_id', '=', 'products.product_id')
@@ -124,24 +134,50 @@ class DashboardController extends Controller
             ->selectRaw('products.product_name, SUM(invoice_items.quantity) as total_qty')
             ->groupBy('products.product_id', 'products.product_name')
             ->orderByDesc('total_qty')
-            ->limit(5)
+            ->limit(10)
             ->get();
 
         // ========================================================
-        // 6. AKTIVITAS TERTUNDA & DAFTAR TAGIHAN
+        // 6. AKTIVITAS TERTUNDA, PENGUMUMAN & DAFTAR TAGIHAN
         // ========================================================
         $availableBalance = $client->balance;
         $pendingBalance = $client->pending_balance;
+        
+        $draftOrdersCount = $client->orders()->where('order_source', 'client')->where('status', 'draft')->count();
         $pendingClientOrdersCount = $client->orders()->where('order_source', 'client')->where('status', 'pending_review')->count();
-        $activeClientOrdersCount = $client->orders()->where('order_source', 'sales')->whereIn('status', ['pending', 'approved'])->count();
+        $activeClientOrdersCount = $client->orders()->whereIn('status', ['pending', 'approved'])->count();
+        $approvedOrdersCount = $client->orders()->whereIn('status', ['approved', 'completed'])->count();
         $pendingChangeRequestsCount = OrderChangeRequest::where('client_id', $clientId)->where('status', 'pending')->count();
         
         $latestPendingClientOrders = $client->orders()->where('order_source', 'client')->where('status', 'pending_review')->latest('created_at')->take(3)->get();
         $latestPendingChangeRequests = OrderChangeRequest::with('order')->where('client_id', $clientId)->where('status', 'pending')->latest('created_at')->take(3)->get();
-        $pendingActivities = $latestPendingClientOrders->concat($latestPendingChangeRequests)->sortByDesc('created_at')->take(5);
+        $pendingActivities = $latestPendingClientOrders->concat($latestPendingChangeRequests)->sortByDesc('created_at')->take(5)->values()->toArray();
         
         // Tagihan diurutkan dari yang paling Mendesak (Jatuh tempo terdekat/terlewat)
-        $invoicesForCard = $unpaidInvoices->sortBy('due_date')->take(6);
+        $invoicesForCard = $unpaidInvoices->sortBy('due_date')->take(6)->values()->toArray();
+
+        // Ambil pengumuman aktif untuk klien
+        $announcements = \App\Models\Announcement::where('is_active', true)
+            ->where(function ($query) use ($clientId) {
+                $query->where('type', 'broadcast')
+                      ->orWhereHas('clients', function ($q) use ($clientId) {
+                          $q->where('clients.client_id', $clientId);
+                      });
+            })
+            ->latest()
+            ->take(5)
+            ->get()
+            ->map(function ($item) {
+                return [
+                    'id' => $item->id,
+                    'title' => $item->title ?? 'Informasi Penting',
+                    'content' => $item->content,
+                    'date' => $item->created_at ? $item->created_at->diffForHumans() : '',
+                    'type' => $item->type,
+                ];
+            })
+            ->values()
+            ->toArray();
 
         // ========================================================
         // 7. SUSUN DATA CHART
@@ -159,8 +195,8 @@ class DashboardController extends Controller
             'client', 'selectedYear', 'availableYears',
             'totalPiutang', 'overdueCount', 'overdueAmount', 'totalPaidYear',
             'availableBalance', 'pendingBalance',
-            'pendingClientOrdersCount', 'activeClientOrdersCount', 'pendingChangeRequestsCount',
-            'pendingActivities', 'invoicesForCard', 'charts'
+            'draftOrdersCount', 'pendingClientOrdersCount', 'activeClientOrdersCount', 'approvedOrdersCount', 'pendingChangeRequestsCount',
+            'pendingActivities', 'invoicesForCard', 'announcements', 'charts'
         ));
     }
 }

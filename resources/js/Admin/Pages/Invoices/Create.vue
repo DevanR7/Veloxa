@@ -2,7 +2,6 @@
 import { ref, computed, watch } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import { useToast } from 'primevue/usetoast';
-import { useDraft } from '@/Composables/useDraft'; // <-- Import Composable Global Draft
 
 // Layout & UI Components
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
@@ -13,6 +12,7 @@ import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
 import TableActionButton from '@/Components/UI/TableActionButton.vue';
+import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
 
 // Form Components
 import SelectInput from '@/Components/Form/SelectInput.vue';
@@ -65,14 +65,54 @@ const decimalToFraction = (decimalValue) => {
     return (k1 > 1 && k1 <= 1000) ? `${h1}/${k1}` : dec.toString();
 };
 
-const initialProducts = props.order ? props.order.items.map(item => ({
-    product_id: item.product_id,
-    quantity: parseFloat(item.quantity),
-    custom_price: parseFloat(item.price_per_unit),
-    discounts: [], 
-    update_master_price: false,
-    selected: false
-})) : [{ product_id: null, quantity: 1, custom_price: 0, discounts: [], update_master_price: false, selected: false }];
+const initialProducts = props.order ? props.order.items.map(item => {
+    let mappedDiscounts = [];
+    let runningPrice = parseFloat(item.price_per_unit || 0);
+
+    if (item.discounts && Array.isArray(item.discounts)) {
+        item.discounts.forEach(d => {
+            if (typeof d === 'object' && d !== null) {
+                let val = parseFloat(d.value || 0);
+                if (val > 0) {
+                    if (d.type === 'fixed') {
+                        // Konversi nominal fixed ke persentase berdasarkan harga berjalan
+                        if (runningPrice > 0) {
+                            let pct = (val / runningPrice) * 100;
+                            mappedDiscounts.push(pct);
+                            runningPrice -= val; // update running price
+                        }
+                    } else {
+                        mappedDiscounts.push(val);
+                        runningPrice -= runningPrice * (val / 100);
+                    }
+                }
+            } else {
+                let val = parseFloat(d || 0);
+                if (val > 0) {
+                    mappedDiscounts.push(val);
+                    runningPrice -= runningPrice * (val / 100);
+                }
+            }
+        });
+    }
+    return {
+        product_id: item.product_id,
+        quantity: parseFloat(item.quantity),
+        custom_price: parseFloat(item.price_per_unit),
+        discounts: mappedDiscounts,
+        update_master_price: false,
+        selected: false
+    };
+}) : [{ product_id: null, quantity: 1, custom_price: 0, discounts: [], update_master_price: false, selected: false }];
+
+const getCleanNotes = (raw) => {
+    if (!raw) return '';
+    return raw
+        .split('\n')
+        .filter(line => !line.trim().startsWith('[Sistem:'))
+        .join('\n')
+        .trim();
+};
 
 const form = useForm({
     client_order_id: props.order ? props.order.order_id : null,
@@ -81,24 +121,26 @@ const form = useForm({
     due_date: defaultDueDate,
     employee_id_sales: props.order ? props.order.employee_id_sales : null,
     total_coly: 1,
-    notes: props.order ? `Berdasarkan SO #${props.order.order_number}:\n${props.order.notes || ''}` : '',
+    notes: props.order ? (getCleanNotes(props.order.notes) ? `Berdasarkan SO #${props.order.order_number}:\n${getCleanNotes(props.order.notes)}` : `Berdasarkan SO #${props.order.order_number}`) : '',
     products: initialProducts,
     additional_costs: [],
     
-    apply_disc_fee: false,
-    disc_fee_percent: null,
-    disc_fee_amount: null,
-    apply_rounding_discount: false,
-    rounding_discount_amount: null,
-    use_custom_dpp_factor: false,
-    custom_dpp_factor: (11/12),
+    discount_percentage: props.order && props.order.discount_percentage ? parseFloat(props.order.discount_percentage) : null,
+    discount_amount: props.order && props.order.discount_amount ? parseFloat(props.order.discount_amount) : null,
+    
+    apply_disc_fee: props.order ? Boolean(props.order.apply_disc_fee) : false,
+    disc_fee_percent: props.order && props.order.disc_fee_percent ? parseFloat(props.order.disc_fee_percent) : null,
+    disc_fee_amount: props.order && props.order.disc_fee_amount ? parseFloat(props.order.disc_fee_amount) : null,
+    apply_rounding_discount: props.order ? Boolean(props.order.apply_rounding_discount) : false,
+    rounding_discount_amount: props.order && props.order.rounding_discount_amount ? parseFloat(props.order.rounding_discount_amount) : null,
+    use_custom_dpp_factor: props.order ? Boolean(props.order.use_custom_dpp_factor) : false,
+    custom_dpp_factor: props.order && props.order.custom_dpp_factor ? parseFloat(props.order.custom_dpp_factor) : (11/12),
     tax_id: null,
     currency_code: 'IDR',
     exchange_rate: 1
 });
 
-// Menggunakan Composable Global Draft
-const { lastSaved, hasDraftLoaded, clearDraftAndReload, clearDraft } = useDraft('invoice_create_draft', form);
+
 
 const customDppFactorStr = ref(decimalToFraction(form.custom_dpp_factor));
 watch(customDppFactorStr, (val) => {
@@ -215,14 +257,23 @@ const getRowSubtotal = (item) => roundCurrency((item.quantity || 0) * getItemFin
 const calcSubtotalProducts = computed(() => roundCurrency(form.products.reduce((sum, item) => sum + getRowSubtotal(item), 0)));
 const calcAdditionalCostsTotal = computed(() => roundCurrency(form.additional_costs.reduce((sum, c) => sum + (parseFloat(c.amount) || 0), 0)));
 
+const calcDiscountAmount = computed(() => {
+    if (form.discount_percentage > 0) return roundCurrency(calcSubtotalProducts.value * (form.discount_percentage / 100));
+    return roundCurrency(form.discount_amount || 0);
+});
+
 const calcDiscFeeAmount = computed(() => {
     if (!form.apply_disc_fee) return 0;
-    if (form.disc_fee_percent > 0) return roundCurrency(calcSubtotalProducts.value * (form.disc_fee_percent / 100));
+    if (form.disc_fee_percent > 0) {
+        // Diskon khusus dihitung dari subtotal SETELAH dikurangi diskon global
+        const baseAfterGlobalDisc = calcSubtotalProducts.value - calcDiscountAmount.value;
+        return roundCurrency(baseAfterGlobalDisc * (form.disc_fee_percent / 100));
+    }
     return roundCurrency(form.disc_fee_amount || 0);
 });
 
 const calcRoundingDiscount = computed(() => form.apply_rounding_discount ? roundCurrency(form.rounding_discount_amount || 0) : 0);
-const calcTaxableBase = computed(() => Math.max(0, calcSubtotalProducts.value - calcDiscFeeAmount.value - calcRoundingDiscount.value));
+const calcTaxableBase = computed(() => Math.max(0, calcSubtotalProducts.value - calcDiscountAmount.value - calcDiscFeeAmount.value - calcRoundingDiscount.value));
 
 const calcDpp = computed(() => {
     if (form.use_custom_dpp_factor && form.custom_dpp_factor > 0) {
@@ -591,10 +642,26 @@ const submit = () => {
                                 <span class="font-semibold text-gray-900 dark:text-white">{{ formatCurrency(calcSubtotalProducts) }}</span>
                             </div>
 
+                            <div class="flex flex-col gap-2 mt-2">
+                                <label class="text-sm font-semibold text-gray-700 dark:text-gray-300">Diskon Global</label>
+                                <div class="flex items-center gap-3 pl-6 border-l-2 border-indigo-200 dark:border-indigo-800">
+                                    <div class="w-1/3">
+                                        <InputNumber v-model="form.discount_percentage" :min="0" :max="100" suffix=" %" :minFractionDigits="0" :maxFractionDigits="2" placeholder="0%" fluid />
+                                    </div>
+                                    <span class="text-xs text-gray-400 font-bold">ATAU</span>
+                                    <div class="flex-1">
+                                        <CurrencyInput v-model="form.discount_amount" />
+                                    </div>
+                                </div>
+                                <div v-if="calcDiscountAmount > 0" class="flex justify-end text-sm text-indigo-500 font-bold">
+                                    - {{ formatCurrency(calcDiscountAmount) }}
+                                </div>
+                            </div>
+
                             <Divider class="!my-2" />
 
                             <div class="flex flex-col gap-2">
-                                <CheckboxInput v-model="form.apply_disc_fee" label="Terapkan Diskon Dokumen" />
+                                <CheckboxInput v-model="form.apply_disc_fee" label="Terapkan Potongan Khusus" />
                                 <div v-if="form.apply_disc_fee" class="flex items-center gap-3 pl-6 border-l-2 border-red-200 dark:border-red-800">
                                     <div class="w-1/3">
                                         <InputNumber v-model="form.disc_fee_percent" :min="0" :max="100" suffix=" %" :minFractionDigits="0" :maxFractionDigits="2" placeholder="0%" fluid />
@@ -687,18 +754,11 @@ const submit = () => {
             <!-- Spacer to prevent content from being hidden behind sticky footer -->
             <div class="h-10"></div>
 
-            <div class="sticky bottom-0 z-40 p-4 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border border-gray-200 dark:border-gray-700 rounded-lg shadow-[0_-8px_30px_rgba(0,0,0,0.12)] dark:shadow-[0_-8px_30px_rgba(0,0,0,0.4)] flex flex-col md:flex-row justify-between items-center gap-4 transition-all">
-                <div class="flex items-center gap-3 w-full md:w-auto justify-center md:justify-start">
-                    <span v-if="lastSaved" class="text-[11px] text-gray-500 italic">Draft tersimpan: {{ lastSaved }}</span>
-                    <button v-if="hasDraftLoaded" type="button" @click="clearDraftAndReload" class="text-[11px] text-red-500 hover:text-red-700 font-bold underline transition-colors">
-                        Mulai dari Awal (Reset)
-                    </button>
-                </div>
-                <div class="flex items-center gap-3 w-full md:w-auto">
-                    <BackButton :href="order ? route('admin.client-orders.show', order.order_id) : route('admin.invoices.index')" label="Batal" class="flex-1 md:flex-none justify-center" />
-                    <PrimaryButton type="submit" :icon="Save" label="Simpan Tagihan (Draf)" :isLoading="form.processing" :disabled="calcGrandTotal <= 0 || form.products.length === 0" class="flex-1 md:flex-none justify-center !bg-indigo-600 hover:!bg-indigo-700 !border-indigo-600" />
-                </div>
-            </div>
+            <FloatingFormActions 
+                :cancelHref="order ? route('admin.client-orders.show', order.order_id) : route('admin.invoices.index')" 
+                saveLabel="Simpan Draf Invoice" 
+                :isProcessing="form.processing"
+            />
 
         </form>
     </AuthenticatedLayout>

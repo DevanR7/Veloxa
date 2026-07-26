@@ -77,6 +77,12 @@ const adjustTempGrid = (g) => {
 const mergedOption = computed(() => {
     const base = { ...props.option };
 
+    // Ensure tooltips are confined within chart area so they don't get clipped
+    base.tooltip = {
+        confine: true,
+        ...(props.option?.tooltip || {})
+    };
+
     // Inject temporary title if exporting, otherwise use user's title
     const userTitle = props.option.title;
     base.title = isExporting.value ? {

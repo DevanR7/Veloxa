@@ -12,29 +12,36 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class OrderChangeRequestController extends Controller
 {
-    public function create(ClientOrder $order): View|RedirectResponse
+    public function create(ClientOrder $order): Response|RedirectResponse
     {
         if ($order->client_id !== Auth::guard('client')->id()) {
             abort(403, 'Akses Ditolak');
         }
-        if (!in_array($order->status, ['pending', 'approved'])) {
+        if (in_array($order->status, ['completed', 'cancelled', 'rejected'])) {
+            $redirectRoute = $order->order_source === 'sales' ? 'client.sales-orders.show' : 'client.client-orders.show';
             return redirect()
-                ->route('client.sales-orders.show', $order->order_id)
+                ->route($redirectRoute, $order->order_id)
                 ->with('error', 'Pesanan dengan status ' . $order->status . ' tidak dapat diajukan perubahan.');
         }
         if ($order->changeRequests()->where('status', 'pending')->exists()) {
+            $redirectRoute = $order->order_source === 'sales' ? 'client.sales-orders.show' : 'client.client-orders.show';
             return redirect()
-                ->route('client.sales-orders.show', $order->order_id)
+                ->route($redirectRoute, $order->order_id)
                 ->with('warning', 'Sudah ada permintaan perubahan yang sedang diproses.');
         }
 
         $order->load('items.product');
-        $products = Product::orderBy('product_name')->get();
+        $products = Product::where('is_active', true)->orderBy('product_name')->get();
 
-        return view('client.client_orders.request_change', compact('order', 'products'));
+        return Inertia::render('Client/ClientOrders/RequestChange', [
+            'order' => $order,
+            'products' => $products
+        ]);
     }
 
     public function store(Request $request, ClientOrder $order): RedirectResponse
@@ -42,7 +49,7 @@ class OrderChangeRequestController extends Controller
         if ($order->client_id !== Auth::guard('client')->id()) {
             abort(403);
         }
-        if (!in_array($order->status, ['pending', 'approved'])) {
+        if (in_array($order->status, ['completed', 'cancelled', 'rejected'])) {
             return back()->with('error', 'Pesanan ini sudah tidak dapat diubah.');
         }
         if ($order->changeRequests()->where('status', 'pending')->exists()) {
@@ -61,14 +68,19 @@ class OrderChangeRequestController extends Controller
             $request->replace($inputData);
         }
 
+        if ($request->request_type === 'cancel') {
+            $inputData = $request->all();
+            $inputData['items'] = [];
+            $request->replace($inputData);
+        }
+
         $validated = $request->validate([
             'request_type' => ['required', Rule::in(['cancel', 'modify'])],
             'client_notes' => 'nullable|string|max:1000',
-            'items' => 'required_if:request_type,modify|array|min:1',
+            'items' => 'required_if:request_type,modify|array',
             'items.*.product_id' => 'required_if:request_type,modify|exists:products,product_id',
-            // FIX: Gunakan numeric, bukan integer
             'items.*.quantity' => 'required_if:request_type,modify|numeric|min:0.01',
-            'items.*.action' => ['nullable', Rule::in(['add', 'remove', 'update_qty'])], 
+            'items.*.action' => ['nullable', Rule::in(['add', 'remove', 'update_qty', 'none'])], 
             'items.*.original_quantity' => 'nullable|numeric',
         ]);
 
@@ -118,8 +130,9 @@ class OrderChangeRequestController extends Controller
 
             DB::commit();
 
+            $redirectRoute = $order->order_source === 'sales' ? 'client.sales-orders.show' : 'client.client-orders.show';
             return redirect()
-                ->route('client.sales-orders.show', $order->order_id)
+                ->route($redirectRoute, $order->order_id)
                 ->with('success', 'Permintaan perubahan berhasil diajukan. Menunggu konfirmasi admin.');
 
         } catch (\Exception $e) {

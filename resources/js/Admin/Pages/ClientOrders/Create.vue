@@ -1,7 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { Head, useForm, usePage } from '@inertiajs/vue3';
-import { useDraft } from '@/Composables/useDraft';
 import { usePermissions } from '@/Admin/Composables/usePermissions';
 
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
@@ -14,19 +13,26 @@ import TextInput from '@/Components/Form/TextInput.vue';
 import SelectInput from '@/Components/Form/SelectInput.vue';
 import DateInput from '@/Components/Form/DateInput.vue';
 import TextareaInput from '@/Components/Form/TextareaInput.vue';
+import CurrencyInput from '@/Components/Form/CurrencyInput.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import TableActionButton from '@/Components/UI/TableActionButton.vue';
 import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
-
+import ToggleSwitch from 'primevue/toggleswitch';
 import InputNumber from 'primevue/inputnumber';
-import { FileText, ShoppingBag, Plus, Trash2, Save, Calculator, Contact, User, MapPin, CreditCard } from 'lucide-vue-next';
+import Popover from 'primevue/popover';
+import { FileText, ShoppingBag, Plus, Trash2, Tag, Receipt, Save, Contact, User, MapPin, CreditCard } from 'lucide-vue-next';
 
 const props = defineProps({
     clients: Array,
     products: Array,
     salesUsers: Array
 });
+
+const discountTypeOptions = [
+    { label: '%', value: 'percentage' },
+    { label: 'Rp', value: 'fixed' }
+];
 
 const { hasRole } = usePermissions();
 const page = usePage();
@@ -37,13 +43,28 @@ const form = useForm({
     order_date: new Date(),
     sales_id: isSales ? page.props.auth.user.employee_id : null,
     notes: '',
-    products: [{ product_id: null, quantity: 1, selling_price: 0, unit_name: 'Pcs' }]
+    
+    // Header Discounts & Fees
+    subtotal: 0,
+    discount_percentage: 0,
+    discount_amount: 0,
+    apply_disc_fee: false,
+    disc_fee_percent: null,
+    disc_fee_amount: null,
+    apply_rounding_discount: false,
+    rounding_discount_amount: null,
+    use_custom_dpp_factor: false,
+    custom_dpp_factor: null,
+    taxable_amount: null,
+    dpp: null,
+    ppn: null,
+    total_amount: 0,
+
+    products: [{ product_id: null, quantity: 1, selling_price: 0, unit_name: 'Pcs', discounts: [], subtotal: 0 }]
 });
 
-// Composable Draft Global untuk travelling sales agar data tidak hilang di jalan
-const { lastSaved, hasDraftLoaded, clearDraftAndReload, clearDraft } = useDraft('so_create_draft_v1', form);
 
-// Double check if draft loaded but we need to enforce the sales_id for sales role
+
 watch(() => form.sales_id, (newVal) => {
     if (isSales && newVal !== page.props.auth.user.employee_id) {
         form.sales_id = page.props.auth.user.employee_id;
@@ -59,7 +80,7 @@ const salesOptions = computed(() => {
     }
     return list;
 });
-const productOptions = computed(() => props.products.map(p => ({ label: `[${p.product_code || '-'}] ${p.product_name}`, value: p.product_id })));
+const productOptions = computed(() => props.products.map(p => ({ label: `[${p.product_code || '-'}] ${p.product_name} (Stok: ${parseFloat(p.stock_quantity||0).toFixed(2)})`, value: p.product_id })));
 
 const predictedOrderNumber = ref('Draf Baru');
 
@@ -83,11 +104,9 @@ const predictNumber = async () => {
     }
 };
 
-watch(() => [form.order_date, form.sales_id], () => {
-    predictNumber();
-}, { immediate: true });
+watch(() => [form.order_date, form.sales_id], () => { predictNumber(); }, { immediate: true });
 
-const addRow = () => form.products.push({ product_id: null, quantity: 1, selling_price: 0, unit_name: 'Pcs' });
+const addRow = () => form.products.push({ product_id: null, quantity: 1, selling_price: 0, unit_name: 'Pcs', discounts: [], subtotal: 0 });
 const removeRow = (idx) => form.products.splice(idx, 1);
 
 const onProductSelect = (idx) => {
@@ -101,16 +120,75 @@ const onProductSelect = (idx) => {
     if (prod) {
         form.products[idx].selling_price = parseFloat(prod.selling_price) || 0;
         form.products[idx].unit_name = prod.unit?.name || 'Pcs';
+        form.products[idx].discounts = [];
     }
 };
 
-const getRowSubtotal = (item) => {
-    return (item.quantity || 0) * (item.selling_price || 0);
+const calcItemDiscount = (item) => {
+    const baseTotal = (item.quantity || 0) * (item.selling_price || 0);
+    let runningPrice = baseTotal;
+    if (item.discounts && item.discounts.length > 0) {
+        item.discounts.forEach(d => {
+            const val = parseFloat(d.value) || 0;
+            if (val > 0) {
+                if (d.type === 'percentage') {
+                    const discAmt = runningPrice * (val / 100);
+                    runningPrice -= discAmt;
+                } else {
+                    runningPrice -= val;
+                }
+            }
+        });
+    }
+    return baseTotal - Math.max(0, runningPrice);
 };
 
-const totalAmount = computed(() => {
-    return form.products.reduce((sum, item) => sum + getRowSubtotal(item), 0);
-});
+const getRowSubtotal = (item) => {
+    const baseTotal = (item.quantity || 0) * (item.selling_price || 0);
+    const disc = calcItemDiscount(item);
+    const finalSub = baseTotal - disc;
+    item.subtotal = finalSub;
+    return finalSub;
+};
+
+const addDiscount = (idx) => {
+    form.products[idx].discounts.push({ type: 'percentage', value: 0 });
+};
+const removeDiscount = (idx, dIdx) => {
+    form.products[idx].discounts.splice(dIdx, 1);
+};
+
+// Calculations
+watch(() => [form.products, form.discount_percentage, form.discount_amount, form.apply_disc_fee, form.disc_fee_percent, form.disc_fee_amount, form.apply_rounding_discount, form.rounding_discount_amount], () => {
+    
+    // Subtotal from items
+    let rawSubtotal = 0;
+    form.products.forEach(p => { rawSubtotal += getRowSubtotal(p); });
+    form.subtotal = rawSubtotal;
+
+    // Header Discount 1
+    if (form.discount_percentage > 0) {
+        form.discount_amount = rawSubtotal * (form.discount_percentage / 100);
+    }
+    let afterDisc1 = rawSubtotal - (form.discount_amount || 0);
+
+    // Header Disc Fee
+    if (form.apply_disc_fee) {
+        if (form.disc_fee_percent > 0) {
+            form.disc_fee_amount = afterDisc1 * (form.disc_fee_percent / 100);
+        }
+        afterDisc1 -= (form.disc_fee_amount || 0);
+    }
+
+    // Rounding
+    if (form.apply_rounding_discount) {
+        afterDisc1 -= (form.rounding_discount_amount || 0);
+    }
+
+    form.total_amount = afterDisc1;
+
+}, { deep: true, immediate: true });
+
 
 const selectedClient = computed(() => {
     if (!form.client_id) return null;
@@ -119,25 +197,27 @@ const selectedClient = computed(() => {
 
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
 
-const submit = () => {
-    if (form.products.some(p => !p.product_id)) return alert("Mohon pilih katalog item produk dengan lengkap.");
-    
-    const parseDate = (dObj) => {
-        if (!dObj) return null;
-        const d = new Date(dObj);
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    };
+const parseDate = (dObj) => {
+    if (!dObj) return null;
+    const d = new Date(dObj);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const submitOrder = (isDraft = false) => {
+    if (!isDraft && form.products.some(p => !p.product_id)) {
+        return alert("Mohon pilih katalog item produk dengan lengkap.");
+    }
+
+    const productsToSend = isDraft 
+        ? form.products.filter(p => p.product_id !== null && p.product_id !== '') 
+        : form.products;
 
     form.transform(data => ({
         ...data,
-        order_date: parseDate(data.order_date),
-        products: data.products.map(p => ({ product_id: p.product_id, quantity: p.quantity, selling_price: p.selling_price }))
-    })).post(route('admin.client-orders.store'), {
-        onSuccess: () => {
-            clearDraft();
-            form.reset();
-        }
-    });
+        products: productsToSend,
+        is_draft: isDraft,
+        order_date: parseDate(data.order_date)
+    })).post(route('admin.client-orders.store'));
 };
 </script>
 
@@ -149,8 +229,7 @@ const submit = () => {
             <BackButton :href="route('admin.client-orders.index')" />
         </PageHeader>
 
-        <form @submit.prevent="submit" class="space-y-6">
-            <!-- FULL WIDTH: Section Informasi Pemesan & Waktu -->
+        <form @submit.prevent="submitOrder(false)" class="space-y-6">
             <CardWrapper>
                 <CardSection title="Informasi Pemesan & Waktu" :icon="FileText">
                     <div class="grid grid-cols-1 md:grid-cols-4 gap-5">
@@ -166,7 +245,6 @@ const submit = () => {
                     </div>
                 </CardSection>
 
-                <!-- Panel Info Detail Pelanggan yang terpilih (Sangat membantu untuk sales keliling mengonfirmasi PIC & Alamat) -->
                 <div v-if="selectedClient" class="p-6 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 rounded-b-xl">
                     <div class="p-4 bg-blue-50 dark:bg-blue-900/10 rounded-lg border border-blue-200 dark:border-blue-800 shadow-sm text-sm">
                         <p class="text-blue-600 dark:text-blue-400 text-[10px] font-bold uppercase tracking-widest mb-3 flex items-center gap-1.5 animate-pulse">
@@ -195,44 +273,54 @@ const submit = () => {
                 </div>
             </CardWrapper>
 
-            <!-- FULL WIDTH: Section Rincian Item Barang (Memberi ruang yang lebar untuk dropdown & subtotal tanpa berdesakan) -->
             <CardWrapper>
                 <CardSection title="Daftar Pembelian Item" :icon="ShoppingBag">
-                    
-                    <!-- DESKTOP VIEW: Tampilan Tabel Standar (Lebar & Luas) -->
                     <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg hidden md:block">
-                        <table class="w-full text-left text-sm text-gray-600">
+                        <table class="w-full text-left text-sm text-gray-600 table-fixed">
                             <thead class="bg-gray-50 dark:bg-gray-800 text-[11px] uppercase tracking-wider text-gray-500">
                                 <tr>
-                                    <th class="p-3 w-12 text-center">#</th>
-                                    <th class="p-3">Nama Item Produk</th>
-                                    <th class="p-3 text-center w-48">Kuantitas</th>
-                                    <th class="p-3 text-right w-48">Harga Jual (Rp)</th>
-                                    <th class="p-3 text-right w-44">Subtotal</th>
-                                    <th class="p-3 w-16"></th>
+                                    <th class="p-3 pl-4 w-12 text-center">#</th>
+                                    <th class="p-3 w-auto">Nama Item Produk</th>
+                                    <th class="p-3 text-center w-36">Kuantitas</th>
+                                    <th class="p-3 text-right w-44">Harga Jual (Rp)</th>
+                                    <th class="p-3 text-center w-56">Diskon</th>
+                                    <th class="p-3 text-right w-40">Subtotal</th>
+                                    <th class="p-3 pr-6 w-20 text-center">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
-                                <tr v-for="(item, idx) in form.products" :key="idx" class="align-middle">
+                                <tr v-for="(item, idx) in form.products" :key="idx" class="align-middle hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
                                     <td class="p-3 text-center text-sm font-bold text-gray-400">
                                         {{ idx + 1 }}
                                     </td>
                                     <td class="p-3">
-                                        <SelectInput v-model="item.product_id" :options="productOptions" placeholder="Cari item di gudang..." @update:modelValue="onProductSelect(idx)" :errorMessage="form.errors[`products.${idx}.product_id`]" />
+                                        <SelectInput v-model="item.product_id" :options="productOptions" placeholder="Cari item..." @update:modelValue="onProductSelect(idx)" :errorMessage="form.errors[`products.${idx}.product_id`]" />
                                     </td>
-                                    <td class="p-3 bg-gray-50/50 dark:bg-gray-800/10 w-48">
-                                        <div class="flex items-center gap-2">
-                                            <InputNumber v-model="item.quantity" :min="0.01" fluid class="h-10 flex-1" :maxFractionDigits="2" :invalid="!!form.errors[`products.${idx}.quantity`]" />
-                                            <span class="text-sm font-bold text-gray-500 w-10 shrink-0">{{ item.unit_name || '-' }}</span>
+                                    <td class="p-3">
+                                        <div class="flex items-center gap-1.5">
+                                            <InputNumber v-model="item.quantity" :min="0.01" fluid class="w-full font-mono text-center" :maxFractionDigits="2" :invalid="!!form.errors[`products.${idx}.quantity`]" />
+                                            <span class="text-xs font-bold text-gray-500 uppercase shrink-0 min-w-[32px]">{{ item.unit_name || 'Pcs' }}</span>
                                         </div>
                                     </td>
-                                    <td class="p-3 text-right w-48">
-                                        <InputNumber v-model="item.selling_price" :min="0" fluid class="h-10 text-right font-mono" :invalid="!!form.errors[`products.${idx}.selling_price`]" />
+                                    <td class="p-3 text-right">
+                                        <CurrencyInput v-model="item.selling_price" :errorMessage="form.errors[`products.${idx}.selling_price`]" />
+                                    </td>
+                                    <td class="p-3 text-center">
+                                        <div class="space-y-2">
+                                            <div v-for="(d, dIdx) in item.discounts" :key="dIdx" class="flex items-center gap-2">
+                                                 <SelectInput v-model="d.type" :options="discountTypeOptions" :filter="false" :showClear="false" class="!w-20 shrink-0 text-xs" />
+                                                <InputNumber v-model="d.value" :min="0" fluid class="flex-1 text-xs text-right" />
+                                                <button type="button" @click="removeDiscount(idx, dIdx)" class="text-red-400 hover:text-red-600 p-1 shrink-0"><Trash2 size="16"/></button>
+                                            </div>
+                                            <button type="button" @click="addDiscount(idx)" class="text-xs text-blue-600 hover:text-blue-800 flex items-center justify-center w-full gap-1 p-1 border border-dashed border-blue-300 rounded bg-blue-50/50">
+                                                <Plus size="12" /> Tambah Diskon
+                                            </button>
+                                        </div>
                                     </td>
                                     <td class="p-3 text-right font-black font-mono text-gray-900 dark:text-white">
                                         {{ formatCurrency(getRowSubtotal(item)) }}
                                     </td>
-                                    <td class="p-3 text-center">
+                                    <td class="p-3 pr-6 text-center">
                                         <TableActionButton :icon="Trash2" severity="danger" @click="removeRow(idx)" :disabled="form.products.length === 1" />
                                     </td>
                                 </tr>
@@ -240,84 +328,140 @@ const submit = () => {
                         </table>
                     </div>
 
-                    <!-- MOBILE VIEW: Tampilan Card Bertumpuk (Sangat Ergonomis untuk HP / Tablet Sales Keliling) -->
-                    <div class="space-y-4 md:hidden">
-                        <div v-for="(item, idx) in form.products" :key="idx" class="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-800/30 overflow-hidden w-full relative">
-                            <div class="flex justify-between items-center mb-3">
-                                <span class="text-xs font-bold text-gray-400 uppercase tracking-widest">Item #{{ idx + 1 }}</span>
-                                <button type="button" @click="removeRow(idx)" :disabled="form.products.length === 1" class="text-red-500 p-1.5 bg-red-50 dark:bg-red-900/30 rounded-lg hover:bg-red-100 disabled:opacity-30">
-                                    <Trash2 :size="16" />
-                                </button>
+                    <!-- Mobile Card View (Tampil di HP saat < md) -->
+                    <div class="block md:hidden space-y-4">
+                        <div v-for="(item, idx) in form.products" :key="idx" class="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50/50 dark:bg-gray-800/10 space-y-3">
+                            <div class="flex justify-between items-center border-b border-gray-200 dark:border-gray-700 pb-2">
+                                <span class="text-xs font-bold text-gray-400 uppercase">Item #{{ idx + 1 }}</span>
+                                <TableActionButton :icon="Trash2" severity="danger" @click="removeRow(idx)" :disabled="form.products.length === 1" />
                             </div>
-                            <div class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Item Produk *</label>
+                                <SelectInput v-model="item.product_id" :options="productOptions" placeholder="Cari item..." @update:modelValue="onProductSelect(idx)" :errorMessage="form.errors[`products.${idx}.product_id`]" />
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label class="text-[10px] font-bold text-gray-400 uppercase mb-1 block">Pilih Item Katalog</label>
-                                    <SelectInput v-model="item.product_id" :options="productOptions" placeholder="Pilih katalog item..." @update:modelValue="onProductSelect(idx)" :errorMessage="form.errors[`products.${idx}.product_id`]" />
-                                </div>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
-                                    <div>
-                                        <label class="text-[10px] font-bold text-gray-400 uppercase mb-1 block">Kuantitas</label>
-                                        <div class="flex items-center gap-2">
-                                            <InputNumber v-model="item.quantity" :min="0.01" :maxFractionDigits="2" fluid class="h-10 flex-1" :invalid="!!form.errors[`products.${idx}.quantity`]" />
-                                            <span class="text-sm font-bold text-gray-500 w-10 shrink-0">{{ item.unit_name || '-' }}</span>
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <label class="text-[10px] font-bold text-gray-400 uppercase mb-1 block">Harga Jual (Rp)</label>
-                                        <InputNumber v-model="item.selling_price" :min="0" fluid class="h-10 font-mono" :invalid="!!form.errors[`products.${idx}.selling_price`]" />
+                                    <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Kuantitas</label>
+                                    <div class="flex items-center gap-1.5">
+                                        <InputNumber v-model="item.quantity" :min="0.01" fluid class="w-full font-mono text-center" :maxFractionDigits="2" :invalid="!!form.errors[`products.${idx}.quantity`]" />
+                                        <span class="text-xs font-bold text-gray-500 uppercase shrink-0 min-w-[32px]">{{ item.unit_name || 'Pcs' }}</span>
                                     </div>
                                 </div>
-                                <div class="pt-3 border-t border-gray-200 dark:border-gray-700 flex justify-between items-center">
-                                    <span class="text-xs font-bold text-gray-500 uppercase">Subtotal</span>
-                                    <span class="text-base font-black text-gray-900 dark:text-white font-mono">{{ formatCurrency(getRowSubtotal(item)) }}</span>
+                                <div>
+                                    <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Harga Jual</label>
+                                    <CurrencyInput v-model="item.selling_price" :errorMessage="form.errors[`products.${idx}.selling_price`]" />
                                 </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Diskon</label>
+                                <div class="space-y-2">
+                                    <div v-for="(d, dIdx) in item.discounts" :key="dIdx" class="flex items-center gap-2">
+                                         <SelectInput v-model="d.type" :options="discountTypeOptions" :filter="false" :showClear="false" class="!w-20 shrink-0 text-xs" />
+                                        <InputNumber v-model="d.value" :min="0" fluid class="flex-1 text-xs text-right" />
+                                        <button type="button" @click="removeDiscount(idx, dIdx)" class="text-red-400 hover:text-red-600 p-1"><Trash2 size="16"/></button>
+                                    </div>
+                                    <button type="button" @click="addDiscount(idx)" class="text-xs text-blue-600 hover:text-blue-800 flex items-center justify-center w-full gap-1 p-1 border border-dashed border-blue-300 rounded bg-blue-50/50">
+                                        <Plus size="12" /> Tambah Diskon
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="pt-2 border-t border-gray-200 dark:border-gray-700 flex justify-between items-center font-bold">
+                                <span class="text-xs text-gray-500 uppercase">Subtotal</span>
+                                <span class="text-sm text-gray-900 dark:text-white font-mono">{{ formatCurrency(getRowSubtotal(item)) }}</span>
                             </div>
                         </div>
                     </div>
+                    
+                    <div class="mt-4 flex justify-between">
+                        <SecondaryButton type="button" label="Tambah Baris" :icon="Plus" @click="addRow" />
+                    </div>
 
-                    <div class="mt-4">
-                        <SecondaryButton :icon="Plus" label="Tambah Baris Item" @click="addRow" type="button" class="!border-dashed w-full md:w-auto justify-center" />
+                    <!-- RINGKASAN TOTAL TRANSAKSI -->
+                    <div class="mt-8 flex flex-col md:flex-row justify-between items-start gap-8 bg-gray-50/50 dark:bg-gray-900/20 p-6 rounded-xl border border-gray-200 dark:border-gray-800">
+                        <div class="w-full md:w-1/2">
+                            <TextareaInput v-model="form.notes" label="Catatan Penjualan" placeholder="Catatan internal atau khusus untuk klien..." rows="4" :errorMessage="form.errors.notes" />
+                        </div>
+                        <div class="w-full md:w-1/3 min-w-[300px]">
+                            <div class="flex items-center gap-2 mb-4 text-gray-800 dark:text-gray-200">
+                                <Receipt class="w-5 h-5 text-emerald-500" />
+                                <h3 class="font-bold">Ringkasan Biaya</h3>
+                            </div>
+                            <div class="space-y-4">
+                                <div class="flex justify-between items-center text-sm font-medium text-gray-600 dark:text-gray-400">
+                                    <span>Subtotal Item</span>
+                                    <span class="font-mono font-bold text-gray-900 dark:text-white">{{ formatCurrency(form.subtotal) }}</span>
+                                </div>
+                                
+                                <div class="space-y-1.5 pt-1 border-t border-gray-100 dark:border-gray-800">
+                                    <div class="flex justify-between text-xs font-semibold text-gray-600 dark:text-gray-400">
+                                        <span>Diskon Global</span>
+                                        <span v-if="form.discount_amount > 0" class="text-indigo-600 dark:text-indigo-400 font-mono">- {{ formatCurrency(form.discount_amount) }}</span>
+                                    </div>
+                                    <div class="grid grid-cols-5 gap-2">
+                                        <div class="col-span-2">
+                                            <InputNumber v-model="form.discount_percentage" :min="0" :max="100" fluid suffix="%" class="w-full text-right font-mono text-sm" />
+                                        </div>
+                                        <div class="col-span-3">
+                                            <CurrencyInput v-model="form.discount_amount" />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-gray-800">
+                                    <label class="text-xs font-semibold text-gray-700 dark:text-gray-300">Terapkan Potongan Khusus?</label>
+                                    <ToggleSwitch v-model="form.apply_disc_fee" />
+                                </div>
+                                
+                                <div v-if="form.apply_disc_fee" class="space-y-1.5 pl-3 border-l-2 border-indigo-300 dark:border-indigo-700 mt-1">
+                                    <div class="flex justify-between text-xs font-semibold text-gray-600 dark:text-gray-400">
+                                        <span>Potongan Khusus</span>
+                                        <span v-if="form.disc_fee_amount > 0" class="text-indigo-600 dark:text-indigo-400 font-mono">- {{ formatCurrency(form.disc_fee_amount) }}</span>
+                                    </div>
+                                    <div class="grid grid-cols-5 gap-2">
+                                        <div class="col-span-2">
+                                            <InputNumber v-model="form.disc_fee_percent" :min="0" :max="100" fluid suffix="%" class="w-full text-right font-mono text-sm" />
+                                        </div>
+                                        <div class="col-span-3">
+                                            <CurrencyInput v-model="form.disc_fee_amount" />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-gray-800">
+                                    <label class="text-xs font-semibold text-gray-700 dark:text-gray-300">Terapkan Pembulatan?</label>
+                                    <ToggleSwitch v-model="form.apply_rounding_discount" />
+                                </div>
+                                <div v-if="form.apply_rounding_discount" class="pl-3 border-l-2 border-orange-300 dark:border-orange-700 mt-1 flex justify-between items-center gap-3">
+                                    <span class="text-xs font-semibold text-gray-600 dark:text-gray-400 shrink-0">Pembulatan (-)</span>
+                                    <CurrencyInput v-model="form.rounding_discount_amount" />
+                                </div>
+
+                                <div class="pt-4 border-t border-gray-200 dark:border-gray-700 flex justify-between items-center">
+                                    <span class="font-bold text-gray-800 dark:text-gray-200">TOTAL KESELURUHAN</span>
+                                    <span class="text-xl font-black font-mono text-emerald-600 dark:text-emerald-400">{{ formatCurrency(form.total_amount) }}</span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </CardSection>
             </CardWrapper>
 
-            <!-- BOTTOM GRID: 2 Kolom untuk Catatan Tambahan (Kiri) dan Kalkulasi Pembayaran (Kanan) -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <!-- Catatan Tambahan -->
-                <CardWrapper class="h-full flex flex-col">
-                    <CardSection title="Memo & Petunjuk Khusus" :icon="FileText" class="flex-1 flex flex-col">
-                        <TextareaInput v-model="form.notes" placeholder="Tulis instruksi pengiriman / memo di sini..." :rows="6" :errorMessage="form.errors.notes" class="flex-1" />
-                    </CardSection>
-                </CardWrapper>
-
-                <!-- Kalkulasi / Ringkasan Harga -->
-                <CardWrapper class="h-full">
-                    <CardSection title="Kalkulasi Akhir Pesanan" :icon="Calculator" class="bg-gray-50/50 dark:bg-gray-800/30">
-                        <div class="space-y-4">
-                            <div class="flex justify-between items-center text-sm text-gray-600 dark:text-gray-400">
-                                <span>Total Item Diinput</span>
-                                <span class="font-bold text-gray-800 dark:text-gray-200">{{ form.products.length }} baris</span>
-                            </div>
-                            
-                            <div class="border-t border-gray-200 dark:border-gray-700 pt-4 flex justify-between items-center">
-                                <span class="text-base font-black text-gray-900 dark:text-white uppercase tracking-widest">Grand Total</span>
-                                <span class="text-3xl font-black text-blue-600 dark:text-blue-500 font-mono">{{ formatCurrency(totalAmount) }}</span>
-                            </div>
-                        </div>
-                    </CardSection>
-                </CardWrapper>
-            </div>
-
-            <!-- Footer Bar Aksi yang Mengapung (Sangat Premium & Mudah Diakses di Layar Mobile) -->
             <FloatingFormActions 
+                :cancelHref="route('admin.client-orders.index')" 
+                saveLabel="Terbitkan Sales Order" 
                 :isProcessing="form.processing"
-                saveLabel="Simpan Berkas SO"
-                :cancelHref="route('admin.client-orders.index')"
-                :lastSaved="lastSaved"
-                :hasDraftLoaded="hasDraftLoaded"
-                @clearDraft="clearDraftAndReload"
-            />
+            >
+                <template #prefix>
+                    <SecondaryButton 
+                        type="button" 
+                        label="Simpan Draf" 
+                        :icon="Save" 
+                        :disabled="form.processing"
+                        @click="submitOrder(true)" 
+                        class="w-full sm:w-auto justify-center !border-purple-300 !text-purple-700 hover:!bg-purple-50 dark:!border-purple-800 dark:!text-purple-300 dark:hover:!bg-purple-950/30" 
+                    />
+                </template>
+            </FloatingFormActions>
         </form>
     </AuthenticatedLayout>
 </template>
-

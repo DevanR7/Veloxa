@@ -1,6 +1,6 @@
 import { ref, onMounted, onUnmounted, watch } from 'vue';
 
-export function useDraft(draftKey, formObject) {
+export function useDraft(draftKey, formObject, options = { autoLoad: true }) {
     const lastSaved = ref('');
     const hasDraftLoaded = ref(false);
     let intervalId = null;
@@ -70,8 +70,12 @@ export function useDraft(draftKey, formObject) {
     };
 
     onMounted(() => {
-        loadDraft();
-        intervalId = setInterval(saveDraft, 3000); // Auto-save tiap 3 detik
+        if (options.autoLoad === true) {
+            loadDraft();
+        }
+        if (options.autoSave === true) {
+            intervalId = setInterval(saveDraft, 3000);
+        }
     });
 
     onUnmounted(() => {

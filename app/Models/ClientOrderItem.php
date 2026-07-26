@@ -19,7 +19,12 @@ class ClientOrderItem extends Model
         'product_id',
         'quantity',
         'price_per_unit',
+        'discounts',
         'subtotal',
+    ];
+
+    protected $casts = [
+        'discounts' => 'array',
     ];
 
     public function order(): BelongsTo 

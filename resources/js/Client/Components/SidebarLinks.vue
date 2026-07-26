@@ -33,15 +33,21 @@ const menuGroups = [
         items: [{ label: 'Dashboard', icon: LayoutDashboard, route: 'client.dashboard' }]
     },
     {
-        section: 'Pesanan',
+        section: 'Pesanan Online',
         items: [
             {
-                label: 'Pesanan B2B', icon: ShoppingCart, key: 'orders', badge: 'badgeTotalClientOrderGroup',
+                label: 'Pesanan Saya', icon: ShoppingCart, key: 'orders', badge: 'badgeTotalClientOrderGroup',
                 children: [
                     { label: 'Buat Pesanan Baru', icon: FileEdit, route: 'client.client-orders.create' },
-                    { label: 'Riwayat Pesanan', icon: ReceiptText, route: 'client.client-orders.index' }
+                    { label: 'Riwayat Pesanan Online', icon: ReceiptText, route: 'client.client-orders.index' }
                 ]
             }
+        ]
+    },
+    {
+        section: 'Pesanan dari Sales',
+        items: [
+            { label: 'Riwayat Pesanan Sales', icon: ReceiptText, route: 'client.sales-orders.index' }
         ]
     },
     {

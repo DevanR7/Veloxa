@@ -121,7 +121,7 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
                 ->with('error', 'Pesanan ini tidak valid.');
         }
 
-        $order->load(['client', 'items.product.unit']);
+        $order->load(['client', 'items.product.unit', 'changeRequests.items.product.unit', 'changeRequests.processor']);
 
         return Inertia::render('ClientOrderReviews/Show', [
             'order' => $order
@@ -140,7 +140,7 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
 
         if ($order->order_source === 'sales') {
             $order->update([
-                'status' => 'pending',
+                'status' => 'approved',
                 'notes' => $order->notes . "\n\n[Sistem: Blokir Limit Kredit telah disetujui oleh " . \Illuminate\Support\Facades\Auth::user()->name . ".]"
             ]);
             return redirect()->route('admin.client-order-reviews.index', ['view' => 'credit_limit_block'])
@@ -162,7 +162,6 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
             $order->load('items');
             
             $subtotalInvoice = 0;
-            $totalHpp = 0;
             $invoiceItemsToSave = [];
 
             foreach ($order->items as $item) {
@@ -172,20 +171,12 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
                 if (!$product) throw new \Exception("Produk '{$item->product_id}' tidak ditemukan.");
                 if (!$product->is_active) throw new \Exception("Produk '{$product->product_name}' sedang tidak aktif.");
 
-                if (!$stockRecord || $stockRecord->stock_quantity < $item->quantity) {
-                    $sisaStok = $stockRecord ? $stockRecord->stock_quantity : 0;
-                    throw new \Exception("Stok produk '{$product->product_name}' tidak mencukupi. Sisa: {$sisaStok}");
-                }
-
-                $stockRecord->decrement('stock_quantity', $item->quantity);
-
                 $price = $item->price_per_unit;
                 $quantity = $item->quantity;
                 $itemSubtotal = $quantity * $price;
                 $subtotalInvoice += $itemSubtotal;
 
-                $currentHpp = $stockRecord->average_cost ?? 0;
-                $totalHpp += round($quantity * $currentHpp, 2);
+                $currentHpp = $stockRecord ? $stockRecord->average_cost : 0;
 
                 $invoiceItemsToSave[] = [
                     'product_id' => $item->product_id,
@@ -212,38 +203,15 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
                 'discount_percentage' => $discountPercentage,
                 'discount_amount' => $discountAmount,
                 'total_amount' => $totalAmountInvoice,
-                'status' => 'unpaid',
+                'status' => 'draft',
                 'salesperson_employee_id' => null,
                 'amount_paid' => 0,
-                'notes' => $order->notes
-                    ? "Berdasarkan Pesanan Klien #{$order->order_number}:\n{$order->notes}"
+                'notes' => ($cleanNotes = trim(preg_replace('/\[Sistem:.*?\]/s', '', $order->notes ?? '')))
+                    ? "Berdasarkan Pesanan Klien #{$order->order_number}:\n{$cleanNotes}"
                     : "Berdasarkan Pesanan Klien #{$order->order_number}",
             ]);
 
             $invoice->items()->createMany($invoiceItemsToSave);
-
-            $journalGroupId = "INV-" . $invoice->invoice_number;
-            $description = "Penjualan via Portal Klien #" . $invoice->invoice_number . " (" . $order->client->client_name . ")";
-
-            $debitEntries = [
-                [$arAccountId, $invoice->total_amount, "Piutang atas " . $order->client->client_name],
-                [$cogsAccountId, $totalHpp, "HPP Invoice #" . $invoice->invoice_number]
-            ];
-
-            $creditEntries = [
-                [$salesRevenueAccountId, $invoice->total_amount, "Pendapatan Penjualan"],
-                [$inventoryAccountId, $totalHpp, "Pengurangan Stok (COGS)"]
-            ];
-
-            $this->accountingService->postJournal(
-                $journalGroupId,
-                $invoice->order_date,
-                $description,
-                $debitEntries,
-                $creditEntries,
-                $invoice,
-                \Illuminate\Support\Facades\Auth::id()
-            );
 
             $order->update([
                 'status' => 'invoiced',
@@ -253,7 +221,7 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
             DB::commit();
 
             return redirect()->route('admin.invoices.show', $invoice->invoice_id)
-                ->with('success', "Pesanan {$order->order_number} berhasil disetujui. Invoice #{$invoice->invoice_number} telah dibuat, stok dikurangi, dan jurnal dicatat.");
+                ->with('success', "Pesanan {$order->order_number} berhasil disetujui. Draft Invoice #{$invoice->invoice_number} telah dibuat dan siap ditinjau.");
                 
         } catch (\Exception $e) {
             DB::rollBack();

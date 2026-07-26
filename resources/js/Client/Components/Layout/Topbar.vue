@@ -6,7 +6,7 @@ import LiveClock from '@/Components/UI/LiveClock.vue';
 // IMPORT PRIMEVUE POPOVER
 import Popover from 'primevue/popover';
 
-import { Menu, Sun, Moon, Bell, Megaphone, BellOff } from 'lucide-vue-next';
+import { Menu, Sun, Moon, Bell, Megaphone, BellOff, HelpCircle } from 'lucide-vue-next';
 
 const emit = defineEmits(['toggle']);
 const page = usePage();
@@ -45,6 +45,10 @@ const formatDate = (dateString) => {
     });
 };
 
+const openClientHelp = () => {
+    window.dispatchEvent(new Event('open-client-help'));
+};
+
 onMounted(() => { initTheme(); });
 </script>
 
@@ -67,13 +71,17 @@ onMounted(() => { initTheme(); });
                 
                 <div class="hidden md:block h-8 w-px bg-gray-200 dark:bg-gray-800 mx-2"></div>
 
-                <button @click="toggleTheme" type="button" class="group flex items-center justify-center w-10 h-10 rounded-lg text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 transition-colors">
+                <button @click="toggleTheme" type="button" class="group flex items-center justify-center w-10 h-10 rounded-lg text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 transition-colors" title="Beralih Mode Gelap/Terang">
                     <component :is="isDark ? Sun : Moon" :size="20" class="transform transition-transform" :class="isDark ? 'text-yellow-400 group-hover:rotate-90' : 'group-hover:rotate-12'" />
                 </button>
 
-                <button @click="toggleNotif" type="button" class="relative group flex items-center justify-center w-10 h-10 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-blue-600 dark:text-gray-400 dark:hover:bg-gray-800 transition-colors">
+                <button @click="toggleNotif" type="button" class="relative group flex items-center justify-center w-10 h-10 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-blue-600 dark:text-gray-400 dark:hover:bg-gray-800 transition-colors" title="Pemberitahuan">
                     <Bell :size="20" class="group-hover:animate-pulse" />
                     <span v-if="announcements.length > 0" class="absolute top-2.5 right-2.5 w-2 h-2 bg-red-500 rounded-full border-2 border-white dark:border-gray-900"></span>
+                </button>
+
+                <button @click="openClientHelp" type="button" class="relative group flex items-center justify-center w-10 h-10 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-purple-600 dark:text-gray-400 dark:hover:bg-gray-800 transition-colors" title="Pusat Bantuan Klien">
+                    <HelpCircle :size="20" class="group-hover:scale-110 transition-transform" />
                 </button>
 
                 <Popover ref="notifPopover" :pt="{ content: { class: '!p-0 w-80' } }">

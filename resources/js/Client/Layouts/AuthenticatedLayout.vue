@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue';
 import Topbar from '../Components/Layout/Topbar.vue';
 import Sidebar from '../Components/ClientSidebar.vue';
+import ClientHelpCenter from '../Components/UI/ClientHelpCenter.vue';
 
 const isSidebarOpen = ref(false);
 const toggleSidebar = () => { isSidebarOpen.value = !isSidebarOpen.value; };
@@ -46,5 +47,7 @@ const toggleSidebarLock = () => {
         </div>
 
         <div v-if="isSidebarOpen" @click="isSidebarOpen = false" class="fixed inset-0 bg-gray-900/50 dark:bg-gray-900/80 z-40 lg:hidden backdrop-blur-sm transition-opacity"></div>
+        
+        <ClientHelpCenter />
     </div>
 </template>
