@@ -53,7 +53,7 @@ class BankReconciliationController extends Controller implements HasMiddleware
             $query->where('status', 'cancelled');
         }
 
-        $reconciliations = $query->paginate(15)->appends($request->query());
+        $reconciliations = $query->paginate(request('per_page', 15))->appends($request->query());
 
         // --- FITUR BARU: STATISTIK DASHBOARD ---
         $statTotalReconciled = BankReconciliation::where('status', 'reconciled')

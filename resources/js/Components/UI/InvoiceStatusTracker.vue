@@ -53,24 +53,26 @@ const steps = computed(() => {
 
 <template>
     <div class="w-full bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-5 shadow-sm">
-        <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-6 md:gap-4 select-none relative">
+        <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-6 md:gap-0 select-none relative">
             <div 
                 v-for="(step, idx) in steps" 
                 :key="idx" 
-                class="flex-1 flex flex-row md:flex-col items-center gap-4 md:gap-2.5 relative group"
+                class="flex-1 min-w-0 flex flex-row md:flex-col items-center gap-4 md:gap-2.5 relative group"
             >
                 <!-- Line Connector (Desktop) -->
                 <div 
                     v-if="idx < steps.length - 1" 
-                    class="hidden md:block absolute top-6 left-[calc(50%+24px)] right-[calc(-50%+24px)] h-1 bg-gray-100 dark:bg-gray-800 rounded-full z-0 transition-colors duration-500"
+                    class="hidden md:block absolute top-6 -translate-y-1/2 left-[calc(50%+32px)] w-[calc(100%-64px)] h-1 bg-gray-100 dark:bg-gray-800 rounded-full z-0 transition-colors duration-500 overflow-hidden"
                 >
                     <div 
-                        class="h-full bg-gradient-to-r from-amber-500 via-green-500 to-blue-500 rounded-full transition-all duration-500"
-                        :class="{
-                            'w-full': step.state === 'completed',
-                            'w-1/2': step.state === 'active' && steps[idx+1].state === 'pending',
-                            'w-0': step.state === 'pending'
-                        }"
+                        class="h-full rounded-full transition-all duration-500"
+                        :class="[
+                            step.state === 'completed'
+                                ? 'w-full bg-gradient-to-r from-emerald-500 to-teal-500'
+                                : step.state === 'active' && steps[idx+1].state === 'pending'
+                                    ? 'w-1/2 bg-gradient-to-r from-blue-500 to-indigo-600'
+                                    : 'w-0 bg-gray-200 dark:bg-gray-700'
+                        ]"
                     ></div>
                 </div>
 

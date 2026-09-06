@@ -28,25 +28,29 @@ class RoleAndPermissionSeeder extends Seeder
             // --- Master Data ---
             'view-brands', 'create-brands', 'edit-brands', 'delete-brands',
             'view-products', 'create-products', 'edit-products', 'delete-products',
+            'view-product-reviews', 'create-product-reviews', 'edit-product-reviews', 'delete-product-reviews',
             'view-categories', 'create-categories', 'edit-categories', 'delete-categories',
             'view-units', 'create-units', 'edit-units', 'delete-units',
             'view-clients', 'create-clients', 'edit-clients', 'delete-clients',
-            'view-suppliers', 'create-suppliers', 'edit-suppliers', 'delete-suppliers',
+            'view-client-users', 'create-client-users', 'edit-client-users', 'delete-client-users',
+            'view-suppliers', 'create-suppliers', 'edit-suppliers', 'delete-suppliers', 'restore-suppliers',
 
-            // --- Sales Module (Penjualan) ---
-            'view-client-orders', 'create-client-orders', 'edit-client-orders', 'delete-client-orders',
-            'approve-client-orders', 'reject-client-orders',
+            // --- Sales & Logistics Module (Penjualan & Logistik) ---
+            'view-sales-orders', 'create-sales-orders', 'edit-sales-orders', 'delete-sales-orders',
+            'approve-sales-orders', 'reject-sales-orders',
+            'view-client-orders', 'approve-client-orders', 'reject-client-orders',
             'view-order-change-requests', 'process-order-change-requests',
-            'view-invoices', 'create-invoices', 'edit-invoices', 'delete-invoices', 'cancel-invoices',
-            'view-invoice-returns', 'create-invoice-returns', 'delete-invoice-returns',
+            'view-invoices', 'create-invoices', 'edit-invoices', 'delete-invoices', 'cancel-invoices', 'request-approval-invoices', 'post-invoices', 'cancel-approval-invoices',
+            'view-invoice-returns', 'create-invoice-returns', 'update-invoice-returns', 'delete-invoice-returns', 'request-approval-invoice-returns', 'approve-invoice-returns', 'deny-invoice-returns',
             'view-invoice-adjustments', 'create-invoice-adjustments', 'delete-invoice-adjustments',
+            'view-delivery-orders', 'create-delivery-orders', 'edit-delivery-orders', 'delete-delivery-orders', 'request-approval-delivery-orders', 'cancel-approval-delivery-orders', 'approve-delivery-orders', 'process-delivery-orders', 'cancel-delivery-orders',
 
             // --- Purchasing & Inventory Module (Pembelian & Gudang) ---
-            'view-purchase-orders', 'create-purchase-orders', 'edit-purchase-orders', 'delete-purchase-orders', 'cancel-purchase-orders', 'receive-purchase-orders',
+            'view-purchase-orders', 'create-purchase-orders', 'edit-purchase-orders', 'delete-purchase-orders', 'cancel-purchase-orders', 'receive-purchase-orders', 'pay-purchase-orders',
             'view-purchase-returns', 'create-purchase-returns', 'delete-purchase-returns',
             'view-purchase-adjustments', 'create-purchase-adjustments', 'delete-purchase-adjustments',
-            'view-stock-opnames', 'create-stock-opnames', 'approve-stock-opnames', 'delete-stock-opnames',
-            'view-stock-transfers', 'create-stock-transfers', 'process-stock-transfers', 'delete-stock-transfers',
+            'view-stock-opnames', 'create-stock-opnames', 'edit-stock-opnames', 'delete-stock-opnames', 'submit-stock-opnames', 'approve-stock-opnames', 'reject-stock-opnames', 'revert-stock-opnames', 'cancel-stock-opnames', 'reorganize-stock-opnames',
+            'view-stock-transfers', 'create-stock-transfers', 'edit-stock-transfers', 'delete-stock-transfers', 'submit-stock-transfers', 'approve-stock-transfers', 'reject-stock-transfers', 'revert-stock-transfers', 'cancel-stock-transfers', 'process-stock-transfers', 'reorganize-stock-transfers',
 
             // --- Finance Module (Keuangan) ---
             'view-expenses', 'create-expenses', 'edit-expenses', 'delete-expenses',
@@ -75,29 +79,44 @@ class RoleAndPermissionSeeder extends Seeder
 
             // --- Cabang & Transfer Internal ---
             'view-branches', 'create-branches', 'edit-branches', 'delete-branches',
-            'view-internal-transfers', 'create-internal-transfers', 'delete-internal-transfers',
+            'view-internal-transfers', 'create-internal-transfers', 'edit-internal-transfers', 'delete-internal-transfers',
 
             // --- System & Core (Khusus Petinggi) ---
             'view-users', 'create-users', 'edit-users', 'delete-users',
             'view-roles', 'create-roles', 'edit-roles', 'delete-roles',
             'view-settings', 'edit-settings',
+            'view-print-templates', 'create-print-templates', 'edit-print-templates', 'delete-print-templates',
             'view-currencies', 'manage-currencies',
             'view-company-gallery', 'manage-company-gallery',
-            'view-announcements', 'create-announcements', 'edit-announcements', 'delete-announcements',
-            'view-audit-logs',
+            'view-announcements', 'create-announcements', 'edit-announcements', 'delete-announcements', 'manage-announcements',
+            'view-audit-logs', 'manage-backups',
             'process-data-migration',
 
-            // --- Human Resources (HR) ---
+            // --- Human Resources (HR) & Payroll ---
             'view-departments', 'create-departments', 'edit-departments', 'delete-departments',
             'view-job-titles', 'create-job-titles', 'edit-job-titles', 'delete-job-titles',
             'view-employees', 'create-employees', 'edit-employees', 'delete-employees',
             'view-employee-contracts', 'create-employee-contracts', 'edit-employee-contracts', 'delete-employee-contracts',
+            'view-payroll', 'generate-payroll', 'approve-payroll', 'pay-payroll', 'void-payroll',
+            'view-reimbursements', 'create-reimbursements', 'approve-reimbursements', 'pay-reimbursements',
+            'view-leaves', 'create-leaves', 'approve-leaves',
+            'view-shifts', 'create-shifts', 'edit-shifts', 'delete-shifts',
+            'view-overtime-requests', 'create-overtime-requests', 'approve-overtime-requests',
 
             // --- Presence / Presensi Module ---
             'view-presence-schedules', 'create-presence-schedules', 'edit-presence-schedules', 'delete-presence-schedules',
-            'view-presence-sessions', 'manage-presence-sessions',
-            'view-presence-logs', 'manage-presence-logs',
+            'view-presence-sessions', 'create-presence-sessions', 'edit-presence-sessions', 'delete-presence-sessions',
+            'view-presence-logs', 'create-presence-logs', 'edit-presence-logs', 'delete-presence-logs',
             'view-my-presences', 'create-my-presences',
+
+            // --- Manufaktur (BOM & Produksi) ---
+            'view-boms', 'create-boms', 'edit-boms', 'delete-boms', 'submit-boms', 'approve-boms', 'reject-boms', 'post-boms', 'void-boms',
+            'view-production-orders', 'create-production-orders', 'edit-production-orders', 'delete-production-orders', 'submit-production-orders', 'approve-production-orders', 'reject-production-orders', 'post-production-orders', 'void-production-orders',
+
+            // --- CRM & Projects ---
+            'view-leads', 'create-leads', 'edit-leads', 'delete-leads', 'update-stage-leads', 'convert-leads',
+            'view-projects', 'create-projects', 'edit-projects', 'delete-projects',
+            'view-sales-commissions', 'mark-paid-sales-commissions',
         ];
 
         foreach ($permissions as $permission) {
@@ -140,6 +159,7 @@ class RoleAndPermissionSeeder extends Seeder
             'view-payment-clearance', 'process-payment-clearance',
             'view-reports', 'view-chart-of-accounts', 'view-general-ledger',
             'view-my-presences', 'create-my-presences',
+            'view-invoices', 'request-approval-invoices', 'post-invoices', 'cancel-approval-invoices',
         ]);
 
         // LEVEL 3: POS Operator (Kasir HQ) & Branch Cashier
@@ -147,8 +167,8 @@ class RoleAndPermissionSeeder extends Seeder
             'view-dashboard', 'view-dashboard-sales', 'view-dashboard-invoices',
             'view-brands', 'view-products', 'view-categories', 'view-units',
             'view-clients', 'create-clients',
-            'view-client-orders', 'create-client-orders',
-            'view-invoices', 'create-invoices',
+            'view-sales-orders', 'create-sales-orders',
+            'view-invoices', 'create-invoices', 'edit-invoices', 'request-approval-invoices', 'cancel-approval-invoices',
             'create-single-payments', 
             'view-my-presences', 'create-my-presences',
         ]);
@@ -159,8 +179,8 @@ class RoleAndPermissionSeeder extends Seeder
             'view-dashboard', 'view-dashboard-sales', 'view-dashboard-invoices',
             'view-brands', 'view-products', 'view-categories', 'view-units',
             'view-clients', 'create-clients', 'edit-clients',
-            'view-client-orders', 'create-client-orders', 'edit-client-orders',
-            'view-invoices', 'create-invoices', 'edit-invoices',
+            'view-sales-orders', 'create-sales-orders', 'edit-sales-orders',
+            'view-invoices', 'create-invoices', 'edit-invoices', 'request-approval-invoices', 'cancel-approval-invoices',
             'view-my-presences', 'create-my-presences',
         ]);
         $branchSales->syncPermissions($salesExecutive->permissions);

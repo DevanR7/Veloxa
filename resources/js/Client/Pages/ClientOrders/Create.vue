@@ -136,8 +136,7 @@ const submit = () => {
         <!-- Header Utama ERP (Title di Kiri, Kembali di Kanan) -->
         <div class="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-                <h1 class="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                    <ShoppingCart class="w-6 h-6 text-primary-600" />
+                <h1 class="text-2xl font-bold text-gray-900 dark:text-white">
                     Buat Draft Pesanan Online
                 </h1>
                 <p class="text-gray-500 dark:text-gray-400 text-sm mt-1">Pilih produk dan tentukan kuantitas pesanan untuk menyimpan draft order baru.</p>

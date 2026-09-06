@@ -233,7 +233,7 @@ const requestApproval = (id) => {
                 </template>
             </ResponsiveTable>
 
-            <DataTablePaginator :totalRecords="transactions.total" :rows="transactions.per_page" :first="(transactions.current_page - 1) * transactions.per_page" @page="(e) => router.get(route('admin.equity-transactions.index', { page: e.page + 1, ...route().params }), {}, { preserveState: true, preserveScroll: true })" />
+            <DataTablePaginator :totalRecords="transactions.total" :rows="transactions.per_page" :first="(transactions.current_page - 1) * transactions.per_page" @page="(e) => router.get(route('admin.equity-transactions.index', { ...route().params, page: e.page + 1, per_page: e.rows }), {}, { preserveState: true, preserveScroll: true })" />
         </div>
 
         <Modal :show="showCancelModal" header="Batalkan Transaksi Modal (Void)" maxWidth="md" @close="showCancelModal = false">

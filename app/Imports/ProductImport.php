@@ -115,6 +115,21 @@ class ProductImport implements ToModel, WithHeadingRow
         $purchasePrice = isset($row['purchase_price']) ? (float) $row['purchase_price'] : 0;
         $sellingPrice  = isset($row['selling_price']) ? (float) $row['selling_price'] : 0;
         $stockQuantity = isset($row['stock_quantity']) ? (float) $row['stock_quantity'] : 0;
+        $reorderPoint  = isset($row['reorder_point']) ? (float) $row['reorder_point'] : 0;
+
+        $hasIsActiveInRow = array_key_exists('is_active', $row) && $row['is_active'] !== null && $row['is_active'] !== '';
+        $isActive = true;
+        if ($hasIsActiveInRow) {
+            $rawVal = $row['is_active'];
+            if ($rawVal === false || $rawVal === 0 || $rawVal === '0' || $rawVal === 0.0) {
+                $isActive = false;
+            } else {
+                $val = strtolower(trim((string) $rawVal));
+                if (in_array($val, ['no', '0', 'false', 'tidak', 'nonaktif', 'non-aktif', 'off', 'inaktif', 'disabled', '0.0', 'n'])) {
+                    $isActive = false;
+                }
+            }
+        }
 
         // 6. Identifikasi Cabang Peng-import (Untuk memasukkan stok)
         $user = Auth::user();
@@ -129,7 +144,12 @@ class ProductImport implements ToModel, WithHeadingRow
                 'category_id'    => $category ? $category->category_id : $existingProduct->category_id,
                 'brand_id'       => $brand ? $brand->brand_id : $existingProduct->brand_id, // Update Merek
                 'description'    => $row['description'] ?? $existingProduct->description,
+                'reorder_point'  => isset($row['reorder_point']) ? $reorderPoint : $existingProduct->reorder_point,
+                'is_active'      => $hasIsActiveInRow ? $isActive : $existingProduct->is_active,
             ]);
+
+            // Sinkronkan supplier ke tabel product_suppliers
+            $this->syncProductSupplier($existingProduct, $supplier->supplier_id, $purchasePrice);
 
             // Jika ada cabang, update harga jual di cabang tersebut, TAPI BIARKAN STOK & HPP LAMA
             if ($branchId) {
@@ -145,17 +165,39 @@ class ProductImport implements ToModel, WithHeadingRow
             
             return $existingProduct;
         } else {
+            // Generate unique slug
+            $baseSlug = Str::slug($productName);
+            if (empty($baseSlug)) {
+                $baseSlug = 'product-' . strtolower(Str::random(6));
+            }
+            $finalSlug = $baseSlug;
+            $slugCounter = 1;
+            while (Product::where('slug', $finalSlug)->withTrashed()->exists()) {
+                $finalSlug = substr($baseSlug, 0, 200) . '-' . $slugCounter;
+                $slugCounter++;
+            }
+
             // JIKA BARU: BUAT MASTER PRODUK
             $newProduct = Product::create([
-                'product_code'   => $productCode,
-                'product_name'   => $productName,
-                'supplier_id'    => $supplier->supplier_id,
-                'unit_id'        => $unit->unit_id,
-                'category_id'    => $category ? $category->category_id : null, 
-                'brand_id'       => $brand ? $brand->brand_id : null, // Masukkan Merek Baru
-                'description'    => $row['description'] ?? null,
-                'is_active'      => true,
+                'product_code'     => $productCode,
+                'product_name'     => $productName,
+                'slug'             => $finalSlug,
+                'supplier_id'      => $supplier->supplier_id,
+                'unit_id'          => $unit->unit_id,
+                'category_id'      => $category ? $category->category_id : null, 
+                'brand_id'         => $brand ? $brand->brand_id : null,
+                'description'      => $row['description'] ?? null,
+                'is_active'        => $hasIsActiveInRow ? $isActive : true,
+                'is_published_web' => true,
+                'is_featured'      => false,
+                'rating_avg'       => isset($row['rating_avg']) && $row['rating_avg'] !== '' ? (float) $row['rating_avg'] : 0.00,
+                'rating_count'     => isset($row['rating_count']) && $row['rating_count'] !== '' ? (int) $row['rating_count'] : 0,
+                'reorder_point'    => $reorderPoint,
+                'weight_gram'      => isset($row['weight_gram']) ? (int) $row['weight_gram'] : 0,
             ]);
+
+            // Sinkronkan supplier ke tabel product_suppliers
+            $this->syncProductSupplier($newProduct, $supplier->supplier_id, $purchasePrice);
 
             // BUAT RECORD STOK UNTUK CABANG INI
             if ($branchId) {
@@ -170,6 +212,75 @@ class ProductImport implements ToModel, WithHeadingRow
             }
 
             return $newProduct;
+        }
+    }
+
+    /**
+     * SINKRONISASI RELASI MANY-TO-MANY SUPPLIER
+     */
+    private function syncProductSupplier(Product $product, $supplierId, $purchasePrice)
+    {
+        if (empty($supplierId)) {
+            return;
+        }
+
+        $existingPrimary = \App\Models\ProductSupplier::where('product_id', $product->product_id)
+            ->where('is_primary', true)
+            ->first();
+
+        if ($existingPrimary) {
+            if ((string) $existingPrimary->supplier_id !== (string) $supplierId) {
+                // Supplier utama berubah: non-primary yang lama
+                $existingPrimary->update(['is_primary' => false]);
+
+                $newEntry = \App\Models\ProductSupplier::where('product_id', $product->product_id)
+                    ->where('supplier_id', $supplierId)
+                    ->first();
+
+                if ($newEntry) {
+                    $newEntry->update([
+                        'is_primary' => true,
+                        'is_active' => true,
+                        'purchase_price' => $purchasePrice > 0 ? $purchasePrice : $newEntry->purchase_price
+                    ]);
+                } else {
+                    \App\Models\ProductSupplier::create([
+                        'product_id'  => $product->product_id,
+                        'supplier_id' => $supplierId,
+                        'is_primary'  => true,
+                        'is_active'   => true,
+                        'is_taxable'  => false,
+                        'purchase_price' => $purchasePrice > 0 ? $purchasePrice : null,
+                    ]);
+                }
+            } else {
+                // Supplier utama sama, update purchase_price jika ada yang baru
+                $existingPrimary->update([
+                    'purchase_price' => $purchasePrice > 0 ? $purchasePrice : $existingPrimary->purchase_price
+                ]);
+            }
+        } else {
+            // Belum ada entri primary sama sekali -> buat baru
+            $existingLink = \App\Models\ProductSupplier::where('product_id', $product->product_id)
+                ->where('supplier_id', $supplierId)
+                ->first();
+
+            if ($existingLink) {
+                $existingLink->update([
+                    'is_primary' => true, 
+                    'is_active' => true,
+                    'purchase_price' => $purchasePrice > 0 ? $purchasePrice : $existingLink->purchase_price
+                ]);
+            } else {
+                \App\Models\ProductSupplier::create([
+                    'product_id'  => $product->product_id,
+                    'supplier_id' => $supplierId,
+                    'is_primary'  => true,
+                    'is_active'   => true,
+                    'is_taxable'  => false,
+                    'purchase_price' => $purchasePrice > 0 ? $purchasePrice : null,
+                ]);
+            }
         }
     }
 

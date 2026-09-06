@@ -65,23 +65,19 @@ class BulkPurchasePayment extends Model
     {
         $date = $paymentDate ? \Carbon\Carbon::parse($paymentDate) : now();
         $year = $date->format('Y');
-        $month = $date->format('m');
 
         $user = \Illuminate\Support\Facades\Auth::user();
         $branchId = $user ? $user->branch_id : null;
-        $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
 
-        return self::generateGaplessNumber(
-            date: $date,
-            prefix: "BULK/{$branchCode}/PO",
-            tableName: 'bulk_purchase_payments',
-            columnName: 'payment_number',
-            formatClosure: function ($sequence) use ($branchCode, $year, $month) {
-                $seqFormatted = str_pad($sequence, 4, '0', STR_PAD_LEFT);
-                return "BULK/{$branchCode}/PO/{$year}/{$month}/{$seqFormatted}";
-            },
-            branchId: $branchId,
-            counterGroup: 'purchase'
+        $prefix = strtoupper(\App\Models\Setting::getValue('prefix_bulk_po', 'BPP'));
+
+        return self::generateStandardNumber(
+            $date,
+            $prefix,
+            'bulk_purchase_payments',
+            'payment_number',
+            'purchase',
+            $branchId
         );
     }
 

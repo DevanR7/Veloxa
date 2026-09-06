@@ -14,8 +14,10 @@ trait LogsActivity
         });
 
         static::updated(function ($model) {
-            if (count($model->getChanges()) > 1) { 
-                self::logToDb($model, 'updated', 'Mengubah data', $model->getChanges());
+            $changes = $model->getChanges();
+            unset($changes['updated_at']);
+            if (count($changes) > 0) { 
+                self::logToDb($model, 'updated', 'Mengubah data', $changes);
             }
         });
 

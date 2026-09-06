@@ -12,14 +12,25 @@ const props = defineProps({
         type: String,
         default: ''
     },
+    title: {
+        type: String,
+        default: ''
+    },
     maxWidth: {
         type: String,
         default: '32rem',
     }
 });
-import { watch } from 'vue';
+import { watch, computed } from 'vue';
 
-const emit = defineEmits(['close']);
+const emit = defineEmits(['close', 'update:show']);
+
+const modalTitle = computed(() => props.header || props.title || '');
+
+const handleClose = () => {
+    emit('update:show', false);
+    emit('close');
+};
 
 const isMobile = ref(false);
 
@@ -100,7 +111,7 @@ const onTouchEnd = (event) => {
             drawerEl.style.transform = 'translateY(100%)';
             setTimeout(() => {
                 drawerEl.style.opacity = '0'; // Sembunyikan instan agar tidak pop-up/membal saat keluar
-                emit('close');
+                handleClose();
             }, 250);
         } else {
             drawerEl.style.transform = 'translateY(0)';
@@ -156,7 +167,7 @@ const onMouseUp = (event) => {
             drawerEl.style.transform = 'translateY(100%)';
             setTimeout(() => {
                 drawerEl.style.opacity = '0'; // Sembunyikan instan
-                emit('close');
+                handleClose();
             }, 250);
         } else {
             drawerEl.style.transform = 'translateY(0)';
@@ -181,7 +192,7 @@ const onMouseUp = (event) => {
         v-if="isMobile"
         :visible="show" 
         position="bottom" 
-        @update:visible="emit('close')"
+        @update:visible="(val) => { if (!val) handleClose(); }"
         :pt="{
             root: {
                 class: '!h-auto max-h-[85vh] rounded-t-2xl border-none shadow-2xl bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 pb-4'
@@ -205,7 +216,7 @@ const onMouseUp = (event) => {
             >
                 <!-- Visual pull handle bar khas Mobile Bottom Sheet -->
                 <div class="w-12 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full mx-auto mb-2 absolute -top-2 left-1/2 -translate-x-1/2"></div>
-                <h3 class="font-bold text-lg text-slate-900 dark:text-slate-100 pt-2">{{ header }}</h3>
+                <h3 class="font-bold text-lg text-slate-900 dark:text-slate-100 pt-2">{{ modalTitle }}</h3>
             </div>
         </template>
         
@@ -222,9 +233,9 @@ const onMouseUp = (event) => {
         v-else
         :visible="show" 
         modal 
-        :header="header" 
+        :header="modalTitle" 
         :style="{ width: maxWidth }" 
-        @update:visible="emit('close')"
+        @update:visible="(val) => { if (!val) handleClose(); }"
         :draggable="true"
     >
         <slot />

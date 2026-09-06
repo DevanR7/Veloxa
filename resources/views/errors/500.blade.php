@@ -110,7 +110,11 @@
         <p>Server mengalami masalah tak terduga dan tidak dapat menyelesaikan permintaan Anda. Tim teknis kami sedang bekerja untuk memperbaikinya.</p>
         <div class="btn-group">
             <a href="javascript:history.back()" class="btn-secondary">← Kembali</a>
-            <a href="/velx" class="btn-primary">Ke Dashboard</a>
+            @if(request()->is('velx*'))
+                <a href="/velx" class="btn-primary">Ke Dashboard Admin</a>
+            @else
+                <a href="/client" class="btn-primary">Ke Dashboard Klien</a>
+            @endif
         </div>
     </div>
 </body>

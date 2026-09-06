@@ -19,23 +19,23 @@ class BrandController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('can:view-brands', only: ['index']),
-            new Middleware('can:create-brands', only: ['create', 'store']),
-            new Middleware('can:edit-brands', only: ['edit', 'update']),
-            new Middleware('can:delete-brands', only: ['destroy', 'restore', 'forceDelete']),
+            new Middleware('can:viewAny,App\Models\Brand', only: ['index']),
+            new Middleware('can:create,App\Models\Brand', only: ['create', 'store']),
+            new Middleware('can:update,brand', only: ['edit', 'update', 'toggleStatus']),
+            new Middleware('can:delete,brand', only: ['destroy']),
         ];
     }
 
     public function index(Request $request): Response
     {
-        $query = Brand::query();
+        $query = Brand::query()->withCount('products');
 
         $status = $request->get('status', 'active');
         if ($status === 'trash') {
             $query->onlyTrashed();
         } elseif ($status === 'inactive') {
             $query->where('is_active', false);
-        } else {
+        } elseif ($status === 'active') {
             $query->where('is_active', true);
         }
         
@@ -43,10 +43,19 @@ class BrandController extends Controller implements HasMiddleware
             $query->where('name', 'like', '%' . $request->search . '%');
         }
 
-        $brands = $query->latest('brand_id')->paginate(10)->withQueryString();
+        $brands = $query->latest('brand_id')->paginate(request('per_page', 10))->withQueryString();
+
+        $counts = [
+            'all' => Brand::count(),
+            'active' => Brand::where('is_active', true)->count(),
+            'inactive' => Brand::where('is_active', false)->count(),
+            'trash' => Brand::onlyTrashed()->count(),
+            'total_products' => \App\Models\Product::whereNotNull('brand_id')->count(),
+        ];
 
         return Inertia::render('Brands/Index', [
             'brands' => $brands,
+            'counts' => $counts,
             'filters' => $request->only(['search', 'status'])
         ]);
     }
@@ -60,7 +69,7 @@ class BrandController extends Controller implements HasMiddleware
     {
         $validated = $request->validate([
             'name' => 'required|string|max:100|unique:brands,name',
-            'logo' => 'nullable|image|mimes:png,jpg,jpeg,svg|max:5120', 
+            'logo' => 'nullable|image|mimes:png,jpg,jpeg,svg,webp|max:5120', 
             'is_active' => 'nullable|boolean',
         ]);
 
@@ -69,14 +78,17 @@ class BrandController extends Controller implements HasMiddleware
             'is_active' => $request->boolean('is_active', true),
         ];
 
+        $disk = config('filesystems.default', 'public');
+        if ($disk === 'local') $disk = 'public';
+
         if ($request->hasFile('logo')) {
             $image = $request->file('logo');
-            $filename = 'brands/' . uniqid() . '.' . $image->getClientOriginalExtension();
+            $filename = 'brands/' . uniqid() . '.webp';
             
             $img = Image::decode($image);
-            $img->scaleDown(800, 800); 
+            $img->scaleDown(600, 600); 
             
-            Storage::disk('public')->put($filename, (string) $img->encode());
+            Storage::disk($disk)->put($filename, (string) $img->encodeUsingFileExtension('webp', quality: 80));
             $data['logo_path'] = $filename;
         }
 
@@ -94,7 +106,7 @@ class BrandController extends Controller implements HasMiddleware
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100', Rule::unique('brands')->ignore($brand->brand_id, 'brand_id')],
-            'logo' => 'nullable|image|mimes:png,jpg,jpeg,svg|max:5120',
+            'logo' => 'nullable|image|mimes:png,jpg,jpeg,svg,webp|max:5120',
             'is_active' => 'nullable|boolean',
         ]);
 
@@ -103,18 +115,21 @@ class BrandController extends Controller implements HasMiddleware
             'is_active' => $request->boolean('is_active', true),
         ];
 
+        $disk = config('filesystems.default', 'public');
+        if ($disk === 'local') $disk = 'public';
+
         if ($request->hasFile('logo')) {
-            if ($brand->logo_path && Storage::disk('public')->exists($brand->logo_path)) {
-                Storage::disk('public')->delete($brand->logo_path);
+            if ($brand->logo_path && Storage::disk($disk)->exists($brand->logo_path)) {
+                Storage::disk($disk)->delete($brand->logo_path);
             }
             
             $image = $request->file('logo');
-            $filename = 'brands/' . uniqid() . '.' . $image->getClientOriginalExtension();
+            $filename = 'brands/' . uniqid() . '.webp';
             
             $img = Image::decode($image);
-            $img->scaleDown(800, 800); 
+            $img->scaleDown(600, 600); 
             
-            Storage::disk('public')->put($filename, (string) $img->encode());
+            Storage::disk($disk)->put($filename, (string) $img->encodeUsingFileExtension('webp', quality: 80));
             $data['logo_path'] = $filename;
         }
 
@@ -136,6 +151,7 @@ class BrandController extends Controller implements HasMiddleware
     public function restore($id): RedirectResponse
     {
         $brand = Brand::onlyTrashed()->findOrFail($id);
+        $this->authorize('delete', $brand);
         $brand->restore();
         
         return redirect()->route('admin.brands.index', ['status' => 'trash'])->with('success', 'Merek berhasil dipulihkan.');
@@ -144,6 +160,7 @@ class BrandController extends Controller implements HasMiddleware
     public function forceDelete($id): RedirectResponse
     {
         $brand = Brand::onlyTrashed()->findOrFail($id);
+        $this->authorize('delete', $brand);
         
         if (\App\Models\Product::where('brand_id', $id)->withTrashed()->exists()) {
              return back()->with('error', 'Gagal: Merek terikat dengan data produk historis. Tidak bisa dihapus permanen.');
@@ -155,5 +172,14 @@ class BrandController extends Controller implements HasMiddleware
         
         $brand->forceDelete();
         return redirect()->route('admin.brands.index', ['status' => 'trash'])->with('success', 'Merek dihapus permanen.');
+    }
+
+    public function toggleStatus(Brand $brand): RedirectResponse
+    {
+        $brand->is_active = !$brand->is_active;
+        $brand->save();
+
+        $statusText = $brand->is_active ? 'diaktifkan' : 'dinonaktifkan';
+        return back()->with('success', "Merek \"{$brand->name}\" berhasil {$statusText}.");
     }
 }

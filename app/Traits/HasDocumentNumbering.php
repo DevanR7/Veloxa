@@ -21,17 +21,17 @@ trait HasDocumentNumbering
     {
         return DB::transaction(function () use ($model, $numberColumn, $reason) {
             $originalNumber = $model->{$numberColumn};
-            $timestamp = now()->timestamp;
-            $cancelledNumber = "{$originalNumber}-CANC-{$timestamp}";
+            $timestamp = now()->format('YmdHis');
+            $cancelledNumber = "{$originalNumber}-VOID-{$timestamp}";
 
             // Create cancellation log
             DocumentCancellationLog::create([
-                'branch_id' => $model->branch_id ?? (Auth::user()->branch_id ?? null),
+                'branch_id' => $model->branch_id ?? (Auth::user()?->branch_id ?? null),
                 'document_type' => get_class($model),
                 'document_id' => $model->getKey(),
                 'original_number' => $originalNumber,
                 'cancelled_number' => $cancelledNumber,
-                'cancelled_by' => Auth::id(),
+                'cancelled_by' => Auth::id() ?? 1,
                 'cancel_reason' => $reason,
             ]);
 
@@ -98,7 +98,9 @@ trait HasDocumentNumbering
             // A safer way is to just fetch all that might match.
             // Since format closures are custom, we assume the prefix and date are somewhere in the string.
             
-            $query = DB::table($tableName)->where($columnName, 'NOT LIKE', '%-CANC%');
+            $query = DB::table($tableName)
+                ->where($columnName, 'NOT LIKE', '%-CANC%')
+                ->where($columnName, 'NOT LIKE', '%-VOID%');
             
             if (!is_null($branchId)) {
                 // Not all tables have branch_id, but if provided, filter by it.
@@ -119,7 +121,9 @@ trait HasDocumentNumbering
             while (!$isUnique) {
                 $documentNumber = $formatClosure($nextSeq);
                 
-                $query = DB::table($tableName)->where($columnName, 'NOT LIKE', '%-CANC%');
+                $query = DB::table($tableName)
+                    ->where($columnName, 'NOT LIKE', '%-CANC%')
+                    ->where($columnName, 'NOT LIKE', '%-VOID%');
 
                 if (!is_null($branchId) && \Illuminate\Support\Facades\Schema::hasColumn($tableName, 'branch_id')) {
                     $query->where('branch_id', $branchId);
@@ -172,5 +176,69 @@ trait HasDocumentNumbering
 
             return $documentNumber;
         });
+    }
+
+    /**
+     * Helper to generate a standardized document number.
+     * Format: {PREFIX}/{BRANCH}[/{INJECTED_MIDDLE}]/{YYYY}/{MM}/{SEQ}[/{SUFFIX}]
+     * 
+     * @param \Carbon\Carbon $date The transaction date.
+     * @param string $basePrefix The primary prefix (e.g., 'INV'). Used for uniqueness grouping.
+     * @param string $tableName The database table.
+     * @param string $columnName The document number column.
+     * @param string $counterGroup The group for invoice_counters.
+     * @param int|null $branchId Optional branch ID override.
+     * @param string|null $dynamicPrefix Optional dynamic prefix (e.g., 'INV-TX') to use instead of basePrefix in the final string.
+     * @param string|null $injectedMiddle Optional string injected after branch (e.g., Supplier Code).
+     * @param string|null $suffixCode Optional string injected at the very end (e.g., Sales Code).
+     * @return string
+     */
+    public static function generateStandardNumber(
+        \Carbon\Carbon $date,
+        string $basePrefix,
+        string $tableName,
+        string $columnName,
+        string $counterGroup,
+        ?int $branchId = null,
+        ?string $dynamicPrefix = null,
+        ?string $injectedMiddle = null,
+        ?string $suffixCode = null
+    ): string {
+        $year = $date->format('Y');
+        $month = $date->format('m');
+        $prefix = $dynamicPrefix ?: $basePrefix;
+
+        if ($branchId) {
+            $branch = \App\Models\Branch::find($branchId);
+            $branchCode = $branch ? strtoupper($branch->code) : strtoupper(\App\Models\Setting::getValue('hq_code_alias', 'HQ'));
+        } else {
+            $user = \Illuminate\Support\Facades\Auth::user();
+            if ($user && $user->branch) {
+                $branchCode = strtoupper($user->branch->code);
+                $branchId = $user->branch_id;
+            } else {
+                $branchCode = strtoupper(\App\Models\Setting::getValue('hq_code_alias', 'HQ'));
+            }
+        }
+
+        $middle = $injectedMiddle ? "/{$injectedMiddle}" : "";
+        $suffix = $suffixCode ? "/{$suffixCode}" : "";
+
+        return self::generateGaplessNumber(
+            $date,
+            $prefix,
+            $tableName,
+            $columnName,
+            function($sequence) use ($prefix, $branchCode, $year, $month, $middle, $suffix) {
+                $seqPadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+                return "{$prefix}/{$branchCode}{$middle}/{$year}/{$month}/{$seqPadded}{$suffix}";
+            },
+            $branchId,
+            $counterGroup,
+            function($sequence) use ($basePrefix, $branchCode, $year, $month, $middle) {
+                $seqPadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+                return "{$basePrefix}%/{$branchCode}{$middle}/{$year}/{$month}/{$seqPadded}%";
+            }
+        );
     }
 }

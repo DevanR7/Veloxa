@@ -9,6 +9,8 @@ import CheckboxInput from '@/Components/Form/CheckboxInput.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
 
+import SelectInput from '@/Components/Form/SelectInput.vue';
+
 // Menggunakan InputNumber dari PrimeVue langsung agar presisi desimal terjamin
 import InputNumber from 'primevue/inputnumber';
 
@@ -18,8 +20,17 @@ import { Save, Receipt, Percent } from 'lucide-vue-next';
 const form = useForm({
     name: '',
     rate: null,
+    tax_type: 'ppn',
+    is_withholding: false,
     is_active: true,
 });
+
+const taxTypes = [
+    { value: 'ppn', label: 'PPN (Pajak Pertambahan Nilai)' },
+    { value: 'pph_21', label: 'PPh Pasal 21' },
+    { value: 'pph_23', label: 'PPh Pasal 23' },
+    { value: 'pph_4_2', label: 'PPh Pasal 4 ayat 2 (Final)' },
+];
 
 const submit = () => {
     form.post(route('admin.taxes.store'));
@@ -47,7 +58,14 @@ const submit = () => {
                                 placeholder="Contoh: PPN 11%" 
                                 required
                                 :errorMessage="form.errors.name"
-                                class="md:col-span-2"
+                            />
+                            
+                            <SelectInput
+                                label="Jenis Pajak"
+                                v-model="form.tax_type"
+                                :options="taxTypes"
+                                :error="form.errors.tax_type"
+                                required
                             />
 
                             <div class="flex flex-col gap-1.5 w-full text-left">
@@ -70,7 +88,13 @@ const submit = () => {
                                 </small>
                             </div>
 
-                            <div class="flex items-center pt-7">
+                            <div class="md:col-span-2 flex flex-col gap-4 mt-2">
+                                <CheckboxInput 
+                                    v-model="form.is_withholding" 
+                                    id="is_withholding" 
+                                    label="Withholding Tax (Potong Pungut)" 
+                                    helpText="Jika dicentang, pajak ini akan memotong jumlah yang harus dibayarkan (contoh: PPh 23)." 
+                                />
                                 <CheckboxInput 
                                     label="Aktifkan Pajak Ini" 
                                     v-model="form.is_active" 

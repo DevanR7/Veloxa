@@ -20,13 +20,21 @@ class InvoiceCalculator
      * - custom_dpp_factor (float|null)
      * - tax_ids (array|null)
      * - additional_costs_total (float) // Dinamis menampung semua biaya tambahan
+     * - currency_code (string|null) // Untuk menentukan tingkat presisi desimal
      *
      * returns array with keys: subtotal, global_discount_amount, disc_fee_amount, rounding_discount_amount, taxable_base, dpp, ppn, grand_total, total_tax_rate_percent, dpp_factor, additional_costs_total, tax_amounts
      */
     public static function calculate(array $options): array
     {
-        // 1. Subtotal (Bulatkan ke Integer)
-        $subtotal = round(floatval($options['subtotal'] ?? 0));
+        $currencyCode = strtoupper($options['currency_code'] ?? 'IDR');
+
+        // Helper untuk pembulatan dinamis sesuai mata uang (Hardcoded IDR)
+        $roundVal = function ($value) {
+            return round($value); // IDR tidak punya desimal
+        };
+
+        // 1. Subtotal
+        $subtotal = $roundVal($options['subtotal'] ?? 0);
 
         $applyDiscFee = !empty($options['apply_disc_fee']);
         $discFeePercent = isset($options['disc_fee_percent']) ? floatval($options['disc_fee_percent']) : null;
@@ -38,7 +46,7 @@ class InvoiceCalculator
         $useCustomDpp = !empty($options['use_custom_dpp_factor']);
         $customDppFactor = isset($options['custom_dpp_factor']) ? floatval($options['custom_dpp_factor']) : null;
 
-        $additionalCostsTotal = floatval($options['additional_costs_total'] ?? 0);
+        $additionalCostsTotal = $roundVal($options['additional_costs_total'] ?? 0);
 
         // 2. Compute Global Discount Amount
         $discountPercent = isset($options['discount_percentage']) ? floatval($options['discount_percentage']) : null;
@@ -50,7 +58,7 @@ class InvoiceCalculator
         } elseif (!is_null($discountAmountOverride)) {
             $globalDiscountAmount = $discountAmountOverride;
         }
-        $globalDiscountAmount = round($globalDiscountAmount);
+        $globalDiscountAmount = $roundVal($globalDiscountAmount);
 
         $baseAfterGlobal = $subtotal - $globalDiscountAmount;
 
@@ -62,27 +70,27 @@ class InvoiceCalculator
             } elseif (!is_null($discFeeAmountOverride)) {
                 $discFeeAmount = $discFeeAmountOverride;
             }
-            $discFeeAmount = round($discFeeAmount);
+            $discFeeAmount = $roundVal($discFeeAmount);
         }
 
-        $roundDiscount = ($applyRounding ? floatval($roundingAmount) : 0.0);
+        $roundDiscount = ($applyRounding ? $roundVal($roundingAmount) : 0.0);
 
         // 4. Taxable Base (Harga Setelah Diskon)
         $taxableBase = $baseAfterGlobal - $discFeeAmount - $roundDiscount;
-        $taxableBase = round($taxableBase);
+        $taxableBase = $roundVal($taxableBase);
         
         if ($taxableBase < 0) $taxableBase = 0;
 
         // 4. DPP Calculation
-        $dppFactor = $useCustomDpp && $customDppFactor ? $customDppFactor : (11/12);
+        $dppFactor = $useCustomDpp ? ($customDppFactor ?? (11/12)) : null;
         
-        if ($useCustomDpp) {
+        if ($useCustomDpp && $dppFactor) {
             $dpp = $taxableBase * $dppFactor;
         } else {
             $dpp = $taxableBase; 
         }
         
-        $dpp = round($dpp);
+        $dpp = $roundVal($dpp);
 
         // 5. PPN / Tax Calculation (Multiple Taxes)
         $taxAmounts = [];
@@ -93,7 +101,7 @@ class InvoiceCalculator
             $taxes = Tax::whereIn('id', $options['tax_ids'])->where('is_active', true)->get();
             foreach ($taxes as $tax) {
                 $rate = floatval($tax->rate);
-                $taxAmount = round($dpp * ($rate / 100.0));
+                $taxAmount = $roundVal($dpp * ($rate / 100.0));
                 
                 $taxAmounts[] = [
                     'tax_id' => $tax->id,
@@ -118,7 +126,7 @@ class InvoiceCalculator
             'taxable_base' => $taxableBase,
             'dpp' => $dpp,
             'ppn' => $totalPpn,
-            'grand_total' => $grandTotal,
+            'grand_total' => $roundVal($grandTotal),
             'total_tax_rate_percent' => $totalTaxRatePercent,
             'dpp_factor' => $dppFactor,
             'additional_costs_total' => $additionalCostsTotal,

@@ -24,6 +24,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'full_name',
         'username',
         'email',
+        'locale',
         'password',
         'google_id',
         'is_approved',

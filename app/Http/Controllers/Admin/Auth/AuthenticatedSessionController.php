@@ -71,7 +71,8 @@ class AuthenticatedSessionController extends Controller
 
         // LOGIKA CUSTOM COOKIE "remembered_username" SUDAH DIHAPUS SEPENUHNYA.
 
-        return redirect()->intended(route('admin.dashboard'));
+        return redirect()->intended(route('admin.dashboard'))
+            ->with('success', "Selamat datang kembali, {$user->full_name}!");
     }
 
     /**

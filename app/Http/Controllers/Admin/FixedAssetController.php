@@ -67,7 +67,7 @@ class FixedAssetController extends Controller implements HasMiddleware
             $query->where('status', $currentTab);
         }
         
-        $fixedAssets = $query->latest('purchase_date')->paginate(15)->appends($request->query());
+        $fixedAssets = $query->latest('purchase_date')->paginate(request('per_page', 15))->appends($request->query());
         
         $cashAccounts = ChartOfAccount::where('account_type', 'Aset')
                                 ->where('is_active', true)

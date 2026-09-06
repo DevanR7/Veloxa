@@ -64,7 +64,7 @@ class ManualJournalController extends Controller implements HasMiddleware
             });
         }
 
-        $manualJournals = $query->paginate(20)->appends($request->query());
+        $manualJournals = $query->paginate(request('per_page', 20))->appends($request->query());
 
         // Attach is_locked status dynamically to each record
         $manualJournals->getCollection()->transform(function ($journal) {

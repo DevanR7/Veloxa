@@ -234,7 +234,7 @@ const forceDestroy = (id) => {
                     </div>
                 </template>
             </ResponsiveTable>
-            <DataTablePaginator :totalRecords="transfers.total" :rows="transfers.per_page" :first="(transfers.current_page - 1) * transfers.per_page" @page="(e) => router.get(route('admin.internal-transfers.index', { page: e.page + 1, ...route().params }), {}, { preserveState: true, preserveScroll: true })" />
+            <DataTablePaginator :totalRecords="transfers.total" :rows="transfers.per_page" :first="(transfers.current_page - 1) * transfers.per_page" @page="(e) => router.get(route('admin.internal-transfers.index', { ...route().params, page: e.page + 1, per_page: e.rows }), {}, { preserveState: true, preserveScroll: true })" />
         </div>
 
         <Modal :show="showCancelModal" header="Tarik/Batalkan Mutasi Internal" maxWidth="md" @close="showCancelModal = false">

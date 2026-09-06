@@ -8,9 +8,17 @@ use App\Models\Branch;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 
-class SalesTargetController extends Controller
+class SalesTargetController extends Controller implements HasMiddleware
 {
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('can:edit-settings'),
+        ];
+    }
     public function index(Request $request)
     {
         $year = $request->input('year', date('Y'));

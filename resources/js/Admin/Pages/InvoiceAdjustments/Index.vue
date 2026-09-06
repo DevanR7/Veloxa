@@ -156,7 +156,7 @@ const proceedToCreate = () => {
                     </DataTable>
                 </template>
             </ResponsiveTable>
-            <DataTablePaginator :totalRecords="adjustments.total" :rows="adjustments.per_page" :first="(adjustments.current_page - 1) * adjustments.per_page" @page="(e) => router.get(route('admin.invoice-adjustments.index', { page: e.page + 1, ...route().params }), {}, { preserveState: true, preserveScroll: true })" />
+            <DataTablePaginator :totalRecords="adjustments.total" :rows="adjustments.per_page" :first="(adjustments.current_page - 1) * adjustments.per_page" @page="(e) => router.get(route('admin.invoice-adjustments.index', { ...route().params, page: e.page + 1, per_page: e.rows }), {}, { preserveState: true, preserveScroll: true })" />
         </div>
         <Modal :show="isCreateModalOpen" header="Pilih Target Penyesuaian" @close="isCreateModalOpen = false" maxWidth="lg">
             <div class="p-6 space-y-6">

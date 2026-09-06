@@ -4,7 +4,7 @@ import { router } from '@inertiajs/vue3';
 import axios from 'axios';
 import { useConfirm } from 'primevue/useconfirm';
 
-import Modal from '@/Components/UI/Modal.vue';
+import BottomSheet from '@/Components/UI/BottomSheet.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
@@ -101,7 +101,7 @@ const executeForceDelete = () => {
 </script>
 
 <template>
-    <Modal :show="show" header="Detail Pembayaran Klien" maxWidth="42rem" @close="close">
+    <BottomSheet :show="show" header="Detail Pembayaran Klien" maxWidth="42rem" @close="close">
         <!-- Loading State -->
         <div v-if="isLoading" class="py-20 flex flex-col items-center justify-center gap-3">
             <Loader2 class="w-10 h-10 text-blue-600 animate-spin" />
@@ -248,10 +248,10 @@ const executeForceDelete = () => {
                 </div>
             </div>
         </div>
-    </Modal>
+    </BottomSheet>
 
     <!-- Modal Alasan Pembatalan (Tumpuk di atas modal utama) -->
-    <Modal :show="isCancelModalOpen" header="Alasan Pembatalan Pembayaran Massal" maxWidth="md" @close="isCancelModalOpen = false">
+    <BottomSheet :show="isCancelModalOpen" header="Alasan Pembatalan Pembayaran Massal" maxWidth="md" @close="isCancelModalOpen = false">
         <div class="p-6">
             <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">Aksi ini akan membatalkan seluruh pembayaran untuk semua faktur yang tergabung dalam Bulk ini. Silakan masukkan alasan pembatalan untuk riwayat sistem.</p>
             <TextInput v-model="cancelReason" label="Alasan Pembatalan (Wajib)" autofocus required placeholder="Cth: Kesalahan input rekening bank tujuan..." />
@@ -260,7 +260,7 @@ const executeForceDelete = () => {
                 <PrimaryButton label="Hapus Bulk Pembayaran" :icon="Trash2" severity="danger" class="!bg-red-600 hover:!bg-red-700 !border-red-600" @click="executeCancelPayment" />
             </div>
         </div>
-    </Modal>
+    </BottomSheet>
 
     <!-- Zoom Image Lightbox Overlay -->
     <div v-if="isZoomed && payment?.proof_of_payment_url" class="fixed inset-0 z-[9999] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in" @click="isZoomed = false">

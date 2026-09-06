@@ -18,7 +18,7 @@ class PresenceLogController extends Controller
 {
     public function index(Request $request)
     {
-        Gate::authorize('view-presence-logs');
+        Gate::authorize('viewAny', PresenceLog::class);
 
         $query = PresenceLog::with(['session', 'employee', 'branch']);
 
@@ -42,12 +42,15 @@ class PresenceLogController extends Controller
             $query->where('branch_id', $request->branch_id);
         }
 
-        $logs = $query->orderBy('attended_at', 'desc')->paginate(10)->withQueryString();
+        $logs = $query->orderBy('attended_at', 'desc')->paginate(request('per_page', 10))->withQueryString();
 
         // Get sessions list for the filter dropdown
-        $sessionsQuery = PresenceSession::orderBy('date', 'desc')->orderBy('start_time', 'desc')->limit(50);
+        $sessionsQuery = PresenceSession::withoutGlobalScope('branch')->orderBy('date', 'desc')->orderBy('start_time', 'desc')->limit(50);
         if (!$user->isGlobal()) {
-            $sessionsQuery->where('branch_id', $user->branch_id);
+            $sessionsQuery->where(function ($q) use ($user) {
+                $q->where('branch_id', $user->branch_id)
+                  ->orWhereNull('branch_id');
+            });
         }
         $sessions = $sessionsQuery->get();
 
@@ -63,14 +66,17 @@ class PresenceLogController extends Controller
 
     public function create()
     {
-        Gate::authorize('manage-presence-logs');
+        Gate::authorize('create', PresenceLog::class);
         $user = Auth::user();
 
-        $sessionsQuery = PresenceSession::with('branch')->orderBy('date', 'desc')->orderBy('start_time', 'desc')->limit(50);
+        $sessionsQuery = PresenceSession::withoutGlobalScope('branch')->with('branch')->orderBy('date', 'desc')->orderBy('start_time', 'desc')->limit(50);
         $employeesQuery = Employee::with('branch')->where('status', 'active')->orderBy('first_name');
 
         if (!$user->isGlobal()) {
-            $sessionsQuery->where('branch_id', $user->branch_id);
+            $sessionsQuery->where(function ($q) use ($user) {
+                $q->where('branch_id', $user->branch_id)
+                  ->orWhereNull('branch_id');
+            });
             $employeesQuery->where('branch_id', $user->branch_id);
         }
 
@@ -82,7 +88,7 @@ class PresenceLogController extends Controller
 
     public function store(Request $request)
     {
-        Gate::authorize('manage-presence-logs');
+        Gate::authorize('create', PresenceLog::class);
 
         $validator = Validator::make($request->all(), [
             'presence_session_id' => 'required|exists:presence_sessions,id',
@@ -124,15 +130,18 @@ class PresenceLogController extends Controller
 
     public function edit(PresenceLog $presence_log)
     {
-        Gate::authorize('manage-presence-logs');
+        Gate::authorize('update', $presence_log);
         $presence_log->load(['session', 'employee']);
         $user = Auth::user();
 
-        $sessionsQuery = PresenceSession::with('branch')->orderBy('date', 'desc')->orderBy('start_time', 'desc')->limit(50);
+        $sessionsQuery = PresenceSession::withoutGlobalScope('branch')->with('branch')->orderBy('date', 'desc')->orderBy('start_time', 'desc')->limit(50);
         $employeesQuery = Employee::with('branch')->where('status', 'active')->orderBy('first_name');
 
         if (!$user->isGlobal()) {
-            $sessionsQuery->where('branch_id', $user->branch_id);
+            $sessionsQuery->where(function ($q) use ($user) {
+                $q->where('branch_id', $user->branch_id)
+                  ->orWhereNull('branch_id');
+            });
             $employeesQuery->where('branch_id', $user->branch_id);
         }
 
@@ -145,7 +154,7 @@ class PresenceLogController extends Controller
 
     public function update(Request $request, PresenceLog $presence_log)
     {
-        Gate::authorize('manage-presence-logs');
+        Gate::authorize('update', $presence_log);
 
         $validator = Validator::make($request->all(), [
             'presence_session_id' => 'required|exists:presence_sessions,id',
@@ -187,7 +196,7 @@ class PresenceLogController extends Controller
 
     public function destroy(PresenceLog $presence_log)
     {
-        Gate::authorize('manage-presence-logs');
+        Gate::authorize('delete', $presence_log);
         $presence_log->delete();
         return redirect()->route('admin.presence-logs.index')
             ->with('success', 'Data presensi berhasil dihapus.');
@@ -196,7 +205,7 @@ class PresenceLogController extends Controller
     // Custom method to quickly cancel
     public function cancel(PresenceLog $presence_log)
     {
-        Gate::authorize('manage-presence-logs');
+        Gate::authorize('update', $presence_log);
         $presence_log->update(['status' => 'cancelled']);
         return redirect()->back()
             ->with('success', 'Presensi berhasil dibatalkan.');

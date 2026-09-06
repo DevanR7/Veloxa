@@ -11,7 +11,7 @@ import Password from 'primevue/password';
 import Message from 'primevue/message';
 import Button from 'primevue/button';
 import { useToast } from 'primevue/usetoast';
-import { Lock, AlertCircle } from 'lucide-vue-next';
+import { Lock, AlertCircle, Building2 } from 'lucide-vue-next';
 
 const page = usePage();
 const toast = useToast();
@@ -147,13 +147,23 @@ const submit = () => {
 
             </div>
 
-            <div class="text-center mt-10 pt-6 border-t border-gray-100 dark:border-gray-800">
+            <div class="text-center mt-8 pt-6 border-t border-gray-100 dark:border-gray-800 space-y-4">
                 <p class="text-sm text-gray-600 dark:text-gray-400">
                     Belum memiliki akun staf? 
-                    <Link :href="route('admin.register')" class="font-bold text-blue-600 hover:text-blue-800 hover:underline transition-colors">
+                    <Link :href="route('admin.register')" class="font-bold text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 hover:underline transition-colors">
                         Daftar Akses
                     </Link>
                 </p>
+
+                <div class="pt-2">
+                    <a 
+                        :href="route('client.login')" 
+                        class="inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 text-sm font-semibold text-gray-700 dark:text-gray-200 bg-gray-50 dark:bg-gray-800/80 hover:bg-gray-100 dark:hover:bg-gray-700/80 rounded-lg border border-gray-200 dark:border-gray-700 transition-all shadow-sm group"
+                    >
+                        <Building2 :size="18" class="text-blue-600 dark:text-blue-400 group-hover:scale-110 transition-transform" />
+                        <span>Ke Portal Klien / Customer B2B</span>
+                    </a>
+                </div>
             </div>
 
         </form>

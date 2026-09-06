@@ -9,8 +9,20 @@ import {
 const props = defineProps({
     pendingActions: Object,
     lowStockProducts: Array,
+    lowStockCount: Number,
     recentStockTransfers: Array,
     deadStockProducts: Array,
+});
+
+const effectiveLowStockCount = computed(() => {
+    if (props.lowStockCount !== undefined && props.lowStockCount !== null) {
+        return props.lowStockCount;
+    }
+    return props.lowStockProducts ? props.lowStockProducts.length : 0;
+});
+
+const formattedLowStockCount = computed(() => {
+    return effectiveLowStockCount.value > 99 ? '99+' : effectiveLowStockCount.value;
 });
 
 const formatDate = (dateString) => {
@@ -95,7 +107,7 @@ const getTransferStatusLabel = (status) => {
                 </div>
                 <div>
                     <p class="text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-widest">Mutasi Pending</p>
-                    <p class="text-2xl font-black text-slate-900 dark:text-white font-mono mt-0.5">{{ pendingActions.stock_transfers_pending }}</p>
+                    <p class="text-2xl font-black text-slate-900 dark:text-white font-mono mt-0.5">{{ pendingActions.stock_transfers_pending > 99 ? '99+' : pendingActions.stock_transfers_pending }}</p>
                     <p class="text-[11px] text-purple-600 dark:text-purple-400 font-semibold mt-0.5">Perlu Konfirmasi Terima</p>
                 </div>
             </div>
@@ -106,7 +118,7 @@ const getTransferStatusLabel = (status) => {
                 </div>
                 <div>
                     <p class="text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-widest">Draft Opname</p>
-                    <p class="text-2xl font-black text-slate-900 dark:text-white font-mono mt-0.5">{{ pendingActions.stock_opnames_draft }}</p>
+                    <p class="text-2xl font-black text-slate-900 dark:text-white font-mono mt-0.5">{{ pendingActions.stock_opnames_draft > 99 ? '99+' : pendingActions.stock_opnames_draft }}</p>
                     <p class="text-[11px] text-slate-400 dark:text-zinc-500 mt-0.5">Belum Terposting</p>
                 </div>
             </div>
@@ -118,7 +130,7 @@ const getTransferStatusLabel = (status) => {
                 </div>
                 <div>
                     <p class="text-[10px] font-bold text-red-500 uppercase tracking-widest">Stok Kritis</p>
-                    <p class="text-2xl font-black text-red-600 dark:text-red-400 font-mono mt-0.5">{{ lowStockProducts.length }}</p>
+                    <p class="text-2xl font-black text-red-600 dark:text-red-400 font-mono mt-0.5">{{ formattedLowStockCount }}</p>
                     <p class="text-[11px] text-red-500 font-semibold mt-0.5">Perlu Re-stock Segera</p>
                 </div>
             </div>
@@ -146,6 +158,9 @@ const getTransferStatusLabel = (status) => {
                     <div class="flex items-center gap-2">
                         <span class="w-1.5 h-4 bg-red-500 rounded-full"></span>
                         <h4 class="font-bold text-gray-900 dark:text-white text-sm">Produk Stok Rendah</h4>
+                        <span v-if="effectiveLowStockCount > lowStockProducts.length" class="text-[10px] text-gray-400 font-medium">
+                            (Menampilkan {{ lowStockProducts.length }} dari {{ formattedLowStockCount }})
+                        </span>
                     </div>
                     <Link :href="route('admin.products.index')" class="text-xs font-bold text-red-600 hover:underline inline-flex items-center gap-0.5">
                         Lihat Produk <ChevronRight :size="14" />

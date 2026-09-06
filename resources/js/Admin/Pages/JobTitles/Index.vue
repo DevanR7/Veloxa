@@ -194,7 +194,7 @@ const deleteJobTitle = (id) => {
                 :totalRecords="jobTitles.total"
                 :rows="jobTitles.per_page"
                 :first="(jobTitles.current_page - 1) * jobTitles.per_page"
-                @page="(e) => router.get(route('admin.job-titles.index'), { page: e.page + 1, search: search.value }, { preserveState: true })"
+                @page="(e) => router.get(route('admin.job-titles.index'), { search: search.value, page: e.page + 1, per_page: e.rows }, { preserveState: true })"
             />
         </CardWrapper>
 

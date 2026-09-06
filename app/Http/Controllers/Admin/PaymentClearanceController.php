@@ -461,6 +461,7 @@ class PaymentClearanceController extends Controller implements HasMiddleware
                 if ($jumlahBayar <= 0.01) continue;
 
                 $invoice->payments()->create([
+                    'payment_number' => \App\Models\Payment::generateReceiptNumber($bulkInvoicePayment->payment_date, $invoice->branch_id),
                     'branch_id' => $invoice->branch_id,
                     'bulk_invoice_payment_id' => $bulkInvoicePayment->bulk_invoice_payment_id,
                     'payment_date' => $bulkInvoicePayment->payment_date,

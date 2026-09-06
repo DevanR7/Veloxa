@@ -20,18 +20,23 @@ class StockTransfer extends Model
         'origin_branch_id', 
         'destination_branch_id',
         'created_by', 
+        'approved_by',
         'received_by', 
         'transfer_date', 
+        'approved_at',
         'received_date',
         'status', 
         'notes',
         'reject_notes',
+        'approval_notes',
         'returns_processed'
     ];
 
     protected $casts = [
         'transfer_date' => 'date',
+        'approved_at' => 'datetime',
         'received_date' => 'date',
+        'returns_processed' => 'boolean',
     ];
 
     public function originBranch(): BelongsTo
@@ -49,6 +54,11 @@ class StockTransfer extends Model
         return $this->belongsTo(User::class, 'created_by', 'user_id');
     }
 
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by', 'user_id');
+    }
+
     public function receiver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'received_by', 'user_id');
@@ -64,27 +74,29 @@ class StockTransfer extends Model
         return $this->morphOne(DocumentCancellationLog::class, 'document');
     }
 
-    public static function generateNumber($date = null): string
+    public static function generateNumber($date = null, $branchId = null): string
     {
-        $date = $date ? \Carbon\Carbon::parse($date) : now();
-        $year = $date->format('Y');
-        $month = $date->format('m');
-        $user = Auth::user();
-        $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
-        $branchId = $user ? $user->branch_id : null;
+        $d = $date ? \Carbon\Carbon::parse($date) : now();
+        $user = \Illuminate\Support\Facades\Auth::user();
+        
+        if (!$branchId && $user && $user->branch_id) {
+            $branchId = $user->branch_id;
+        }
 
-        $prefix = "TRF";
-        return self::generateGaplessNumber(
-            $date,
+        $prefix = strtoupper(\App\Models\Setting::getValue('prefix_stf', 'STF'));
+
+        return self::generateStandardNumber(
+            $d,
             $prefix,
             'stock_transfers',
             'transfer_number',
-            function($sequence) use ($prefix, $branchCode, $year, $month) {
-                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
-                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
-            },
-            $branchId,
-            'TRF'
+            'stock_transfers',
+            $branchId
         );
+    }
+
+    public static function generateDraftNumber(): string
+    {
+        return 'DRAFT-STF-' . now()->timestamp . '-' . mt_rand(1000, 9999);
     }
 }

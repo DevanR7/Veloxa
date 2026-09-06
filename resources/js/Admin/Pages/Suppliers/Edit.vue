@@ -8,6 +8,7 @@ import CardWrapper from '@/Components/Card/CardWrapper.vue';
 import CardSection from '@/Components/Card/CardSection.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
+import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
 
 import * as Lucide from 'lucide-vue-next';
 import { 
@@ -236,20 +237,12 @@ const removePhone = (index) => form.phone_numbers.splice(index, 1);
                 </div>
             </div>
 
-            <div class="fixed bottom-0 left-0 lg:left-64 right-0 z-40 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-t border-gray-200 dark:border-gray-700 p-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] transition-all duration-300">
-                <div class="max-w-7xl mx-auto flex items-center justify-between">
-                    <div class="hidden sm:block">
-                        <p class="text-sm font-bold text-gray-800 dark:text-gray-200">Perbarui Data Supplier</p>
-                        <p class="text-xs text-gray-500">Perubahan data tidak akan mengubah dokumen (PO) yang sudah dicetak di masa lalu.</p>
-                    </div>
-                    <div class="flex items-center gap-3 w-full sm:w-auto">
-                        <BackButton :href="route('admin.suppliers.index')" label="Batal" class="flex-1 sm:flex-none justify-center" />
-                        <PrimaryButton type="submit" :icon="Save" label="Simpan Perubahan" :isLoading="form.processing" class="flex-1 sm:flex-none justify-center" />
-                    </div>
-                </div>
-            </div>
+            <FloatingFormActions 
+                :isProcessing="form.processing" 
+                saveLabel="Simpan Perubahan" 
+                :cancelHref="route('admin.suppliers.index')" 
+            />
         </form>
-
     </AuthenticatedLayout>
 </template>
 

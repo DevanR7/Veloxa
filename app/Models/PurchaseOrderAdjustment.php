@@ -7,10 +7,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes; // TAMBAHKAN INI
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use App\Traits\LogsActivity;
+use App\Traits\HasDocumentNumbering;
 
 class PurchaseOrderAdjustment extends Model
 {
-    use HasFactory, SoftDeletes, LogsActivity; // TAMBAHKAN SoftDeletes
+    use HasFactory, SoftDeletes, LogsActivity, HasDocumentNumbering; // TAMBAHKAN SoftDeletes
     
     protected $primaryKey = 'adjustment_id';
 
@@ -43,5 +44,26 @@ class PurchaseOrderAdjustment extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id', 'user_id');
+    }
+
+    public static function generateNumber($date = null, $branchId = null): string
+    {
+        $d = $date ? \Carbon\Carbon::parse($date) : now();
+        $user = \Illuminate\Support\Facades\Auth::user();
+        
+        if (!$branchId && $user && $user->branch_id) {
+            $branchId = $user->branch_id;
+        }
+
+        $prefix = strtoupper(\App\Models\Setting::getValue('prefix_padj', 'PADJ'));
+
+        return self::generateStandardNumber(
+            $d,
+            $prefix,
+            'purchase_order_adjustments',
+            'adjustment_number',
+            'purchase_order_adjustments',
+            $branchId
+        );
     }
 }

@@ -58,10 +58,10 @@ const getStatusBadge = (status) => {
                 <p class="text-gray-500 text-sm mt-1">Daftar transaksi pembayaran massal yang pernah Anda kirimkan.</p>
             </div>
 
-            <Link :href="route('client.invoices.bulkPay.create')">
+            <Link :href="route('client.invoices.index')">
                 <button class="bg-primary-600 hover:bg-primary-700 text-white font-medium py-2 px-4 rounded-md text-sm flex items-center gap-2 transition-colors">
                     <CreditCard class="w-4 h-4" />
-                    Bayar Batch Baru
+                    Bayar Tagihan
                 </button>
             </Link>
         </div>

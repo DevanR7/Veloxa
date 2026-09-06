@@ -14,10 +14,10 @@ import InvoiceSection from './Partials/InvoiceSection.vue';
 import PurchasesSection from './Partials/PurchasesSection.vue';
 import InventorySection from './Partials/InventorySection.vue';
 
+import Popover from 'primevue/popover';
 import { 
-    LayoutDashboard, DollarSign, ShoppingCart, Truck, Package, FileText, MoreVertical, Download, Settings
+    LayoutDashboard, DollarSign, ShoppingCart, Truck, Package, FileText, SlidersHorizontal, RotateCcw, ChevronDown
 } from 'lucide-vue-next';
-import Menu from 'primevue/menu';
 import Button from 'primevue/button';
 
 const props = defineProps({
@@ -42,27 +42,62 @@ const filters = ref({
 });
 
 const applyFilters = () => {
-    router.get(route('admin.dashboard'), filters.value, { preserveState: true, preserveScroll: true });
+    router.get(route('admin.dashboard'), filters.value, { 
+        preserveState: true, 
+        preserveScroll: true,
+        onSuccess: () => {
+            dashboardData.value = {
+                finance: null,
+                sales: null,
+                invoices: null,
+                purchases: null,
+                inventory: null
+            };
+            fetchAlerts();
+            if (activeTab.value) {
+                fetchTabContent(activeTab.value);
+            }
+        }
+    });
 };
 
 const onFilterChange = () => applyFilters();
 
-const exportData = () => {
-    const queryParams = new URLSearchParams(filters.value).toString();
-    window.location.href = route('admin.dashboard.export') + '?' + queryParams;
+const filterPopover = ref();
+const toggleFilterPopover = (event) => {
+    filterPopover.value.toggle(event);
 };
 
-const exportMenu = ref();
-const exportMenuItems = ref([
-    {
-        label: 'Download Laporan PDF',
-        icon: Download,
-        command: () => { exportData(); }
-    }
-]);
+const activeFilterCount = computed(() => {
+    let count = 0;
+    if (filters.value.filter_branch_id) count++;
+    if (filters.value.filter_user_id) count++;
+    if (filters.value.period && filters.value.period !== 'YTD') count++;
+    return count;
+});
 
-const toggleExportMenu = (event) => {
-    exportMenu.value.toggle(event);
+const currentBranchLabel = computed(() => {
+    if (!filters.value.filter_branch_id) return 'Semua Cabang (HQ)';
+    const b = props.branches.find(b => b.id == filters.value.filter_branch_id);
+    return b ? (b.is_hq ? '[HQ] ' : '') + b.name : 'Cabang';
+});
+
+const currentUserLabel = computed(() => {
+    if (!filters.value.filter_user_id) return 'Semua Karyawan';
+    const u = props.allUsers.find(u => u.user_id == filters.value.filter_user_id);
+    return u ? u.full_name : 'Karyawan';
+});
+
+const currentPeriodLabel = computed(() => {
+    const p = periodOptions.value.find(o => o.value === filters.value.period);
+    return p ? p.label : 'Tahun Ini (YTD)';
+});
+
+const resetFilters = () => {
+    filters.value.filter_branch_id = '';
+    filters.value.filter_user_id = '';
+    filters.value.period = 'YTD';
+    applyFilters();
 };
 
 // Computed options
@@ -73,12 +108,16 @@ const branchOptions = computed(() =>
     }))
 );
 
-const userOptions = computed(() =>
-    props.allUsers.map(u => ({
+const userOptions = computed(() => {
+    let filteredUsers = props.allUsers;
+    if (filters.value.filter_branch_id) {
+        filteredUsers = filteredUsers.filter(u => u.branch_id == filters.value.filter_branch_id);
+    }
+    return filteredUsers.map(u => ({
         label: u.full_name,
         value: u.user_id,
-    }))
-);
+    }));
+});
 
 const periodOptions = computed(() => [
     { label: 'Tahun Ini (YTD)', value: 'YTD' },
@@ -166,17 +205,19 @@ const totalPendingCount = computed(() => {
     const pa = alertsData.value.pendingActions || {};
     const sa = alertsData.value.systemAlerts || {};
     let count = 0;
-    if (sa.needs_recon) count++;
-    if (sa.needs_closing) count++;
-    if ((dashboardData.value.inventory?.lowStockProducts?.length || 0) > 0) count++;
-    if (pa.pending_clearance_count > 0) count++;
-    if (pa.so_change_requests_pending > 0) count++;
-    if (pa.stock_transfers_pending > 0) count++;
-    if (pa.stock_opnames_draft > 0) count++;
-    if (pa.invoice_draft > 0 || pa.po_draft > 0) count++;
-    if ((alertsData.value.expiringContracts?.length || 0) > 0) count++;
-    if (pa.so_pending_review_count > 0) count++;
-    if ((alertsData.value.creditExposureAlerts?.length || 0) > 0) count++;
+    if (sa.needs_recon) count += (sa.unreconciled_count || 1);
+    if (sa.needs_closing) count += 1;
+    const lowStock = pa.low_stock_count ?? dashboardData.value.inventory?.lowStockCount ?? dashboardData.value.inventory?.lowStockProducts?.length ?? 0;
+    count += lowStock;
+    count += (pa.pending_clearance_count || 0);
+    count += (pa.so_change_requests_pending || 0);
+    count += (pa.stock_transfers_pending || 0);
+    count += (pa.stock_opnames_draft || 0);
+    count += (pa.invoice_draft || 0);
+    count += (pa.po_draft || 0);
+    count += (alertsData.value.expiringContracts?.length || 0);
+    count += (pa.so_pending_review_count || 0);
+    count += (alertsData.value.creditExposureAlerts?.length || 0);
     return count;
 });
 
@@ -193,8 +234,8 @@ const totalPendingCount = computed(() => {
             ============================================================ -->
             <div class="bg-white dark:bg-zinc-900 rounded-lg shadow-sm border border-gray-150 dark:border-zinc-800 p-4 md:p-5">
 
-                <!-- Top: Branding + Quick Filters -->
-                <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+                <!-- Top: Branding + Filter Action Menu -->
+                <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
 
                     <!-- Left: Identity -->
                     <div class="flex items-center gap-3 shrink-0">
@@ -218,55 +259,112 @@ const totalPendingCount = computed(() => {
                         </div>
                     </div>
 
-                    <!-- Right: Filters -->
-                    <div class="flex flex-wrap items-end gap-3 w-full lg:w-auto">
-                        <div v-if="isAdmin && branches.length > 0" class="w-full sm:w-52">
-                            <SelectInput
-                                v-model="filters.filter_branch_id"
-                                :options="[{ label: '🌍 Semua Cabang (HQ)', value: '' }, ...branchOptions]"
-                                :filter="false"
-                                :showClear="false"
-                                placeholder="Semua Cabang (HQ)"
-                                @change="onFilterChange"
-                            />
+                    <!-- Right: Compact Filter Action Menu & Summary -->
+                    <div class="flex items-center flex-wrap gap-2 justify-start sm:justify-end shrink-0">
+                        
+                        <!-- Active Filter Summary Chips -->
+                        <div class="hidden md:inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400 bg-slate-100 dark:bg-zinc-800/70 px-2.5 py-1.5 rounded-lg border border-slate-200/80 dark:border-zinc-700/80 shrink-0">
+                            <SlidersHorizontal :size="12" class="text-slate-400 shrink-0" />
+                            <span>Filter:</span>
+                            <span class="font-bold text-slate-800 dark:text-zinc-200">
+                                {{ currentPeriodLabel }}
+                                <template v-if="isAdmin && filters.filter_branch_id"> &middot; {{ currentBranchLabel }}</template>
+                                <template v-if="isAdmin && filters.filter_user_id"> &middot; {{ currentUserLabel }}</template>
+                            </span>
                         </div>
 
-                        <div v-if="isAdmin" class="w-full sm:w-52">
-                            <SelectInput
-                                v-model="filters.filter_user_id"
-                                :options="[{ label: '👥 Semua Karyawan', value: '' }, ...userOptions]"
-                                :showClear="false"
-                                placeholder="Semua Karyawan"
-                                @change="onFilterChange"
-                            />
-                        </div>
-
-                        <div class="w-full sm:w-48">
-                            <SelectInput
-                                v-model="filters.period"
-                                :options="periodOptions"
-                                :filter="false"
-                                :showClear="false"
-                                placeholder="Pilih Periode"
-                                @change="onFilterChange"
-                            />
-                        </div>
-
-                        <!-- Export Action Menu -->
+                        <!-- Filter Trigger Button -->
                         <div class="relative shrink-0">
-                            <Button outlined severity="secondary" @click="toggleExportMenu" aria-haspopup="true" aria-controls="export_menu" class="h-10 w-10 p-0 flex items-center justify-center !rounded-lg text-gray-600 hover:bg-gray-100">
-                                <template #icon>
-                                    <Settings :size="18" />
-                                </template>
-                            </Button>
-                            <Menu ref="exportMenu" id="export_menu" :model="exportMenuItems" :popup="true" class="w-56 mt-2 shadow-lg rounded-lg border border-gray-200">
-                                <template #item="{ item, props }">
-                                    <a class="flex items-center px-4 py-2.5 cursor-pointer text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors" v-bind="props.action" @click="item.command ? item.command() : null">
-                                        <component :is="item.icon" :size="16" class="mr-3 text-gray-500 shrink-0" />
-                                        <span class="font-medium">{{ item.label }}</span>
-                                    </a>
-                                </template>
-                            </Menu>
+                            <button
+                                type="button"
+                                @click="toggleFilterPopover"
+                                aria-haspopup="true"
+                                aria-controls="filter_popover"
+                                class="h-9 px-3.5 inline-flex items-center gap-2 rounded-lg border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700/60 transition-all shadow-2xs focus:outline-none shrink-0 cursor-pointer"
+                            >
+                                <SlidersHorizontal :size="14" class="text-slate-500 dark:text-zinc-400 shrink-0" />
+                                <span class="text-xs font-bold whitespace-nowrap">Filter Data</span>
+                                <span v-if="activeFilterCount > 0" class="px-1.5 py-0.2 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[10px] font-black shrink-0">
+                                    {{ activeFilterCount }}
+                                </span>
+                                <ChevronDown :size="14" class="text-slate-400 shrink-0" />
+                            </button>
+
+                            <!-- Filter Popover Panel -->
+                            <Popover ref="filterPopover" id="filter_popover" class="w-80 sm:w-96 shadow-xl rounded-xl border border-gray-200 dark:border-zinc-800 p-0 overflow-hidden">
+                                <div class="p-4 space-y-4">
+                                    <!-- Popover Header -->
+                                    <div class="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-zinc-800">
+                                        <div class="flex items-center gap-2">
+                                            <SlidersHorizontal :size="16" class="text-slate-700 dark:text-zinc-300" />
+                                            <h4 class="font-bold text-sm text-slate-900 dark:text-white">Filter Dashboard</h4>
+                                        </div>
+                                        <button
+                                            v-if="activeFilterCount > 0"
+                                            @click="resetFilters"
+                                            type="button"
+                                            class="text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white flex items-center gap-1 transition-colors"
+                                        >
+                                            <RotateCcw :size="12" /> Reset
+                                        </button>
+                                    </div>
+
+                                    <!-- Filter Inputs Stack -->
+                                    <div class="space-y-3">
+                                        <div v-if="isAdmin && branches.length > 0">
+                                            <label class="block text-[11px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wider mb-1">
+                                                Cabang
+                                            </label>
+                                            <SelectInput
+                                                v-model="filters.filter_branch_id"
+                                                :options="[{ label: '🌍 Semua Cabang (HQ)', value: '' }, ...branchOptions]"
+                                                :filter="false"
+                                                :showClear="false"
+                                                placeholder="Semua Cabang (HQ)"
+                                                @change="onFilterChange"
+                                            />
+                                        </div>
+
+                                        <div v-if="isAdmin">
+                                            <label class="block text-[11px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wider mb-1">
+                                                Karyawan
+                                            </label>
+                                            <SelectInput
+                                                v-model="filters.filter_user_id"
+                                                :options="[{ label: '👥 Semua Karyawan', value: '' }, ...userOptions]"
+                                                :showClear="false"
+                                                placeholder="Semua Karyawan"
+                                                @change="onFilterChange"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-[11px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wider mb-1">
+                                                Periode Waktu
+                                            </label>
+                                            <SelectInput
+                                                v-model="filters.period"
+                                                :options="periodOptions"
+                                                :filter="false"
+                                                :showClear="false"
+                                                placeholder="Pilih Periode"
+                                                @change="onFilterChange"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <!-- Popover Footer -->
+                                    <div class="pt-3 border-t border-gray-100 dark:border-zinc-800 flex justify-end">
+                                        <button
+                                            type="button"
+                                            @click="filterPopover.hide()"
+                                            class="px-4 py-2 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-lg text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-100 transition-colors shadow-2xs"
+                                        >
+                                            Tutup
+                                        </button>
+                                    </div>
+                                </div>
+                            </Popover>
                         </div>
                     </div>
                 </div>
@@ -285,6 +383,7 @@ const totalPendingCount = computed(() => {
                 :systemAlerts="alertsData.systemAlerts"
                 :pendingActions="alertsData.pendingActions"
                 :lowStockProducts="dashboardData.inventory?.lowStockProducts"
+                :lowStockCount="alertsData?.pendingActions?.low_stock_count ?? dashboardData.inventory?.lowStockCount ?? 0"
                 :expiringContracts="alertsData.expiringContracts"
                 :creditExposureAlerts="alertsData.creditExposureAlerts"
                 :canViewFinancials="permissions.finance"
@@ -359,6 +458,7 @@ const totalPendingCount = computed(() => {
                             v-if="activeTab === 'inventory' && dashboardData.inventory"
                             :pendingActions="alertsData?.pendingActions || {}"
                             :lowStockProducts="dashboardData.inventory.lowStockProducts"
+                            :lowStockCount="alertsData?.pendingActions?.low_stock_count ?? dashboardData.inventory?.lowStockCount ?? 0"
                             :recentStockTransfers="dashboardData.inventory.recentStockTransfers"
                             :deadStockProducts="dashboardData.inventory.deadStockProducts"
                         />

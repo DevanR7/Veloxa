@@ -74,7 +74,7 @@ class ExpenseController extends Controller implements HasMiddleware
         if ($request->filled('start_date')) $query->whereDate('expense_date', '>=', $request->start_date);
         if ($request->filled('end_date')) $query->whereDate('expense_date', '<=', $request->end_date);
 
-        $expenses = $query->latest('expense_date')->latest('expense_id')->paginate(15)->withQueryString();
+        $expenses = $query->latest('expense_date')->latest('expense_id')->paginate(request('per_page', 15))->withQueryString();
         
         // Statistik Grid Cards
         $statTotalAmount = Expense::where('status', 'completed')->when(!$user->isGlobal(), fn($q) => $q->where('branch_id', $user->branch_id))->sum('amount');
@@ -100,14 +100,15 @@ class ExpenseController extends Controller implements HasMiddleware
         $cashAccounts = ChartOfAccount::where('account_type', 'Aset')->where('is_active', true)->orderBy('account_number')->get()
             ->filter(fn($account) => str_contains(strtolower($account->account_name), 'kas') || str_contains(strtolower($account->account_name), 'bank'))->values();
         $costCenters = CostCenter::where('is_active', true)->orderBy('name')->get();
-
         $employees = Employee::where('status', 'active')->orderBy('first_name')->get();
+        $projects = \App\Models\Project::where('status', 'active')->orderBy('name')->get(['project_id', 'project_number', 'name']);
 
         return Inertia::render('Expenses/Create', [
             'expenseAccounts' => $expenseAccounts,
             'cashAccounts' => $cashAccounts,
             'costCenters' => $costCenters,
             'employees' => $employees,
+            'projects' => $projects,
         ]);
     }
 
@@ -122,6 +123,7 @@ class ExpenseController extends Controller implements HasMiddleware
             'cost_center_id' => 'nullable|exists:cost_centers,id',
             'reference_number' => 'nullable|string|max:255',
             'employee_id' => 'nullable|exists:employees,id',
+            'project_id' => 'nullable|exists:projects,project_id',
             'attachment' => 'nullable|file|mimes:jpeg,png,jpg,webp,pdf|max:5120', 
         ]);
 
@@ -138,8 +140,6 @@ class ExpenseController extends Controller implements HasMiddleware
                 $attachmentPath = $request->file('attachment')->store('expenses', 'public');
             }
 
-            $expenseNumber = Expense::generateNumber($validated['expense_date']);
-            
             // Cek Bypass Jurnal
             $action = $request->input('submit_action', 'draft');
             $isBypass = (Auth::user()->isGlobal() || Auth::user()->can('edit-expenses')) && $action === 'posting';
@@ -149,6 +149,13 @@ class ExpenseController extends Controller implements HasMiddleware
             $approvedBy = $isBypass ? Auth::id() : null;
             $approvedAt = $isBypass ? now() : null;
 
+            // IMPLEMENTASI LATE NUMBERING: Draft pakai awalan sementara
+            if ($status === 'draft') {
+                $expenseNumber = 'DRAFT-EXP-' . time() . '-' . rand(100, 999);
+            } else {
+                $expenseNumber = Expense::generateNumber($validated['expense_date']);
+            }
+
             $expense = Expense::create([
                 'branch_id' => Auth::user()->branch_id,
                 'expense_number' => $expenseNumber,
@@ -157,6 +164,7 @@ class ExpenseController extends Controller implements HasMiddleware
                 'description' => $validated['description'],
                 'reference_number' => $validated['reference_number'] ?? null,
                 'employee_id' => $validated['employee_id'] ?? (Auth::user()->employee ? Auth::user()->employee->id : null),
+                'project_id' => $validated['project_id'] ?? null,
                 'approved_by' => $approvedBy,
                 'approved_at' => $approvedAt,
                 'chart_of_account_id' => $validated['chart_of_account_id'],
@@ -194,7 +202,16 @@ class ExpenseController extends Controller implements HasMiddleware
     public function requestApproval(Expense $expense): RedirectResponse
     {
         if ($expense->status !== 'draft') return back()->with('error', 'Hanya dokumen Draft yang bisa diajukan.');
-        $expense->update(['status' => 'pending_approval']);
+        
+        // IMPLEMENTASI LATE NUMBERING
+        if (str_starts_with($expense->expense_number, 'DRAFT-')) {
+            $expense->expense_number = Expense::generateNumber($expense->expense_date);
+        }
+
+        $expense->update([
+            'status' => 'pending_approval',
+            'expense_number' => $expense->expense_number
+        ]);
         return back()->with('success', 'Dokumen diajukan untuk disetujui Manajer/Atasan.');
     }
 
@@ -222,11 +239,17 @@ class ExpenseController extends Controller implements HasMiddleware
 
         DB::beginTransaction();
         try {
+            // IMPLEMENTASI LATE NUMBERING (jika dikonfirmasi langsung dari draft tanpa lewat pending)
+            if (str_starts_with($expense->expense_number, 'DRAFT-')) {
+                $expense->expense_number = Expense::generateNumber($expense->expense_date);
+            }
+
             // Menutup Celah: Mencatat jejak siapa yang menyetujui
             $expense->update([
                 'status' => 'completed',
                 'approved_by' => Auth::id(),
                 'approved_at' => now(),
+                'expense_number' => $expense->expense_number
             ]);
 
             $journalGroupId = "EXP-" . $expense->expense_id;
@@ -266,8 +289,8 @@ class ExpenseController extends Controller implements HasMiddleware
         $cashAccounts = ChartOfAccount::where('account_type', 'Aset')->where('is_active', true)->orderBy('account_number')->get()
             ->filter(fn($account) => str_contains(strtolower($account->account_name), 'kas') || str_contains(strtolower($account->account_name), 'bank'))->values();
         $costCenters = CostCenter::where('is_active', true)->orderBy('name')->get();
-
         $employees = Employee::where('status', 'active')->orderBy('first_name')->get();
+        $projects = \App\Models\Project::where('status', 'active')->orderBy('name')->get(['project_id', 'project_number', 'name']);
 
         return Inertia::render('Expenses/Edit', [
             'expense' => $expense,
@@ -275,6 +298,7 @@ class ExpenseController extends Controller implements HasMiddleware
             'cashAccounts' => $cashAccounts,
             'costCenters' => $costCenters,
             'employees' => $employees,
+            'projects' => $projects,
         ]);
     }
 
@@ -291,6 +315,7 @@ class ExpenseController extends Controller implements HasMiddleware
             'cost_center_id' => 'nullable|exists:cost_centers,id',
             'reference_number' => 'nullable|string|max:255',
             'employee_id' => 'nullable|exists:employees,id',
+            'project_id' => 'nullable|exists:projects,project_id',
             'attachment' => 'nullable|file|mimes:jpeg,png,jpg,pdf|max:5120', 
         ]);
 
@@ -314,6 +339,7 @@ class ExpenseController extends Controller implements HasMiddleware
                 'cash_bank_account_id' => $validated['cash_bank_account_id'],
                 'cost_center_id' => $validated['cost_center_id'] ?? null,
                 'employee_id' => $validated['employee_id'] ?? $expense->employee_id ?? (Auth::user()->employee ? Auth::user()->employee->id : null),
+                'project_id' => $validated['project_id'] ?? null,
                 'category' => $expenseAccount->account_name, 
                 'status' => $newStatus
             ]);

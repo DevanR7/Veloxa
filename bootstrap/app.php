@@ -17,24 +17,41 @@ return Application::configure(basePath: dirname(__DIR__))
         // 3. Route Console (Artisan commands)
         commands: __DIR__.'/../routes/console.php',
         
+        // 4. Route Channels (Broadcasting)
+        channels: __DIR__.'/../routes/channels.php',
+        
         health: '/up',
         
         // 4. Registrasi Route Tambahan (Admin & Client)
         then: function () {
+            $adminDomain = env('ADMIN_DOMAIN');
+            $clientDomain = env('CLIENT_DOMAIN');
+
             // Konfigurasi Route ADMIN — prefix diganti /velx/ untuk keamanan (tidak mudah ditebak)
-            Route::middleware(['web', 'sanitize.money']) 
+            $adminRoute = Route::middleware(['web', 'sanitize.money']) 
                 ->prefix('velx')      
-                ->name('admin.')       
-                ->group(base_path('routes/admin.php'));
+                ->name('admin.');
+            
+            if ($adminDomain) {
+                $adminRoute->domain($adminDomain);
+            }
+            
+            $adminRoute->group(base_path('routes/admin.php'));
 
             // Konfigurasi Route CLIENT (Kembalikan seperti semula)
-            Route::middleware(['web'])
-                ->group(base_path('routes/client.php'));
+            $clientRoute = Route::middleware(['web']);
+
+            if ($clientDomain) {
+                $clientRoute->domain($clientDomain);
+            }
+
+            $clientRoute->group(base_path('routes/client.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware) {
         
         $middleware->web(append: [
+            \App\Http\Middleware\SetLocale::class,
             \App\Http\Middleware\HandleInertiaRequests::class,
             \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
             \Illuminate\Cookie\Middleware\EncryptCookies::class,
@@ -56,6 +73,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'client.approved' => \App\Http\Middleware\CheckClientApprovedStatus::class,
             'CheckClientLockStatus' => \App\Http\Middleware\CheckClientLockStatus::class,
             'ensure.client.profile.complete' => \App\Http\Middleware\EnsureClientProfileIsComplete::class,
+            'client.active' => \App\Http\Middleware\EnsureActiveClientSelected::class,
 
             // Package External
             'sanitize.money' => \App\Http\Middleware\SanitizeMoneyInput::class,
@@ -69,6 +87,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'api/midtrans/*',
             '/api/midtrans/*',
             'velx/payment/callback',
+            'velx/print-templates/preview*',
+            'print-templates/preview*',
         ]);
 
         // C. Redirect Login (Pengganti Authenticate.php)
@@ -98,24 +118,15 @@ return Application::configure(basePath: dirname(__DIR__))
         
         // Mencegat Error 404 (Not Found) & Model Not Found
         $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $e, Request $request) {
-            
-            // 1. Jika nyasar di area Admin (prefix /velx/)
-            if ($request->is('velx') || $request->is('velx/*')) {
+            if ($request->is('velx') || $request->is('velx/*') || $request->is('client') || $request->is('client/*')) {
                 return \Inertia\Inertia::render('Error/Index', ['status' => 404])->toResponse($request)->setStatusCode(404);
             }
-            
-            // 2. Jika nyasar di area Client
-            if ($request->is('client') || $request->is('client/*')) {
-                return response()->view('errors.404-client', [], 404);
-            }
-            
-            // 3. Jika nyasar di Web Publik (Luar Admin & Client)
             return response()->view('errors.404-web', [], 404);
         });
 
         // Mencegat Error 403 (Forbidden / Akses Ditolak)
         $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException $e, Request $request) {
-            if ($request->is('velx') || $request->is('velx/*')) {
+            if ($request->is('velx') || $request->is('velx/*') || $request->is('client') || $request->is('client/*')) {
                 return \Inertia\Inertia::render('Error/Index', ['status' => 403])->toResponse($request)->setStatusCode(403);
             }
             return response()->view('errors.403', [], 403);
@@ -123,9 +134,20 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Mencegat Error 419 (CSRF Token Expired)
         $exceptions->render(function (\Illuminate\Session\TokenMismatchException $e, Request $request) {
-            if ($request->is('velx') || $request->is('velx/*')) {
+            // Jika terjadi pada route auth / login, redirect back agar form mendapatkan CSRF token baru secara mulus
+            if ($request->is('velx/login') || $request->is('client/login') || $request->is('login') || $request->is('*/login')) {
+                return back()->with('error', 'Sesi login telah diperbarui. Silakan masukkan kembali kredensial Anda.');
+            }
+
+            // Jika request via Inertia, kembalikan ke halaman sebelumnya dengan flash message
+            if ($request->header('X-Inertia')) {
+                return back()->with('error', 'Sesi Anda telah kedaluwarsa. Halaman telah diperbarui, silakan coba kembali.');
+            }
+
+            if ($request->is('velx') || $request->is('velx/*') || $request->is('client') || $request->is('client/*')) {
                 return \Inertia\Inertia::render('Error/Index', ['status' => 419])->toResponse($request)->setStatusCode(419);
             }
+
             return response()->view('errors.419', [], 419);
         });
 
@@ -133,7 +155,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, Request $request) {
             $code = $e->getStatusCode();
             
-            if ($request->is('velx') || $request->is('velx/*')) {
+            if ($request->is('velx') || $request->is('velx/*') || $request->is('client') || $request->is('client/*')) {
                 return \Inertia\Inertia::render('Error/Index', ['status' => $code])->toResponse($request)->setStatusCode($code);
             }
 

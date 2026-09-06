@@ -76,6 +76,10 @@ defineProps({
                                 <dt class="text-gray-500">Prefix Purchase Order</dt>
                                 <dd class="font-mono text-gray-900 dark:text-gray-100">{{ settings.prefix_po || 'PO-' }}</dd>
                             </div>
+                            <div class="py-3 flex justify-between">
+                                <dt class="text-gray-500">Judul Default Invoice</dt>
+                                <dd class="font-semibold text-gray-900 dark:text-gray-100">{{ settings.default_invoice_document_title || 'INVOICE' }}</dd>
+                            </div>
                         </dl>
                     </CardSection>
                 </CardWrapper>

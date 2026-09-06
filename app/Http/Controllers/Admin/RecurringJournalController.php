@@ -49,7 +49,7 @@ class RecurringJournalController extends Controller implements HasMiddleware
             $query->where('branch_id', $user->branch_id);
         }
 
-        $schedules = $query->orderBy('created_at', 'desc')->paginate(10);
+        $schedules = $query->orderBy('created_at', 'desc')->paginate(request('per_page', 10));
         
         $logsQuery = RecurringJournalLog::with('recurringJournal');
         if (!$user->isGlobal()) {

@@ -94,7 +94,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             if ($request->filled('start_date')) $bpQuery->whereDate('payment_date', '>=', $request->start_date);
             if ($request->filled('end_date')) $bpQuery->whereDate('payment_date', '<=', $request->end_date);
 
-            $bulkPayments = $bpQuery->paginate(15)->withQueryString();
+            $bulkPayments = $bpQuery->paginate(request('per_page', 15))->withQueryString();
         } else {
             $query = PurchaseOrder::with(['supplier', 'requester', 'items', 'tax']);
 
@@ -141,7 +141,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
                     break;
             }
 
-            $purchaseOrders = $query->paginate(15)->withQueryString();
+            $purchaseOrders = $query->paginate(request('per_page', 15))->withQueryString();
         }
 
         // Kirim data dropdown filter ke Vue
@@ -191,9 +191,11 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             ->get();
         $employees  = Employee::where('status', 'active')->orderBy('first_name')->get();
         $taxes      = \App\Models\Tax::where('is_active', true)->get();
-        $currencies = \App\Models\Currency::where('is_active', true)->orderBy('code')->get();
+        // $currencies = \App\Models\Currency::where('is_active', true)->orderBy('code')->get();
+        $currencies = [];
+        $projects = \App\Models\Project::where('status', 'active')->orderBy('name')->get(['project_id', 'project_number', 'name']);
         
-        return Inertia::render('PurchaseOrders/Create', compact('suppliers', 'products', 'employees', 'taxes', 'currencies'));
+        return Inertia::render('PurchaseOrders/Create', compact('suppliers', 'products', 'employees', 'taxes', 'currencies', 'projects'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -223,11 +225,14 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             'use_custom_dpp_factor' => 'sometimes|boolean',
             'custom_dpp_factor' => 'nullable|numeric|min:0',
             'tax_id' => 'nullable|exists:taxes,id',
+            'withholding_tax_id' => 'nullable|exists:taxes,id',
+            'efaktur_number' => 'nullable|string|max:19',
             'additional_costs' => 'nullable|array',
             'additional_costs.*.description' => 'required_with:additional_costs|string|max:255',
             'additional_costs.*.amount' => 'required_with:additional_costs|numeric|min:0',
-            'currency_code' => 'nullable|string|exists:currencies,code',
+            'currency_code' => 'nullable|string|max:3',
             'exchange_rate' => 'nullable|numeric|min:0.000001',
+            'project_id' => 'nullable|exists:projects,project_id',
         ]);
 
         DB::beginTransaction();
@@ -263,20 +268,32 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             $options['additional_costs_total'] = $totalAdditionalCosts; 
             $calc = PurchaseOrderCalculator::calculate($options);
 
+            $withholdingTaxAmount = 0;
+            if (!empty($validated['withholding_tax_id'])) {
+                $wht = \App\Models\Tax::find($validated['withholding_tax_id']);
+                if ($wht && $wht->is_withholding) {
+                    $withholdingTaxAmount = round($calc['dpp'] * ($wht->rate / 100), 2);
+                }
+            }
+
             $po = PurchaseOrder::create([
                 'branch_id' => Auth::user()->branch_id,
-                'po_number' => PurchaseOrder::generatePoNumber($validated['supplier_id'], $validated['order_date']),
+                'po_number' => 'DRAFT-PO-' . time() . '-' . rand(100, 999),
                 'supplier_id' => $validated['supplier_id'],
                 'supplier_invoice_number' => $request->input('supplier_invoice_number'),
                 'order_date' => $validated['order_date'],
                 'due_date' => $request->input('due_date'),
                 'requester_employee_id' => $request->input('requester_employee_id'),
+                'project_id' => $validated['project_id'] ?? null,
                 'user_id_admin' => Auth::id(),
                 'notes' => $request->input('notes'),
                 'status' => 'draft',
                 'payment_status' => 'unpaid',
                 'subtotal' => $calc['subtotal'],
                 'tax_id' => $request->input('tax_id'),
+                'withholding_tax_id' => $validated['withholding_tax_id'] ?? null,
+                'withholding_tax_amount' => $withholdingTaxAmount,
+                'efaktur_number' => $validated['efaktur_number'] ?? null,
                 'apply_disc_fee' => $request->boolean('apply_disc_fee'),
                 'disc_fee_percent' => $request->input('disc_fee_percent'),
                 'disc_fee_amount' => $calc['disc_fee_amount'],
@@ -522,9 +539,11 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             ->get();
         $employees  = Employee::where('status', 'active')->orderBy('first_name')->get();
         $taxes      = \App\Models\Tax::where('is_active', true)->get();
-        $currencies = \App\Models\Currency::where('is_active', true)->orderBy('code')->get();
+        // $currencies = \App\Models\Currency::where('is_active', true)->orderBy('code')->get();
+        $currencies = [];
+        $projects = \App\Models\Project::where('status', 'active')->orderBy('name')->get(['project_id', 'project_number', 'name']);
 
-        return Inertia::render('PurchaseOrders/Edit', compact('purchaseOrder', 'suppliers', 'products', 'employees', 'taxes', 'currencies'));
+        return Inertia::render('PurchaseOrders/Edit', compact('purchaseOrder', 'suppliers', 'products', 'employees', 'taxes', 'currencies', 'projects'));
     }
 
     public function update(Request $request, PurchaseOrder $purchaseOrder): RedirectResponse
@@ -561,11 +580,13 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             'use_custom_dpp_factor' => 'sometimes|boolean',
             'custom_dpp_factor' => 'nullable|numeric|min:0',
             'tax_id' => 'nullable|exists:taxes,id',
+            'withholding_tax_id' => 'nullable|exists:taxes,id',
+            'efaktur_number' => 'nullable|string|max:19',
             'additional_costs' => 'nullable|array',
-            'additional_costs.*.description' => 'required_with:additional_costs|string|max:255',
             'additional_costs.*.amount' => 'required_with:additional_costs|numeric|min:0',
-            'currency_code' => 'nullable|string|exists:currencies,code',
+            'currency_code' => 'nullable|string|max:3',
             'exchange_rate' => 'nullable|numeric|min:0.000001',
+            'project_id' => 'nullable|exists:projects,project_id',
         ]);
 
         DB::beginTransaction();
@@ -573,14 +594,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             $oldDate = \Carbon\Carbon::parse($purchaseOrder->order_date);
             $newDate = \Carbon\Carbon::parse($validated['order_date']);
             
-            $oldSupplierId = $purchaseOrder->supplier_id;
-            $newSupplierId = $validated['supplier_id'];
-
-            if ($newSupplierId != $oldSupplierId || $oldDate->format('Y-m') != $newDate->format('Y-m')) {
-                $newPoNumber = PurchaseOrder::generatePoNumber($newSupplierId, $validated['order_date']);
-            } else {
-                $newPoNumber = $purchaseOrder->po_number;
-            }
+            $newPoNumber = $purchaseOrder->po_number;
 
             $itemSubtotal = 0.0;
             $submittedItemIds = collect($validated['products'])->pluck('item_id')->filter()->toArray();
@@ -674,6 +688,14 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             $options['additional_costs_total'] = $totalAdditionalCosts; 
             $calc = PurchaseOrderCalculator::calculate($options);
 
+            $withholdingTaxAmount = 0;
+            if (!empty($validated['withholding_tax_id'])) {
+                $wht = \App\Models\Tax::find($validated['withholding_tax_id']);
+                if ($wht && $wht->is_withholding) {
+                    $withholdingTaxAmount = round($calc['dpp'] * ($wht->rate / 100), 2);
+                }
+            }
+
             $purchaseOrder->update([
                 'po_number' => $newPoNumber, 
                 'supplier_id' => $validated['supplier_id'],
@@ -681,8 +703,12 @@ class PurchaseOrderController extends Controller implements HasMiddleware
                 'order_date' => $validated['order_date'],
                 'due_date' => $request->input('due_date'),
                 'requester_employee_id' => $request->input('requester_employee_id'),
+                'project_id' => $validated['project_id'] ?? null,
                 'notes' => $request->input('notes'),
                 'tax_id' => $request->input('tax_id'),
+                'withholding_tax_id' => $validated['withholding_tax_id'] ?? null,
+                'withholding_tax_amount' => $withholdingTaxAmount,
+                'efaktur_number' => $validated['efaktur_number'] ?? null,
                 'subtotal' => $calc['subtotal'],
                 'apply_disc_fee' => $request->boolean('apply_disc_fee'),
                 'disc_fee_percent' => $request->input('disc_fee_percent'),
@@ -999,8 +1025,15 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         if ($purchaseOrder->status !== 'draft') return back()->with('error', 'Pesanan tidak dapat diproses karena status bukan Draft.');
         if ($purchaseOrder->items()->count() === 0) return back()->with('error', 'Harap tambahkan item barang terlebih dahulu sebelum memproses pesanan.');
 
-        $purchaseOrder->update(['status' => 'ordered']);
-        return back()->with('success', 'Pesanan berhasil dikunci (Status: Ordered). Menunggu barang datang.');
+        // IMPLEMENTASI LATE NUMBERING: Generate nomor hanya saat di-Approve (dikunci)
+        if (str_starts_with($purchaseOrder->po_number, 'DRAFT-')) {
+            $purchaseOrder->po_number = PurchaseOrder::generatePoNumber($purchaseOrder->supplier_id, $purchaseOrder->order_date);
+        }
+
+        $purchaseOrder->status = 'ordered';
+        $purchaseOrder->save();
+
+        return back()->with('success', 'Pesanan berhasil dikunci (Status: Ordered) dengan nomor: ' . $purchaseOrder->po_number . '. Menunggu barang datang.');
     }
 
     private function reverseAndClearJournal($journalGroupId)

@@ -20,7 +20,7 @@ class JobTitleController extends Controller
                       ->orWhere('code', 'like', "%{$search}%");
             })
             ->latest()
-            ->paginate(10)
+            ->paginate(request('per_page', 10))
             ->withQueryString();
             
         // Map level label and salary range for frontend

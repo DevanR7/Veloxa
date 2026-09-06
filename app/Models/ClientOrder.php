@@ -29,8 +29,12 @@ class ClientOrder extends Model
         'client_id',        
         'order_number',     
         'employee_id_sales',    
+        'serving_employee_id',
+        'primary_commission_percentage',
+        'serving_commission_percentage',
         'invoice_id',       
         'order_date',
+        'due_date',
         'subtotal',
         'discount_percentage',
         'discount_amount',
@@ -48,12 +52,30 @@ class ClientOrder extends Model
         'status',
         'order_source',
         'notes',          
+        'system_notes',
+        'original_items_snapshot',
     ];
 
     protected $casts = [
         'order_date' => 'date',
+        'due_date' => 'date',
         'total_amount' => 'float',
+        'original_items_snapshot' => 'array',
+        'primary_commission_percentage' => 'float',
+        'serving_commission_percentage' => 'float',
     ];
+
+    public function servingSalesperson(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'serving_employee_id');
+    }
+
+    public function appendSystemLog(string $logMessage): void
+    {
+        $existing = trim($this->system_notes ?? '');
+        $entry = str_starts_with($logMessage, '[Sistem:') ? $logMessage : "[Sistem: {$logMessage}]";
+        $this->system_notes = $existing !== '' ? $existing . "\n" . $entry : $entry;
+    }
 
     protected static function booted()
     {
@@ -69,8 +91,13 @@ class ClientOrder extends Model
     // =========================================================================
     // FIX BUG: GENERATOR NOMOR SO DINAMIS (ANTI DUPLICATE ENTRY 1062)
     // =========================================================================
-    public static function generateOrderNumber($salesUserId = null, $orderDate = null): string
-    {
+    public static function generateOrderNumber(
+        $salesUserId = null, 
+        $orderDate = null, 
+        $orderSource = 'sales', 
+        $branchId = null, 
+        $clientId = null
+    ): string {
         $date = $orderDate ? \Carbon\Carbon::parse($orderDate) : now();
         $year = $date->format('Y');
         $month = $date->format('m');
@@ -78,41 +105,72 @@ class ClientOrder extends Model
         $prefixSO = strtoupper(Setting::getValue('prefix_so', 'SO'));
         $hqAlias = strtoupper(Setting::getValue('hq_code_alias', 'HQ'));
         
-        $prefix = $salesUserId ? $prefixSO : "CO"; 
+        $prefix = ($orderSource === 'client') ? 'CO-WEB' : $prefixSO;
         
-        $user = \Illuminate\Support\Facades\Auth::user();
-        $branchId = $user ? $user->branch_id : null;
-        $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : $hqAlias;
+        $targetBranch = null;
 
-        $salesCode = '';
-        if ($salesUserId) {
-            $sales = Employee::with('branch')->find($salesUserId);
-            if ($sales) {
-                if ($sales->sales_code ?? $sales->employee_code) {
-                    $salesCode = '/' . strtoupper($sales->sales_code ?? $sales->employee_code);
-                }
-                if (!$branchId && $sales->branch) {
-                    $branchId = $sales->branch_id;
-                    $branchCode = strtoupper($sales->branch->code);
+        // 1. Prioritaskan branchId jika langsung di-pass
+        if ($branchId) {
+            $targetBranch = Branch::find($branchId);
+        }
+
+        // 2. Jika clientId di-pass
+        if (!$targetBranch && $clientId) {
+            $client = Client::with('branch')->find($clientId);
+            if ($client && $client->branch) {
+                $targetBranch = $client->branch;
+                $branchId = $client->branch_id;
+            }
+        }
+
+        // 3. Jika orderSource = 'client' (portal online client)
+        if (!$targetBranch && $orderSource === 'client') {
+            $sessionClientId = session('active_client_id');
+            if ($sessionClientId) {
+                $client = Client::with('branch')->find($sessionClientId);
+                if ($client && $client->branch) {
+                    $targetBranch = $client->branch;
+                    $branchId = $client->branch_id;
                 }
             }
         }
 
-        return self::generateGaplessNumber(
-            date: $date,
-            prefix: $prefix,
-            tableName: 'orders',
-            columnName: 'order_number',
-            formatClosure: function ($sequence) use ($prefix, $branchCode, $year, $month, $salesCode) {
-                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
-                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}{$salesCode}";
-            },
-            branchId: $branchId,
-            counterGroup: 'orders',
-            sequenceCheckClosure: function ($sequence) use ($prefix, $branchCode, $year, $month) {
-                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
-                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}%";
+        // 4. Jika salesUserId di-pass
+        $salesCode = '';
+        if ($salesUserId) {
+            $sales = Employee::with('branch')->find($salesUserId);
+            if ($sales) {
+                if ($sales->sales_code ?? $sales->agent_code) {
+                    $salesCode = '/' . strtoupper($sales->sales_code ?? $sales->agent_code);
+                }
+                if (!$targetBranch && $sales->branch) {
+                    $targetBranch = $sales->branch;
+                    $branchId = $sales->branch_id;
+                }
             }
+        }
+
+        // 5. Cek Auth user (Admin / Staff yang sedang login di portal internal)
+        if (!$targetBranch) {
+            $user = \Illuminate\Support\Facades\Auth::user();
+            if ($user && $user->branch) {
+                $targetBranch = $user->branch;
+                $branchId = $user->branch_id;
+            }
+        }
+
+        $branchCode = $targetBranch ? strtoupper($targetBranch->code) : $hqAlias;
+
+        return self::generateStandardNumber(
+            $date,
+            $prefixSO,
+            'orders',
+            'order_number',
+            'orders',
+            $branchId,
+            $prefix,
+            null,
+            $salesCode ? ltrim($salesCode, '/') : null
         );
     }
 
@@ -154,5 +212,10 @@ class ClientOrder extends Model
     public function cancellationLog(): \Illuminate\Database\Eloquent\Relations\MorphOne
     {
         return $this->morphOne(\App\Models\DocumentCancellationLog::class, 'document');
+    }
+
+    public function quotation(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(SalesQuotation::class, 'order_id', 'order_id');
     }
 }

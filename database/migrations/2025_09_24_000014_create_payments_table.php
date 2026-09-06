@@ -11,6 +11,7 @@ return new class extends Migration
         Schema::create('payments', function (Blueprint $table) {
             $table->id('payment_id');
             $table->foreignId('branch_id')->nullable()->constrained('branches')->restrictOnDelete();
+            $table->string('payment_number', 50)->nullable()->unique();
             $table->foreignId('invoice_id')
                 ->constrained('invoices', 'invoice_id')
                 ->onDelete('restrict'); 

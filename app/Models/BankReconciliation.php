@@ -37,23 +37,24 @@ class BankReconciliation extends Model
         'difference' => 'float',
     ];
 
-    public static function generateNumber($date = null): string
+    public static function generateNumber($date = null, $branchId = null): string
     {
-        $dateObj = $date ? \Carbon\Carbon::parse($date) : now();
-        $year = $dateObj->format('Y');
-        $month = $dateObj->format('m');
-        $user = auth()->user();
-        $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
-        $branchId = $user ? $user->branch_id : null;
+        $d = $date ? \Carbon\Carbon::parse($date) : now();
+        $user = \Illuminate\Support\Facades\Auth::user();
+        
+        if (!$branchId && $user && $user->branch_id) {
+            $branchId = $user->branch_id;
+        }
 
-        $prefix = "REC";
-        return self::generateGaplessNumber(
-            $dateObj, $prefix, 'bank_reconciliations', 'reconciliation_number',
-            function($sequence) use ($prefix, $branchCode, $year, $month) {
-                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
-                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
-            },
-            $branchId, 'REC'
+        $prefix = strtoupper(\App\Models\Setting::getValue('prefix_rec', 'REC'));
+
+        return self::generateStandardNumber(
+            $d,
+            $prefix,
+            'bank_reconciliations',
+            'reconciliation_number',
+            'bank_reconciliations',
+            $branchId
         );
     }
 

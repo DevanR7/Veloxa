@@ -28,6 +28,7 @@ const props = defineProps({
 
 const form = ref({
     user_id: props.filters.user_id || null,
+    user_type: props.filters.user_type || null,
     action: props.filters.action || null,
     subject_type: props.filters.subject_type || null,
     date_range: (props.filters.start_date && props.filters.end_date) 
@@ -44,6 +45,12 @@ const actionOptions = [
     { label: 'Delete', value: 'delete' },
     { label: 'Login', value: 'login' },
     { label: 'Logout', value: 'logout' },
+];
+
+const userTypeOptions = [
+    { label: 'Semua Tipe', value: null },
+    { label: 'User Admin', value: 'admin' },
+    { label: 'User Klien', value: 'client' },
 ];
 
 const getSeverityClass = (action) => {
@@ -69,6 +76,7 @@ const getFiltersPayload = (overrides = {}) => {
 
     return {
         user_id: form.value.user_id,
+        user_type: form.value.user_type,
         action: form.value.action,
         subject_type: form.value.subject_type,
         start_date: start,
@@ -86,7 +94,7 @@ watch(form, throttle(() => {
 }, 300), { deep: true });
 
 const resetFilters = () => {
-    form.value = { user_id: null, action: null, subject_type: null, date_range: null };
+    form.value = { user_id: null, user_type: null, action: null, subject_type: null, date_range: null };
 };
 
 const showDetail = (log) => {
@@ -122,7 +130,8 @@ const onPageChange = (event) => {
 
         <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
             
-            <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 grid grid-cols-1 md:grid-cols-5 gap-4 rounded-t-2xl">
+            <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 grid grid-cols-1 md:grid-cols-6 gap-4 rounded-t-2xl">
+                <Select v-model="form.user_type" :options="userTypeOptions" optionLabel="label" optionValue="value" placeholder="Tipe User" class="w-full" showClear />
                 <Select v-model="form.user_id" :options="users" optionLabel="label" optionValue="value" placeholder="Filter User" class="w-full" showClear filter />
                 <Select v-model="form.subject_type" :options="subjects" optionLabel="label" optionValue="value" placeholder="Filter Modul" class="w-full" showClear filter />
                 <Select v-model="form.action" :options="actionOptions" optionLabel="label" optionValue="value" placeholder="Tipe Aksi" class="w-full" showClear />
@@ -158,18 +167,25 @@ const onPageChange = (event) => {
 
                         <Column field="user.full_name" header="Pengguna">
                             <template #body="{ data }">
-                                <div class="flex items-center gap-2">
-                                    <div class="w-6 h-6 rounded-md bg-gray-200 dark:bg-gray-700 flex items-center justify-center overflow-hidden shrink-0">
-                                        <img v-if="data.user?.avatar_url" :src="data.user.avatar_url" class="w-full h-full object-cover">
-                                        <Bot v-else-if="!data.user" :size="14" class="text-gray-500 dark:text-gray-400" />
-                                        <User v-else :size="14" class="text-gray-500 dark:text-gray-400" />
+                                <div class="flex flex-col gap-1">
+                                    <div class="flex items-center gap-2">
+                                        <div class="w-6 h-6 rounded-md bg-gray-200 dark:bg-gray-700 flex items-center justify-center overflow-hidden shrink-0">
+                                            <img v-if="data.user?.avatar_url" :src="data.user.avatar_url" class="w-full h-full object-cover">
+                                            <Bot v-else-if="!data.user" :size="14" class="text-gray-500 dark:text-gray-400" />
+                                            <User v-else :size="14" class="text-gray-500 dark:text-gray-400" />
+                                        </div>
+                                        <span 
+                                            v-tooltip.top="data.user?.full_name || data.user?.name || 'System Auto'" 
+                                            class="text-sm font-medium text-gray-800 dark:text-gray-200 truncate max-w-[120px] cursor-pointer"
+                                        >
+                                            {{ data.user?.full_name || data.user?.name || 'System Auto' }}
+                                        </span>
                                     </div>
-                                    <span 
-                                        v-tooltip.top="data.user?.full_name || 'System Auto'" 
-                                        class="text-sm font-medium text-gray-800 dark:text-gray-200 truncate max-w-[120px] cursor-pointer"
-                                    >
-                                        {{ data.user?.full_name || 'System Auto' }}
-                                    </span>
+                                    <div v-if="data.user_type" class="ml-8">
+                                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400 border border-gray-200 dark:border-gray-700">
+                                            {{ data.user_type === 'admin' ? 'Admin' : 'Client' }}
+                                        </span>
+                                    </div>
                                 </div>
                             </template>
                         </Column>
@@ -228,12 +244,17 @@ const onPageChange = (event) => {
                                 </div>
                                 <div class="flex flex-col">
                                     <span 
-                                        v-tooltip.top="data.user?.full_name || 'System Auto'" 
+                                        v-tooltip.top="data.user?.full_name || data.user?.name || 'System Auto'" 
                                         class="text-sm font-medium text-gray-900 dark:text-gray-100 truncate max-w-[120px] cursor-pointer"
                                     >
-                                        {{ data.user?.full_name || 'System Auto' }}
+                                        {{ data.user?.full_name || data.user?.name || 'System Auto' }}
                                     </span>
-                                    <span class="text-xs font-mono text-gray-500">{{ data.ip_address || 'N/A' }}</span>
+                                    <span class="text-xs font-mono text-gray-500">
+                                        <span v-if="data.user_type" class="mr-1 px-1 py-0.5 rounded text-[8px] font-bold uppercase tracking-wider bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400 border border-gray-200 dark:border-gray-700">
+                                            {{ data.user_type === 'admin' ? 'Admin' : 'Client' }}
+                                        </span>
+                                        {{ data.ip_address || 'N/A' }}
+                                    </span>
                                 </div>
                             </div>
                             <TableActionButton :icon="Eye" severity="secondary" @click="showDetail(data)" />
@@ -277,7 +298,10 @@ const onPageChange = (event) => {
                     <div class="bg-gray-50 dark:bg-gray-800/50 p-3 rounded-lg border border-gray-100 dark:border-gray-800">
                         <span class="block text-[10px] uppercase tracking-widest text-gray-400 mb-1">Pengguna (Aktor)</span>
                         <div class="flex items-center gap-2">
-                            <span class="font-medium text-gray-800 dark:text-gray-200">{{ selectedLog.user?.full_name || 'System Auto' }}</span>
+                            <span class="font-medium text-gray-800 dark:text-gray-200">{{ selectedLog.user?.full_name || selectedLog.user?.name || 'System Auto' }}</span>
+                            <span v-if="selectedLog.user_type" class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+                                {{ selectedLog.user_type === 'admin' ? 'Admin' : 'Client' }}
+                            </span>
                         </div>
                     </div>
                     <div class="bg-gray-50 dark:bg-gray-800/50 p-3 rounded-lg border border-gray-100 dark:border-gray-800">

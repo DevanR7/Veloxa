@@ -11,6 +11,7 @@ return new class extends Migration
         Schema::create('purchase_order_payments', function (Blueprint $table) {
             $table->id();
             $table->foreignId('branch_id')->nullable()->constrained('branches')->restrictOnDelete();
+            $table->string('payment_number', 50)->nullable()->unique();
             $table->foreignId('po_id')
                 ->constrained('purchase_orders', 'po_id')
                 ->onDelete('cascade');

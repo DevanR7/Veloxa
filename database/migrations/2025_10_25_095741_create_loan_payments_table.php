@@ -13,6 +13,7 @@ return new class extends Migration
             $table->foreignId('loan_id')
                 ->constrained('loans', 'loan_id')
                 ->onDelete('cascade');
+            $table->string('payment_number', 50)->nullable()->unique();
             $table->date('payment_date');
             $table->decimal('principal_paid', 20, 2);
             $table->decimal('interest_paid', 20, 2);

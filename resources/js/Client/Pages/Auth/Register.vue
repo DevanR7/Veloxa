@@ -4,8 +4,9 @@ import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import GuestLayout from '../../Layouts/GuestLayout.vue'; 
 
 import TextInput from '@/Components/Form/TextInput.vue';
+import PasswordInput from '@/Components/Form/PasswordInput.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
-import { Lock, AlertCircle, KeyRound } from 'lucide-vue-next';
+import { AlertCircle } from 'lucide-vue-next';
 
 import Password from 'primevue/password';
 import Message from 'primevue/message';
@@ -21,7 +22,8 @@ const page = usePage();
 const flashError = computed(() => page.props.flash?.error || page.props.error);
 
 const form = useForm({
-    client_name: '',
+    name: '',
+    company_name: '',
     email: '',
     password: '',
     password_confirmation: '',
@@ -72,7 +74,8 @@ const submit = () => {
     form.clearErrors();
 
     let hasError = false;
-    if (!form.client_name) { form.setError('client_name', 'Nama Klien / Perusahaan wajib diisi.'); hasError = true; }
+    if (!form.name) { form.setError('name', 'Nama Lengkap wajib diisi.'); hasError = true; }
+    if (!form.company_name) { form.setError('company_name', 'Nama Instansi / Perusahaan wajib diisi.'); hasError = true; }
     if (!form.email) { form.setError('email', 'Email wajib diisi.'); hasError = true; }
     if (!form.password) { form.setError('password', 'Password wajib diisi.'); hasError = true; }
     if (!form.password_confirmation) { form.setError('password_confirmation', 'Konfirmasi password wajib diisi.'); hasError = true; }
@@ -112,42 +115,28 @@ const submit = () => {
 
         <form @submit.prevent="submit" novalidate class="space-y-5">
             
-            <TextInput id="client_name" v-model="form.client_name" label="Nama Instansi / Perusahaan" leftIcon="badge" placeholder="Contoh: PT Sukses Makmur" :errorMessage="form.errors.client_name" required autofocus class="!text-sm" />
+            <TextInput id="name" v-model="form.name" label="Nama Lengkap Anda" leftIcon="user" placeholder="Contoh: Budi Santoso" :errorMessage="form.errors.name" required autofocus class="!text-sm" />
+            <TextInput id="company_name" v-model="form.company_name" label="Nama Instansi / Perusahaan" leftIcon="badge" placeholder="Contoh: PT Sukses Makmur" :errorMessage="form.errors.company_name" required class="!text-sm" />
             <TextInput id="email" type="email" v-model="form.email" label="Email Bisnis" leftIcon="mail" placeholder="admin@perusahaan.com" :errorMessage="form.errors.email" required class="!text-sm" />
 
-            <div class="flex flex-col gap-1.5 w-full">
-                <label for="password" class="text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Password <span class="text-red-500">*</span>
-                </label>
-                <div class="relative w-full">
-                    <span class="absolute left-3 top-1/2 -translate-y-1/2 z-10 flex items-center pointer-events-none">
-                        <div class="flex items-center border-r border-gray-200 dark:border-gray-700 pr-2.5 py-0.5">
-                            <Lock :size="20" class="text-gray-400 dark:text-gray-500" />
-                        </div>
-                    </span>
-                    <Password v-model="form.password" inputId="password" :feedback="true" toggleMask :invalid="!!form.errors.password" placeholder="••••••••" required fluid class="w-full" inputClass="!pl-12 !text-sm" />
-                </div>
-                <small v-if="form.errors.password" class="text-red-500 flex items-center gap-1 mt-1">
-                    <AlertCircle :size="14" class="shrink-0" /> {{ form.errors.password }}
-                </small>
-            </div>
+            <PasswordInput 
+                id="password" 
+                v-model="form.password" 
+                label="Password" 
+                placeholder="Minimal 8 karakter" 
+                required 
+                :errorMessage="form.errors.password" 
+            />
 
-            <div class="flex flex-col gap-1.5 w-full">
-                <label for="password_confirmation" class="text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Konfirmasi Password <span class="text-red-500">*</span>
-                </label>
-                <div class="relative w-full">
-                    <span class="absolute left-3 top-1/2 -translate-y-1/2 z-10 flex items-center pointer-events-none">
-                        <div class="flex items-center border-r border-gray-200 dark:border-gray-700 pr-2.5 py-0.5">
-                            <KeyRound :size="20" class="text-gray-400 dark:text-gray-500" />
-                        </div>
-                    </span>
-                    <Password v-model="form.password_confirmation" inputId="password_confirmation" :feedback="false" toggleMask :invalid="!!form.errors.password_confirmation" placeholder="••••••••" required fluid class="w-full" inputClass="!pl-12 !text-sm" />
-                </div>
-                <small v-if="form.errors.password_confirmation" class="text-red-500 flex items-center gap-1 mt-1">
-                    <AlertCircle :size="14" class="shrink-0" /> {{ form.errors.password_confirmation }}
-                </small>
-            </div>
+            <PasswordInput 
+                id="password_confirmation" 
+                v-model="form.password_confirmation" 
+                label="Konfirmasi Password" 
+                placeholder="Ketik ulang password" 
+                required 
+                :showStrengthMeter="false" 
+                :errorMessage="form.errors.password_confirmation" 
+            />
 
             <div class="pt-2">
                 <div ref="recaptchaContainer" class="min-h-[78px]"></div>

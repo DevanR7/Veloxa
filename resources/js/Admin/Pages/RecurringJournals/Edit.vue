@@ -77,10 +77,8 @@ const submit = () => {
     <Head title="Edit Jadwal Jurnal Berulang" />
     <AuthenticatedLayout>
 
-            <PageHeader title="Edit Jadwal Jurnal Berulang" subtitle="Ubah pengaturan jadwal jurnal otomatis." :icon="History">
-                <template #actions>
-                    <BackButton :href="route('admin.recurring-journals.index')" />
-                </template>
+            <PageHeader title="Edit Jadwal Jurnal Berulang" subtitle="Ubah pengaturan jadwal jurnal otomatis.">
+                <BackButton :href="route('admin.recurring-journals.index')" />
             </PageHeader>
 
 

@@ -38,7 +38,7 @@ class TaxController extends Controller implements HasMiddleware
             $query->where('name', 'like', '%' . $request->search . '%');
         }
 
-        $taxes = $query->latest()->paginate(10)->withQueryString();
+        $taxes = $query->latest()->paginate(request('per_page', 10))->withQueryString();
 
         return Inertia::render('Taxes/Index', [
             'taxes' => $taxes,
@@ -54,12 +54,15 @@ class TaxController extends Controller implements HasMiddleware
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255|unique:taxes,name',
+            'name' => 'required|string|max:255',
             'rate' => 'required|numeric|min:0|max:100',
-            'is_active' => 'nullable|boolean',
+            'tax_type' => 'required|string|in:ppn,pph_21,pph_23,pph_4_2',
+            'is_withholding' => 'boolean',
+            'is_active' => 'boolean',
         ]);
 
         $validated['is_active'] = $request->has('is_active');
+        $validated['is_withholding'] = $request->has('is_withholding');
         
         Tax::create($validated);
 
@@ -78,10 +81,13 @@ class TaxController extends Controller implements HasMiddleware
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255', Rule::unique('taxes')->ignore($tax->id)],
             'rate' => 'required|numeric|min:0|max:100',
-            'is_active' => 'nullable|boolean',
+            'tax_type' => 'required|string|in:ppn,pph_21,pph_23,pph_4_2',
+            'is_withholding' => 'boolean',
+            'is_active' => 'boolean',
         ]);
 
         $validated['is_active'] = $request->has('is_active');
+        $validated['is_withholding'] = $request->has('is_withholding');
         
         $tax->update($validated);
 

@@ -44,22 +44,18 @@ class PurchaseReturn extends Model
 
         // --- MULTI-BRANCH LOGIC ---
         $user = \Illuminate\Support\Facades\Auth::user();
-        $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
         $branchId = $user ? $user->branch_id : null;
 
-        $prefix = "PR";
+        $prefix = \App\Models\Setting::getValue('prefix_pr', 'PR');
         
-        return self::generateGaplessNumber(
+        return self::generateStandardNumber(
             $date,
-            $prefix,
+            'PR',
             'purchase_returns',
             'return_number',
-            function($sequence) use ($prefix, $branchCode, $year, $month) {
-                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
-                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
-            },
+            'PR',
             $branchId,
-            'PR'
+            $prefix
         );
     }
 

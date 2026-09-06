@@ -132,3 +132,38 @@ Arsitektur *backend* Veloxa menggunakan pola desain tingkat lanjut di atas stand
 3. **Traceability:** Modifikasi data krusial secara fungsional selalu tercatat oleh *Audit Log*, sedangkan status modifikasinya selalu terlihat (*visible feedback*) secara visual di antarmuka.
 4. **Hierarki Filter & TabSwitcher:** Posisikan `TabSwitcher` (filter cakupan global/kategori utama) di baris/section tersendiri di bagian atas toolbar. Letakkan filter kondisional dinamis (seperti `SelectInput` pencarian sesi dan `TextInput` kotak pencarian) di baris bawah secara terpisah. Pisahkan kedua baris tersebut dengan garis pembatas tipis (*divider border*) berwarna abu-abu halus (`border-t border-gray-150` atau `-mx-4` untuk rentang penuh) agar memberikan jarak bernafas visual yang ergonomis dan memperjelas hierarki filter bagi pengguna.
 5. **Responsivitas TabSwitcher Tanpa Horizontal Scroll:** Komponen `TabSwitcher` wajib mendukung pembungkusan baris (*flex-wrap*) dan peregangan kolom otomatis (`flex-grow / flex-1`) di layar mobile. Hindari penggunaan geser (*sliding*) kiri-kanan manual agar semua opsi tab langsung terlihat dan mudah diakses/ditekan dengan jari di perangkat layar sentuh.
+6. **Workflow Action Card vs ActionMenu (Pemisahan Tanggung Jawab Aksi Dokumen):**
+   Untuk menjaga antarmuka tetap bersih, teratur, dan mencegah redundansi/kebingungan pengguna pada halaman detail dokumen transaksi (*Show.vue* seperti *Stock Transfers*, *Sales Orders*, *Purchase Orders*, *Invoices*, *Delivery Orders*, dll.), sistem menerapkan aturan baku pemisahan peran antara **Workflow Action Card** dan **ActionMenu (Dropdown Opsi di PageHeader)**:
+   
+   - **`WorkflowActionCard` (Alur Operasional Berurutan / Linear Progression):**
+     - **Tujuan:** Memandu pengguna untuk mengambil langkah/tahap operasional berikutnya secara berurutan dan terarah (*happy path / sequential lifecycle progression*).
+     - **Aksi yang Boleh Ada di WorkflowActionCard:**
+       - *Ajukan Persetujuan / Submit for Approval* (tahap Draf)
+       - *Setujui / ACC (Approve)* (tahap Menunggu Persetujuan)
+       - *Tolak Pengajuan / Reject* (tahap Menunggu Persetujuan)
+       - *Tarik Pengajuan / Revert to Draft* (tahap Menunggu Persetujuan)
+       - *Posting & Kirim Barang / Send* (tahap Disetujui)
+       - *Proses Penerimaan / Receive Goods* (tahap Dalam Perjalanan)
+       - *Proses Retur / Return Processing* (tahap Retur / Penolakan)
+       - *Buat Mutasi / Dokumen Pengganti / Mutasi Balik* (tahap Selesai / Retur Selesai)
+     - **Larangan Keras:** DILARANG memasukkan tombol *Edit / Ubah Draf*, *Batalkan Dokumen / Void*, *Tarik Balik (Batal)*, *Cetak PDF*, atau *Hapus Permanen* ke dalam `WorkflowActionCard` agar kartu tidak sesak dan alur kerja utama tetap fokus serta bebas dari tombol destruktif/manajemen dokumen.
+
+   - **`ActionMenu` (Dropdown "Opsi" di `PageHeader`):**
+     - **Tujuan:** Wadah terpusat untuk seluruh aksi sekunder, utilitas manajemen dokumen, aksi percabangan (*branching / edge actions*), dan aksi destruktif.
+     - **Aksi yang Wajib Ditempatkan di ActionMenu:**
+       - **Edit Dokumen / Edit Draf:** Tombol untuk mengedit data dokumen (hanya tampil saat dokumen berstatus Draf / masih diizinkan diedit).
+       - **Pembatalan Dokumen / Void / Cancel:** Tombol untuk membatalkan transaksi (seperti *Batalkan Dokumen*, *Batalkan Mutasi*, *Tarik Balik (Batal)*).
+       - **Hapus Permanen / Force Delete:** Tombol destruktif untuk menghapus total dokumen yang sudah berstatus Batal.
+       - **Ekspor & Cetak:** Tombol *Cetak PDF*, *Ekspor Excel*, atau *Download Surat Jalan*.
+     
+   - **Keuntungan Pola Ini:**
+     - **Bebas Redundansi:** Tidak ada tombol dengan fungsi yang sama muncul dua kali di layar.
+     - **Hierarki Jelas & Bersih:** Pengguna langsung tahu bahwa aksi alur kerja operasional utama berada di kartu visual berlatar warna semantik (`WorkflowActionCard`), sedangkan opsi manajemen dokumen dan pembatalan berada di tombol dropdown "Opsi" di sudut kanan atas (`ActionMenu`).
+7. **Semantic Confirmation Dialogs (Standar Dialog Konfirmasi Semantik):** Setiap pop-up modal atau `BottomSheet` konfirmasi aksi kritis (terutama aksi destruktif atau pengubahan status data) wajib mengikuti pola visual semantik 3 tingkat untuk mencegah kesalahan klik (*error prevention*) dan memberikan kejelasan konsekuensi:
+   - **Destructive / Hapus Permanen / Tolak (🔴 Danger):** Menggunakan ikon `<Trash2 />`, `<AlertTriangle />`, atau `<XCircle />` di dalam wadah lingkaran berlatar `bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400`. Judul aksi tegas (contoh: *"Hapus Permanen?"*), subteks peringatan risiko (*"Tindakan ini permanen dan tidak dapat dibatalkan"*), serta tombol eksekusi berwarna merah (`severity="danger"`, contoh: *"Ya, Hapus Permanen"*).
+   - **Warning / Arsipkan / Nonaktifkan (🟠 Warning):** Menggunakan ikon `<Archive />`, `<Ban />`, atau `<AlertCircle />` di dalam wadah lingkaran berlatar `bg-amber-100 dark:amber-900/30 text-amber-600 dark:text-amber-400`. Judul aksi jelas (contoh: *"Arsipkan Produk?"* atau *"Nonaktifkan Status?"*), subteks edukasi dampak (contoh: *"Data akan disembunyikan dari katalog aktif"*), serta tombol eksekusi bernada peringatan (`severity="warn"` atau `severity="danger"` sesuai bobot risiko).
+   - **Confirmation / Aktifkan / Setujui (🟢 Success):** Menggunakan ikon `<CheckCircle2 />` atau `<ShieldCheck />` di dalam wadah lingkaran berlatar `bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400`. Judul aksi positif (contoh: *"Aktifkan Kembali Produk?"*), subteks edukasi (contoh: *"Produk akan kembali muncul di katalog dan transaksi POS"*), serta tombol eksekusi hijau (`severity="success"`).
+   - **Struktur Micro-Layout Baku di dalam Dialog:**
+     - Bagian Atas: Lingkaran Ikon Semantik (ukuran `w-10 h-10 rounded-full`) berjajar dengan Judul Aksi (`text-sm font-bold`) dan Subteks Risiko (`text-xs text-gray-500`).
+     - Bagian Tengah: Deskripsi spesifik item yang terdampak (`text-xs text-gray-600 dark:text-gray-300 leading-relaxed`) dengan cetak tebal pada nama entitas.
+     - Bagian Bawah (Footer): Tombol `SecondaryButton (Batal)` di kiri dan `PrimaryButton` eksekusi dengan label aksi tegas di kanan.

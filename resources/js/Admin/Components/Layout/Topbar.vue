@@ -2,12 +2,13 @@
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import LiveClock from '@/Components/UI/LiveClock.vue'; 
+import LanguageSwitcher from '@/Components/UI/LanguageSwitcher.vue'; 
 
 // IMPORT PRIMEVUE POPOVER
 import Popover from 'primevue/popover';
 
 import { 
-    Menu, Search, Loader2, X, Sun, Moon, Bell, Megaphone, BellOff, FileText, HelpCircle
+    Menu, Search, Loader2, X, Sun, Moon, Bell, Megaphone, BellOff, FileText, HelpCircle, MessageSquare
 } from 'lucide-vue-next';
 import * as Lucide from 'lucide-vue-next';
 
@@ -15,6 +16,7 @@ const emit = defineEmits(['toggle']);
 const page = usePage();
 
 const announcements = computed(() => page.props.announcements || []);
+const unreadChatCount = computed(() => page.props.badges?.badgeUnreadChats || 0);
 
 const isDark = ref(false);
 
@@ -147,6 +149,7 @@ onUnmounted(() => { clearTimeout(searchTimeout); });
             <div class="flex items-center gap-2 sm:gap-4 relative">
                 
                 <LiveClock variant="simple" />
+                <LanguageSwitcher />
                 
                 <div class="hidden md:block h-8 w-px bg-gray-200 dark:bg-gray-800 mx-2"></div>
 
@@ -158,6 +161,11 @@ onUnmounted(() => { clearTimeout(searchTimeout); });
                     <Bell :size="20" class="group-hover:animate-pulse" />
                     <span v-if="announcements.length > 0" class="absolute top-2.5 right-2.5 w-2 h-2 bg-red-500 rounded-full border-2 border-white dark:border-gray-900"></span>
                 </button>
+
+                <Link :href="route('admin.chat.index')" class="relative group flex items-center justify-center w-10 h-10 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-indigo-600 dark:text-gray-400 dark:hover:bg-gray-800 transition-colors" title="Live Chat Center">
+                    <MessageSquare :size="20" class="group-hover:scale-110 transition-transform" />
+                    <span v-if="unreadChatCount > 0" class="absolute top-2.5 right-2.5 w-2.5 h-2.5 bg-rose-500 rounded-full border-2 border-white dark:border-gray-900 animate-pulse shadow-[0_0_8px_rgba(244,63,94,0.8)]"></span>
+                </Link>
 
                 <button @click="openAdminHelp" type="button" class="relative group flex items-center justify-center w-10 h-10 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-purple-600 dark:text-gray-400 dark:hover:bg-gray-800 transition-colors">
                     <HelpCircle :size="20" class="group-hover:scale-110 transition-transform" />

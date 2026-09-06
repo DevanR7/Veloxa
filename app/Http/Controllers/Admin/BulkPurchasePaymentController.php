@@ -200,6 +200,7 @@ class BulkPurchasePaymentController extends Controller implements HasMiddleware
                 if ($sisaDanaInput > 0) $catatanLog .= " | Kelebihan Bayar: " . number_format($sisaDanaInput);
 
                 $payment = $poLocked->payments()->create([
+                    'payment_number' => \App\Models\PurchaseOrderPayment::generateReceiptNumber($validated['payment_date'], $poLocked->branch_id),
                     'branch_id' => $poLocked->branch_id,
                     'payment_date' => $validated['payment_date'],
                     'amount' => $totalPaymentRecordAmount, 
@@ -373,6 +374,7 @@ class BulkPurchasePaymentController extends Controller implements HasMiddleware
 
                         if ($totalBayarPO > 0) {
                             $po->payments()->create([
+                                'payment_number' => \App\Models\PurchaseOrderPayment::generateReceiptNumber($validated['payment_date'], $po->branch_id),
                                 'branch_id' => $po->branch_id,
                                 'bulk_purchase_payment_id' => $bulkPayment->bulk_purchase_payment_id,
                                 'payment_date' => $validated['payment_date'],

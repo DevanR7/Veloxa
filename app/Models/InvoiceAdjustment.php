@@ -11,10 +11,11 @@ use App\Models\Invoice;
 use App\Models\User;
 use App\Models\ClientLedger;
 use App\Traits\LogsActivity;
+use App\Traits\HasDocumentNumbering;
 
 class InvoiceAdjustment extends Model
 {
-    use HasFactory, SoftDeletes, LogsActivity;
+    use HasFactory, SoftDeletes, LogsActivity, HasDocumentNumbering;
     protected $primaryKey = 'adjustment_id';
 
     protected $fillable = [
@@ -51,5 +52,26 @@ class InvoiceAdjustment extends Model
     public function ledgerEntry(): MorphOne
     {
         return $this->morphOne(ClientLedger::class, 'reference');
+    }
+
+    public static function generateNumber($date = null, $branchId = null): string
+    {
+        $d = $date ? \Carbon\Carbon::parse($date) : now();
+        $user = \Illuminate\Support\Facades\Auth::user();
+        
+        if (!$branchId && $user && $user->branch_id) {
+            $branchId = $user->branch_id;
+        }
+
+        $prefix = strtoupper(\App\Models\Setting::getValue('prefix_iadj', 'IADJ'));
+
+        return self::generateStandardNumber(
+            $d,
+            $prefix,
+            'invoice_adjustments',
+            'adjustment_number',
+            'invoice_adjustments',
+            $branchId
+        );
     }
 }

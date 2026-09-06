@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue';
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { useConfirm } from "primevue/useconfirm";
 import axios from 'axios';
 
@@ -15,8 +15,9 @@ import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import TableActionButton from '@/Components/UI/TableActionButton.vue';
 import ActionMenu from '@/Components/UI/ActionMenu.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
-import Modal from '@/Components/UI/Modal.vue';
+import BottomSheet from '@/Components/UI/BottomSheet.vue';
 import InvoiceStatusTracker from '@/Components/UI/InvoiceStatusTracker.vue';
+import WorkflowActionCard from '@/Components/UI/WorkflowActionCard.vue';
 
 // Import Partials
 import TabHistory from './Partials/TabHistory.vue';
@@ -38,8 +39,10 @@ import {
     FileText, FileSignature, Truck, Wallet, 
     Calculator, CheckCircle2, Ban, XCircle,
     Activity, ArrowRightLeft, CreditCard, Banknote, QrCode, Mail, Trash2,
-    ShieldCheck, ShieldAlert, Stamp, Undo2
+    ShieldCheck, ShieldAlert, Stamp, Undo2, Clock, Plus
 } from 'lucide-vue-next';
+
+const confirm = useConfirm();
 
 const props = defineProps({
     invoice: Object,
@@ -51,12 +54,90 @@ const props = defineProps({
     creatorName: String
 });
 
-const confirm = useConfirm();
-
 const documentTitle = ref('INVOICE');
+const showDeliveryOrdersModal = ref(false);
+
+const allDeliveryOrders = computed(() => {
+    if (props.invoice?.delivery_orders && Array.isArray(props.invoice.delivery_orders)) {
+        return props.invoice.delivery_orders;
+    }
+    if (props.invoice?.deliveryOrders && Array.isArray(props.invoice.deliveryOrders)) {
+        return props.invoice.deliveryOrders;
+    }
+    if (props.invoice?.delivery_order) {
+        return [props.invoice.delivery_order];
+    }
+    if (props.invoice?.deliveryOrder) {
+        return [props.invoice.deliveryOrder];
+    }
+    return [];
+});
+
+const page = usePage();
+const hasPostPermission = computed(() => page.props.auth?.user?.permissions?.includes('post-invoices') || page.props.auth?.user?.roles?.includes('administrator'));
+const hasRequestPermission = computed(() => 
+    page.props.auth?.user?.permissions?.includes('request-approval-invoices') || 
+    page.props.auth?.user?.permissions?.includes('create-invoices') ||
+    page.props.auth?.user?.permissions?.includes('edit-invoices') ||
+    page.props.auth?.user?.permissions?.includes('post-invoices') ||
+    page.props.auth?.user?.roles?.includes('administrator')
+);
+const hasCancelApprovalPermission = computed(() => page.props.auth?.user?.permissions?.includes('cancel-approval-invoices') || hasRequestPermission.value || hasPostPermission.value);
 
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
 const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+
+// Mesin Reverse-Engineering Desimal ke Pecahan untuk DPP
+const decimalToFraction = (decimalValue) => {
+    if (!decimalValue && decimalValue !== 0) return '';
+    const dec = parseFloat(decimalValue);
+    if (isNaN(dec) || dec <= 0) return '';
+    
+    // Quick check untuk rasio standar 11/12 (~0.91666667)
+    if (Math.abs(dec - (11/12)) < 0.0005) {
+        return `11/12 (${dec.toFixed(5)})`;
+    }
+
+    const tolerance = 1.0E-6;
+    let h1 = 1, h2 = 0, k1 = 0, k2 = 1;
+    let b = dec;
+    
+    do {
+        let a = Math.floor(b);
+        let aux = h1; h1 = a * h1 + h2; h2 = aux;
+        aux = k1; k1 = a * k1 + k2; k2 = aux;
+        if (Math.abs(b - a) < tolerance) break;
+        b = 1 / (b - a);
+    } while (Math.abs(dec - h1 / k1) > tolerance && k1 <= 1000);
+
+    if (k1 > 1 && k1 <= 1000) {
+        return `${h1}/${k1} (${dec.toFixed(5)})`;
+    }
+    return dec.toFixed(5);
+};
+
+const dppFactorInfo = computed(() => {
+    // 1. Jika invoice tidak menggunakan pajak (tax_id null/empty), tidak ada faktor DPP
+    if (!props.invoice?.tax_id) {
+        return null;
+    }
+    // 2. Jika override faktor DPP diaktifkan dan ada nilainya
+    if (props.invoice?.use_custom_dpp_factor && props.invoice?.custom_dpp_factor) {
+        return decimalToFraction(props.invoice.custom_dpp_factor);
+    }
+    // 3. Jika override faktor DPP diaktifkan
+    if (props.invoice?.use_custom_dpp_factor) {
+        return decimalToFraction(11/12);
+    }
+    // 4. Jika DPP dihitung secara presisi dan berbeda dari taxable_amount
+    if (props.invoice?.dpp && props.invoice?.taxable_amount && props.invoice.taxable_amount > 0) {
+        const ratio = props.invoice.dpp / props.invoice.taxable_amount;
+        if (Math.abs(ratio - 1) > 0.001) {
+            return decimalToFraction(ratio);
+        }
+    }
+    return null;
+});
 
 // ==========================================
 // STATUS & PERHITUNGAN DASAR
@@ -66,6 +147,19 @@ const isPendingApproval = computed(() => props.invoice.status === 'pending_appro
 const isCancelled = computed(() => props.invoice.status === 'cancelled');
 const isPaid = computed(() => props.invoice.status === 'paid');
 const sisaTagihan = computed(() => Math.max(0, props.invoice.real_remaining_balance || 0));
+
+// Retur Penjualan yang VALID & RESMI hanya yang ber-status POSTED
+const postedReturns = computed(() => {
+    if (!props.invoice.returns || !Array.isArray(props.invoice.returns)) return [];
+    return props.invoice.returns.filter(r => r.status === 'posted');
+});
+
+const hasPostedReturns = computed(() => postedReturns.value.length > 0);
+
+const isFullyReturned = computed(() => {
+    if (!props.invoice.items || props.invoice.items.length === 0) return false;
+    return hasPostedReturns.value && props.invoice.items.every(item => (item.quantity_returned || 0) >= item.quantity);
+});
 
 const cancelForm = useForm({
     cancel_reason: ''
@@ -96,39 +190,75 @@ const forceDeleteInvoice = () => {
     });
 };
 
-const printPdf = () => {
+const showPrintOptionsModal = ref(false);
+const printDocumentType = ref('invoice'); // 'invoice' or 'surat_jalan'
+const selectedPaperSize = ref('faktur_half'); // 'A4', 'faktur_full', 'faktur_half'
+
+const openPrintModal = (type = 'invoice') => {
+    printDocumentType.value = type;
+    selectedPaperSize.value = 'faktur_half'; 
+    showPrintOptionsModal.value = true;
+};
+
+const executePrint = () => {
     window.open(route('admin.invoices.pdf', { 
         invoice: props.invoice.invoice_id, 
-        title: documentTitle.value 
+        title: documentTitle.value,
+        paper_size: selectedPaperSize.value
     }), '_blank');
-};
-const printSuratJalan = () => window.open(route('admin.invoices.surat-jalan', props.invoice.invoice_id), '_blank');
-
-const sendEmail = () => {
-    confirm.require({
-        message: 'Sistem akan memproses (generate) PDF dan mengirimkannya ke email klien secara otomatis di latar belakang. Lanjutkan?',
-        header: 'Kirim Email Invoice',
-        icon: 'pi pi-envelope',
-        acceptClass: 'p-button-primary',
-        accept: () => {
-            router.post(route('admin.invoices.send-email', props.invoice.invoice_id), {}, {
-                preserveScroll: true
-            });
-        }
-    });
+    showPrintOptionsModal.value = false;
 };
 
 const actionMenuItems = computed(() => {
     const items = [];
-    items.push({ label: 'Cetak PDF', icon: FileText, command: printPdf });
-    items.push({ label: 'Surat Jalan', icon: Truck, command: printSuratJalan });
-    items.push({ label: 'Kirim ke Email', icon: Mail, command: sendEmail });
+    items.push({ label: 'Cetak PDF', icon: FileText, command: () => openPrintModal('invoice') });
+    
+    if (allDeliveryOrders.value.length > 1) {
+        items.push({ 
+            label: `Lihat Surat Jalan (${allDeliveryOrders.value.length})`, 
+            icon: Truck, 
+            command: () => showDeliveryOrdersModal.value = true 
+        });
+        items.push({ 
+            label: 'Buat Surat Jalan Baru', 
+            icon: Plus, 
+            command: () => router.get(route('admin.delivery-orders.create', { invoice_id: props.invoice.invoice_id, direct: 1 })) 
+        });
+    } else if (allDeliveryOrders.value.length === 1) {
+        items.push({ 
+            label: 'Lihat Surat Jalan', 
+            icon: Truck, 
+            command: () => router.get(route('admin.delivery-orders.show', allDeliveryOrders.value[0].delivery_order_id)) 
+        });
+        items.push({ 
+            label: 'Buat Surat Jalan Baru', 
+            icon: Plus, 
+            command: () => router.get(route('admin.delivery-orders.create', { invoice_id: props.invoice.invoice_id, direct: 1 })) 
+        });
+    } else {
+        items.push({ 
+            label: 'Buat Surat Jalan', 
+            icon: Truck, 
+            command: () => router.get(route('admin.delivery-orders.create', { invoice_id: props.invoice.invoice_id, direct: 1 })) 
+        });
+    }
+    
+    if (['unpaid', 'partially_paid', 'paid'].includes(props.invoice.status)) {
+        items.push({ label: 'Kirim ke Email', icon: Mail, command: () => showEmailModal.value = true });
+    }
 
     if (isDraft.value || isPendingApproval.value) {
         items.push({
             label: 'Ubah Dokumen',
             icon: FileSignature,
             command: () => router.get(route('admin.invoices.edit', props.invoice.invoice_id))
+        });
+    }
+    if (isPendingApproval.value && hasCancelApprovalPermission.value) {
+        items.push({
+            label: 'Batalkan Pengajuan (Tarik ke Draft)',
+            icon: Undo2,
+            command: () => { showCancelRequestModal.value = true; }
         });
     }
     if (isCancelled.value) {
@@ -150,25 +280,43 @@ const actionMenuItems = computed(() => {
 });
 
 // ==========================================
-// FUNGSI AKSI UTAMA
+// MODAL STATES & FUNGSI AKSI UTAMA
 // ==========================================
+const showPostModal = ref(false);
+const showRequestModal = ref(false);
+const showCancelRequestModal = ref(false);
+const showEmailModal = ref(false);
+
+const handleActionClick = () => {
+    if (hasPostPermission.value) {
+        showPostModal.value = true;
+    } else if (hasRequestPermission.value) {
+        showRequestModal.value = true;
+    }
+};
+
 const confirmInvoice = () => {
-    confirm.require({
-        message: 'Konfirmasi Invoice akan MENGURANGI STOK GUDANG dan mencatat Jurnal Piutang & Pendapatan secara permanen. Lanjutkan?',
-        header: 'Posting Invoice (Finalisasi)',
-        icon: 'pi pi-exclamation-triangle',
-        acceptClass: 'p-button-success',
-        accept: () => router.post(route('admin.invoices.confirm', props.invoice.invoice_id))
+    router.post(route('admin.invoices.confirm', props.invoice.invoice_id), {}, {
+        onSuccess: () => { showPostModal.value = false; }
     });
 };
 
 const requestApproval = () => {
-    confirm.require({
-        message: 'Ajukan faktur ini ke Manajer untuk disetujui. Setelah diajukan, faktur tidak dapat diubah kecuali ditolak.',
-        header: 'Ajukan Persetujuan',
-        icon: 'pi pi-info-circle',
-        acceptClass: 'p-button-primary',
-        accept: () => router.post(route('admin.invoices.requestApproval', props.invoice.invoice_id))
+    router.post(route('admin.invoices.requestApproval', props.invoice.invoice_id), {}, {
+        onSuccess: () => { showRequestModal.value = false; }
+    });
+};
+
+const cancelApproval = () => {
+    router.post(route('admin.invoices.cancelApproval', props.invoice.invoice_id), {}, {
+        onSuccess: () => { showCancelRequestModal.value = false; }
+    });
+};
+
+const executeSendEmail = () => {
+    router.post(route('admin.invoices.send-email', props.invoice.invoice_id), {}, {
+        preserveScroll: true,
+        onSuccess: () => { showEmailModal.value = false; }
     });
 };
 
@@ -202,21 +350,12 @@ const updateDeliveryStatus = (statusValue) => {
 };
 
 const customerNotes = computed(() => {
-    if (!props.invoice?.notes) return '';
-    return props.invoice.notes
-        .split('\n')
-        .filter(line => !line.trim().startsWith('[Sistem:'))
-        .join('\n')
-        .trim();
+    return props.invoice?.notes || '';
 });
 
 const systemAuditLogs = computed(() => {
-    if (!props.invoice?.notes) return [];
-    return props.invoice.notes
-        .split('\n')
-        .filter(line => line.trim().startsWith('[Sistem:'))
-        .map(line => line.replace(/^\[Sistem:\s*/, '').replace(/\]$/, '').trim())
-        .filter(Boolean);
+    if (!props.invoice?.system_notes) return [];
+    return props.invoice.system_notes.split('\n\n').map(block => block.trim()).filter(block => block.length > 0);
 });
 
 // ==========================================
@@ -246,105 +385,119 @@ const tabs = computed(() => [
 
         <InvoiceStatusTracker :status="invoice.status" class="mb-6" />
 
-        <div class="mb-6 space-y-3">
-            <div v-if="isDraft" class="bg-gray-100 dark:bg-gray-800/80 border border-gray-300 dark:border-gray-700 p-4 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div class="flex items-start gap-3">
-                    <FileText class="text-gray-500 shrink-0 mt-0.5" />
-                    <div>
-                        <h4 class="font-bold text-gray-800 dark:text-gray-200">Dokumen Berstatus DRAFT</h4>
-                        <p class="text-xs text-gray-600 dark:text-gray-400 mt-0.5">Faktur belum diposting. Stok barang belum dikurangi dan jurnal pendapatan belum dicatat.</p>
-                    </div>
-                </div>
-                <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-                    <SecondaryButton @click="confirmInvoice" :icon="CheckCircle2" label="Posting Langsung" class="w-full sm:w-auto justify-center" />
-                    <PrimaryButton @click="requestApproval" :icon="FileSignature" label="Ajukan Persetujuan" class="w-full sm:w-auto justify-center !bg-indigo-600 hover:!bg-indigo-700 !border-indigo-600" />
-                </div>
-            </div>
+        <!-- Workflow Action Card Banner -->
+        <WorkflowActionCard
+            v-if="isDraft"
+            variant="draft"
+            :icon="FileText"
+            title="Dokumen Faktur Berstatus Draft"
+            description="Faktur belum diposting. Stok barang belum dikurangi dan jurnal pendapatan belum dicatat."
+        >
+            <template #actions>
+                <PrimaryButton 
+                    v-if="hasRequestPermission"
+                    @click="showRequestModal = true" 
+                    :icon="FileSignature" 
+                    label="Ajukan Persetujuan" 
+                    class="w-full sm:w-auto justify-center"
+                />
+            </template>
+        </WorkflowActionCard>
 
-            <div v-if="isPendingApproval" class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-4 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
-                <div class="flex items-start gap-3">
-                    <ShieldAlert class="text-blue-500 shrink-0 mt-0.5" />
-                    <div>
-                        <h4 class="font-bold text-blue-800 dark:text-blue-400">Menunggu Persetujuan (Pending Approval)</h4>
-                        <p class="text-xs text-blue-700 dark:text-blue-300 mt-0.5">Faktur ini telah diajukan dan sedang menunggu di-Posting. Anda dapat menolak atau menyetujuinya.</p>
-                    </div>
+        <WorkflowActionCard
+            v-if="isPendingApproval"
+            variant="amber"
+            :icon="Clock"
+            title="Menunggu Persetujuan (Pending Approval)"
+            description="Faktur telah diajukan dan sedang menunggu verifikasi/persetujuan oleh wewenang yang sesuai."
+        >
+            <template #actions>
+                <div class="w-full md:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    <PrimaryButton 
+                        v-if="hasPostPermission" 
+                        @click="showPostModal = true" 
+                        :icon="CheckCircle2" 
+                        label="Setujui & Posting" 
+                        class="!bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600 shadow-sm w-full sm:w-auto justify-center" 
+                    />
+                    <SecondaryButton 
+                        v-if="hasPostPermission" 
+                        @click="showRejectModal = true" 
+                        :icon="XCircle" 
+                        label="Tolak Ajuan" 
+                        class="!border-rose-200 dark:!border-rose-900 !text-rose-600 dark:!text-rose-400 hover:!bg-rose-50 dark:hover:!bg-rose-950/50 w-full sm:w-auto justify-center" 
+                    />
                 </div>
-                <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-                    <SecondaryButton @click="showRejectModal = true" :icon="XCircle" label="Tolak Ajuan" class="!text-red-600 !border-red-200 hover:!bg-red-50 w-full sm:w-auto justify-center" />
-                    <PrimaryButton @click="confirmInvoice" :icon="CheckCircle2" label="Setujui & Posting" class="!bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600 w-full sm:w-auto justify-center" />
-                </div>
-            </div>
+            </template>
+        </WorkflowActionCard>
 
-            <div v-if="isCancelled" class="bg-red-50 border-l-4 border-red-500 p-4 rounded-r-xl flex flex-col md:flex-row items-start gap-4">
-                <div class="flex items-start gap-3 flex-1">
-                    <XCircle class="text-red-600 shrink-0 mt-0.5" />
-                    <div>
-                        <h4 class="font-bold text-red-800">Faktur Dibatalkan (Void)</h4>
-                        <p class="text-xs text-red-700 mt-0.5">Faktur ini telah dibatalkan. Stok barang telah dikembalikan ke gudang.</p>
-                        
-                        <div v-if="invoice.cancellation_log" class="mt-3 bg-white/60 p-3 rounded border border-red-100 text-sm">
-                            <div class="grid grid-cols-[100px_1fr] gap-1">
-                                <span class="text-red-800/70 font-medium">Dibatalkan Oleh:</span>
-                                <span class="text-red-900 font-bold">{{ invoice.cancellation_log.user?.full_name || 'Sistem' }}</span>
-                                
-                                <span class="text-red-800/70 font-medium">Tanggal Batal:</span>
-                                <span class="text-red-900">{{ new Date(invoice.cancellation_log.created_at).toLocaleString('id-ID') }}</span>
-                                
-                                <span class="text-red-800/70 font-medium">Alasan:</span>
-                                <span class="text-red-900 italic">"{{ invoice.cancellation_log.cancel_reason }}"</span>
-                            </div>
+        <div v-if="isCancelled" class="mb-6 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 p-4 rounded-xl flex flex-col md:flex-row items-start gap-4">
+            <div class="flex items-start gap-3 flex-1">
+                <XCircle class="text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                <div>
+                    <h4 class="font-bold text-rose-900 dark:text-rose-300 text-sm">Faktur Dibatalkan (Void)</h4>
+                    <p class="text-xs text-rose-700 dark:text-rose-400 mt-0.5">Faktur ini telah dibatalkan. Stok barang telah dikembalikan ke gudang.</p>
+                    
+                    <div v-if="invoice.cancellation_log" class="mt-3 bg-white/70 dark:bg-slate-900/70 p-3 rounded-lg border border-rose-100 dark:border-rose-900/50 text-xs">
+                        <div class="grid grid-cols-[100px_1fr] gap-1">
+                            <span class="text-rose-800/70 dark:text-rose-400/70 font-medium">Dibatalkan Oleh:</span>
+                            <span class="text-rose-900 dark:text-rose-200 font-bold">{{ invoice.cancellation_log.user?.full_name || 'Sistem' }}</span>
+                            
+                            <span class="text-rose-800/70 dark:text-rose-400/70 font-medium">Tanggal Batal:</span>
+                            <span class="text-rose-900 dark:text-rose-200">{{ new Date(invoice.cancellation_log.created_at).toLocaleString('id-ID') }}</span>
+                            
+                            <span class="text-rose-800/70 dark:text-rose-400/70 font-medium">Alasan:</span>
+                            <span class="text-rose-900 dark:text-rose-200 italic">"{{ invoice.cancellation_log.cancel_reason }}"</span>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <Modal :show="isCancelModalVisible" @close="isCancelModalVisible = false" maxWidth="md">
-            <div class="p-6">
-                <div class="flex items-center gap-3 mb-4 text-red-600">
-                    <XCircle class="w-8 h-8" />
-                    <h2 class="text-lg font-bold">Batalkan Faktur</h2>
+        <BottomSheet :show="isCancelModalVisible" header="Batalkan Faktur Penjualan" maxWidth="28rem" @close="isCancelModalVisible = false">
+            <div class="space-y-4">
+                <div class="flex items-center gap-3 text-rose-600 dark:text-rose-400">
+                    <XCircle class="w-7 h-7 shrink-0" />
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        Tindakan ini akan melepaskan nomor seri dokumen untuk dapat digunakan kembali, mengembalikan stok barang, dan membalikkan (reverse) jurnal akuntansi terkait.
+                    </p>
                 </div>
                 
-                <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                    Tindakan ini akan melepaskan nomor seri dokumen untuk dapat digunakan kembali, mengembalikan stok barang, dan membalikkan (reverse) jurnal akuntansi terkait.
-                </p>
-
-                <form @submit.prevent="submitCancel">
-                    <div class="mb-4">
-                        <TextareaInput 
-                            v-model="cancelForm.cancel_reason" 
-                            label="Alasan Pembatalan *" 
-                            placeholder="Contoh: Salah input data klien, dobel input..." 
-                            :rows="3"
-                            :errorMessage="cancelForm.errors.cancel_reason"
-                            required
-                        />
-                    </div>
-                    
-                    <div class="flex justify-end gap-3 mt-6">
-                        <SecondaryButton type="button" @click="isCancelModalVisible = false" label="Tutup" />
-                        <PrimaryButton 
-                            type="submit" 
-                            label="Konfirmasi Batal" 
-                            :icon="XCircle"
-                            :isLoading="cancelForm.processing"
-                            class="!bg-red-600 hover:!bg-red-700 !border-red-600"
-                        />
-                    </div>
+                <form @submit.prevent="submitCancel" id="cancel-invoice-form">
+                    <TextareaInput 
+                        v-model="cancelForm.cancel_reason" 
+                        label="Alasan Pembatalan *" 
+                        placeholder="Contoh: Salah input data klien, dobel input..." 
+                        :rows="3"
+                        :errorMessage="cancelForm.errors.cancel_reason"
+                        required
+                    />
                 </form>
             </div>
-        </Modal>
+
+            <template #footer>
+                <SecondaryButton type="button" @click="isCancelModalVisible = false" label="Batal" />
+                <PrimaryButton 
+                    type="submit" 
+                    form="cancel-invoice-form"
+                    label="Konfirmasi Batal" 
+                    :icon="XCircle"
+                    :isLoading="cancelForm.processing"
+                    class="!bg-rose-600 hover:!bg-rose-700 !border-rose-600"
+                />
+            </template>
+        </BottomSheet>
 
         <CardWrapper class="mb-6 relative overflow-hidden">
-            <div v-if="isPaid && (!invoice.returns || invoice.returns.length === 0)" class="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-12 opacity-10 pointer-events-none select-none flex flex-col items-center justify-center">
+            <!-- Watermark Stamp: Hanya tampil jika PAID atau ada retur yang POSTED -->
+            <div v-if="isPaid && !hasPostedReturns" class="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-12 opacity-10 pointer-events-none select-none flex flex-col items-center justify-center">
                 <Stamp :size="200" class="text-green-600" />
                 <span class="text-6xl font-black text-green-600 tracking-widest mt-4">PAID</span>
             </div>
-            <div v-else-if="invoice.returns && invoice.returns.length > 0" class="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-12 opacity-10 pointer-events-none select-none flex flex-col items-center justify-center">
+            <div v-else-if="hasPostedReturns" class="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-12 opacity-10 pointer-events-none select-none flex flex-col items-center justify-center">
                 <Stamp :size="200" :class="isPaid ? 'text-teal-600' : 'text-orange-600'" />
                 <span class="text-4xl sm:text-5xl font-black tracking-widest mt-4 text-center leading-tight" :class="isPaid ? 'text-teal-600' : 'text-orange-600'">
-                    {{ isPaid ? 'PAID & RETURNED' : 'RETURNED' }}
+                    {{ isPaid ? (isFullyReturned ? 'PAID & RETURNED' : 'PAID & PARTIAL RETURN') : (isFullyReturned ? 'RETURNED' : 'PARTIALLY RETURNED') }}
                 </span>
             </div>
             
@@ -384,10 +537,7 @@ const tabs = computed(() => [
                             
                             <span class="text-gray-500">Jatuh Tempo:</span>
                             <span class="font-bold text-red-600 text-right">{{ formatDate(invoice.due_date) }}</span>
-                            
-                            <span class="text-gray-500">Mata Uang:</span>
-                            <span class="font-bold text-gray-900 dark:text-white text-right">{{ invoice.currency_code || 'IDR' }} (Kurs: {{ Number(invoice.exchange_rate || 1).toLocaleString('id-ID') }})</span>
-                            
+
                             <span class="text-gray-500">Dibuat Oleh:</span>
                             <span class="font-bold text-gray-900 dark:text-white text-right truncate">{{ creatorName || 'Sistem' }}</span>
 
@@ -413,6 +563,32 @@ const tabs = computed(() => [
                                     <option value="delivered">DELIVERED</option>
                                     <option value="returned">RETURNED</option>
                                 </select>
+                            </span>
+
+                            <span class="text-gray-500">Surat Jalan:</span>
+                            <span class="text-right">
+                                <button 
+                                    v-if="allDeliveryOrders.length > 1" 
+                                    @click="showDeliveryOrdersModal = true"
+                                    class="inline-flex items-center gap-1 text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline"
+                                    type="button"
+                                >
+                                    <Truck :size="12" /> {{ allDeliveryOrders.length }} Dokumen
+                                </button>
+                                <Link 
+                                    v-else-if="allDeliveryOrders.length === 1" 
+                                    :href="route('admin.delivery-orders.show', allDeliveryOrders[0].delivery_order_id)"
+                                    class="inline-flex items-center gap-1 text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline font-mono"
+                                >
+                                    <Truck :size="12" /> {{ allDeliveryOrders[0].delivery_order_number }}
+                                </Link>
+                                <Link 
+                                    v-else 
+                                    :href="route('admin.delivery-orders.create', { invoice_id: invoice.invoice_id, direct: 1 })"
+                                    class="inline-flex items-center gap-1 text-xs font-medium text-gray-400 hover:text-sky-600 dark:hover:text-sky-400"
+                                >
+                                    + Buat Surat Jalan
+                                </Link>
                             </span>
                         </div>
                     </div>
@@ -491,7 +667,7 @@ const tabs = computed(() => [
                         </div>
                     </div>
 
-                    <div class="lg:w-80 space-y-3">
+                    <div class="lg:w-[420px] space-y-3">
                         <div class="flex justify-between text-sm text-gray-600 dark:text-gray-400">
                             <span>Subtotal Barang (Gross)</span>
                             <span class="font-bold">{{ formatCurrency(invoice.subtotal) }}</span>
@@ -507,9 +683,14 @@ const tabs = computed(() => [
                             <span class="font-bold">- {{ formatCurrency(invoice.rounding_discount_amount) }}</span>
                         </div>
                         
-                        <div class="flex justify-between gap-4 text-sm font-bold text-gray-900 dark:text-white pt-2 border-t border-gray-200 dark:border-gray-700">
-                            <span class="break-words">Dasar Pengenaan Pajak (DPP) / Netto</span>
-                            <span class="whitespace-nowrap text-right">{{ formatCurrency(invoice.dpp || invoice.taxable_amount) }}</span>
+                        <div class="flex justify-between items-center gap-4 text-sm font-bold text-gray-900 dark:text-white pt-2 border-t border-gray-200 dark:border-gray-700">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="break-words">Dasar Pengenaan Pajak (DPP) / Netto</span>
+                                <span v-if="dppFactorInfo" class="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 text-[10px] px-2 py-0.5 rounded font-mono font-bold normal-case tracking-normal">
+                                    Faktor: {{ dppFactorInfo }}
+                                </span>
+                            </div>
+                            <span class="whitespace-nowrap text-right font-mono text-base">{{ formatCurrency(invoice.dpp || invoice.taxable_amount) }}</span>
                         </div>
                         <div class="flex justify-between text-sm text-indigo-600 dark:text-indigo-400 mt-1">
                             <span>PPN {{ invoice.tax?.rate ? '(' + invoice.tax.rate + '%)' : '(0%)' }}</span>
@@ -591,16 +772,159 @@ const tabs = computed(() => [
             @success="handlePaymentSuccess"
         />
 
-        <Modal :show="showRejectModal" header="Tolak Ajuan Faktur" maxWidth="md" @close="showRejectModal = false">
+        <BottomSheet :show="showRejectModal" header="Tolak Ajuan Faktur" maxWidth="md" @close="showRejectModal = false">
             <form @submit.prevent="executeRejectApproval" class="p-2">
                 <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">Silakan masukkan alasan mengapa Anda menolak ajuan faktur ini. Faktur akan dikembalikan ke status Draf untuk direvisi oleh pembuatnya.</p>
-                <TextareaInput v-model="rejectForm.reject_notes" label="Alasan Penolakan *" required placeholder="Cth: Tolong sesuaikan diskon item ketiga menjadi 5%..." :rows="4" :errorMessage="rejectForm.errors.reject_notes" />
-                
-                <div class="mt-6 flex justify-end gap-3">
+                <TextareaInput v-model="rejectForm.reject_notes" label="Alasan Penolakan *" required />
+                <div class="mt-6 flex justify-end gap-2">
                     <SecondaryButton label="Batal" @click="showRejectModal = false" type="button" />
                     <PrimaryButton type="submit" :icon="XCircle" label="Konfirmasi Tolak" :isLoading="rejectForm.processing" class="!bg-red-600 hover:!bg-red-700 !border-red-600" />
                 </div>
             </form>
-        </Modal>
+        </BottomSheet>
+
+        <!-- Modals for Workflow Actions -->
+        <BottomSheet :show="showPostModal" header="Posting Invoice (Finalisasi)" maxWidth="md" @close="showPostModal = false">
+            <div class="p-2">
+                <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">Konfirmasi Invoice akan MENGURANGI STOK GUDANG dan mencatat Jurnal Piutang & Pendapatan secara permanen. Lanjutkan?</p>
+                <div class="mt-6 flex justify-end gap-2">
+                    <SecondaryButton label="Batal" @click="showPostModal = false" />
+                    <PrimaryButton @click="confirmInvoice" :icon="CheckCircle2" label="Posting Invoice" class="!bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600" />
+                </div>
+            </div>
+        </BottomSheet>
+
+        <BottomSheet :show="showRequestModal" header="Ajukan Persetujuan" maxWidth="md" @close="showRequestModal = false">
+            <div class="p-2">
+                <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">Ajukan faktur ini ke Manajer untuk disetujui. Setelah diajukan, faktur tidak dapat diubah kecuali ditolak atau Anda membatalkan pengajuan.</p>
+                <div class="mt-6 flex justify-end gap-2">
+                    <SecondaryButton label="Batal" @click="showRequestModal = false" />
+                    <PrimaryButton @click="requestApproval" :icon="FileSignature" label="Ajukan Sekarang" class="!bg-indigo-600 hover:!bg-indigo-700 !border-indigo-600" />
+                </div>
+            </div>
+        </BottomSheet>
+
+        <BottomSheet :show="showCancelRequestModal" header="Batalkan Pengajuan" maxWidth="md" @close="showCancelRequestModal = false">
+            <div class="p-2">
+                <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">Tarik kembali ajuan faktur ini? Statusnya akan kembali menjadi Draf dan dapat Anda revisi.</p>
+                <div class="mt-6 flex justify-end gap-2">
+                    <SecondaryButton label="Tutup" @click="showCancelRequestModal = false" />
+                    <PrimaryButton @click="cancelApproval" :icon="Undo2" label="Ya, Batalkan" class="!bg-amber-600 hover:!bg-amber-700 !border-amber-600" />
+                </div>
+            </div>
+        </BottomSheet>
+
+        <BottomSheet :show="showEmailModal" header="Kirim Email Invoice" maxWidth="md" @close="showEmailModal = false">
+            <div class="p-2">
+                <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">Sistem akan memproses (generate) PDF dan mengirimkannya ke email klien secara otomatis di latar belakang. Lanjutkan?</p>
+                <div class="mt-6 flex justify-end gap-2">
+                    <SecondaryButton label="Batal" @click="showEmailModal = false" />
+                    <PrimaryButton @click="executeSendEmail" :icon="Mail" label="Kirim Email" />
+                </div>
+            </div>
+        </BottomSheet>
+
+        <!-- Print Options Modal -->
+        <BottomSheet :show="showPrintOptionsModal" :header="printDocumentType === 'invoice' ? 'Opsi Cetak Faktur Penjualan' : 'Opsi Cetak Surat Jalan'" maxWidth="md" @close="showPrintOptionsModal = false">
+            <div class="p-2 space-y-4">
+                <p class="text-sm text-gray-600 dark:text-gray-400">Pilih ukuran kertas untuk dokumen cetak Anda:</p>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <label class="relative flex flex-col p-4 cursor-pointer border rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-all"
+                           :class="selectedPaperSize === 'A4' ? 'border-indigo-600 bg-indigo-50/30 dark:bg-indigo-900/10 dark:border-indigo-500' : 'border-gray-200 dark:border-gray-700'">
+                        <input type="radio" name="paper_size" value="A4" v-model="selectedPaperSize" class="absolute opacity-0">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="font-bold text-gray-900 dark:text-white">A4 Standar</span>
+                            <CheckCircle2 v-if="selectedPaperSize === 'A4'" class="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                        </div>
+                        <span class="text-xs text-gray-500">210 x 297 mm (Header Standar ERP)</span>
+                    </label>
+
+                    <label class="relative flex flex-col p-4 cursor-pointer border rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-all"
+                           :class="selectedPaperSize === 'faktur_full' ? 'border-indigo-600 bg-indigo-50/30 dark:bg-indigo-900/10 dark:border-indigo-500' : 'border-gray-200 dark:border-gray-700'">
+                        <input type="radio" name="paper_size" value="faktur_full" v-model="selectedPaperSize" class="absolute opacity-0">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="font-bold text-gray-900 dark:text-white">Faktur Penuh</span>
+                            <CheckCircle2 v-if="selectedPaperSize === 'faktur_full'" class="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                        </div>
+                        <span class="text-xs text-gray-500">9.5 x 11 Inci (Dot Matrix / Continuous)</span>
+                    </label>
+
+                    <label class="relative flex flex-col p-4 cursor-pointer border rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-all"
+                           :class="selectedPaperSize === 'faktur_half' ? 'border-indigo-600 bg-indigo-50/30 dark:bg-indigo-900/10 dark:border-indigo-500' : 'border-gray-200 dark:border-gray-700'">
+                        <input type="radio" name="paper_size" value="faktur_half" v-model="selectedPaperSize" class="absolute opacity-0">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="font-bold text-gray-900 dark:text-white">Faktur Setengah</span>
+                            <CheckCircle2 v-if="selectedPaperSize === 'faktur_half'" class="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                        </div>
+                        <span class="text-xs text-gray-500">9.5 x 5.5 Inci (Dot Matrix / Continuous)</span>
+                    </label>
+                </div>
+
+                <div class="mt-6 flex justify-end gap-2 pt-4 border-t border-gray-100 dark:border-gray-800">
+                    <SecondaryButton label="Batal" @click="showPrintOptionsModal = false" />
+                    <PrimaryButton @click="executePrint" :icon="FileText" label="Cetak Dokumen" />
+                </div>
+            </div>
+        </BottomSheet>
+
+        <!-- Pop-Up Modal Daftar Surat Jalan -->
+        <BottomSheet :show="showDeliveryOrdersModal" header="Daftar Dokumen Surat Jalan" maxWidth="lg" @close="showDeliveryOrdersModal = false">
+            <div class="space-y-4 p-1">
+                <div class="p-3 rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-xs text-sky-800 dark:text-sky-300">
+                    Berikut adalah dokumen Surat Jalan yang terdaftar untuk Faktur Penjualan <strong>#{{ invoice.invoice_number }}</strong>:
+                </div>
+
+                <div class="divide-y divide-gray-100 dark:divide-gray-800 border border-gray-200 dark:border-gray-800 rounded-xl overflow-hidden">
+                    <div 
+                        v-for="doDoc in allDeliveryOrders" 
+                        :key="doDoc.delivery_order_id"
+                        class="p-4 bg-white dark:bg-gray-900 hover:bg-gray-50/50 dark:hover:bg-gray-800/40 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="font-mono font-bold text-sm text-gray-900 dark:text-white">{{ doDoc.delivery_order_number }}</span>
+                                <span 
+                                    class="px-2 py-0.5 text-[10px] font-bold uppercase rounded-full"
+                                    :class="{
+                                        'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400': doDoc.status === 'delivered',
+                                        'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-400': ['posted', 'shipped'].includes(doDoc.status),
+                                        'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400': ['draft', 'pending', 'pending_approval'].includes(doDoc.status),
+                                        'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-400': doDoc.status === 'cancelled'
+                                    }"
+                                >
+                                    {{ doDoc.status }}
+                                </span>
+                                <span v-if="doDoc.cuts_stock === false" class="px-1.5 py-0.5 text-[9px] font-semibold bg-amber-50 text-amber-600 border border-amber-200 rounded">
+                                    Dokumen Susulan
+                                </span>
+                            </div>
+                            <p class="text-xs text-gray-500">
+                                Tgl Kirim: <strong>{{ formatDate(doDoc.delivery_date) }}</strong> | Driver: <strong>{{ doDoc.driver_name || '-' }}</strong> ({{ doDoc.license_plate || '-' }})
+                            </p>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <Link 
+                                :href="route('admin.delivery-orders.show', doDoc.delivery_order_id)" 
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-sky-50 text-sky-700 hover:bg-sky-100 dark:bg-sky-950 dark:text-sky-300 dark:hover:bg-sky-900 rounded-lg transition-colors"
+                            >
+                                <Truck :size="14" /> Buka Dokumen
+                            </Link>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-2 flex justify-between items-center">
+                    <Link 
+                        :href="route('admin.delivery-orders.create', { invoice_id: invoice.invoice_id, direct: 1 })" 
+                        class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-sky-600 hover:text-sky-700 dark:text-sky-400 dark:hover:text-sky-300"
+                    >
+                        <Plus :size="14" /> Buat Surat Jalan Baru
+                    </Link>
+                    <SecondaryButton label="Tutup" @click="showDeliveryOrdersModal = false" />
+                </div>
+            </div>
+        </BottomSheet>
     </AuthenticatedLayout>
 </template>

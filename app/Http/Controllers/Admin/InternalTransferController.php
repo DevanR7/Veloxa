@@ -53,7 +53,7 @@ class InternalTransferController extends Controller implements HasMiddleware
             $query->where('status', $currentTab);
         }
 
-        $transfers = $query->paginate(15)->appends($request->query());
+        $transfers = $query->paginate(request('per_page', 15))->appends($request->query());
 
         return Inertia::render('InternalTransfers/Index', [
             'transfers' => $transfers,

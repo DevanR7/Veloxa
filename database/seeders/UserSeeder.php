@@ -12,8 +12,8 @@ class UserSeeder extends Seeder
     public function run(): void
     {
         $branchHq = Branch::where('code', 'TDS-HQ')->first();
-        $branchJogja = Branch::where('code', 'TDS-JOGJA')->first();
-        $branchSby = Branch::where('code', 'MAN-SBY')->first();
+        $branchDjansen = Branch::where('code', 'DJANSEN')->first();
+        $branchKelvin = Branch::where('code', 'KELVIN')->first();
 
         // 1. Support System Users
         $supportAdmin = User::create([
@@ -95,98 +95,98 @@ class UserSeeder extends Seeder
         ]);
         $salesExec->assignRole('sales_executive');
 
-        // 4. Cabang TDS-JOGJA Users
-        if ($branchJogja) {
-            $bmJogja = User::create([
-                'full_name'  => 'Branch Manager Jogja',
-                'username'   => 'bm_jogja',
-                'email'      => 'bm.jogja@example.com',
+        // 4. Cabang Djansen Users
+        if ($branchDjansen) {
+            $bmDjansen = User::create([
+                'full_name'  => 'Branch Manager Djansen',
+                'username'   => 'bm_djansen',
+                'email'      => 'bm.djansen@example.com',
                 'password'   => Hash::make('password'),
-                'branch_id'  => $branchJogja->id,
+                'branch_id'  => $branchDjansen->id,
                 'is_approved' => true,
                 'email_verified_at' => now(),
             ]);
-            $bmJogja->assignRole('branch_manager');
+            $bmDjansen->assignRole('branch_manager');
 
-            $adminJogja = User::create([
-                'full_name'  => 'Admin Jogja',
-                'username'   => 'admin_jogja',
-                'email'      => 'admin.jogja@example.com',
+            $adminDjansen = User::create([
+                'full_name'  => 'Admin Djansen',
+                'username'   => 'admin_djansen',
+                'email'      => 'admin.djansen@example.com',
                 'password'   => Hash::make('password'),
-                'branch_id'  => $branchJogja->id,
+                'branch_id'  => $branchDjansen->id,
                 'is_approved' => true,
                 'email_verified_at' => now(),
             ]);
-            $adminJogja->assignRole('branch_admin');
+            $adminDjansen->assignRole('branch_admin');
 
-            $cashierJogja = User::create([
-                'full_name'  => 'Cashier Jogja',
-                'username'   => 'cashier_jogja',
-                'email'      => 'cashier.jogja@example.com',
+            $cashierDjansen = User::create([
+                'full_name'  => 'Cashier Djansen',
+                'username'   => 'cashier_djansen',
+                'email'      => 'cashier.djansen@example.com',
                 'password'   => Hash::make('password'),
-                'branch_id'  => $branchJogja->id,
+                'branch_id'  => $branchDjansen->id,
                 'is_approved' => true,
                 'email_verified_at' => now(),
             ]);
-            $cashierJogja->assignRole('branch_cashier');
+            $cashierDjansen->assignRole('branch_cashier');
 
-            $salesJogja = User::create([
-                'full_name'  => 'Sales Jogja',
-                'username'   => 'sales_jogja',
-                'email'      => 'sales.jogja@example.com',
+            $salesDjansen = User::create([
+                'full_name'  => 'Sales Djansen',
+                'username'   => 'sales_djansen',
+                'email'      => 'sales.djansen@example.com',
                 'password'   => Hash::make('password'),
-                'branch_id'  => $branchJogja->id,
+                'branch_id'  => $branchDjansen->id,
                 'is_approved' => true,
                 'email_verified_at' => now(),
             ]);
-            $salesJogja->assignRole('branch_sales');
+            $salesDjansen->assignRole('branch_sales');
         }
 
-        // 5. Cabang MAN-SBY Users
-        if ($branchSby) {
-            $bmSby = User::create([
-                'full_name'  => 'Branch Manager Surabaya',
-                'username'   => 'bm_sby',
-                'email'      => 'bm.sby@example.com',
+        // 5. Cabang Kelvin Users
+        if ($branchKelvin) {
+            $bmKelvin = User::create([
+                'full_name'  => 'Branch Manager Kelvin',
+                'username'   => 'bm_kelvin',
+                'email'      => 'bm.kelvin@example.com',
                 'password'   => Hash::make('password'),
-                'branch_id'  => $branchSby->id,
+                'branch_id'  => $branchKelvin->id,
                 'is_approved' => true,
                 'email_verified_at' => now(),
             ]);
-            $bmSby->assignRole('branch_manager');
+            $bmKelvin->assignRole('branch_manager');
 
-            $adminSby = User::create([
-                'full_name'  => 'Admin Surabaya',
-                'username'   => 'admin_sby',
-                'email'      => 'admin.sby@example.com',
+            $adminKelvin = User::create([
+                'full_name'  => 'Admin Kelvin',
+                'username'   => 'admin_kelvin',
+                'email'      => 'admin.kelvin@example.com',
                 'password'   => Hash::make('password'),
-                'branch_id'  => $branchSby->id,
+                'branch_id'  => $branchKelvin->id,
                 'is_approved' => true,
                 'email_verified_at' => now(),
             ]);
-            $adminSby->assignRole('branch_admin');
+            $adminKelvin->assignRole('branch_admin');
 
-            $cashierSby = User::create([
-                'full_name'  => 'Cashier Surabaya',
-                'username'   => 'cashier_sby',
-                'email'      => 'cashier.sby@example.com',
+            $cashierKelvin = User::create([
+                'full_name'  => 'Cashier Kelvin',
+                'username'   => 'cashier_kelvin',
+                'email'      => 'cashier.kelvin@example.com',
                 'password'   => Hash::make('password'),
-                'branch_id'  => $branchSby->id,
+                'branch_id'  => $branchKelvin->id,
                 'is_approved' => true,
                 'email_verified_at' => now(),
             ]);
-            $cashierSby->assignRole('branch_cashier');
+            $cashierKelvin->assignRole('branch_cashier');
 
-            $salesSby = User::create([
-                'full_name'  => 'Sales Surabaya',
-                'username'   => 'sales_sby',
-                'email'      => 'sales.sby@example.com',
+            $salesKelvin = User::create([
+                'full_name'  => 'Sales Kelvin',
+                'username'   => 'sales_kelvin',
+                'email'      => 'sales.kelvin@example.com',
                 'password'   => Hash::make('password'),
-                'branch_id'  => $branchSby->id,
+                'branch_id'  => $branchKelvin->id,
                 'is_approved' => true,
                 'email_verified_at' => now(),
             ]);
-            $salesSby->assignRole('branch_sales');
+            $salesKelvin->assignRole('branch_sales');
         }
     }
 }

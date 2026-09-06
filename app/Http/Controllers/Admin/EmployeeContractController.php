@@ -73,7 +73,7 @@ class EmployeeContractController extends Controller implements HasMiddleware
             $query->where('contract_type', $request->type);
         }
 
-        $contracts = $query->latest('start_date')->paginate(10)->withQueryString();
+        $contracts = $query->latest('start_date')->paginate(request('per_page', 10))->withQueryString();
 
         $expiringContracts = EmployeeContract::with('employee')
             ->where('status', 'active')

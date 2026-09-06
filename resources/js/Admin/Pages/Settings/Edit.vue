@@ -29,10 +29,42 @@ const form = useForm({
     
     // Sistem & Dokumen
     system_version: props.settings.system_version || '1.0.0',
-    prefix_invoice: props.settings.prefix_invoice || 'INV-',
-    prefix_so: props.settings.prefix_so || 'SO-',
-    prefix_po: props.settings.prefix_po || 'PO-',
+    prefix_invoice: props.settings.prefix_invoice || 'INV',
+    prefix_so: props.settings.prefix_so || 'SO',
+    prefix_po: props.settings.prefix_po || 'PO',
+    prefix_sq: props.settings.prefix_sq || 'SQ',
+    prefix_do: props.settings.prefix_do || 'SJ',
+    prefix_sr: props.settings.prefix_sr || 'SR',
+    prefix_receipt: props.settings.prefix_receipt || 'RCP',
+    prefix_bulk_sls: props.settings.prefix_bulk_sls || 'BIP',
+    prefix_grn: props.settings.prefix_grn || 'GRN',
+    prefix_pr: props.settings.prefix_pr || 'PR',
+    prefix_receipt_po: props.settings.prefix_receipt_po || 'PPO',
+    prefix_bulk_po: props.settings.prefix_bulk_po || 'BPP',
+    prefix_ocr: props.settings.prefix_ocr || 'OCR',
+    prefix_stf: props.settings.prefix_stf || 'STF',
+    prefix_sop: props.settings.prefix_sop || 'SOP',
+    prefix_itf: props.settings.prefix_itf || 'ITF',
+    prefix_exp: props.settings.prefix_exp || 'EXP',
+    prefix_loan: props.settings.prefix_loan || 'LOAN',
+    prefix_eq: props.settings.prefix_eq || 'EQ',
+    prefix_rec: props.settings.prefix_rec || 'REC',
+    prefix_jum: props.settings.prefix_jum || 'JUM',
+    prefix_fa: props.settings.prefix_fa || 'FA',
+    prefix_ctr: props.settings.prefix_ctr || 'CTR',
+    prefix_pay: props.settings.prefix_pay || 'PAY',
+    prefix_lpay: props.settings.prefix_lpay || 'LPAY',
+    prefix_lrq: props.settings.prefix_lrq || 'LRQ',
+    prefix_otr: props.settings.prefix_otr || 'OTR',
+    prefix_iadj: props.settings.prefix_iadj || 'ADJ-INV',
+    prefix_padj: props.settings.prefix_padj || 'ADJ-PO',
+    prefix_bom: props.settings.prefix_bom || 'BOM',
+    prefix_mpo: props.settings.prefix_mpo || 'MPO',
+    prefix_prj: props.settings.prefix_prj || 'PRJ',
+    prefix_pmu: props.settings.prefix_pmu || 'PMU',
+    prefix_reim: props.settings.prefix_reim || 'REIM',
     hq_code_alias: props.settings.hq_code_alias || 'HQ',
+    default_invoice_document_title: props.settings.default_invoice_document_title || 'INVOICE',
 
     // Akuntansi Default (Pastikan dikonversi ke string agar terbaca oleh PrimeVue Select)
     acct_default_ar: props.settings.acct_default_ar ? String(props.settings.acct_default_ar) : null,
@@ -91,9 +123,46 @@ const submit = () => {
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <TextInput label="Versi Sistem" v-model="form.system_version" helpText="Hanya untuk label tampilan" :errorMessage="form.errors.system_version" />
                                 <TextInput label="Alias Kode Pusat (HQ)" v-model="form.hq_code_alias" placeholder="Contoh: HQ" :errorMessage="form.errors.hq_code_alias" />
-                                <TextInput label="Prefix Invoice" v-model="form.prefix_invoice" placeholder="Contoh: INV-" :errorMessage="form.errors.prefix_invoice" />
-                                <TextInput label="Prefix Client Order" v-model="form.prefix_so" placeholder="Contoh: SO-" :errorMessage="form.errors.prefix_so" />
-                                <TextInput label="Prefix Purchase Order" v-model="form.prefix_po" placeholder="Contoh: PO-" :errorMessage="form.errors.prefix_po" />
+                                <TextInput label="Judul Default Dokumen Invoice" v-model="form.default_invoice_document_title" placeholder="Contoh: INVOICE / NOTA PENJUALAN / BUKTI TITIPAN" helpText="Judul default cetak/tampilan invoice (bisa diubah fleksibel)" class="sm:col-span-2" :errorMessage="form.errors.default_invoice_document_title" />
+                            </div>
+                        </CardSection>
+
+                        <CardSection title="Format Penomoran Dokumen" :icon="FileText" class="mt-6 border-t pt-6">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                <TextInput label="Prefix Invoice" v-model="form.prefix_invoice" placeholder="Contoh: INV" :errorMessage="form.errors.prefix_invoice" />
+                                <TextInput label="Prefix Sales Order" v-model="form.prefix_so" placeholder="Contoh: SO" :errorMessage="form.errors.prefix_so" />
+                                <TextInput label="Prefix Purchase Order" v-model="form.prefix_po" placeholder="Contoh: PO" :errorMessage="form.errors.prefix_po" />
+                                <TextInput label="Prefix Quotation" v-model="form.prefix_sq" placeholder="Contoh: SQ" :errorMessage="form.errors.prefix_sq" />
+                                <TextInput label="Prefix Delivery Order" v-model="form.prefix_do" placeholder="Contoh: SJ" :errorMessage="form.errors.prefix_do" />
+                                <TextInput label="Prefix Sales Return" v-model="form.prefix_sr" placeholder="Contoh: SR" :errorMessage="form.errors.prefix_sr" />
+                                <TextInput label="Prefix Invoice Receipt" v-model="form.prefix_receipt" placeholder="Contoh: RCP" :errorMessage="form.errors.prefix_receipt" />
+                                <TextInput label="Prefix Bulk Invoice Payment" v-model="form.prefix_bulk_sls" placeholder="Contoh: BIP" :errorMessage="form.errors.prefix_bulk_sls" />
+                                <TextInput label="Prefix Goods Receipt Note" v-model="form.prefix_grn" placeholder="Contoh: GRN" :errorMessage="form.errors.prefix_grn" />
+                                <TextInput label="Prefix Purchase Return" v-model="form.prefix_pr" placeholder="Contoh: PR" :errorMessage="form.errors.prefix_pr" />
+                                <TextInput label="Prefix PO Payment" v-model="form.prefix_receipt_po" placeholder="Contoh: PPO" :errorMessage="form.errors.prefix_receipt_po" />
+                                <TextInput label="Prefix Bulk PO Payment" v-model="form.prefix_bulk_po" placeholder="Contoh: BPP" :errorMessage="form.errors.prefix_bulk_po" />
+                                <TextInput label="Prefix Order Change Req." v-model="form.prefix_ocr" placeholder="Contoh: OCR" :errorMessage="form.errors.prefix_ocr" />
+                                <TextInput label="Prefix Stock Transfer" v-model="form.prefix_stf" placeholder="Contoh: STF" :errorMessage="form.errors.prefix_stf" />
+                                <TextInput label="Prefix Stock Opname" v-model="form.prefix_sop" placeholder="Contoh: SOP" :errorMessage="form.errors.prefix_sop" />
+                                <TextInput label="Prefix Internal Transfer" v-model="form.prefix_itf" placeholder="Contoh: ITF" :errorMessage="form.errors.prefix_itf" />
+                                <TextInput label="Prefix Expense" v-model="form.prefix_exp" placeholder="Contoh: EXP" :errorMessage="form.errors.prefix_exp" />
+                                <TextInput label="Prefix Loan" v-model="form.prefix_loan" placeholder="Contoh: LOAN" :errorMessage="form.errors.prefix_loan" />
+                                <TextInput label="Prefix Equity Transaction" v-model="form.prefix_eq" placeholder="Contoh: EQ" :errorMessage="form.errors.prefix_eq" />
+                                <TextInput label="Prefix Bank Reconcile" v-model="form.prefix_rec" placeholder="Contoh: REC" :errorMessage="form.errors.prefix_rec" />
+                                <TextInput label="Prefix Manual Journal" v-model="form.prefix_jum" placeholder="Contoh: JUM" :errorMessage="form.errors.prefix_jum" />
+                                <TextInput label="Prefix Fixed Asset" v-model="form.prefix_fa" placeholder="Contoh: FA" :errorMessage="form.errors.prefix_fa" />
+                                <TextInput label="Prefix Emp. Contract" v-model="form.prefix_ctr" placeholder="Contoh: CTR" :errorMessage="form.errors.prefix_ctr" />
+                                <TextInput label="Prefix Payroll" v-model="form.prefix_pay" placeholder="Contoh: PAY" :errorMessage="form.errors.prefix_pay" />
+                                <TextInput label="Prefix Loan Payment" v-model="form.prefix_lpay" placeholder="Contoh: LPAY" :errorMessage="form.errors.prefix_lpay" />
+                                <TextInput label="Prefix Leave Request" v-model="form.prefix_lrq" placeholder="Contoh: LRQ" :errorMessage="form.errors.prefix_lrq" />
+                                <TextInput label="Prefix Overtime Request" v-model="form.prefix_otr" placeholder="Contoh: OTR" :errorMessage="form.errors.prefix_otr" />
+                                <TextInput label="Prefix Invoice Adjust." v-model="form.prefix_iadj" placeholder="Contoh: ADJ-INV" :errorMessage="form.errors.prefix_iadj" />
+                                <TextInput label="Prefix PO Adjust." v-model="form.prefix_padj" placeholder="Contoh: ADJ-PO" :errorMessage="form.errors.prefix_padj" />
+                                <TextInput label="Prefix Bill of Material" v-model="form.prefix_bom" placeholder="Contoh: BOM" :errorMessage="form.errors.prefix_bom" />
+                                <TextInput label="Prefix Prod. Order" v-model="form.prefix_mpo" placeholder="Contoh: MPO" :errorMessage="form.errors.prefix_mpo" />
+                                <TextInput label="Prefix Project" v-model="form.prefix_prj" placeholder="Contoh: PRJ" :errorMessage="form.errors.prefix_prj" />
+                                <TextInput label="Prefix Proj. Mat. Usage" v-model="form.prefix_pmu" placeholder="Contoh: PMU" :errorMessage="form.errors.prefix_pmu" />
+                                <TextInput label="Prefix Reimbursement" v-model="form.prefix_reim" placeholder="Contoh: REIM" :errorMessage="form.errors.prefix_reim" />
                             </div>
                         </CardSection>
                     </CardWrapper>

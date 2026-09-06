@@ -21,7 +21,8 @@ const props = defineProps({
     expenseAccounts: Array,
     cashAccounts: Array,
     costCenters: Array,
-    employees: Array
+    employees: Array,
+    projects: Array
 });
 
 const formattedDate = props.expense.expense_date ? props.expense.expense_date.split('T')[0] : '';
@@ -36,6 +37,7 @@ const form = useForm({
     cost_center_id: props.expense.cost_center_id || null,
     reference_number: props.expense.reference_number || '',
     employee_id: props.expense.employee_id || null,
+    project_id: props.expense.project_id || null,
     attachment: null, 
 });
 
@@ -83,8 +85,11 @@ const submit = () => {
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-gray-50/50 dark:bg-gray-800/20 p-4 rounded-lg border border-gray-100 dark:border-gray-800">
                         <SelectInput v-model="form.cash_bank_account_id" :options="cashAccounts.map(c => ({ value: c.account_id, label: `[${c.account_number}] ${c.account_name}` }))" label="Kredit Akun (Sumber Dana) *" required filter :errorMessage="form.errors.cash_bank_account_id" />
                         <SelectInput v-model="form.chart_of_account_id" :options="expenseAccounts.map(e => ({ value: e.account_id, label: `[${e.account_number}] ${e.account_name}` }))" label="Debit Akun (Pos Beban) *" required filter :errorMessage="form.errors.chart_of_account_id" />
-                        <div class="sm:col-span-2 border-t border-gray-100 dark:border-gray-800 pt-3">
-                            <SelectInput v-model="form.cost_center_id" :options="costCenters.map(cc => ({ value: cc.id, label: `[${cc.code}] ${cc.name}` }))" label="Cost Center / Departemen Pembebanan" filter :errorMessage="form.errors.cost_center_id" />
+                        <div class="sm:col-span-1 border-t border-gray-100 dark:border-gray-800 pt-3">
+                            <SelectInput v-model="form.cost_center_id" :options="costCenters.map(cc => ({ value: cc.id, label: `[${cc.code}] ${cc.name}` }))" label="Cost Center / Departemen" filter :errorMessage="form.errors.cost_center_id" />
+                        </div>
+                        <div class="sm:col-span-1 border-t border-gray-100 dark:border-gray-800 pt-3">
+                            <SelectInput v-model="form.project_id" :options="projects.map(p => ({ value: p.project_id, label: `${p.project_number} - ${p.name}` }))" label="Proyek (Opsional)" filter :errorMessage="form.errors.project_id" />
                         </div>
                     </div>
                 </CardWrapper>

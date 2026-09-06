@@ -460,6 +460,7 @@ class MidtransController extends Controller
                     $bayarIni = round($bayarIni, 2);
 
                     $inv->payments()->create([
+                        'payment_number' => \App\Models\Payment::generateReceiptNumber(now(), $inv->branch_id),
                         'branch_id' => $inv->branch_id, 
                         'bulk_invoice_payment_id' => $bulkPayment->bulk_invoice_payment_id,
                         'payment_date' => now(),

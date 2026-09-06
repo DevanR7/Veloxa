@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\View\View;
+use App\Models\Client;
 use App\Models\OrderChangeRequest;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
@@ -16,7 +16,8 @@ class DashboardController extends Controller
 {
     public function index(Request $request): \Inertia\Response
     {
-        $client = Auth::guard('client')->user();
+        $clientUser = Auth::guard('client')->user();
+        $client = Client::with(['branch', 'salesperson'])->findOrFail(session('active_client_id'));
         $clientId = $client->client_id;
 
         // ========================================================

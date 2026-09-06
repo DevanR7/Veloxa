@@ -11,6 +11,7 @@ const model = defineModel();
 defineProps({
     label: { type: String, default: null },
     errorMessage: { type: String, default: null },
+    helpText: { type: String, default: null },
     leftIcon: { type: [String, Object, Function], default: null },
     rightIcon: { type: [String, Object, Function], default: null },
     required: { type: Boolean, default: false }
@@ -103,6 +104,9 @@ const getIconComponent = (icon) => {
         <small v-if="errorMessage" class="text-red-500 flex items-center gap-1 mt-0.5 font-medium">
             <AlertCircle :size="14" class="shrink-0" /> {{ errorMessage }}
         </small>
+        <p v-else-if="helpText" class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+            {{ helpText }}
+        </p>
     </div>
 </template>
 <script>

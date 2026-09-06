@@ -1,11 +1,11 @@
 <script setup>
-import { useId } from 'vue';
+import { useId, computed } from 'vue';
 import MultiSelect from 'primevue/multiselect';
 import { AlertCircle } from 'lucide-vue-next';
 
 const model = defineModel();
 
-defineProps({
+const props = defineProps({
     label: { type: String, default: null },
     options: { type: Array, required: true },
     optionLabel: { type: String, default: 'label' },
@@ -15,9 +15,26 @@ defineProps({
     required: { type: Boolean, default: false },
     filter: { type: Boolean, default: true }, // Otomatis ada kotak pencarian
     maxSelectedLabels: { type: Number, default: 3 }, // Batas tampilan label sebelum diringkas
+    virtualScrollerOptions: { type: Object, default: null },
+    itemSize: { type: Number, default: 38 },
+    enableVirtualScroll: { type: Boolean, default: null }
 });
 
 const autoId = useId();
+
+const resolvedItemSize = computed(() => {
+    if (props.virtualScrollerOptions?.itemSize) return props.virtualScrollerOptions.itemSize;
+    return props.itemSize || 38;
+});
+
+const computedVirtualScroller = computed(() => {
+    if (props.virtualScrollerOptions) return props.virtualScrollerOptions;
+    if (props.enableVirtualScroll === false) return undefined;
+    if (props.enableVirtualScroll === true || (props.options && props.options.length > 30)) {
+        return { itemSize: resolvedItemSize.value, showLoader: true, delay: 0 };
+    }
+    return undefined;
+});
 </script>
 
 <template>
@@ -35,6 +52,7 @@ const autoId = useId();
             :placeholder="placeholder"
             :filter="filter"
             :maxSelectedLabels="maxSelectedLabels"
+            :virtualScrollerOptions="computedVirtualScroller"
             :invalid="!!errorMessage"
             fluid
             v-bind="{ ...$attrs, class: undefined }"

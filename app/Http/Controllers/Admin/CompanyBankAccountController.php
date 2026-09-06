@@ -53,7 +53,7 @@ class CompanyBankAccountController extends Controller implements HasMiddleware
             });
         }
 
-        $accounts = $query->orderBy('bank_name')->paginate(15)->withQueryString();
+        $accounts = $query->orderBy('bank_name')->paginate(request('per_page', 15))->withQueryString();
         
         return Inertia::render('CompanyBankAccounts/Index', [
             'accounts' => $accounts,

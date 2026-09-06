@@ -349,23 +349,6 @@ const confirmSubmit = () => {
                         <DateInput v-model="form.order_date" label="Tanggal Pesan *" required :errorMessage="form.errors.order_date" />
                         <DateInput v-model="form.due_date" label="Jatuh Tempo" :errorMessage="form.errors.due_date" />
                         <SelectInput v-model="form.requester_employee_id" :options="userOptions" label="Diminta Oleh" placeholder="Sistem Default" :errorMessage="form.errors.requester_employee_id" />
-                        <div class="grid grid-cols-2 gap-2 col-span-1 lg:col-span-2">
-                            <SelectInput 
-                                v-model="form.currency_code" 
-                                :options="currencyOptions" 
-                                label="Mata Uang *" 
-                                required 
-                                :errorMessage="form.errors.currency_code" 
-                            />
-                            <TextInput 
-                                type="number" 
-                                step="0.000001" 
-                                v-model="form.exchange_rate" 
-                                label="Kurs Mata Uang" 
-                                required 
-                                :errorMessage="form.errors.exchange_rate" 
-                            />
-                        </div>
                     </div>
                 </CardSection>
 

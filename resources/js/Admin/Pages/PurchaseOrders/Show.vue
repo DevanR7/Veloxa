@@ -13,6 +13,7 @@ import BackButton from '@/Components/UI/BackButton.vue';
 import ActionMenu from '@/Components/UI/ActionMenu.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import POStatusTracker from '@/Components/UI/POStatusTracker.vue';
+import WorkflowActionCard from '@/Components/UI/WorkflowActionCard.vue';
 
 // Import Partials
 import PaymentModal from './Partials/PaymentModal.vue';
@@ -53,6 +54,16 @@ const confirm = useConfirm();
 // ==========================================================
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
 const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+
+const getStatusBadge = (status) => {
+    switch (status) {
+        case 'draft': return { label: 'Draf', variant: 'warning' };
+        case 'ordered': return { label: 'Dipesan', variant: 'info' };
+        case 'completed': return { label: 'Selesai', variant: 'success' };
+        case 'cancelled': return { label: 'Dibatalkan', variant: 'danger' };
+        default: return { label: status, variant: 'secondary' };
+    }
+};
 
 // Mesin Reverse-Engineering Desimal ke Pecahan
 const decimalToFraction = (decimalValue) => {
@@ -234,47 +245,50 @@ const tabOptions = computed(() => [
             class="mb-6"
         />
 
-        <div class="mb-6 space-y-3">
-            <div v-if="isDraft" class="bg-gray-100 dark:bg-gray-800/80 border border-gray-300 dark:border-gray-700 p-4 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div class="flex items-start gap-3">
-                    <FileText class="text-gray-500 shrink-0 mt-0.5" />
-                    <div>
-                        <h4 class="font-bold text-gray-800 dark:text-gray-200">Pesanan Masih Draf</h4>
-                        <p class="text-xs text-gray-600 dark:text-gray-400 mt-0.5">Dokumen ini belum final. Klik tombol proses untuk mengunci pesanan dan bersiap menerima barang.</p>
-                    </div>
+        <WorkflowActionCard
+            v-if="isDraft || isOrdered || isCancelled"
+            :status="purchaseOrder.status"
+            :statusBadge="getStatusBadge(purchaseOrder.status)"
+            :title="isDraft ? 'Pesanan Masih Draf' : isOrdered ? 'Menunggu Kedatangan Barang' : 'Pesanan Dibatalkan'"
+            :description="isDraft ? 'Dokumen ini belum final. Klik tombol proses untuk mengunci pesanan dan bersiap menerima barang.' : isOrdered ? 'Jika fisik barang sudah tiba di gudang, segera konfirmasi untuk menyuntikkan stok dan mencatat Hutang Dagang otomatis.' : 'Dokumen ini telah divoid. Jika sudah ada barang/jurnal yang masuk, sistem telah melakukan Reversal otomatis.'"
+            class="mb-6"
+        >
+            <template #actions>
+                <div class="w-full md:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    <PrimaryButton 
+                        v-if="isDraft" 
+                        :icon="Truck" 
+                        label="Proses & Pesan Barang" 
+                        @click="markAsOrdered" 
+                        class="w-full sm:w-auto justify-center"
+                    />
+                    <PrimaryButton 
+                        v-if="isOrdered" 
+                        :icon="CheckCircle2" 
+                        label="Terima Fisik Barang" 
+                        @click="receiveGoods" 
+                        class="!bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600 shadow-sm w-full sm:w-auto justify-center" 
+                    />
                 </div>
-                <PrimaryButton :icon="Truck" label="Proses & Pesan Barang" @click="markAsOrdered" class="w-full sm:w-auto justify-center" />
-            </div>
+            </template>
+        </WorkflowActionCard>
 
-            <div v-if="isOrdered" class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-4 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
-                <div class="flex items-start gap-3">
-                    <Clock class="text-blue-500 shrink-0 mt-0.5" />
-                    <div>
-                        <h4 class="font-bold text-blue-800 dark:text-blue-400">Menunggu Kedatangan Barang</h4>
-                        <p class="text-xs text-blue-700 dark:text-blue-300 mt-0.5">Jika fisik barang sudah tiba di gudang, segera konfirmasi untuk menyuntikkan stok dan mencatat Hutang Dagang otomatis.</p>
-                    </div>
-                </div>
-                <PrimaryButton :icon="CheckCircle2" label="Terima Fisik Barang" @click="receiveGoods" class="!bg-green-600 hover:!bg-green-700 !border-green-600 w-full sm:w-auto justify-center" />
-            </div>
-
-            <div v-if="isCancelled" class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-4 rounded-lg flex flex-col md:flex-row items-start gap-4">
-                <div class="flex items-start gap-3 flex-1">
-                    <XCircle class="text-red-500 shrink-0 mt-0.5" />
-                    <div>
-                        <h4 class="font-bold text-red-800 dark:text-red-400">Pesanan Dibatalkan</h4>
-                        <p class="text-xs text-red-700 dark:text-red-300 mt-0.5">Dokumen ini telah divoid. Jika sudah ada barang/jurnal yang masuk, sistem telah melakukan Reversal otomatis.</p>
-                        
-                        <div v-if="purchaseOrder.cancellation_log" class="mt-3 bg-white/60 dark:bg-gray-800/60 p-3 rounded border border-red-100 dark:border-red-900/50 text-sm">
-                            <div class="grid grid-cols-[100px_1fr] gap-1">
-                                <span class="text-red-800/70 dark:text-red-400/70 font-medium">Dibatalkan Oleh:</span>
-                                <span class="text-red-900 dark:text-red-300 font-bold">{{ purchaseOrder.cancellation_log.user?.full_name || 'Sistem' }}</span>
-                                
-                                <span class="text-red-800/70 dark:text-red-400/70 font-medium">Tanggal Batal:</span>
-                                <span class="text-red-900 dark:text-red-300">{{ new Date(purchaseOrder.cancellation_log.created_at).toLocaleString('id-ID') }}</span>
-                                
-                                <span class="text-red-800/70 dark:text-red-400/70 font-medium">Alasan:</span>
-                                <span class="text-red-900 dark:text-red-300 italic">"{{ purchaseOrder.cancellation_log.cancel_reason }}"</span>
-                            </div>
+        <!-- Tampilkan log pembatalan khusus jika cancelled -->
+        <div v-if="isCancelled && purchaseOrder.cancellation_log" class="mb-6 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-4 rounded-lg flex flex-col md:flex-row items-start gap-4 shadow-sm">
+            <div class="flex items-start gap-3 flex-1">
+                <XCircle class="text-red-500 shrink-0 mt-0.5" />
+                <div>
+                    <h4 class="font-bold text-red-800 dark:text-red-400">Log Pembatalan</h4>
+                    <div class="mt-3 bg-white/60 dark:bg-gray-800/60 p-3 rounded border border-red-100 dark:border-red-900/50 text-sm">
+                        <div class="grid grid-cols-[100px_1fr] gap-1">
+                            <span class="text-red-800/70 dark:text-red-400/70 font-medium">Dibatalkan Oleh:</span>
+                            <span class="text-red-900 dark:text-red-300 font-bold">{{ purchaseOrder.cancellation_log.user?.full_name || 'Sistem' }}</span>
+                            
+                            <span class="text-red-800/70 dark:text-red-400/70 font-medium">Tanggal Batal:</span>
+                            <span class="text-red-900 dark:text-red-300">{{ new Date(purchaseOrder.cancellation_log.created_at).toLocaleString('id-ID') }}</span>
+                            
+                            <span class="text-red-800/70 dark:text-red-400/70 font-medium">Alasan:</span>
+                            <span class="text-red-900 dark:text-red-300 italic">"{{ purchaseOrder.cancellation_log.cancel_reason }}"</span>
                         </div>
                     </div>
                 </div>
@@ -478,9 +492,9 @@ const tabOptions = computed(() => [
                 </CardSection>
             </CardWrapper>
 
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 
-                <div class="space-y-6 flex flex-col">
+                <div class="lg:col-span-5 space-y-6 flex flex-col">
                     <CardWrapper>
                         <CardSection title="Catatan & Ketentuan" :icon="FileText">
                             <div class="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-200 dark:border-gray-700 text-sm text-gray-700 dark:text-gray-300 min-h-[100px] whitespace-pre-wrap">
@@ -504,7 +518,7 @@ const tabOptions = computed(() => [
                     </CardWrapper>
                 </div>
 
-                <CardWrapper class="h-fit">
+                <CardWrapper class="lg:col-span-7 h-fit">
                     <div class="relative w-full h-1.5" :class="{
                         'bg-green-500': purchaseOrder.payment_status === 'paid',
                         'bg-yellow-400': purchaseOrder.payment_status === 'partially_paid',

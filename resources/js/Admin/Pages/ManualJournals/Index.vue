@@ -203,7 +203,7 @@ const forceDeleteJournal = (id, number) => {
                     </div>
                 </template>
             </ResponsiveTable>
-            <DataTablePaginator :totalRecords="manualJournals.total" :rows="manualJournals.per_page" :first="(manualJournals.current_page - 1) * manualJournals.per_page" @page="(e) => router.get(route('admin.manual-journals.index', { page: e.page + 1, ...route().params }), {}, { preserveState: true, preserveScroll: true })" />
+            <DataTablePaginator :totalRecords="manualJournals.total" :rows="manualJournals.per_page" :first="(manualJournals.current_page - 1) * manualJournals.per_page" @page="(e) => router.get(route('admin.manual-journals.index', { ...route().params, page: e.page + 1, per_page: e.rows }), {}, { preserveState: true, preserveScroll: true })" />
         </div>
 
         <Dialog v-model:visible="isCancelModalVisible" modal header="Batalkan Jurnal Manual" :style="{ width: '30rem' }" :closable="false">

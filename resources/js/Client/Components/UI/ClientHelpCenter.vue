@@ -1,278 +1,411 @@
 <script setup>
 import { ref, onMounted, onUnmounted, computed } from 'vue';
+import { Link } from '@inertiajs/vue3';
 import { 
-    X, HelpCircle, BookOpen, Search, LayoutDashboard, 
-    ShoppingCart, Receipt, CreditCard, User, ChevronRight, 
-    MessageSquare, ShieldCheck, CheckCircle2, Info
+    X, BookOpen, Search, LayoutDashboard, ShoppingCart, 
+    Receipt, CreditCard, UserCog, Building, ChevronLeft,
+    FileText, RefreshCw, ClipboardList, Layers, MessageSquare
 } from 'lucide-vue-next';
 
+// IMPORT INDIVIDUAL MODULAR HELP COMPONENTS
+import ClientDashboardHelp from './ClientHelpPartials/ClientDashboardHelp.vue';
+import ClientOrdersHelp from './ClientHelpPartials/ClientOrdersHelp.vue';
+import ClientOrderDetailHelp from './ClientHelpPartials/ClientOrderDetailHelp.vue';
+import ClientOrderChangeRequestHelp from './ClientHelpPartials/ClientOrderChangeRequestHelp.vue';
+import ClientSalesOrdersHelp from './ClientHelpPartials/ClientSalesOrdersHelp.vue';
+import ClientInvoicesHelp from './ClientHelpPartials/ClientInvoicesHelp.vue';
+import ClientBulkPaymentHelp from './ClientHelpPartials/ClientBulkPaymentHelp.vue';
+import ClientProfileHelp from './ClientHelpPartials/ClientProfileHelp.vue';
+import ClientCompanySwitcherHelp from './ClientHelpPartials/ClientCompanySwitcherHelp.vue';
+
+const helpComponents = {
+    dashboard: ClientDashboardHelp,
+    client_orders: ClientOrdersHelp,
+    client_order_detail: ClientOrderDetailHelp,
+    client_order_change: ClientOrderChangeRequestHelp,
+    sales_orders: ClientSalesOrdersHelp,
+    invoices: ClientInvoicesHelp,
+    bulk_payments: ClientBulkPaymentHelp,
+    profile: ClientProfileHelp,
+    company_switcher: ClientCompanySwitcherHelp
+};
+
 const isOpen = ref(false);
-const activeTab = ref('overview');
 const searchQuery = ref('');
+const selectedModuleKey = ref(null);
+const activeCategoryFilter = ref('Semua');
+
+const modules = [
+    {
+        key: 'dashboard',
+        title: 'Dashboard Portal Klien',
+        category: 'Utama',
+        icon: LayoutDashboard,
+        routes: ['client.dashboard'],
+        color: 'text-blue-600 dark:text-blue-400',
+        bg: 'bg-blue-100 dark:bg-blue-900/30'
+    },
+    {
+        key: 'client_orders',
+        title: 'Pesanan Online (E-Procurement)',
+        category: 'Pesanan',
+        icon: ShoppingCart,
+        routes: ['client.client-orders.index', 'client.client-orders.create'],
+        color: 'text-blue-600 dark:text-blue-400',
+        bg: 'bg-blue-100 dark:bg-blue-900/30'
+    },
+    {
+        key: 'client_order_detail',
+        title: 'Detail & Aksi Pesanan',
+        category: 'Pesanan',
+        icon: FileText,
+        routes: ['client.client-orders.show', 'client.client-orders.edit'],
+        color: 'text-indigo-600 dark:text-indigo-400',
+        bg: 'bg-indigo-100 dark:bg-indigo-900/30'
+    },
+    {
+        key: 'client_order_change',
+        title: 'Pengajuan Perubahan Pesanan',
+        category: 'Pesanan',
+        icon: RefreshCw,
+        routes: ['client.client-orders.requestChange.*', 'client.sales-orders.requestChange.*'],
+        color: 'text-orange-600 dark:text-orange-400',
+        bg: 'bg-orange-100 dark:bg-orange-900/30'
+    },
+    {
+        key: 'sales_orders',
+        title: 'Pesanan dari Tim Sales',
+        category: 'Pesanan',
+        icon: ClipboardList,
+        routes: ['client.sales-orders.index', 'client.sales-orders.show'],
+        color: 'text-emerald-600 dark:text-emerald-400',
+        bg: 'bg-emerald-100 dark:bg-emerald-900/30'
+    },
+    {
+        key: 'invoices',
+        title: 'Invoice & Tagihan',
+        category: 'Keuangan',
+        icon: Receipt,
+        routes: ['client.invoices.index', 'client.invoices.show'],
+        color: 'text-emerald-600 dark:text-emerald-400',
+        bg: 'bg-emerald-100 dark:bg-emerald-900/30'
+    },
+    {
+        key: 'bulk_payments',
+        title: 'Pembayaran Massal (Bulk)',
+        category: 'Keuangan',
+        icon: Layers,
+        routes: ['client.invoices.bulkPay.*', 'client.bulk-payments.*'],
+        color: 'text-violet-600 dark:text-violet-400',
+        bg: 'bg-violet-100 dark:bg-violet-900/30'
+    },
+    {
+        key: 'profile',
+        title: 'Pengaturan Profil & Akun',
+        category: 'Akun',
+        icon: UserCog,
+        routes: ['client.profile.*'],
+        color: 'text-sky-600 dark:text-sky-400',
+        bg: 'bg-sky-100 dark:bg-sky-900/30'
+    },
+    {
+        key: 'company_switcher',
+        title: 'Pindah Perusahaan (Multi-Tenant)',
+        category: 'Akun',
+        icon: Building,
+        routes: ['client.select-company'],
+        color: 'text-teal-600 dark:text-teal-400',
+        bg: 'bg-teal-100 dark:bg-teal-900/30'
+    }
+];
+
+const getActiveModuleKey = () => {
+    for (const mod of modules) {
+        for (const routePattern of mod.routes) {
+            if (typeof route !== 'undefined' && route().current(routePattern)) {
+                return mod.key;
+            }
+        }
+    }
+    return null;
+};
 
 const openHelp = () => {
     isOpen.value = true;
+    const activeKey = getActiveModuleKey();
+    selectedModuleKey.value = activeKey;
 };
 
 const closeHelp = () => {
     isOpen.value = false;
 };
 
-const helpCategories = [
-    { id: 'overview', title: 'Ringkasan Portal Klien', icon: LayoutDashboard, desc: 'Panduan navigasi umum dan penggunaan fitur utama Portal Klien.' },
-    { id: 'orders', title: 'Pesanan Online (E-Procurement)', icon: ShoppingCart, desc: 'Cara membuat pesanan barang baru, memilih item, dan ajuan revisi.' },
-    { id: 'invoices', title: 'Invoice & Tagihan', icon: Receipt, desc: 'Memahami status invoice, pengunduhan dokumen PDF, dan sisa saldo.' },
-    { id: 'payments', title: 'Pembayaran & Pelunasan', icon: CreditCard, desc: 'Metode pembayaran online via Midtrans atau konfirmasi transfer bank.' },
-    { id: 'profile', title: 'Pengaturan Profil Klien', icon: User, desc: 'Mengubah nama PIC, nomor kontak WhatsApp, alamat pengiriman, & sandi.' },
-];
+const selectModule = (key) => {
+    selectedModuleKey.value = key;
+};
 
-const filteredCategories = computed(() => {
-    if (!searchQuery.value.trim()) return helpCategories;
-    const query = searchQuery.value.toLowerCase();
-    return helpCategories.filter(cat => 
-        cat.title.toLowerCase().includes(query) || cat.desc.toLowerCase().includes(query)
-    );
+const goBack = () => {
+    selectedModuleKey.value = null;
+};
+
+// Filtered modules grouped by category and filter tab
+const filteredGroups = computed(() => {
+    const query = searchQuery.value.toLowerCase().trim();
+    const groups = {};
+
+    modules.forEach(mod => {
+        const matchesQuery = mod.title.toLowerCase().includes(query) || 
+                             mod.category.toLowerCase().includes(query);
+        const matchesTab = activeCategoryFilter.value === 'Semua' || mod.category === activeCategoryFilter.value;
+        
+        if (matchesTab && (!query || matchesQuery)) {
+            if (!groups[mod.category]) {
+                groups[mod.category] = [];
+            }
+            groups[mod.category].push(mod);
+        }
+    });
+
+    return groups;
 });
+
+// Selected module object helper
+const currentModule = computed(() => {
+    return modules.find(m => m.key === selectedModuleKey.value) || null;
+});
+
+const handleKeydown = (e) => {
+    if (e.key === 'Escape') closeHelp();
+};
 
 onMounted(() => {
     window.addEventListener('open-client-help', openHelp);
+    window.addEventListener('keydown', handleKeydown);
 });
 
 onUnmounted(() => {
     window.removeEventListener('open-client-help', openHelp);
+    window.removeEventListener('keydown', handleKeydown);
 });
 </script>
 
 <template>
     <Teleport to="body">
-        <!-- Backdrop Overlay -->
-        <div 
-            v-if="isOpen" 
-            @click="closeHelp" 
-            class="fixed inset-0 bg-gray-900/60 dark:bg-gray-950/80 z-[120] backdrop-blur-sm transition-opacity"
-        ></div>
+        <div class="relative z-[100]" aria-labelledby="client-help-title" role="dialog" aria-modal="true" :class="{ 'pointer-events-none': !isOpen }">
+            <!-- Backdrop Gelap -->
+            <transition
+                enter-active-class="ease-in-out duration-300"
+                enter-from-class="opacity-0"
+                enter-to-class="opacity-100"
+                leave-active-class="ease-in-out duration-300"
+                leave-from-class="opacity-100"
+                leave-to-class="opacity-0"
+            >
+                <div v-show="isOpen" class="fixed inset-0 bg-gray-900/80 backdrop-blur-sm transition-opacity" @click="closeHelp"></div>
+            </transition>
 
-        <!-- Slide-over Help Center Drawer -->
-        <div 
-            class="fixed top-0 right-0 z-[121] h-[100dvh] w-full max-w-2xl bg-white dark:bg-zinc-900 border-l border-gray-200 dark:border-zinc-800 shadow-2xl flex flex-col transition-transform duration-300 ease-in-out overflow-hidden"
-            :class="isOpen ? 'translate-x-0' : 'translate-x-full'"
-        >
-            <!-- Drawer Header -->
-            <div class="p-5 border-b border-gray-200 dark:border-zinc-800 bg-gray-50/80 dark:bg-zinc-900/80 flex items-center justify-between shrink-0">
-                <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-blue-600/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                        <HelpCircle class="w-5 h-5" />
-                    </div>
-                    <div>
-                        <h2 class="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                            Pusat Bantuan Klien
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
-                                BANTUAN
-                            </span>
-                        </h2>
-                        <p class="text-xs text-gray-500 dark:text-gray-400">Panduan penggunaan & instruksi operasional portal pelanggan.</p>
-                    </div>
-                </div>
-
-                <button 
-                    @click="closeHelp"
-                    type="button" 
-                    class="p-2 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-200/50 dark:hover:bg-zinc-800 transition-colors"
-                >
-                    <X class="w-5 h-5" />
-                </button>
-            </div>
-
-            <!-- Search Bar -->
-            <div class="px-5 py-3 border-b border-gray-150 dark:border-zinc-800 bg-white dark:bg-zinc-900 shrink-0">
-                <div class="relative flex items-center">
-                    <Search class="w-4 h-4 absolute left-3 text-gray-400 pointer-events-none" />
-                    <input 
-                        v-model="searchQuery" 
-                        type="text" 
-                        placeholder="Cari topik panduan (contoh: invoice, pesanan, pembayaran)..." 
-                        class="w-full pl-9 pr-4 py-2 text-xs rounded-lg border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
-                    />
-                </div>
-            </div>
-
-            <!-- Content Body -->
-            <div class="flex-1 overflow-y-auto p-5 space-y-6 custom-scrollbar">
-                
-                <!-- Category Selector / Navigation Grid -->
-                <div>
-                    <h3 class="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-3">Pilih Topik Panduan</h3>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <button 
-                            v-for="cat in filteredCategories" 
-                            :key="cat.id"
-                            @click="activeTab = cat.id"
-                            type="button"
-                            class="p-3 rounded-xl border text-left transition-all duration-200 flex items-start gap-3 group"
-                            :class="activeTab === cat.id ? 'bg-blue-50/80 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 ring-1 ring-blue-500/30' : 'bg-white dark:bg-zinc-800/40 border-gray-200 dark:border-zinc-800 hover:border-blue-300 dark:hover:border-zinc-700'"
+            <div class="fixed inset-0 overflow-hidden pointer-events-none">
+                <div class="absolute inset-0 overflow-hidden">
+                    <div class="pointer-events-none fixed inset-y-0 right-0 flex max-w-full pl-10 sm:pl-16">
+                        <!-- Panel Slide Over -->
+                        <transition
+                            enter-active-class="transform transition ease-in-out duration-300 sm:duration-500"
+                            enter-from-class="translate-x-full"
+                            enter-to-class="translate-x-0"
+                            leave-active-class="transform transition ease-in-out duration-300 sm:duration-500"
+                            leave-from-class="translate-x-0"
+                            leave-to-class="translate-x-full"
                         >
-                            <component 
-                                :is="cat.icon" 
-                                class="w-4 h-4 shrink-0 mt-0.5 transition-colors"
-                                :class="activeTab === cat.id ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400 group-hover:text-blue-500'"
-                            />
-                            <div>
-                                <h4 class="text-xs font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                                    {{ cat.title }}
-                                </h4>
-                                <p class="text-[11px] text-gray-500 dark:text-gray-400 line-clamp-2 mt-0.5">
-                                    {{ cat.desc }}
-                                </p>
+                            <div v-show="isOpen" class="pointer-events-auto w-full max-w-lg shadow-2xl border-0 ring-0">
+                                <div class="flex h-full flex-col bg-white dark:bg-zinc-900 overflow-hidden border-0">
+                                    
+                                    <!-- Header Drawer -->
+                                    <div class="bg-slate-900 dark:bg-slate-950 px-5 py-6 sm:px-8 border-b border-slate-800 shrink-0 flex items-center justify-between shadow-md relative overflow-hidden">
+                                        <div class="absolute -top-10 -right-10 w-32 h-32 bg-slate-850 rounded-full blur-2xl opacity-40"></div>
+                                        
+                                        <div class="flex items-center gap-4 relative z-10">
+                                            <div class="flex items-center justify-center w-12 h-12 rounded-lg bg-slate-850 text-white border border-slate-700 shadow-inner">
+                                                <BookOpen class="text-blue-400" :size="24" />
+                                            </div>
+                                            <div>
+                                                <h2 class="text-xl font-black text-white tracking-tight" id="client-help-title">
+                                                    Pusat Bantuan
+                                                </h2>
+                                                <p class="text-sm text-slate-400 mt-0.5 font-medium">Panduan & Logika Portal Klien</p>
+                                            </div>
+                                        </div>
+                                        
+                                        <div class="ml-3 flex items-center relative z-10">
+                                            <button type="button" @click="closeHelp" class="relative flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-red-400 focus:outline-none focus:ring-2 focus:ring-slate-700 bg-slate-800 hover:bg-slate-750 transition-all cursor-pointer">
+                                                <span class="sr-only">Tutup</span>
+                                                <X :size="20" />
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <!-- MAIN VIEW: DIRECTORY LIST / SEARCH -->
+                                    <div v-if="!selectedModuleKey" class="relative flex-1 flex flex-col overflow-hidden bg-gray-50 dark:bg-zinc-900">
+                                        <!-- Search Bar -->
+                                        <div class="p-4 border-b border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 shrink-0">
+                                            <div class="relative">
+                                                <Search class="absolute left-3.5 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500" :size="18" />
+                                                <input 
+                                                    v-model="searchQuery" 
+                                                    type="text" 
+                                                    placeholder="Cari penjelasan modul..." 
+                                                    class="w-full pl-10 pr-4 py-2.5 text-sm rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:text-white transition-all outline-none"
+                                                />
+                                                <button 
+                                                    v-if="searchQuery" 
+                                                    @click="searchQuery = ''" 
+                                                    type="button" 
+                                                    class="absolute right-3.5 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                                                >
+                                                    <X :size="16" />
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <!-- Category Filters Tabs -->
+                                        <div class="px-5 py-3.5 bg-white dark:bg-zinc-900 border-b border-gray-200 dark:border-zinc-800 flex flex-wrap gap-1.5 shrink-0">
+                                            <button 
+                                                v-for="cat in ['Semua', 'Utama', 'Pesanan', 'Keuangan', 'Akun']" 
+                                                :key="cat"
+                                                @click="activeCategoryFilter = cat"
+                                                type="button"
+                                                class="px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors border"
+                                                :class="activeCategoryFilter === cat ? 'bg-slate-900 border-slate-900 text-white dark:bg-white dark:border-white dark:text-slate-900 shadow-sm' : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:bg-zinc-800 dark:border-zinc-700 dark:text-slate-400 dark:hover:bg-zinc-700 dark:hover:text-white'"
+                                            >
+                                                {{ cat }}
+                                            </button>
+                                        </div>
+
+                                        <!-- Module Cards Directory -->
+                                        <div class="flex-1 overflow-y-auto px-5 py-6 sm:px-8 space-y-6 custom-scrollbar">
+                                            <div v-if="Object.keys(filteredGroups).length > 0" class="space-y-6">
+                                                <div v-for="(groupModules, category) in filteredGroups" :key="category" class="space-y-2">
+                                                    <h3 class="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider pl-1">
+                                                        {{ category }}
+                                                    </h3>
+                                                    <div class="grid grid-cols-1 gap-2">
+                                                        <button 
+                                                            v-for="mod in groupModules" 
+                                                            :key="mod.key" 
+                                                            @click="selectModule(mod.key)"
+                                                            type="button"
+                                                            class="flex items-center gap-4 p-3.5 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-slate-800/80 rounded-lg border border-gray-200 dark:border-zinc-800 text-left transition-all shadow-sm group"
+                                                        >
+                                                            <div class="flex items-center justify-center w-10 h-10 rounded-lg transition-transform group-hover:scale-105 shrink-0" :class="mod.bg">
+                                                                <component :is="mod.icon" :size="20" :class="mod.color" />
+                                                            </div>
+                                                            <div class="flex-1 min-w-0">
+                                                                <h4 class="text-sm font-bold text-gray-900 dark:text-white truncate">
+                                                                    {{ mod.title }}
+                                                                </h4>
+                                                                <p class="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
+                                                                    Buka panduan & logika modul ini
+                                                                </p>
+                                                            </div>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div v-else class="flex flex-col items-center justify-center py-20 text-center opacity-70">
+                                                <div class="w-16 h-16 bg-gray-200 dark:bg-zinc-800 rounded-full flex items-center justify-center mb-4 text-gray-400 dark:text-gray-500">
+                                                    <Search :size="32" />
+                                                </div>
+                                                <h4 class="text-base font-bold text-gray-900 dark:text-white mb-1">Hasil tidak ditemukan</h4>
+                                                <p class="text-xs text-gray-500 dark:text-gray-400 max-w-xs">
+                                                    Tidak ada modul yang cocok dengan filter dan keyword pencarian Anda.
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <!-- Footer Directory -->
+                                        <div class="px-5 py-4 sm:px-8 border-t border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 flex items-center justify-between shrink-0">
+                                            <p class="text-[10px] font-bold tracking-widest text-gray-400 dark:text-gray-500 uppercase">
+                                                Trois Dinamika Sentosa &copy; {{ new Date().getFullYear() }}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <!-- DETAIL VIEW: SPECIFIC MODULE GUIDE -->
+                                    <div v-else class="relative flex-1 flex flex-col overflow-hidden bg-gray-50 dark:bg-zinc-900">
+                                        <!-- Sub Header with Back Button -->
+                                        <div class="px-4 py-3 border-b border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 flex items-center shrink-0">
+                                            <button 
+                                                @click="goBack" 
+                                                type="button" 
+                                                class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-lg transition-colors"
+                                            >
+                                                <ChevronLeft :size="16" />
+                                                Kembali ke Daftar
+                                            </button>
+                                        </div>
+
+                                        <!-- Guide Content Box -->
+                                        <div class="flex-1 overflow-y-auto px-5 py-8 sm:px-8 custom-scrollbar">
+                                            
+                                            <!-- Module Title & Icon Header -->
+                                            <div class="flex items-start gap-4 mb-6 border-b border-gray-200 dark:border-zinc-800 pb-5 shrink-0">
+                                                <div class="flex items-center justify-center w-12 h-12 rounded-lg shrink-0" :class="currentModule.bg">
+                                                    <component :is="currentModule.icon" :size="24" :class="currentModule.color" />
+                                                </div>
+                                                <div>
+                                                    <span class="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block">
+                                                        Kategori: {{ currentModule.category }}
+                                                    </span>
+                                                    <h3 class="text-lg font-black text-gray-900 dark:text-white mt-0.5">
+                                                        {{ currentModule.title }}
+                                                    </h3>
+                                                </div>
+                                            </div>
+
+                                            <!-- Render dynamic guides based on selectedModuleKey -->
+                                            <div class="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+                                                <component :is="helpComponents[selectedModuleKey]" />
+                                            </div>
+
+                                            <!-- Global Footer inside Detail Content -->
+                                            <div v-if="selectedModuleKey !== 'dashboard'" class="mt-10 border-t border-gray-200 dark:border-zinc-800 pt-6">
+                                                <div class="p-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white space-y-3">
+                                                    <div class="flex items-center justify-between">
+                                                        <span class="font-bold text-xs flex items-center gap-1.5">
+                                                            <MessageSquare class="w-4 h-4" /> Butuh Bantuan Tambahan?
+                                                        </span>
+                                                        <span class="text-[10px] bg-white/20 px-2 py-0.5 rounded-full font-semibold">SUPPORT</span>
+                                                    </div>
+                                                    <p class="text-[11px] text-blue-100 leading-relaxed">
+                                                        Jika Anda mengalami kendala transaksi atau pertanyaan seputar stok barang, silakan langsung hubungi tim Support kami melalui Live Chat.
+                                                    </p>
+                                                    <div class="pt-1">
+                                                        <Link 
+                                                            :href="route('client.chat.index')" 
+                                                            @click="isOpen = false"
+                                                            class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-white text-indigo-700 hover:bg-indigo-50 font-bold text-xs rounded-lg transition-colors shadow-xs"
+                                                        >
+                                                            <MessageSquare class="w-3.5 h-3.5" />
+                                                            <span>Mulai Live Chat</span>
+                                                        </Link>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                        </div>
+
+                                        <!-- Footer Detail -->
+                                        <div class="px-5 py-4 sm:px-8 border-t border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 flex items-center justify-between shrink-0">
+                                            <p class="text-[10px] font-bold tracking-widest text-gray-400 dark:text-gray-500 uppercase">
+                                                Trois Dinamika Sentosa &copy; {{ new Date().getFullYear() }}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                </div>
                             </div>
-                        </button>
+                        </transition>
                     </div>
                 </div>
-
-                <!-- Detailed Article Content based on activeTab -->
-                <div class="border-t border-gray-200 dark:border-zinc-800 pt-5">
-                    
-                    <!-- Topik: Overview / Dashboard -->
-                    <div v-if="activeTab === 'overview'" class="space-y-4 text-xs text-gray-700 dark:text-gray-300 leading-relaxed">
-                        <div class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
-                            <LayoutDashboard class="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                            Panduan Dashboard Portal Klien
-                        </div>
-                        <p>Selamat datang di Portal Klien Veloxa. Halaman ini dirancang untuk memudahkan Anda mengelola pesanan barang, memantau invoice, serta melakukan pembayaran secara mandiri.</p>
-                        
-                        <div class="space-y-2.5 bg-gray-50 dark:bg-zinc-800/50 p-4 rounded-xl border border-gray-200 dark:border-zinc-800">
-                            <h4 class="font-bold text-gray-900 dark:text-white">Fitur Utama Ringkasan:</h4>
-                            <ul class="space-y-2 list-disc pl-4">
-                                <li><strong>Statistik Belanja:</strong> Menampilkan total pesanan diproses, invoice belum dibayar, dan saldo tagihan berjalan.</li>
-                                <li><strong>Informasi Pengumuman:</strong> Pengumuman resmi dari manajemen mengenai operasional atau jadwal pengiriman barang.</li>
-                                <li><strong>Navigasi Cepat:</strong> Akses mudah ke riwayat pemesanan barang dan pelunasan tagihan.</li>
-                            </ul>
-                        </div>
-                    </div>
-
-                    <!-- Topik: Orders -->
-                    <div v-else-if="activeTab === 'orders'" class="space-y-4 text-xs text-gray-700 dark:text-gray-300 leading-relaxed">
-                        <div class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
-                            <ShoppingCart class="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                            Panduan Pembuatan & Monitoring Pesanan
-                        </div>
-                        <p>Anda dapat melakukan pemesanan produk secara langsung melalui menu <strong>Pesanan Saya</strong>.</p>
-                        
-                        <div class="space-y-3">
-                            <div class="p-3.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
-                                <h4 class="font-bold text-gray-900 dark:text-white flex items-center gap-2 mb-1">
-                                    <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] flex items-center justify-center font-bold">1</span>
-                                    Buat Pesanan Baru
-                                </h4>
-                                <p class="text-[11px] text-gray-500 dark:text-gray-400">Pilih katalog produk, tentukan jumlah kuantitas, lalu klik Simpan Pesanan. Pesanan akan masuk dengan status <em>Pending Review</em>.</p>
-                            </div>
-
-                            <div class="p-3.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
-                                <h4 class="font-bold text-gray-900 dark:text-white flex items-center gap-2 mb-1">
-                                    <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] flex items-center justify-center font-bold">2</span>
-                                    Verifikasi oleh Tim Sales
-                                </h4>
-                                <p class="text-[11px] text-gray-500 dark:text-gray-400">Tim admin sales akan meninjau stok barang dan menyetujui pesanan Anda. Status akan berubah menjadi <em>Approved / Diproses</em>.</p>
-                            </div>
-
-                            <div class="p-3.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
-                                <h4 class="font-bold text-gray-900 dark:text-white flex items-center gap-2 mb-1">
-                                    <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] flex items-center justify-center font-bold">3</span>
-                                    Pengajuan Revisi Pesanan
-                                </h4>
-                                <p class="text-[11px] text-gray-500 dark:text-gray-400">Apabila pesanan masih berstatus <em>Pending</em>, Anda dapat menekan tombol <strong>Ajukan Revisi</strong> untuk mengubah kuantitas item atau membatalkan pesanan.</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Topik: Invoices -->
-                    <div v-else-if="activeTab === 'invoices'" class="space-y-4 text-xs text-gray-700 dark:text-gray-300 leading-relaxed">
-                        <div class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
-                            <Receipt class="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                            Panduan Invoice & Tagihan
-                        </div>
-                        <p>Menu <strong>Invoice & Tagihan</strong> berisi daftar tagihan resmi yang diterbitkan untuk entitas perusahaan Anda.</p>
-                        
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <div class="p-3 rounded-lg border border-amber-200/70 dark:border-amber-900/40 bg-amber-50/50 dark:bg-amber-950/20">
-                                <span class="font-bold text-amber-700 dark:text-amber-400 block mb-0.5">Status UNPAID</span>
-                                <span class="text-[11px] text-gray-600 dark:text-gray-400">Tagihan diterbitkan dan menunggu pelunasan.</span>
-                            </div>
-                            <div class="p-3 rounded-lg border border-emerald-200/70 dark:border-emerald-900/40 bg-emerald-50/50 dark:bg-emerald-950/20">
-                                <span class="font-bold text-emerald-700 dark:text-emerald-400 block mb-0.5">Status PAID</span>
-                                <span class="text-[11px] text-gray-600 dark:text-gray-400">Tagihan telah lunas diverifikasi oleh tim keuangan.</span>
-                            </div>
-                        </div>
-
-                        <div class="bg-gray-50 dark:bg-zinc-800/50 p-3.5 rounded-xl border border-gray-200 dark:border-zinc-800 space-y-2">
-                            <h4 class="font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-                                <Info class="w-3.5 h-3.5 text-blue-500" /> Unduh Dokumen PDF
-                            </h4>
-                            <p class="text-[11px] text-gray-500 dark:text-gray-400">Anda dapat menekan tombol <strong>Cetak / PDF</strong> pada halaman detail invoice untuk mendapatkan salinan fisik faktur penagihan resmi.</p>
-                        </div>
-                    </div>
-
-                    <!-- Topik: Payments -->
-                    <div v-else-if="activeTab === 'payments'" class="space-y-4 text-xs text-gray-700 dark:text-gray-300 leading-relaxed">
-                        <div class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
-                            <CreditCard class="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                            Panduan Pembayaran Online & Transfer
-                        </div>
-                        <p>Kami mendukung sistem pembayaran otomatis terintegrasi untuk kenyamanan transaksi Anda.</p>
-                        
-                        <div class="space-y-3">
-                            <div class="p-3.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
-                                <h4 class="font-bold text-gray-900 dark:text-white mb-1">1. Pembayaran Online Instant (Midtrans)</h4>
-                                <p class="text-[11px] text-gray-500 dark:text-gray-400">Pilih opsi <strong>Bayar Sekarang</strong> pada detail Invoice. Pembayaran via Virtual Account (BCA, Mandiri, BRI, BNI), QRIS, atau E-Wallet akan langsung otomatis terverifikasi tanpa perlu kirim bukti transfer.</p>
-                            </div>
-
-                            <div class="p-3.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
-                                <h4 class="font-bold text-gray-900 dark:text-white mb-1">2. Pelunasan Massal (Bulk Payment)</h4>
-                                <p class="text-[11px] text-gray-500 dark:text-gray-400">Gunakan menu <strong>Bayar Tagihan Sekaligus</strong> untuk melunasi beberapa invoice sekaligus dalam satu kali pembayaran transaksi.</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Topik: Profile -->
-                    <div v-else-if="activeTab === 'profile'" class="space-y-4 text-xs text-gray-700 dark:text-gray-300 leading-relaxed">
-                        <div class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
-                            <User class="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                            Panduan Profil Klien
-                        </div>
-                        <p>Pastikan informasi entitas dan kontak Anda selalu valid agar pesanan & pengiriman barang berjalan lancar.</p>
-                        
-                        <ul class="space-y-2 list-disc pl-4 bg-gray-50 dark:bg-zinc-800/50 p-4 rounded-xl border border-gray-200 dark:border-zinc-800">
-                            <li><strong>Nama Perusahaan & PIC:</strong> Digunakan pada kop invoice dan lembar Surat Jalan / Delivery Note.</li>
-                            <li><strong>Nomor HP WhatsApp:</strong> Digunakan untuk pemberitahuan status invoice dan koordinasi sopir pengiriman.</li>
-                            <li><strong>Keamanan Sandi:</strong> Apabila ingin memperbarui kata sandi, masukkan kata sandi lama lalu isi kata sandi baru minimal 8 karakter.</li>
-                        </ul>
-                    </div>
-
-                </div>
-
-                <!-- Footer Support Box -->
-                <div class="p-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white space-y-2">
-                    <div class="flex items-center justify-between">
-                        <span class="font-bold text-xs flex items-center gap-1.5">
-                            <MessageSquare class="w-4 h-4" /> Butuh Bantuan Tambahan?
-                        </span>
-                        <span class="text-[10px] bg-white/20 px-2 py-0.5 rounded-full font-semibold">SUPPORT</span>
-                    </div>
-                    <p class="text-[11px] text-blue-100 leading-relaxed">
-                        Jika Anda mengalami kendala transaksi atau pertanyakan seputar stok barang, silakan hubungi tim Customer Service / Sales Representative kami.
-                    </p>
-                </div>
-
-            </div>
-
-            <!-- Drawer Footer -->
-            <div class="p-4 border-t border-gray-200 dark:border-zinc-800 bg-gray-50/80 dark:bg-zinc-900/80 flex items-center justify-end shrink-0">
-                <button 
-                    @click="closeHelp"
-                    type="button" 
-                    class="px-4 py-2 text-xs font-semibold rounded-lg bg-gray-200 hover:bg-gray-300 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-gray-700 dark:text-gray-200 transition-colors"
-                >
-                    Tutup Panduan
-                </button>
             </div>
         </div>
     </Teleport>

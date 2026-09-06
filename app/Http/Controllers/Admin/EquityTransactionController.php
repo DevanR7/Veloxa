@@ -59,7 +59,7 @@ class EquityTransactionController extends Controller implements HasMiddleware
             $query->where('status', 'completed');
         }
 
-        $transactions = $query->latest('transaction_date')->latest('transaction_id')->paginate(15)->withQueryString();
+        $transactions = $query->latest('transaction_date')->latest('transaction_id')->paginate(request('per_page', 15))->withQueryString();
 
         // Statistik hanya untuk yang "completed"
         $baseTotalQuery = EquityTransaction::where('status', 'completed')

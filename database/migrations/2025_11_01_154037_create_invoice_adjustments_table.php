@@ -12,6 +12,7 @@ return new class extends Migration
             $table->id('adjustment_id');
             $table->foreignId('invoice_id')
                 ->constrained('invoices', 'invoice_id');
+            $table->string('adjustment_number', 50)->nullable()->unique();
             $table->foreignId('user_id')
                 ->constrained('users', 'user_id');
             $table->date('adjustment_date');
@@ -19,7 +20,7 @@ return new class extends Migration
             $table->decimal('amount', 20, 2);
             $table->string('currency_code', 3)->default('IDR');
             $table->decimal('exchange_rate', 20, 6)->default(1.000000);
-            $table->foreign('currency_code')->references('code')->on('currencies')->restrictOnDelete();
+            // $table->foreign('currency_code')->references('code')->on('currencies')->restrictOnDelete();
             $table->boolean('is_calculation_adjustment')->default(true);
             $table->text('reason');
             $table->json('details')->nullable();

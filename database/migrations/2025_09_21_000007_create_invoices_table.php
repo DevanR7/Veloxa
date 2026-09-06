@@ -12,9 +12,18 @@ return new class extends Migration {
             $table->foreignId('branch_id')->nullable()->constrained('branches')->restrictOnDelete();
 
             $table->string('invoice_number', 50)->unique();
+            $table->string('efaktur_number', 100)->nullable();
+            $table->boolean('is_efaktur_exported')->default(false);
+            $table->dateTime('efaktur_exported_at')->nullable();
             $table->foreignId('client_id')->constrained('clients', 'client_id');
+            $table->unsignedBigInteger('project_id')->nullable();
             $table->foreignId('tax_id')->nullable()->constrained('taxes')->nullOnDelete();
+            $table->foreignId('withholding_tax_id')->nullable()->constrained('taxes')->nullOnDelete();
+            $table->decimal('withholding_tax_amount', 15, 2)->default(0);
             $table->foreignId('employee_id_sales')->nullable()->constrained('employees')->nullOnDelete();
+            $table->foreignId('serving_employee_id')->nullable()->constrained('employees')->nullOnDelete();
+            $table->decimal('primary_commission_percentage', 5, 2)->default(100.00);
+            $table->decimal('serving_commission_percentage', 5, 2)->default(0.00);
             $table->date('order_date')->index();
             $table->date('due_date');
             
@@ -25,7 +34,7 @@ return new class extends Migration {
             
             $table->string('currency_code', 3)->default('IDR');
             $table->decimal('exchange_rate', 20, 6)->default(1.000000);
-            $table->foreign('currency_code')->references('code')->on('currencies')->restrictOnDelete();
+            // $table->foreign('currency_code')->references('code')->on('currencies')->restrictOnDelete();
             
             // Flexibilitas PKP / Diskon tambahan
             $table->boolean('apply_disc_fee')->default(false);
@@ -53,6 +62,7 @@ return new class extends Migration {
             $table->string('pending_snap_order_id')->nullable();
             $table->timestamp('pending_snap_expires_at')->nullable();
             $table->text('notes')->nullable();
+            $table->text('system_notes')->nullable();
             $table->string('payment_link')->nullable();
             $table->dateTime('payment_link_expires_at')->nullable();
             $table->integer('total_coly')->nullable();

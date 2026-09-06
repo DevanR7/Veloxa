@@ -6,22 +6,20 @@ import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
 import CardWrapper from '@/Components/Card/CardWrapper.vue';
 import CardSection from '@/Components/Card/CardSection.vue';
-import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
-import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
+import TextareaInput from '@/Components/Form/TextareaInput.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
-import BottomSheet from '@/Components/UI/BottomSheet.vue';
 import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
 
-import { Save, CheckCircle, Search, Package, AlertCircle, Eye, EyeOff, Calendar, Store, User, Send } from 'lucide-vue-next';
+import { Save, Search, Package, AlertCircle, Eye, EyeOff, Calendar, Store, User, ClipboardEdit, FileText } from 'lucide-vue-next';
 
 const props = defineProps({
-    stockOpname: Object,
-    canApprove: Boolean
+    stockOpname: Object
 });
 
 const form = useForm({
-    action: 'submit_approval',
+    action: 'save_draft',
+    notes: props.stockOpname.notes || '',
     items: props.stockOpname.items.map(i => ({
         opname_item_id: i.opname_item_id,
         product_id: i.product_id,
@@ -35,8 +33,6 @@ const form = useForm({
 
 const searchQuery = ref('');
 const isBlindCount = ref(false);
-const showSubmitModal = ref(false);
-const showDirectCompleteModal = ref(false);
 
 const filteredProducts = computed(() => {
     if (!searchQuery.value) return form.items;
@@ -59,57 +55,32 @@ const handleSaveDraft = () => {
     form.action = 'save_draft';
     form.put(route('admin.stock-opnames.update', props.stockOpname.opname_id));
 };
-
-const openSubmitModal = () => {
-    prepareItems();
-    showSubmitModal.value = true;
-};
-
-const executeSubmitApproval = () => {
-    form.action = 'submit_approval';
-    form.put(route('admin.stock-opnames.update', props.stockOpname.opname_id), {
-        onSuccess: () => {
-            showSubmitModal.value = false;
-        }
-    });
-};
-
-const openDirectCompleteModal = () => {
-    prepareItems();
-    showDirectCompleteModal.value = true;
-};
-
-const executeDirectComplete = () => {
-    form.action = 'complete';
-    form.put(route('admin.stock-opnames.update', props.stockOpname.opname_id), {
-        onSuccess: () => {
-            showDirectCompleteModal.value = false;
-        }
-    });
-};
 </script>
 
 <template>
     <Head :title="`Input Fisik Opname ${stockOpname.opname_number}`" />
 
     <AuthenticatedLayout>
-        <PageHeader title="Lembar Hitung Fisik (Worksheet)" :subtitle="`Dokumen Draft: ${stockOpname.opname_number}`">
-            <BackButton :href="route('admin.stock-opnames.index')" label="Kembali" />
+        <PageHeader 
+            title="Lembar Hitung Fisik (Worksheet)" 
+            :subtitle="`Input kuantitas hasil penghitungan fisik untuk Dokumen Draf #${stockOpname.opname_number}.`"
+        >
+            <BackButton :href="route('admin.stock-opnames.show', stockOpname.opname_id)" label="Kembali ke Dokumen" />
         </PageHeader>
 
-        <form @submit.prevent="openSubmitModal" class="pb-24">
+        <form @submit.prevent="handleSaveDraft" class="pb-24">
             <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
                 
                 <!-- Sidebar Metadata Draft (lg:col-span-1) -->
                 <div class="lg:col-span-1 space-y-4">
                     <CardWrapper class="p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
-                        <h3 class="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-4 border-b border-slate-100 dark:border-slate-800 pb-2">Informasi Draft</h3>
+                        <h3 class="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-4 border-b border-slate-100 dark:border-slate-800 pb-2">Informasi Dokumen</h3>
                         
                         <div class="space-y-4 text-xs">
                             <div class="flex items-start gap-3">
                                 <Calendar class="text-slate-400 mt-0.5" :size="16" />
                                 <div>
-                                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">Tanggal</p>
+                                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">Tanggal Opname</p>
                                     <p class="font-semibold text-slate-900 dark:text-white">{{ formatDate(stockOpname.opname_date) }}</p>
                                 </div>
                             </div>
@@ -123,11 +94,26 @@ const executeDirectComplete = () => {
                             <div class="flex items-start gap-3">
                                 <User class="text-slate-400 mt-0.5" :size="16" />
                                 <div>
-                                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">Dibuat Oleh</p>
+                                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">Petugas Input</p>
                                     <p class="font-semibold text-slate-900 dark:text-white">{{ stockOpname.user?.full_name || 'Sistem' }}</p>
                                 </div>
                             </div>
                         </div>
+                    </CardWrapper>
+
+                    <!-- Catatan Dokumen Card -->
+                    <CardWrapper class="p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
+                        <div class="flex items-center gap-2 mb-3 border-b border-slate-100 dark:border-slate-800 pb-2">
+                            <FileText :size="14" class="text-slate-400" />
+                            <h3 class="text-[11px] font-bold uppercase tracking-widest text-slate-400">Catatan / Keterangan</h3>
+                        </div>
+                        <TextareaInput 
+                            v-model="form.notes"
+                            placeholder="Catatan tambahan hasil hitung fisik atau temuan gudang..."
+                            :rows="4"
+                            :errorMessage="form.errors.notes"
+                            class="!text-xs"
+                        />
                     </CardWrapper>
 
                     <div class="p-4 bg-amber-50 dark:bg-amber-950/30 rounded-lg border border-amber-200 dark:border-amber-900/50 flex flex-col gap-2.5">
@@ -136,7 +122,7 @@ const executeDirectComplete = () => {
                             <h4 class="font-bold text-xs">Status: Stock Freeze Aktif</h4>
                         </div>
                         <p class="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
-                            Mutasi stok barang ini dibekukan sementara. Setelah selesai dihitung, tekan <strong>Ajukan untuk Approval</strong> agar dapat ditinjau oleh Manajer/Admin.
+                            Simpan progres hitung fisik Anda secara berkala. Setelah seluruh barang selesai dihitung, Anda dapat mengajukan permohonan approval dari halaman Detail Dokumen.
                         </p>
                     </div>
                 </div>
@@ -212,95 +198,13 @@ const executeDirectComplete = () => {
                 </div>
             </div>
 
-            <!-- Floating Form Actions Stick Bottom -->
+            <!-- Sticky Floating Form Actions (HANYA SIMPAN PROGRES DAN BATAL) -->
             <FloatingFormActions 
                 :isProcessing="form.processing"
-                saveLabel="Ajukan untuk Approval"
-                :cancelHref="route('admin.stock-opnames.index')"
+                saveLabel="Simpan Progres"
+                :cancelHref="route('admin.stock-opnames.show', stockOpname.opname_id)"
                 cancelLabel="Batal"
-            >
-                <template #prefix>
-                    <SecondaryButton 
-                        type="button" 
-                        @click="handleSaveDraft" 
-                        label="Simpan Progress" 
-                        :icon="Save" 
-                        :disabled="form.processing" 
-                        class="w-full sm:w-auto justify-center" 
-                    />
-                    <PrimaryButton 
-                        v-if="canApprove"
-                        type="button" 
-                        @click="openDirectCompleteModal" 
-                        label="Direct Approve & Post" 
-                        :icon="CheckCircle" 
-                        :disabled="form.processing" 
-                        class="w-full sm:w-auto justify-center !bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600" 
-                    />
-                </template>
-            </FloatingFormActions>
+            />
         </form>
-
-        <!-- Submit Approval Responsive BottomSheet -->
-        <BottomSheet 
-            :show="showSubmitModal" 
-            header="Konfirmasi Pengajuan Approval" 
-            maxWidth="32rem" 
-            @close="showSubmitModal = false"
-        >
-            <div class="space-y-3 text-xs text-slate-600 dark:text-slate-400">
-                <div class="flex items-start gap-3 p-3 bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/50 rounded-md text-sky-800 dark:text-sky-300">
-                    <Send :size="18" class="shrink-0 mt-0.5" />
-                    <p>
-                        Pengajuan ini akan memperbarui angka hitung fisik dan mengubah status dokumen menjadi <strong>Pending Approval</strong> untuk diverifikasi Manajer.
-                    </p>
-                </div>
-                <p>
-                    Stok sistem dan Jurnal Akuntansi belum akan terpotong sampai Manajer memberikan persetujuan (Approve).
-                </p>
-            </div>
-
-            <template #footer>
-                <div class="flex justify-end gap-3 w-full">
-                    <SecondaryButton label="Batal" @click="showSubmitModal = false" :disabled="form.processing" />
-                    <PrimaryButton 
-                        label="Kirim Pengajuan" 
-                        @click="executeSubmitApproval" 
-                        :icon="Send" 
-                        :isLoading="form.processing" 
-                    />
-                </div>
-            </template>
-        </BottomSheet>
-
-        <!-- Direct Complete Responsive BottomSheet (For Admins/Managers) -->
-        <BottomSheet 
-            :show="showDirectCompleteModal" 
-            header="Direct Approve & Post Jurnal" 
-            maxWidth="32rem" 
-            @close="showDirectCompleteModal = false"
-        >
-            <div class="space-y-3 text-xs text-slate-600 dark:text-slate-400">
-                <div class="flex items-start gap-3 p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-md text-amber-800 dark:text-amber-300">
-                    <AlertCircle :size="18" class="shrink-0 mt-0.5" />
-                    <p>
-                        Sebagai Administrator/Manajer, Anda akan langsung menyetujui, memperbarui stok fisik gudang, dan memposting <strong>Jurnal Akuntansi Persediaan</strong>.
-                    </p>
-                </div>
-            </div>
-
-            <template #footer>
-                <div class="flex justify-end gap-3 w-full">
-                    <SecondaryButton label="Batal" @click="showDirectCompleteModal = false" :disabled="form.processing" />
-                    <PrimaryButton 
-                        label="Approve & Post Sekarang" 
-                        @click="executeDirectComplete" 
-                        :icon="CheckCircle" 
-                        :isLoading="form.processing" 
-                        class="!bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600" 
-                    />
-                </div>
-            </template>
-        </BottomSheet>
     </AuthenticatedLayout>
 </template>

@@ -12,9 +12,11 @@ use App\Http\Controllers\Admin\ProfileController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SettingController;
+use App\Http\Controllers\Admin\PrintTemplateController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\DataMigrationController;
 use App\Http\Controllers\Admin\GlobalSearchController; // Pastikan ini di-import
+use App\Http\Controllers\Admin\BackupController;
 
 // Import Presence Controllers
 use App\Http\Controllers\Admin\PresenceScheduleController;
@@ -31,27 +33,32 @@ use App\Http\Controllers\Admin\EmployeeContractController;
 // Import Master Data Controllers
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\ProductSupplierController;
+use App\Http\Controllers\Admin\ProductReviewController;
 use App\Http\Controllers\Admin\BrandController;
 use App\Http\Controllers\Admin\ProductHistoryController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\UnitController;
 use App\Http\Controllers\Admin\SupplierController;
 use App\Http\Controllers\Admin\ClientController;
+use App\Http\Controllers\Admin\ClientUserController;
 use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\StockTransferController;
 use App\Http\Controllers\Admin\CostCenterController;
 
 // Import Sales Controllers
-use App\Http\Controllers\Admin\ClientOrderController;
+use App\Http\Controllers\Admin\SalesOrderController;
+use App\Http\Controllers\Admin\SalesQuotationController;
 use App\Http\Controllers\Admin\InvoiceController;
 use App\Http\Controllers\Admin\InvoiceReturnController;
 use App\Http\Controllers\Admin\ClientOrderReviewController;
 use App\Http\Controllers\Admin\OrderChangeRequestController;
 use App\Http\Controllers\Admin\InvoiceAdjustmentController;
+use App\Http\Controllers\Admin\ChatController;
 
 // Import Purchase Controllers
 use App\Http\Controllers\Admin\PurchaseOrderController;
+use App\Http\Controllers\Admin\GoodsReceiptNoteController;
 use App\Http\Controllers\Admin\PurchaseOrderPaymentController;
 use App\Http\Controllers\Admin\PurchaseOrderAdjustmentController;
 use App\Http\Controllers\Admin\PurchaseReturnController;
@@ -69,7 +76,9 @@ use App\Http\Controllers\Admin\BulkPurchasePaymentController;
 use App\Http\Controllers\Admin\CompanyBankAccountController;
 use App\Http\Controllers\Admin\PaymentMethodController;
 use App\Http\Controllers\Admin\TaxController;
-use App\Http\Controllers\Admin\CurrencyController;
+use App\Http\Controllers\Admin\EfakturRangeController;
+use App\Http\Controllers\Admin\EfakturExportController;
+// use App\Http\Controllers\Admin\CurrencyController;
 use App\Http\Controllers\Admin\MidtransController;
 use App\Http\Controllers\Admin\InternalTransferController;
 
@@ -122,6 +131,17 @@ Route::middleware(['auth'])->group(function () {
     // --- GLOBAL SEARCH ---
     Route::get('/global-search', [GlobalSearchController::class, 'search'])->name('global-search');
 
+    // --- LIVE CHAT CENTER ---
+    Route::prefix('chat')->name('chat.')->group(function () {
+        Route::get('/', [ChatController::class, 'index'])->name('index');
+        Route::post('/start-thread', [ChatController::class, 'startThread'])->name('startThread');
+        Route::post('/start-internal-thread', [ChatController::class, 'startInternalThread'])->name('startInternalThread');
+        Route::post('/upload', [ChatController::class, 'uploadAttachment'])->name('upload');
+        Route::get('/{thread}', [ChatController::class, 'show'])->name('show');
+        Route::post('/{thread}/messages', [ChatController::class, 'storeMessage'])->name('storeMessage');
+        Route::patch('/{thread}/toggle-status', [ChatController::class, 'toggleStatus'])->name('toggleStatus');
+    });
+
     // --- A. DASHBOARD & PROFILE ---
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/dashboard/export', [DashboardController::class, 'export'])->name('dashboard.export');
@@ -161,8 +181,19 @@ Route::middleware(['auth'])->group(function () {
         Route::patch('/{id}/restore', 'restore')->name('restore')->withTrashed();
         Route::delete('/{id}/force-delete', 'forceDelete')->name('forceDelete')->withTrashed();
         Route::patch('/{product}/toggle-status', 'toggleStatus')->name('toggle-status');
+        Route::delete('/images/{image}', 'deleteGalleryImage')->name('images.destroy');
+        Route::post('/images/{image}/primary', 'setPrimaryGalleryImage')->name('images.primary');
     });
     Route::resource('products', ProductController::class);
+
+    // Product Reviews
+    Route::get('product-reviews', [ProductReviewController::class, 'index'])->name('product-reviews.index');
+    Route::get('product-reviews/create', [ProductReviewController::class, 'create'])->name('product-reviews.create');
+    Route::post('product-reviews', [ProductReviewController::class, 'store'])->name('product-reviews.store');
+    Route::get('product-reviews/{productReview}/edit', [ProductReviewController::class, 'edit'])->name('product-reviews.edit');
+    Route::put('product-reviews/{productReview}', [ProductReviewController::class, 'update'])->name('product-reviews.update');
+    Route::patch('product-reviews/{productReview}/toggle-visibility', [ProductReviewController::class, 'toggleVisibility'])->name('product-reviews.toggle-visibility');
+    Route::delete('product-reviews/{productReview}', [ProductReviewController::class, 'destroy'])->name('product-reviews.destroy');
 
     // Routes untuk manajemen supplier per produk (Multi-Supplier)
     Route::prefix('products/{product}/suppliers')->name('products.suppliers.')->group(function () {
@@ -179,6 +210,7 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('categories')->name('categories.')->controller(CategoryController::class)->group(function () {
         Route::patch('/{category}/restore', 'restore')->name('restore')->withTrashed();
         Route::delete('/{category}/force-delete', 'forceDelete')->name('forceDelete')->withTrashed();
+        Route::patch('/{category}/toggle-status', 'toggleStatus')->name('toggle-status');
     });
     Route::resource('categories', CategoryController::class);
 
@@ -186,6 +218,7 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('brands')->name('brands.')->controller(BrandController::class)->group(function () {
         Route::patch('/{brand}/restore', 'restore')->name('restore')->withTrashed();
         Route::delete('/{brand}/force-delete', 'forceDelete')->name('forceDelete')->withTrashed();
+        Route::patch('/{brand}/toggle-status', 'toggleStatus')->name('toggle-status');
     });
     Route::resource('brands', BrandController::class)->except(['show']);
     
@@ -199,8 +232,11 @@ Route::middleware(['auth'])->group(function () {
     // Stock Opname
     Route::prefix('stock-opnames')->name('stock-opnames.')->controller(StockOpnameController::class)->group(function() {
         Route::get('/worksheet', 'printWorksheet')->name('worksheet');
+        Route::post('/reorganize', 'reorganizeNumbers')->name('reorganize');
+        Route::post('/{stockOpname}/request-approval', 'requestApproval')->name('requestApproval');
         Route::post('/{stockOpname}/approve', 'approve')->name('approve');
         Route::post('/{stockOpname}/reject', 'reject')->name('reject');
+        Route::post('/{stockOpname}/revert', 'revertToDraft')->name('revert');
         Route::delete('/{stockOpname}/force-delete', 'forceDestroy')->name('forceDelete');
     });
     Route::resource('stock-opnames', StockOpnameController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy']);
@@ -213,9 +249,13 @@ Route::middleware(['auth'])->group(function () {
         Route::patch('/{client}/restore', 'restore')->name('restore')->withTrashed();
         Route::get('/{client}/tab-content', 'getTabContent')->name('tab-content');
         Route::post('/{client}/refund-deposit', 'refundDeposit')->name('refund-deposit');
+        Route::post('/{client}/toggle-active', 'toggleActive')->name('toggle-active');
         Route::post('/toggle-registration', 'toggleRegistration')->name('toggle-registration');
     });
     Route::resource('clients', ClientController::class);
+
+    Route::patch('client-users/{client_user}/toggle-lock', [ClientUserController::class, 'toggleLock'])->name('client-users.toggle-lock');
+    Route::resource('client-users', ClientUserController::class)->except(['show']);
 
     // 3. Suppliers
     Route::patch('suppliers/{supplier}/restore', [SupplierController::class, 'restore'])->name('suppliers.restore')->withTrashed();
@@ -231,25 +271,50 @@ Route::middleware(['auth'])->group(function () {
 
     // --- C. SALES MODULE (PENJUALAN) ---
 
+    // 0. Sales Quotations
+    Route::prefix('sales-quotations')->name('sales-quotations.')->controller(SalesQuotationController::class)->group(function () {
+        Route::post('/reorganize', 'reorganizeNumbers')->name('reorganize');
+        Route::get('/predict-number', 'predictNumber')->name('predict-number');
+        Route::post('/{quotation}/submit-internal', 'submitInternalApproval')->name('submit-internal');
+        Route::post('/{quotation}/approve-internal', 'approveInternal')->name('approve-internal');
+        Route::post('/{quotation}/post-to-client', 'postToClient')->name('post-to-client');
+        Route::post('/{quotation}/revert-draft', 'revertToDraft')->name('revert-draft');
+        Route::post('/{quotation}/convert', 'convertToOrder')->name('convert');
+        Route::post('/{quotation}/approve', 'approve')->name('approve');
+        Route::post('/{quotation}/reject', 'reject')->name('reject');
+        Route::post('/{quotation}/reject-revision', 'rejectRevision')->name('reject-revision');
+        Route::post('/{quotation}/reconcile-revision', 'reconcileRevision')->name('reconcile-revision');
+        Route::post('/{quotation}/cancel', 'cancelQuotation')->name('cancel');
+        Route::delete('/{quotation}/force-delete', 'forceDestroy')->name('forceDelete');
+        Route::get('/{quotation}/print', 'print')->name('print');
+        Route::post('/{quotation}/send-email', 'sendEmail')->name('send-email');
+    });
+    Route::resource('sales-quotations', SalesQuotationController::class);
+
     // 1. Sales Orders (Input by Sales/Admin)
-    Route::prefix('client-orders')->name('client-orders.')->controller(ClientOrderController::class)->group(function () {
+    Route::prefix('sales-orders')->name('sales-orders.')->controller(SalesOrderController::class)->group(function () {
         Route::get('/predict-number', 'predictNumber')->name('predict-number');
         Route::post('/{order}/submit', 'submitOrder')->name('submit');
+        Route::post('/{order}/revert-draft', 'revertToDraft')->name('revert-draft');
         Route::post('/{order}/approve', 'approve')->name('approve');
         Route::post('/{order}/unapprove', 'unapprove')->name('unapprove');
         Route::delete('/{order}/cancel', 'cancel')->name('cancel');
         Route::delete('/{order}/force-delete', 'forceDestroy')->name('forceDelete');
         Route::get('/{order}/print', 'printOrder')->name('print');
     });
-    Route::resource('client-orders', ClientOrderController::class)->parameters(['client-orders' => 'order'])->except(['destroy']);
+    Route::resource('sales-orders', SalesOrderController::class)->parameters(['sales-orders' => 'order'])->except(['destroy']);
     
     // 2. Client Order Reviews (Orders from Client Portal)
     Route::prefix('client-order-reviews')->name('client-order-reviews.')->controller(ClientOrderReviewController::class)->group(function() {
         Route::get('/', 'index')->name('index'); 
         // FIX: Ubah {order} menjadi parameter biasa agar kita panggil manual via findOrFail
         Route::get('/{id}', 'show')->name('show'); 
+        Route::get('/{id}/edit', 'edit')->name('edit'); 
+        Route::put('/{id}', 'update')->name('update'); 
         Route::post('/{id}/approve', 'approve')->name('approve'); 
+        Route::post('/{id}/process-to-invoice', 'processToInvoice')->name('processToInvoice');
         Route::post('/{id}/reject', 'reject')->name('reject'); 
+        Route::post('/{id}/request-revision', 'requestRevision')->name('requestRevision'); 
     });
 
     // 3. Order Change Requests (Ajuan Perubahan oleh Client)
@@ -257,10 +322,14 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/{changeRequest}', 'show')->name('show');
         Route::post('/{changeRequest}/process', 'process')->name('process');
+        Route::post('/{changeRequest}/reconcile', 'reconcile')->name('reconcile');
     });
 
     // 4. Invoices
     Route::prefix('invoices')->name('invoices.')->controller(InvoiceController::class)->group(function(){
+        Route::post('/reorganize', 'reorganizeNumbers')->name('reorganize');
+        Route::post('/bulk-print', 'bulkDownloadPdf')->name('bulk-print');
+        Route::get('/predict-number', 'predictNumber')->name('predict-number');
         Route::get('/create/from-order/{order}', 'createFromOrder')->name('createFromOrder');
         Route::patch('/{invoice}/update-coly', 'updateColy')->name('update-coly');
 
@@ -270,6 +339,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/{invoice}/surat-jalan', 'downloadSuratJalan')->name('surat-jalan'); 
         
         Route::post('/{invoice}/request-approval', 'requestApproval')->name('requestApproval');
+        Route::post('/{invoice}/cancel-approval', 'cancelApproval')->name('cancelApproval');
         Route::post('/{invoice}/reject-approval', 'rejectApproval')->name('rejectApproval');
         
         Route::post('/{invoice}/refund', 'processRefund')->name('refund');
@@ -286,6 +356,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('invoices/{invoice}/tab/{tab}', [InvoiceController::class, 'getTab'])->name('invoices.tab');
     Route::resource('invoices', InvoiceController::class);
     
+    // Surat Jalan / Delivery Orders
+    Route::patch('delivery-orders/{id}/status', [App\Http\Controllers\Admin\DeliveryOrderController::class, 'updateStatus'])->name('delivery-orders.update-status');
+    Route::get('delivery-orders/{id}/print', [App\Http\Controllers\Admin\DeliveryOrderController::class, 'print'])->name('delivery-orders.print');
+    Route::resource('delivery-orders', App\Http\Controllers\Admin\DeliveryOrderController::class);
+    
     // 5. Invoice Adjustments
     Route::prefix('invoice-adjustments')->name('invoice-adjustments.')->controller(InvoiceAdjustmentController::class)->group(function () {
         Route::get('/', 'index')->name('index'); // Ganti create menjadi index
@@ -298,9 +373,15 @@ Route::middleware(['auth'])->group(function () {
 
     // 6. Sales Returns
     Route::prefix('invoice-returns')->name('invoice-returns.')->controller(InvoiceReturnController::class)->group(function(){
+        Route::post('/{invoiceReturn}/request-approval', 'requestApproval')->name('requestApproval');
+        Route::post('/{invoiceReturn}/approve', 'approve')->name('approve');
+        Route::post('/{invoiceReturn}/deny', 'deny')->name('deny');
+        Route::post('/{invoiceReturn}/revoke', 'revokeApproval')->name('revoke');
+        Route::post('/{invoiceReturn}/post', 'post')->name('post');
+        Route::post('/{invoiceReturn}/restore', 'restore')->name('restore');
         Route::delete('/{invoiceReturn}/force-delete', 'forceDestroy')->name('forceDelete');
     });
-    Route::resource('invoice-returns', InvoiceReturnController::class);
+    Route::resource('invoice-returns', InvoiceReturnController::class)->withTrashed(['show']);
 
 
     // --- D. PURCHASING MODULE (PEMBELIAN) ---
@@ -318,17 +399,30 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/{purchaseOrder}/refunds/{encoded_journal_id}', 'cancelRefund')->name('cancel-refund');
     });
     Route::resource('purchase-orders', PurchaseOrderController::class);
+
+    // 1b. Goods Receipt Notes (GRN)
+    Route::prefix('goods-receipt-notes')->name('goods-receipt-notes.')->controller(GoodsReceiptNoteController::class)->group(function () {
+        Route::get('/api/pending-po-items/{po_id}', 'getPendingPoItems')->name('pending-po-items');
+        Route::post('/{grn}/approve', 'approve')->name('approve');
+        Route::delete('/{grn}/force-delete', 'forceDestroy')->name('forceDelete');
+    });
+    Route::resource('goods-receipt-notes', GoodsReceiptNoteController::class);
     
     // 2. Purchase Order Payment (Internal Outgoing)
     // Route::post('/purchase-orders/{purchaseOrder}/payments', [PurchaseOrderPaymentController::class, 'store'])->name('purchase-orders.payments.store'); // Consolidated to BulkPurchasePaymentController@store
     Route::delete('/purchase-order-payments/{payment}', [PurchaseOrderPaymentController::class, 'destroy'])->name('purchase-orders.payments.destroy');
 
     Route::prefix('stock-transfers')->name('stock-transfers.')->controller(StockTransferController::class)->group(function () {
+        Route::post('/{id}/submit', 'submitForApproval')->name('submit');
+        Route::post('/{id}/approve', 'approve')->name('approve');
+        Route::post('/{id}/reject', 'reject')->name('reject');
+        Route::post('/{id}/revert-draft', 'revertToDraft')->name('revertDraft');
         Route::post('/{id}/send', 'send')->name('send');
         Route::post('/{id}/receive', 'receive')->name('receive');
         Route::post('/{id}/process-return', 'processReturn')->name('processReturn');
         Route::post('/{id}/create-replacement', 'createReplacement')->name('createReplacement');
         Route::post('/{id}/create-return', 'createReturn')->name('createReturn');
+        Route::post('/reorganize', 'reorganizeNumbers')->name('reorganize');
         Route::delete('/{id}/cancel', 'cancel')->name('cancel');
         Route::delete('/{id}/force-delete', 'forceDestroy')->name('forceDelete');
     });
@@ -444,6 +538,15 @@ Route::middleware(['auth'])->group(function () {
     Route::post('recurring-journals/logs/{log}/post', [RecurringJournalController::class, 'postLog'])->name('recurring-journals.postLog');
 
     // 3. Fixed Assets
+    Route::prefix('fixed-assets')->name('fixed-assets.')->group(function () {
+        Route::prefix('depreciation')->name('depreciation.')->controller(\App\Http\Controllers\Admin\AssetDepreciationController::class)->group(function () {
+            Route::get('/review', 'review')->name('review');
+            Route::post('/run', 'run')->name('run');
+        });
+        
+        Route::get('/{asset}/depreciation-history', [\App\Http\Controllers\Admin\AssetDepreciationController::class, 'showHistory'])->name('depreciation.history');
+        Route::post('/{asset}/dispose', [\App\Http\Controllers\Admin\AssetDepreciationController::class, 'dispose'])->name('dispose');
+    });
     Route::resource('fixed-assets', FixedAssetController::class);
 
     // 4. Equity Transactions
@@ -517,6 +620,22 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/', 'update')->name('update'); 
     });
 
+    // --- PRINT TEMPLATES (MODULAR DOCUMENT LAYOUT CONFIGURATOR) ---
+    Route::prefix('print-templates')->name('print-templates.')->controller(PrintTemplateController::class)->group(function() {
+        Route::get('/', 'index')->name('index');
+        Route::get('/create', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::match(['GET', 'POST'], '/preview/{print_template?}', 'preview')->name('preview');
+        Route::get('/{print_template}/edit', 'edit')->name('edit');
+        Route::put('/{print_template}', 'update')->name('update');
+        Route::delete('/{print_template}', 'destroy')->name('destroy');
+        Route::post('/{print_template}/set-default', 'setDefault')->name('set-default');
+        Route::post('/{print_template}/reset-default', 'resetDefault')->name('reset-default');
+        Route::post('/upload-asset', 'uploadAsset')->name('upload-asset');
+        Route::post('/paper-sizes', 'storePaperSize')->name('paper-sizes.store');
+        Route::delete('/paper-sizes/{id}', 'destroyPaperSize')->name('paper-sizes.destroy');
+    });
+
     // --- MASTER DATA COST CENTER ---
     Route::resource('cost-centers', CostCenterController::class)->except(['show']);
 
@@ -555,11 +674,11 @@ Route::middleware(['auth'])->group(function () {
     });
     Route::resource('company-bank-accounts', CompanyBankAccountController::class)->except(['show']);
 
-    Route::prefix('currencies')->name('currencies.')->controller(CurrencyController::class)->group(function () {
-        Route::patch('/{currency}/set-base', 'setBase')->name('set-base');
-        Route::patch('/{currency}/toggle-status', 'toggleStatus')->name('toggle-status');
-    });
-    Route::resource('currencies', CurrencyController::class)->except(['show']);
+    // Route::prefix('currencies')->name('currencies.')->controller(CurrencyController::class)->group(function () {
+    //     Route::patch('/{currency}/set-base', 'setBase')->name('set-base');
+    //     Route::patch('/{currency}/toggle-status', 'toggleStatus')->name('toggle-status');
+    // });
+    // Route::resource('currencies', CurrencyController::class)->except(['show']);
 
     // Taxes
     Route::prefix('taxes')->name('taxes.')->controller(TaxController::class)->group(function () {
@@ -567,8 +686,15 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/{tax}/force-delete', 'forceDelete')->name('force-delete')->withTrashed();
     });
     Route::resource('taxes', TaxController::class)->except(['show']);
-    Route::resource('currencies', CurrencyController::class)->except(['show']);
+
+    // e-Faktur
+    Route::resource('efaktur-ranges', EfakturRangeController::class)->except(['show']);
     
+    Route::prefix('efaktur-export')->name('efaktur-export.')->controller(EfakturExportController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'export')->name('export');
+    });
+
     // Payment Methods
     Route::prefix('payment-methods')->name('payment-methods.')->group(function () {
         Route::patch('{id}/restore', [PaymentMethodController::class, 'restore'])->name('restore');
@@ -579,6 +705,9 @@ Route::middleware(['auth'])->group(function () {
     // 4. Data Migration
     Route::prefix('migration')->name('migration.')->controller(DataMigrationController::class)->group(function() {
         Route::get('/', 'index')->name('index');
+        Route::post('/upload-preview', 'uploadPreview')->name('upload-preview');
+        Route::post('/process-chunk', 'processChunk')->name('process-chunk');
+        Route::post('/cancel', 'cancelImport')->name('cancel');
         Route::post('/products', 'importProducts')->name('import-products');
         Route::post('/clients', 'importClients')->name('import-clients');
         Route::get('/template/{type}', 'downloadTemplate')->name('template');
@@ -586,6 +715,14 @@ Route::middleware(['auth'])->group(function () {
     
     // 5. Audit Logs
     Route::get('/system/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+    
+    // 6. Database Backups
+    Route::prefix('system/backups')->name('backups.')->controller(BackupController::class)->middleware('permission:manage-backups')->group(function() {
+        Route::get('/', 'index')->name('index');
+        Route::post('/create', 'create')->name('create');
+        Route::get('/download', 'download')->name('download');
+        Route::delete('/delete', 'delete')->name('delete');
+    });
     
     // --- H. INTERNAL API HELPERS (AJAX) ---
     // API Announcements untuk Notifikasi Lonceng Admin
@@ -651,6 +788,108 @@ Route::middleware(['auth'])->group(function () {
             ]
         ]);
     })->name('api.purchase-orders.items');
+
+    // ==========================================
+    // CRM / LEAD MANAGEMENT
+    // ==========================================
+    Route::prefix('crm')->name('crm.')->group(function () {
+        Route::get('/kanban', [\App\Http\Controllers\Admin\CRM\LeadController::class, 'index'])->name('leads.index');
+        Route::post('/leads', [\App\Http\Controllers\Admin\CRM\LeadController::class, 'store'])->name('leads.store');
+        Route::get('/leads/{id}', [\App\Http\Controllers\Admin\CRM\LeadController::class, 'show'])->name('leads.show');
+        Route::patch('/leads/{id}/stage', [\App\Http\Controllers\Admin\CRM\LeadController::class, 'updateStage'])->name('leads.update-stage');
+        Route::post('/leads/{id}/convert', [\App\Http\Controllers\Admin\CRM\LeadController::class, 'convertToClient'])->name('leads.convert');
+        Route::post('/leads/{id}/activities', [\App\Http\Controllers\Admin\CRM\LeadActivityController::class, 'store'])->name('lead-activities.store');
+    });
+
+    // ==========================================
+    // HR & PAYROLL
+    // ==========================================
+    Route::prefix('hr')->name('hr.')->group(function () {
+        Route::resource('employees', \App\Http\Controllers\Admin\EmployeeController::class);
+        Route::resource('employee-contracts', \App\Http\Controllers\Admin\EmployeeContractController::class);
+        
+        // Attendance & Shift
+        Route::resource('presence-schedules', \App\Http\Controllers\Admin\PresenceScheduleController::class);
+        Route::resource('presence-sessions', \App\Http\Controllers\Admin\PresenceSessionController::class);
+        Route::resource('presence-logs', \App\Http\Controllers\Admin\PresenceLogController::class);
+        Route::resource('shifts', \App\Http\Controllers\Admin\HR\ShiftController::class);
+        
+        // Overtime
+        Route::patch('overtime-requests/{id}/status', [\App\Http\Controllers\Admin\HR\OvertimeRequestController::class, 'updateStatus'])->name('overtime-requests.status');
+        Route::resource('overtime-requests', \App\Http\Controllers\Admin\HR\OvertimeRequestController::class);
+        
+        // Payroll
+        Route::resource('payroll', \App\Http\Controllers\Admin\PayrollController::class);
+        Route::resource('payroll-components', \App\Http\Controllers\Admin\PayrollComponentController::class);
+        
+        // Organizational
+        Route::resource('departments', \App\Http\Controllers\Admin\DepartmentController::class);
+        Route::resource('job-titles', \App\Http\Controllers\Admin\JobTitleController::class);
+    });
+
+    // ==========================================
+    // HUMAN RESOURCES (HR) & PAYROLL
+    // ==========================================
+    Route::prefix('reimbursements')->name('reimbursements.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\HR\ReimbursementController::class, 'index'])->name('index');
+        Route::get('/create', [\App\Http\Controllers\Admin\HR\ReimbursementController::class, 'create'])->name('create');
+        Route::post('/', [\App\Http\Controllers\Admin\HR\ReimbursementController::class, 'store'])->name('store');
+        Route::get('/{reimbursement}', [\App\Http\Controllers\Admin\HR\ReimbursementController::class, 'show'])->name('show');
+        Route::post('/{reimbursement}/submit', [\App\Http\Controllers\Admin\HR\ReimbursementController::class, 'submit'])->name('submit');
+        Route::post('/{reimbursement}/approve', [\App\Http\Controllers\Admin\HR\ReimbursementController::class, 'approve'])->name('approve');
+        Route::post('/{reimbursement}/reject', [\App\Http\Controllers\Admin\HR\ReimbursementController::class, 'reject'])->name('reject');
+        Route::post('/{reimbursement}/pay', [\App\Http\Controllers\Admin\HR\ReimbursementController::class, 'pay'])->name('pay');
+        Route::post('/{reimbursement}/void', [\App\Http\Controllers\Admin\HR\ReimbursementController::class, 'void'])->name('void');
+    });
+
+    Route::prefix('leaves')->name('leaves.')->group(function () {
+        // Master Leave Types
+        Route::get('/types', [\App\Http\Controllers\Admin\HR\LeaveTypeController::class, 'index'])->name('types.index');
+        Route::post('/types', [\App\Http\Controllers\Admin\HR\LeaveTypeController::class, 'store'])->name('types.store');
+        Route::put('/types/{id}', [\App\Http\Controllers\Admin\HR\LeaveTypeController::class, 'update'])->name('types.update');
+        Route::delete('/types/{id}', [\App\Http\Controllers\Admin\HR\LeaveTypeController::class, 'destroy'])->name('types.destroy');
+
+        // Leave Requests
+        Route::get('/requests', [\App\Http\Controllers\Admin\HR\LeaveRequestController::class, 'index'])->name('requests.index');
+        Route::get('/requests/create', [\App\Http\Controllers\Admin\HR\LeaveRequestController::class, 'create'])->name('requests.create');
+        Route::post('/requests', [\App\Http\Controllers\Admin\HR\LeaveRequestController::class, 'store'])->name('requests.store');
+        Route::get('/requests/{id}', [\App\Http\Controllers\Admin\HR\LeaveRequestController::class, 'show'])->name('requests.show');
+        Route::post('/requests/{id}/submit', [\App\Http\Controllers\Admin\HR\LeaveRequestController::class, 'submit'])->name('requests.submit');
+        Route::post('/requests/{id}/approve', [\App\Http\Controllers\Admin\HR\LeaveRequestController::class, 'approve'])->name('requests.approve');
+        Route::post('/requests/{id}/reject', [\App\Http\Controllers\Admin\HR\LeaveRequestController::class, 'reject'])->name('requests.reject');
+    });
+    Route::prefix('payroll')->name('payroll.')->group(function () {
+        // Payroll Components
+        Route::get('/components', [\App\Http\Controllers\Admin\PayrollComponentController::class, 'index'])->name('components.index');
+        Route::post('/components', [\App\Http\Controllers\Admin\PayrollComponentController::class, 'store'])->name('components.store');
+        Route::put('/components/{payrollComponent}', [\App\Http\Controllers\Admin\PayrollComponentController::class, 'update'])->name('components.update');
+        Route::delete('/components/{payrollComponent}', [\App\Http\Controllers\Admin\PayrollComponentController::class, 'destroy'])->name('components.destroy');
+        
+        // Payroll Data
+        Route::get('/', [\App\Http\Controllers\Admin\PayrollController::class, 'index'])->name('index');
+        Route::post('/generate', [\App\Http\Controllers\Admin\PayrollController::class, 'generate'])->name('generate');
+        Route::get('/{payroll}', [\App\Http\Controllers\Admin\PayrollController::class, 'show'])->name('show');
+        Route::post('/{payroll}/approve', [\App\Http\Controllers\Admin\PayrollController::class, 'approve'])->name('approve');
+        Route::post('/{payroll}/pay', [\App\Http\Controllers\Admin\PayrollController::class, 'pay'])->name('pay');
+        Route::post('/{payroll}/void', [\App\Http\Controllers\Admin\PayrollController::class, 'void'])->name('void');
+    });
+
+    // ==========================================
+    // PROJECTS & JOB COSTING
+    // ==========================================
+    // Projects
+    Route::resource('projects', \App\Http\Controllers\Admin\ProjectController::class);
+    Route::resource('project-material-usages', \App\Http\Controllers\Admin\ProjectMaterialUsageController::class);
+
+    // --- MANUFAKTUR (BOM & PRODUKSI) ---
+    Route::patch('bill-of-materials/{id}/status', [\App\Http\Controllers\Admin\BillOfMaterialController::class, 'updateStatus'])->name('bill-of-materials.status');
+    Route::resource('bill-of-materials', \App\Http\Controllers\Admin\BillOfMaterialController::class);
+    Route::patch('production-orders/{id}/status', [\App\Http\Controllers\Admin\ProductionOrderController::class, 'updateStatus'])->name('production-orders.status');
+    Route::resource('production-orders', \App\Http\Controllers\Admin\ProductionOrderController::class);
+
+    // Sales Commissions (Phase 2)
+    Route::patch('sales-commissions/{id}/mark-paid', [\App\Http\Controllers\Admin\SalesCommissionController::class, 'markAsPaid'])->name('sales-commissions.mark-paid');
+    Route::get('sales-commissions', [\App\Http\Controllers\Admin\SalesCommissionController::class, 'index'])->name('sales-commissions.index');
 
     // Fallback: URL tidak dikenal dalam area Admin → tampil halaman 404 Inertia (Vue)
     Route::fallback(function () {

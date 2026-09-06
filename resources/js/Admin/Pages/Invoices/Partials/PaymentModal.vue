@@ -4,7 +4,7 @@ import { useForm, router } from '@inertiajs/vue3';
 import { useToast } from 'primevue/usetoast';
 import axios from 'axios';
 
-import Modal from '@/Components/UI/Modal.vue';
+import BottomSheet from '@/Components/UI/BottomSheet.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import CurrencyInput from '@/Components/Form/CurrencyInput.vue';
@@ -314,7 +314,7 @@ const close = () => {
 </script>
 
 <template>
-    <Modal :show="show" header="Proses Pembayaran Klien" maxWidth="40rem" @close="close">
+    <BottomSheet :show="show" header="Proses Pembayaran Klien" maxWidth="40rem" @close="close">
         <form @submit.prevent="submit" class="p-4 sm:p-6 space-y-5">
             
             <div class="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg border border-blue-100 dark:border-blue-800 flex flex-col gap-2 shadow-sm">
@@ -494,6 +494,6 @@ const close = () => {
                 />
             </div>
         </form>
-    </Modal>
+    </BottomSheet>
 </template>
 

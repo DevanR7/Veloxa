@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
+use App\Models\Client;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\ClientLedger;
@@ -15,35 +16,68 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
-use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
+use Illuminate\Http\RedirectResponse;
 
 class InvoiceController extends Controller
 {
     public function index(Request $request): Response
     {
-        $client = Auth::guard('client')->user();
-        $query = $client->invoices()->where('status', '!=', 'draft')->with(['deductingReturns', 'adjustments']);
-        $invoices = $query->paginate(15)->appends($request->query());
+        $client = Client::findOrFail(session('active_client_id'));
+        $query = $client->invoices()->whereNotIn('status', ['draft', 'pending_approval'])->with(['deductingReturns', 'adjustments']);
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where('invoice_number', 'like', "%{$search}%");
+        }
+
+        $invoices = $query->orderBy('due_date', 'asc')->orderBy('created_at', 'desc')->paginate(15)->appends($request->query());
         
         $uniqueOrderDates = $client->invoices()->select(DB::raw('DISTINCT DATE(order_date) as order_date'))->pluck('order_date');
         $uniqueDueDates = $client->invoices()->select(DB::raw('DISTINCT DATE(due_date) as due_date'))->pluck('due_date');
+
+        $paymentMethods = PaymentMethod::where('is_active', true)
+            ->where('is_available_for_client', true)
+            ->whereIn('type', ['direct', 'pending'])
+            ->orderBy('name')
+            ->get();
+            
+        $gatewayMethod = PaymentMethod::where('is_active', true)
+            ->where('is_available_for_client', true)
+            ->where('type', 'gateway')
+            ->first();
+            
+        $companyBankAccounts = CompanyBankAccount::where('is_active', true)
+            ->orderBy('bank_name')
+            ->get();
+
         return Inertia::render('Client/Invoices/Index', [
             'invoices' => $invoices,
             'uniqueOrderDates' => $uniqueOrderDates,
             'uniqueDueDates' => $uniqueDueDates,
-            'filters' => $request->only(['status', 'search'])
+            'filters' => $request->only(['status', 'search']),
+            'paymentMethods' => $paymentMethods,
+            'companyBankAccounts' => $companyBankAccounts,
+            'gatewayMethod' => $gatewayMethod,
+            'clientId' => $client->client_id,
+            'availableBalance' => $client->show_deposit_balance ? $client->balance : 0,
+            'pendingBalance' => $client->show_deposit_balance ? $client->pending_balance : 0,
+            'allowDepositUsage' => (bool) $client->allow_deposit_usage,
         ]);
     }
 
     public function show(Invoice $invoice): Response
     {
-        if ($invoice->client_id !== Auth::guard('client')->id() || $invoice->status === 'draft') {
+        $activeClientId = session('active_client_id');
+        if ($invoice->client_id !== $activeClientId || in_array($invoice->status, ['draft', 'pending_approval'])) {
             abort(403, 'Akses Ditolak');
         }
-        $invoice->load(['items.product', 'tax', 'payments.receivedBy', 'payments.paymentMethod', 'deductingReturns', 'adjustments.user', 'returns.items.product']);
+        $invoice->load(['items.product', 'tax', 'payments.receivedBy', 'payments.paymentMethod', 'deductingReturns', 'adjustments.user', 'returns.items.product', 'additionalCosts']);
         
         // PERBAIKAN BUG: Tambahkan filter is_available_for_client = true
         $paymentMethods = PaymentMethod::where('is_active', true)
@@ -69,41 +103,16 @@ class InvoiceController extends Controller
         ]);
     }
 
-    public function showBulkPay(): Response
+    public function showBulkPay(Request $request): RedirectResponse
     {
-        $client = Auth::guard('client')->user();
-        $invoices = $client->invoices()
-            ->whereIn('status', ['unpaid', 'partially_paid']) 
-            ->with(['deductingReturns', 'adjustments'])
-            ->orderBy('due_date', 'asc')
-            ->get();
-        $availableBalance = $client->balance;
-        $pendingBalance = $client->pending_balance;
-        $paymentMethods = PaymentMethod::where('is_active', true)
-            ->whereIn('type', ['direct', 'pending'])
-            ->orderBy('name')
-            ->get();
-        
-        $gatewayMethod = PaymentMethod::where('is_active', true)
-            ->where('type', 'gateway')
-            ->first();
-        $companyBankAccounts = CompanyBankAccount::where('is_active', true)
-            ->orderBy('bank_name')
-            ->get();
-        return Inertia::render('Client/Invoices/BulkPay', [
-            'invoices' => $invoices,
-            'availableBalance' => $availableBalance,
-            'pendingBalance' => $pendingBalance,
-            'paymentMethods' => $paymentMethods,
-            'companyBankAccounts' => $companyBankAccounts,
-            'gatewayMethod' => $gatewayMethod
-        ]);
+        return redirect()->route('client.invoices.index');
     }
 
     public function uploadProof(Request $request, Invoice $invoice): RedirectResponse
     {
-if ($invoice->client_id !== Auth::guard('client')->id()) abort(403);
-        $client = Auth::guard('client')->user();
+        $activeClientId = session('active_client_id');
+        if ($invoice->client_id !== $activeClientId) abort(403);
+        $client = Client::findOrFail($activeClientId);
         $sisaTagihan = $invoice->remaining_balance;
         $saldoKlien = $client->balance;
         $validated = $request->validate([
@@ -138,7 +147,7 @@ if ($invoice->client_id !== Auth::guard('client')->id()) abort(403);
             }
         }
         $amountFromInput = (float) $validated['payment_amount'];
-        $useCredit = $validated['use_credit'] ?? false;
+        $useCredit = ($validated['use_credit'] ?? false) && $client->allow_deposit_usage;
         $creditToUse = 0;
         $totalPaymentValue = $amountFromInput;
         if ($useCredit && $saldoKlien > 0) {
@@ -200,9 +209,9 @@ if ($invoice->client_id !== Auth::guard('client')->id()) abort(403);
         }
     }
 
-public function storeBulkProof(Request $request): RedirectResponse
+    public function storeBulkProof(Request $request): RedirectResponse
     {
-        $client = Auth::guard('client')->user();
+        $client = Client::findOrFail(session('active_client_id'));
         $rules = [
             'invoice_ids'   => 'required|array|min:1',
             'invoice_ids.*' => 'exists:invoices,invoice_id',
@@ -252,7 +261,7 @@ public function storeBulkProof(Request $request): RedirectResponse
                 ->get();
 
             $totalSisaTagihan = $invoices->sum('remaining_balance');
-            $useCredit = $validated['use_credit'] ?? false;
+            $useCredit = ($validated['use_credit'] ?? false) && $client->allow_deposit_usage;
             $kreditAkanDigunakan = 0;
             $amountFromInput = (float) $validated['payment_amount'];
 

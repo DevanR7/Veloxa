@@ -14,7 +14,7 @@ class PresenceScheduleController extends Controller
 {
     public function index(Request $request)
     {
-        Gate::authorize('view-presence-schedules');
+        Gate::authorize('viewAny', PresenceSchedule::class);
 
         $query = PresenceSchedule::with('branch');
 
@@ -35,7 +35,7 @@ class PresenceScheduleController extends Controller
 
         $schedules = $query->orderBy('day_of_week')
             ->orderBy('start_time')
-            ->paginate(10)
+            ->paginate(request('per_page', 10))
             ->withQueryString();
 
         $branches = $user->isGlobal() ? \App\Models\Branch::orderBy('name')->get() : [];
@@ -49,7 +49,7 @@ class PresenceScheduleController extends Controller
 
     public function create()
     {
-        Gate::authorize('create-presence-schedules');
+        Gate::authorize('create', PresenceSchedule::class);
         $user = Auth::user();
         $branches = $user->isGlobal() ? \App\Models\Branch::orderBy('name')->get() : [];
 
@@ -60,7 +60,7 @@ class PresenceScheduleController extends Controller
 
     public function store(Request $request)
     {
-        Gate::authorize('create-presence-schedules');
+        Gate::authorize('create', PresenceSchedule::class);
 
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
@@ -84,7 +84,7 @@ class PresenceScheduleController extends Controller
 
     public function edit(PresenceSchedule $presence_schedule)
     {
-        Gate::authorize('edit-presence-schedules');
+        Gate::authorize('update', $presence_schedule);
         $user = Auth::user();
         $branches = $user->isGlobal() ? \App\Models\Branch::orderBy('name')->get() : [];
 
@@ -96,7 +96,7 @@ class PresenceScheduleController extends Controller
 
     public function update(Request $request, PresenceSchedule $presence_schedule)
     {
-        Gate::authorize('edit-presence-schedules');
+        Gate::authorize('update', $presence_schedule);
 
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
@@ -120,7 +120,7 @@ class PresenceScheduleController extends Controller
 
     public function destroy(PresenceSchedule $presence_schedule)
     {
-        Gate::authorize('delete-presence-schedules');
+        Gate::authorize('delete', $presence_schedule);
         
         $presence_schedule->delete();
         

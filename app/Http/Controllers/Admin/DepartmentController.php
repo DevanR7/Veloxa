@@ -23,7 +23,7 @@ class DepartmentController extends Controller
 
         // Build flat list with parent info for table view
         $departments = $query->latest()
-            ->paginate(10)
+            ->paginate(request('per_page', 10))
             ->withQueryString();
 
         // Build tree structure for hierarchy display

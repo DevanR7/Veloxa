@@ -84,7 +84,6 @@ const statusColor = (isActive) => isActive
             <PageHeader
                 title="Jurnal Berulang (Recurring Journals)"
                 subtitle="Atur jadwal jurnal otomatis yang berulang secara periodik."
-                :icon="History"
             >
                 <Link :href="route('admin.recurring-journals.create')">
                     <PrimaryButton label="Buat Jadwal Baru" :icon="Plus" />

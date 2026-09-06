@@ -105,17 +105,15 @@ class BulkInvoicePayment extends Model
         $branchId = $user ? $user->branch_id : null;
         $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
 
-        return self::generateGaplessNumber(
-            date: $date,
-            prefix: "BULK/{$branchCode}/SLS",
-            tableName: 'bulk_invoice_payments',
-            columnName: 'payment_number',
-            formatClosure: function ($sequence) use ($branchCode, $year, $month) {
-                $seq = str_pad($sequence, 4, '0', STR_PAD_LEFT);
-                return "BULK/{$branchCode}/SLS/{$year}/{$month}/{$seq}";
-            },
-            branchId: $branchId,
-            counterGroup: 'invoice'
+        $prefix = strtoupper(\App\Models\Setting::getValue('prefix_bulk_sls', 'BIP'));
+
+        return self::generateStandardNumber(
+            $date,
+            $prefix,
+            'bulk_invoice_payments',
+            'payment_number',
+            'invoice',
+            $branchId
         );
     }
 }

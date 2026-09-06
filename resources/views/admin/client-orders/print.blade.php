@@ -37,6 +37,12 @@
                         <td align="right" style="font-size: 8.5pt; color: #0f172a;"><strong>Tanggal:</strong></td>
                         <td align="right" style="font-size: 8.5pt; color: #334155;">{{ \Carbon\Carbon::parse($order->order_date)->translatedFormat('d F Y') }}</td>
                     </tr>
+                    @if($order->due_date)
+                    <tr>
+                        <td align="right" style="font-size: 8.5pt; color: #0f172a;"><strong>Jatuh Tempo:</strong></td>
+                        <td align="right" style="font-size: 8.5pt; color: #334155;">{{ \Carbon\Carbon::parse($order->due_date)->translatedFormat('d F Y') }}</td>
+                    </tr>
+                    @endif
                     <tr>
                         <td align="right" style="font-size: 8.5pt; color: #0f172a;"><strong>Sales:</strong></td>
                         <td align="right" style="font-size: 8.5pt; color: #334155;">{{ $order->salesperson ? $order->salesperson->full_name : 'Sales Executive HQ' }}</td>

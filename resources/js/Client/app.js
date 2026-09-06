@@ -163,6 +163,23 @@ createInertiaApp({
         app.component('Message', Message);
         app.component('v-chart', ECharts);
 
+        // Register Global Translation Helpers ($t & $__)
+        app.config.globalProperties.$t = (key, replacements, defaultText) => {
+            const page = app.config.globalProperties.$page;
+            const translations = page?.props?.translations || {};
+            let translation = translations[key];
+            if (translation === undefined) {
+                translation = defaultText !== undefined && defaultText !== null ? defaultText : key;
+            }
+            if (typeof replacements === 'object' && replacements !== null) {
+                Object.keys(replacements).forEach((placeholder) => {
+                    translation = String(translation).replace(`:${placeholder}`, replacements[placeholder]);
+                });
+            }
+            return translation;
+        };
+        app.config.globalProperties.$__ = app.config.globalProperties.$t;
+
         app.mount(el);
     },
     progress: {

@@ -14,6 +14,8 @@ import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import ActionMenu from '@/Components/UI/ActionMenu.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import DataTablePaginator from '@/Components/UI/DataTablePaginator.vue';
+import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
+import BottomSheet from '@/Components/UI/BottomSheet.vue';
 
 // Import Partials untuk Tab Konten
 import TabInvoices from './Partials/TabInvoices.vue';
@@ -26,12 +28,16 @@ import ClientRefundModal from './Partials/ClientRefundModal.vue';
 import { 
     User, MapPin, Phone, Mail, 
     Wallet, CreditCard, Receipt, Activity,
-    ArrowRightLeft, FileText, Loader2, Edit, Undo2, Lock, Trash2, RotateCcw, Copy, ExternalLink
+    ArrowRightLeft, FileText, Loader2, Edit, Undo2, Lock, Trash2, RotateCcw, Copy, ExternalLink, ShieldCheck
 } from 'lucide-vue-next';
 
 const props = defineProps({
     client: Object,
     companyBankAccounts: {
+        type: Array,
+        default: () => []
+    },
+    clientUsers: {
         type: Array,
         default: () => []
     }
@@ -95,18 +101,44 @@ const actionMenuItems = computed(() => {
     return items;
 });
 
+// BottomSheet Confirmation Modal State
+const showConfirmModal = ref(false);
+const confirmTitle = ref('');
+const confirmMessage = ref('');
+const confirmActionType = ref('danger'); // 'danger' | 'warning' | 'success'
+const confirmActionHandler = ref(null);
+
+const openConfirm = ({ title, message, type = 'danger', onConfirm }) => {
+    confirmTitle.value = title;
+    confirmMessage.value = message;
+    confirmActionType.value = type;
+    confirmActionHandler.value = onConfirm;
+    showConfirmModal.value = true;
+};
+
+const handleConfirm = () => {
+    if (confirmActionHandler.value) {
+        confirmActionHandler.value();
+    }
+    showConfirmModal.value = false;
+};
+
 const disableClient = () => {
-    confirm.require({
-        message: 'Apakah Anda yakin ingin menonaktifkan klien ini?',
-        header: 'Hapus Klien',
-        icon: 'pi pi-exclamation-triangle',
-        acceptClass: 'p-button-danger',
-        accept: () => router.delete(route('admin.clients.destroy', props.client.client_id))
+    openConfirm({
+        title: 'Nonaktifkan Klien',
+        message: `Apakah Anda yakin ingin menonaktifkan/mengarsipkan klien ${props.client.client_name}? Klien tidak akan dapat melakukan pesanan baru.`,
+        type: 'danger',
+        onConfirm: () => router.delete(route('admin.clients.destroy', props.client.client_id))
     });
 };
 
 const restoreClient = () => {
-    router.patch(route('admin.clients.restore', props.client.client_id));
+    openConfirm({
+        title: 'Pulihkan Klien',
+        message: `Apakah Anda yakin ingin memulihkan kembali data klien ${props.client.client_name}?`,
+        type: 'success',
+        onConfirm: () => router.patch(route('admin.clients.restore', props.client.client_id))
+    });
 };
 
 const tabOptions = computed(() => [
@@ -116,11 +148,11 @@ const tabOptions = computed(() => [
     { label: 'Penyesuaian (Adj)', value: 'adjustments', icon: FileText },
 ]);
 
-const fetchTabContent = async (tabName, page = 1) => {
+const fetchTabContent = async (tabName, page = 1, perPage = 10) => {
     isLoadingTab.value = true;
     try {
         const response = await axios.get(route('admin.clients.tab-content', props.client.client_id), {
-            params: { tab: tabName, page: page }
+            params: { tab: tabName, page: page, per_page: perPage }
         });
         tabData.value[tabName] = response.data;
     } catch (error) {
@@ -137,7 +169,7 @@ watch(activeTab, (newTab) => {
 
 // Helper Paginasi AJAX
 const onPageChange = (event) => {
-    fetchTabContent(activeTab.value, event.page + 1);
+    fetchTabContent(activeTab.value, event.page + 1, event.rows);
 };
 
 // Status Piutang
@@ -171,6 +203,7 @@ const formatDate = (dateStr) => {
     <AuthenticatedLayout>
         <PageHeader title="Pusat Informasi Klien" subtitle="Pantau profil, saldo deposit, limit piutang, dan riwayat transaksi klien.">
             <BackButton :href="route('admin.clients.index')" />
+            <ActionMenu :items="actionMenuItems" label="Opsi" />
         </PageHeader>
 
         <!-- BAGIAN ATAS: DASHBOARD INFORMASI -->
@@ -194,9 +227,20 @@ const formatDate = (dateStr) => {
                         <p class="text-sm text-gray-600 dark:text-gray-400 flex items-center gap-1.5 mt-2">
                             <MapPin :size="14" class="text-gray-400"/> {{ client.address || 'Alamat fisik belum diatur.' }}
                         </p>
-                    </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <ActionMenu :items="actionMenuItems" label="Opsi" />
+                        <div class="flex flex-wrap items-center gap-2 mt-3">
+                            <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40">
+                                🏢 Cabang: {{ client.branch ? client.branch.name : 'Belum Ditugaskan' }}
+                            </span>
+                            <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/40">
+                                👤 Sales PIC: {{ client.salesperson ? (client.salesperson.first_name + ' ' + client.salesperson.last_name) : 'Tanpa Sales PIC' }}
+                            </span>
+                            <span v-if="client.nik" class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-md bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300 border border-gray-200 dark:border-gray-700 font-mono">
+                                🪪 NIK: {{ client.nik }}
+                            </span>
+                            <span v-if="client.npwp" class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-md bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300 border border-gray-200 dark:border-gray-700 font-mono">
+                                🏢 NPWP: {{ client.npwp }}
+                            </span>
+                        </div>
                     </div>
                 </div>
                 
@@ -306,7 +350,56 @@ const formatDate = (dateStr) => {
                     </div>
                 </CardWrapper>
             </div>
-        </div>
+        </div> <!-- End Top Grid -->
+
+        <!-- DAFTAR AKUN AKSES PORTAL -->
+        <CardWrapper class="mb-6 p-0 overflow-hidden border border-gray-100 dark:border-gray-800">
+            <div class="bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800 p-4 px-6 flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <User class="w-5 h-5 text-blue-500" />
+                    <h3 class="font-bold text-gray-900 dark:text-white uppercase tracking-tight text-sm">Akun Portal Terhubung</h3>
+                </div>
+            </div>
+            <div class="p-0 overflow-x-auto">
+                <table class="w-full text-left text-sm whitespace-nowrap">
+                    <thead class="uppercase tracking-wider border-b border-gray-100 dark:border-gray-800 text-[10px] bg-gray-50/50 dark:bg-gray-800/30 text-gray-500 font-bold">
+                        <tr>
+                            <th scope="col" class="px-6 py-3">Nama Pengguna</th>
+                            <th scope="col" class="px-6 py-3">Email Login</th>
+                            <th scope="col" class="px-6 py-3 text-center">Status</th>
+                            <th scope="col" class="px-6 py-3 text-right">Terdaftar Sejak</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+                        <tr v-for="user in clientUsers" :key="user.client_user_id" class="hover:bg-gray-50/50 dark:hover:bg-gray-800/20 transition-colors">
+                            <td class="px-6 py-3">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-8 h-8 rounded-full bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 flex items-center justify-center font-bold text-xs">
+                                        {{ getInitials(user.name) }}
+                                    </div>
+                                    <span class="font-bold text-gray-900 dark:text-gray-100">{{ user.name }}</span>
+                                </div>
+                            </td>
+                            <td class="px-6 py-3 text-gray-600 dark:text-gray-400 font-medium">
+                                {{ user.email }}
+                            </td>
+                            <td class="px-6 py-3 text-center">
+                                <span v-if="user.is_locked" class="text-[10px] bg-red-100 text-red-600 px-2 py-0.5 rounded font-bold uppercase"><Lock :size="10" class="inline mr-0.5"/> Dibekukan</span>
+                                <span v-else class="text-[10px] bg-green-100 text-green-600 px-2 py-0.5 rounded font-bold uppercase"><ShieldCheck :size="10" class="inline mr-0.5"/> Aktif</span>
+                            </td>
+                            <td class="px-6 py-3 text-gray-500 text-xs text-right">
+                                {{ formatDate(user.created_at) }}
+                            </td>
+                        </tr>
+                        <tr v-if="clientUsers.length === 0">
+                            <td colspan="4" class="px-6 py-8 text-center text-gray-500 text-sm">
+                                Tidak ada akun portal yang terhubung ke perusahaan ini.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </CardWrapper>
 
         <!-- BAGIAN BAWAH: TABEL DINAMIS (AJAX) -->
         <CardWrapper class="overflow-hidden">
@@ -363,6 +456,22 @@ const formatDate = (dateStr) => {
             :companyBankAccounts="companyBankAccounts"
             @success="() => router.reload()"
         />
+
+        <!-- BottomSheet Modal Konfirmasi Aksi (Desktop Modal / Mobile Bottom Sheet) -->
+        <BottomSheet :show="showConfirmModal" :header="confirmTitle" maxWidth="28rem" @close="showConfirmModal = false">
+            <div class="space-y-4 pt-1">
+                <p class="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">{{ confirmMessage }}</p>
+                <div class="flex items-center justify-end gap-3 pt-3 border-t border-gray-100 dark:border-gray-800">
+                    <SecondaryButton label="Batal" @click="showConfirmModal = false" class="!text-xs" />
+                    <PrimaryButton 
+                        :label="confirmTitle.includes('Nonaktifkan') ? 'Ya, Lanjutkan' : 'Ya, Pulihkan'" 
+                        @click="handleConfirm" 
+                        :class="confirmActionType === 'danger' ? '!bg-red-600 hover:!bg-red-700 !border-red-600' : ''"
+                        class="!text-xs" 
+                    />
+                </div>
+            </div>
+        </BottomSheet>
 
     </AuthenticatedLayout>
 </template>

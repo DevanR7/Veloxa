@@ -96,7 +96,7 @@ class PurchaseReturnController extends Controller implements HasMiddleware
             $query->latest('return_date')->latest('return_id');
         }
 
-        $purchaseReturns = $query->paginate(15)
+        $purchaseReturns = $query->paginate(request('per_page', 15))
                                  ->appends($request->query());
 
         $suppliers = \App\Models\Supplier::orderBy('supplier_name')->get(['supplier_id', 'supplier_name']);

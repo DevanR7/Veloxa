@@ -1,0 +1,218 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    html {
+        scroll-behavior: smooth;
+    }
+
+    body {
+        font-family: 'Figtree', system-ui, -apple-system, sans-serif;
+        background-color: #F8FAFC;
+        color: #0F172A;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    .font-mono, .spec-data, .font-spec {
+        font-family: 'JetBrains Mono', monospace;
+    }
+}
+
+/* View Transition support for modern browsers */
+@view-transition {
+    navigation: auto;
+}
+
+/* Page Entry & Fade Animations */
+@keyframes pageEnter {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+.animate-page-enter {
+    animation: pageEnter 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-fade-in {
+    animation: fadeIn 0.25s ease-out forwards;
+}
+
+/* Animated Navigation Tab Links */
+.nav-link-item {
+    position: relative;
+    padding-bottom: 4px;
+    transition: color 0.2s ease-in-out;
+}
+
+.nav-link-item::after {
+    content: '';
+    position: absolute;
+    bottom: -2px;
+    left: 0;
+    width: 0;
+    height: 2px;
+    background-color: #FF8C00;
+    transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    border-radius: 2px;
+}
+
+.nav-link-item:hover::after,
+.nav-link-item.active::after {
+    width: 100%;
+}
+
+/* Image Lazy Loading Smooth Fade-in */
+img[loading="lazy"] {
+    opacity: 0;
+    transition: opacity 0.35s ease-in-out, transform 0.3s ease-out;
+}
+
+img[loading="lazy"].loaded,
+img:not([loading="lazy"]) {
+    opacity: 1;
+}
+
+/* Custom IndustrialPRO utilities & components */
+.hero-pattern {
+    background-color: #F1F5F9;
+    background-image: radial-gradient(#CBD5E1 1.2px, transparent 1.2px);
+    background-size: 24px 24px;
+}
+
+.hero-pattern-dark {
+    background-color: #0F172A;
+    background-image: radial-gradient(#334155 1.2px, transparent 1.2px);
+    background-size: 24px 24px;
+}
+
+.industrial-grid {
+    background-size: 40px 40px;
+    background-image: 
+        linear-gradient(to right, rgba(226, 232, 240, 0.6) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(226, 232, 240, 0.6) 1px, transparent 1px);
+}
+
+.btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #0F172A;
+    color: #FFFFFF;
+    font-weight: 600;
+    font-size: 0.875rem;
+    padding: 0.625rem 1.25rem;
+    border-radius: 0.25rem;
+    transition: all 0.2s ease;
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+}
+
+.btn-primary:hover {
+    background-color: #1E293B;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+.btn-accent {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #FF8C00;
+    color: #FFFFFF;
+    font-weight: 700;
+    font-size: 0.875rem;
+    padding: 0.625rem 1.25rem;
+    border-radius: 0.25rem;
+    transition: all 0.2s ease;
+    box-shadow: 0 1px 3px 0 rgba(255, 140, 0, 0.3);
+}
+
+.btn-accent:hover {
+    background-color: #E67E00;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px 0 rgba(255, 140, 0, 0.4);
+}
+
+.btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #FFFFFF;
+    color: #0F172A;
+    border: 1px solid #CBD5E1;
+    font-weight: 600;
+    font-size: 0.875rem;
+    padding: 0.625rem 1.25rem;
+    border-radius: 0.25rem;
+    transition: all 0.2s ease;
+}
+
+.btn-secondary:hover {
+    background-color: #F8FAFC;
+    border-color: #94A3B8;
+}
+
+.product-card {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 0.375rem;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.product-card:hover {
+    border-color: #FF8C00;
+    box-shadow: 0 12px 24px -6px rgba(15, 23, 42, 0.1);
+    transform: translateY(-3px);
+}
+
+.tag-industrial {
+    background-color: #FF8C00;
+    color: #FFFFFF;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    padding: 0.2rem 0.5rem;
+    border-radius: 0.125rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.tag-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    padding: 0.2rem 0.5rem;
+    border-radius: 0.125rem;
+    letter-spacing: 0.03em;
+}
+
+/* Custom scrollbar for tables & filters */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: #F1F5F9;
+}
+::-webkit-scrollbar-thumb {
+    background: #CBD5E1;
+    border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #94A3B8;
+}

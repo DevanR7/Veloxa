@@ -19,3 +19,8 @@ Schedule::command('presence:close-sessions')->everyFiveMinutes();
 Schedule::command('dashboard:snapshot')->dailyAt('01:00');
 Schedule::command('contracts:check-expirations')->dailyAt('00:00');
 Schedule::command('app:sync-contract-statuses')->dailyAt('00:00');
+
+// Database and Application Backup (Spatie)
+Schedule::command('backup:clean')->dailyAt('01:30');
+Schedule::command('backup:run')->dailyAt('02:00');
+

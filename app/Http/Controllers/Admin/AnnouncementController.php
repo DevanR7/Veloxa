@@ -44,7 +44,7 @@ class AnnouncementController extends Controller implements HasMiddleware
             });
         }
 
-        $announcements = $query->latest()->paginate(15)->withQueryString();
+        $announcements = $query->latest()->paginate(request('per_page', 15))->withQueryString();
 
         return Inertia::render('Announcements/Index', [
             'announcementList' => $announcements,

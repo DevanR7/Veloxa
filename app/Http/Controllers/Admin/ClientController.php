@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Client;
+use App\Models\ClientUser;
 use App\Models\Invoice;
 use App\Models\InvoiceReturn;
 use App\Models\InvoiceAdjustment;
 use App\Models\CompanyBankAccount;
+use App\Models\Branch;
+use App\Models\Employee;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Hash;
@@ -27,22 +30,35 @@ class ClientController extends Controller implements HasMiddleware
         return [
             new Middleware('can:view-clients', only: ['index', 'show', 'getTabContent']),
             new Middleware('can:create-clients', only: ['create', 'store']),
-            new Middleware('can:edit-clients', only: ['edit', 'update', 'approve', 'lock', 'unlock', 'refundDeposit']),
+            new Middleware('can:edit-clients', only: ['edit', 'update', 'approve', 'toggleActive', 'lock', 'unlock', 'refundDeposit']),
             new Middleware('can:delete-clients', only: ['destroy', 'restore']),
         ];
     }
 
     public function index(Request $request): Response
     {
-        $query = Client::query();
+        $query = Client::with(['users', 'branch', 'salesperson']);
+        
+        $user = auth()->user();
+        if ($user && !$user->isGlobal()) {
+            $query->where('branch_id', $user->branch_id);
+        }
 
         $status = $request->get('status', 'active');
         if ($status === 'deleted') {
             $query->onlyTrashed();
         } elseif ($status === 'locked') {
-            $query->where('is_locked', true);
+            $query->whereHas('users', function ($q) {
+                $q->where('client_users.is_locked', true);
+            });
         } elseif ($status === 'unapproved') {
             $query->where('is_approved', false);
+        } elseif ($status === 'inactive') {
+            $query->where('is_active', false);
+        } else {
+            // default 'active' shows active clients, but 'active' here originally just meant not deleted.
+            // We should filter where('is_active', true) if status is 'active'
+            $query->where('is_active', true);
         }
 
         if ($request->filled('search')) {
@@ -51,11 +67,30 @@ class ClientController extends Controller implements HasMiddleware
                 $q->where('client_name', 'like', "%{$search}%")
                   ->orWhere('email', 'like', "%{$search}%")
                   ->orWhere('person_in_charge', 'like', "%{$search}%")
-                  ->orWhere('phone_number', 'like', "%{$search}%");
+                  ->orWhere('phone_numbers', 'like', "%{$search}%");
             });
         }
 
-        $clients = $query->latest('client_id')->paginate(15)->appends($request->query());
+        if ($request->filled('branch_id')) {
+            $query->where('branch_id', $request->branch_id);
+        }
+
+        if ($request->filled('employee_id_sales')) {
+            $query->where('employee_id_sales', $request->employee_id_sales);
+        }
+
+        $clients = $query->latest('client_id')->paginate(request('per_page', 15))->appends($request->query());
+        
+        $branchesQuery = Branch::select('id', 'name', 'code');
+        if ($user && !$user->isGlobal()) {
+            $branchesQuery->where('id', $user->branch_id);
+        }
+        $branches = $branchesQuery->get();
+
+        $employees = Employee::where('status', 'active')
+            ->select('id', 'first_name', 'last_name', 'employee_code')
+            ->get()
+            ->map(fn($emp) => ['id' => $emp->id, 'name' => trim($emp->first_name . ' ' . $emp->last_name) . ' (' . $emp->employee_code . ')']);
         
         $allowClientRegistration = true; // Default true if not set
         try {
@@ -71,49 +106,87 @@ class ClientController extends Controller implements HasMiddleware
 
         return Inertia::render('Clients/Index', [
             'clients' => $clients,
-            'filters' => $request->only(['search', 'status']),
-            'allowRegistration' => $allowClientRegistration
+            'filters' => $request->only(['search', 'status', 'branch_id', 'employee_id_sales']),
+            'allowRegistration' => $allowClientRegistration,
+            'branches' => $branches,
+            'employees' => $employees,
         ]);
     }
 
     public function create(): Response
     {
-        return Inertia::render('Clients/Create');
+        $branches = Branch::select('id', 'name', 'code')->get();
+        $employees = Employee::where('status', 'active')
+            ->select('id', 'first_name', 'last_name', 'employee_code')
+            ->get()
+            ->map(fn($emp) => ['id' => $emp->id, 'name' => trim($emp->first_name . ' ' . $emp->last_name) . ' (' . $emp->employee_code . ')']);
+
+        return Inertia::render('Clients/Create', [
+            'branches' => $branches,
+            'employees' => $employees,
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
+        $request->validate([
             'client_name' => 'required|string|max:150',
-            'email' => 'nullable|string|email|max:100|unique:clients,email',
-            'password' => ['nullable', 'confirmed', Password::defaults()],
+            'email' => 'nullable|string|email|max:100',
+            'nik' => 'nullable|string|max:30',
+            'npwp' => 'nullable|string|max:30',
             'person_in_charge' => 'nullable|string|max:100',
             'address' => 'nullable|string',
             'phone_numbers' => 'nullable|array',
             'phone_numbers.*' => 'nullable|string|max:100',
             'has_credit_limit' => 'nullable|boolean',
             'credit_limit' => 'nullable|numeric|min:0',
+            'show_deposit_balance' => 'nullable|boolean',
+            'allow_deposit_usage' => 'nullable|boolean',
+            'branch_id' => 'required|exists:branches,id',
+            'employee_id_sales' => 'nullable|exists:employees,id',
+            'is_active' => 'nullable|boolean',
+            'create_user_account' => 'nullable|string|in:none,manual',
         ]);
 
-        if ($request->filled('password')) {
-            $validated['password'] = Hash::make($validated['password']);
-        } else {
-            unset($validated['password']);
-        }
-        $validated['is_approved'] = false;
-        
-        $validated['has_credit_limit'] = $request->boolean('has_credit_limit');
-        if (!$validated['has_credit_limit']) {
-            $validated['credit_limit'] = 0;
-        }
+        $wantsManualUser = ($request->input('create_user_account') === 'manual');
 
-        Client::create($validated);
+        DB::beginTransaction();
+        try {
+            $clientData = $request->only([
+                'client_name', 'email', 'nik', 'npwp', 'person_in_charge', 'address', 'phone_numbers', 'branch_id', 'employee_id_sales'
+            ]);
+            $clientData['is_approved'] = false;
+            
+            $clientData['has_credit_limit'] = $request->boolean('has_credit_limit');
+            $clientData['credit_limit'] = $clientData['has_credit_limit'] ? $request->input('credit_limit', 0) : 0;
+            $clientData['is_active'] = $request->boolean('is_active', true);
 
-        return redirect()->route('admin.clients.index')->with('success', 'Klien baru berhasil ditambahkan dan menunggu approval.');
+            $clientData['show_deposit_balance'] = $request->boolean('show_deposit_balance', true);
+            $clientData['allow_deposit_usage'] = $request->boolean('allow_deposit_usage', true);
+
+            $client = Client::create($clientData);
+
+            DB::commit();
+
+            if ($wantsManualUser) {
+                return redirect()->route('admin.client-users.create', [
+                    'client_id' => $client->client_id,
+                    'name' => $client->person_in_charge ?: $client->client_name,
+                    'email' => $client->email ?: '',
+                ])->with('success', 'Data Klien berhasil disimpan. Silakan buat akun pengguna portal secara manual untuk klien ini.');
+            }
+
+            return redirect()->route('admin.clients.show', $client->client_id)->with('success', 'Klien baru berhasil ditambahkan dan menunggu approval.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal menambahkan klien: ' . $e->getMessage());
+        }
     }
 
     public function show(Client $client): Response
     {
+        $client->load(['branch', 'salesperson']);
+        
         // Hitung piutang dinamis untuk ditampilkan di header UI Vue
         $currentPiutang = $client->getCurrentPiutang();
         $client->setAttribute('current_piutang', $currentPiutang);
@@ -121,9 +194,13 @@ class ClientController extends Controller implements HasMiddleware
         // Memuat Company Banks untuk keperluan form Refund Deposit
         $companyBankAccounts = CompanyBankAccount::getAvailableBanks();
 
+        // Memuat daftar user yang punya akses ke perusahaan ini
+        $clientUsers = $client->users()->get(['client_users.client_user_id', 'client_users.name', 'client_users.email', 'client_users.is_locked', 'client_users.created_at']);
+
         return Inertia::render('Clients/Show', [
             'client' => $client,
-            'companyBankAccounts' => $companyBankAccounts
+            'companyBankAccounts' => $companyBankAccounts,
+            'clientUsers' => $clientUsers,
         ]);
     }
 
@@ -134,20 +211,20 @@ class ClientController extends Controller implements HasMiddleware
 
         switch ($tab) {
             case 'ledger':
-                $data = $client->ledgers()->latest('transaction_date')->latest('ledger_id')->paginate(10);
+                $data = $client->ledgers()->latest('transaction_date')->latest('ledger_id')->paginate(request('per_page', 10));
                 return response()->json($data);
 
             case 'invoices':
-                $data = $client->invoices()->withSum(['payments as total_paid' => fn($q) => $q->where('status', 'completed')], 'amount')->latest('order_date')->paginate(10);
+                $data = $client->invoices()->withSum(['payments as total_paid' => fn($q) => $q->where('status', 'completed')], 'amount')->latest('order_date')->paginate(request('per_page', 10));
                 return response()->json($data);
 
             case 'returns':
-                $data = InvoiceReturn::where('client_id', $client->client_id)->with('invoice')->latest('return_date')->paginate(10);
+                $data = InvoiceReturn::where('client_id', $client->client_id)->with('invoice')->latest('return_date')->paginate(request('per_page', 10));
                 return response()->json($data);
 
             case 'adjustments':
                 $invoiceIds = $client->invoices()->pluck('invoice_id');
-                $data = InvoiceAdjustment::whereIn('invoice_id', $invoiceIds)->with('invoice')->latest('adjustment_date')->paginate(10);
+                $data = InvoiceAdjustment::whereIn('invoice_id', $invoiceIds)->with('invoice')->latest('adjustment_date')->paginate(request('per_page', 10));
                 return response()->json($data);
 
             default:
@@ -157,8 +234,16 @@ class ClientController extends Controller implements HasMiddleware
 
     public function edit(Client $client): Response
     {
+        $branches = Branch::select('id', 'name', 'code')->get();
+        $employees = Employee::where('status', 'active')
+            ->select('id', 'first_name', 'last_name', 'employee_code')
+            ->get()
+            ->map(fn($emp) => ['id' => $emp->id, 'name' => trim($emp->first_name . ' ' . $emp->last_name) . ' (' . $emp->employee_code . ')']);
+
         return Inertia::render('Clients/Edit', [
-            'client' => $client
+            'client' => $client,
+            'branches' => $branches,
+            'employees' => $employees,
         ]);
     }
 
@@ -166,36 +251,47 @@ class ClientController extends Controller implements HasMiddleware
     {
         $validated = $request->validate([
             'client_name' => 'required|string|max:150',
-            'email' => ['nullable', 'string', 'email', 'max:100', Rule::unique('clients')->ignore($client->client_id, 'client_id')],
-            'password' => ['nullable', 'confirmed', Password::defaults()],
+            'email' => 'nullable|string|email|max:100',
+            'nik' => 'nullable|string|max:30',
+            'npwp' => 'nullable|string|max:30',
             'person_in_charge' => 'nullable|string|max:100',
             'address' => 'nullable|string',
             'phone_numbers' => 'nullable|array',
             'phone_numbers.*' => 'nullable|string|max:100',
             'has_credit_limit' => 'nullable|boolean',
             'credit_limit' => 'nullable|numeric|min:0',
+            'show_deposit_balance' => 'nullable|boolean',
+            'allow_deposit_usage' => 'nullable|boolean',
+            'branch_id' => 'required|exists:branches,id',
+            'employee_id_sales' => 'nullable|exists:employees,id',
+            'is_active' => 'nullable|boolean',
         ]);
-
-        if ($request->filled('password')) {
-            $validated['password'] = Hash::make($validated['password']);
-        } else {
-            unset($validated['password']);
-        }
 
         $validated['has_credit_limit'] = $request->boolean('has_credit_limit');
         if (!$validated['has_credit_limit']) {
             $validated['credit_limit'] = 0;
         }
 
+        $validated['show_deposit_balance'] = $request->boolean('show_deposit_balance', true);
+        $validated['allow_deposit_usage'] = $request->boolean('allow_deposit_usage', true);
+        $validated['is_active'] = $request->boolean('is_active', true);
+
         $client->update($validated);
 
-        return redirect()->route('admin.clients.index')->with('success', 'Data klien berhasil diperbarui.');
+        return redirect()->route('admin.clients.show', $client->client_id)->with('success', 'Data klien berhasil diperbarui.');
     }
 
     public function destroy(Client $client): RedirectResponse
     {
         $client->delete();
         return redirect()->route('admin.clients.index')->with('success', 'Klien berhasil diarsipkan.');
+    }
+
+    public function toggleActive(Client $client): RedirectResponse
+    {
+        $client->update(['is_active' => !$client->is_active]);
+        $status = $client->is_active ? 'diaktifkan' : 'dinonaktifkan';
+        return back()->with('success', "Klien {$client->client_name} berhasil $status.");
     }
 
     public function approve(Client $client): RedirectResponse
@@ -216,20 +312,28 @@ class ClientController extends Controller implements HasMiddleware
 
     public function lock(Client $client): RedirectResponse
     {
-        if (!$client->trashed()) {
-            $client->update(['is_locked' => true]);
-            return back()->with('success', 'Akun portal klien ' . $client->client_name . ' telah DIBEKUKAN.');
+        // Lock sekarang di level ClientUser, bukan Client.
+        // Lock semua user yang terhubung ke perusahaan ini.
+        $users = $client->users;
+        if ($users->isEmpty()) {
+            return back()->with('error', 'Tidak ada user portal yang terhubung ke perusahaan ini.');
         }
-        return back()->with('error', 'Tidak dapat membekukan klien yang sudah diarsipkan.');
+        foreach ($users as $user) {
+            $user->update(['is_locked' => true]);
+        }
+        return back()->with('success', 'Semua akun portal yang terhubung ke ' . $client->client_name . ' telah DIBEKUKAN.');
     }
 
     public function unlock(Client $client): RedirectResponse
     {
-        if (!$client->trashed()) {
-            $client->update(['is_locked' => false]);
-            return back()->with('success', 'Akun portal klien ' . $client->client_name . ' telah DIBUKA KEMBALI.');
+        $users = $client->users;
+        if ($users->isEmpty()) {
+            return back()->with('error', 'Tidak ada user portal yang terhubung ke perusahaan ini.');
         }
-        return back()->with('error', 'Tidak dapat membuka klien yang sudah diarsipkan.');
+        foreach ($users as $user) {
+            $user->update(['is_locked' => false]);
+        }
+        return back()->with('success', 'Semua akun portal yang terhubung ke ' . $client->client_name . ' telah DIBUKA KEMBALI.');
     }
 
     public function refundDeposit(Request $request, Client $client): RedirectResponse

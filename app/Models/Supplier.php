@@ -33,7 +33,8 @@ class Supplier extends Model
     protected $appends = [
         'balance',
         'pending_balance',
-        'wa_link'
+        'wa_link',
+        'name',
     ];
 
     // --- RELASI (TETAP) ---
@@ -97,5 +98,10 @@ class Supplier extends Model
         // Ubah 08xx jadi 628xx dan hapus karakter non-angka
         $number = preg_replace('/^0/', '62', preg_replace('/[^0-9]/', '', $this->phone_numbers[0]));
         return "https://wa.me/{$number}";
+    }
+
+    public function getNameAttribute()
+    {
+        return $this->supplier_name;
     }
 }

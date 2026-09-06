@@ -3,6 +3,7 @@ import { ref, computed, watch } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import { useToast } from 'primevue/usetoast';
 
+
 // Layout & UI Components
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
@@ -12,6 +13,7 @@ import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
 import TableActionButton from '@/Components/UI/TableActionButton.vue';
+import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
 
 // Form Components
 import SelectInput from '@/Components/Form/SelectInput.vue';
@@ -38,6 +40,7 @@ const props = defineProps({
     employees: Array,
     taxes: Array,
     currencies: { type: Array, default: () => [] },
+    projects: Array,
 });
 
 const toast = useToast();
@@ -71,12 +74,14 @@ const form = useForm({
     order_date: new Date(props.purchaseOrder.order_date),
     due_date: props.purchaseOrder.due_date ? new Date(props.purchaseOrder.due_date) : null,
     requester_employee_id: props.purchaseOrder.requester_employee_id,
+    project_id: props.purchaseOrder.project_id || null,
     notes: props.purchaseOrder.notes || '',
     products: props.purchaseOrder.items.map(item => ({
         item_id: item.item_id, // Wajib disertakan agar tidak membuat duplikat di backend
         product_id: item.product_id,
         quantity: item.quantity,
         price_per_unit: item.price_per_unit,
+        base_idr_price: item.price_per_unit * (props.purchaseOrder.exchange_rate || 1),
         discounts: item.discounts.map(d => d.percentage),
         update_master_price: false,
         selected: false
@@ -93,6 +98,8 @@ const form = useForm({
     use_custom_dpp_factor: props.purchaseOrder.use_custom_dpp_factor === 1 || props.purchaseOrder.use_custom_dpp_factor === true,
     custom_dpp_factor: props.purchaseOrder.custom_dpp_factor ? parseFloat(props.purchaseOrder.custom_dpp_factor) : (11/12),
     tax_id: props.purchaseOrder.tax_id,
+    withholding_tax_id: props.purchaseOrder.withholding_tax_id,
+    efaktur_number: props.purchaseOrder.efaktur_number,
     currency_code: props.purchaseOrder.currency_code ?? 'IDR',
     exchange_rate: props.purchaseOrder.exchange_rate ? parseFloat(props.purchaseOrder.exchange_rate) : 1,
 });
@@ -131,17 +138,12 @@ watch(() => form.currency_code, (newVal) => {
     }
 });
 
-watch(() => form.exchange_rate, (newRate, oldRate) => {
-    if (!newRate || !oldRate || newRate === oldRate) return;
-    if (form.products) {
-        form.products.forEach(item => {
-            if (item.price_per_unit > 0) {
-                const baseIdr = item.price_per_unit * oldRate;
-                item.price_per_unit = parseFloat((baseIdr / newRate).toFixed(6));
-            }
-        });
-    }
-});
+const formatCurrencyCode = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
+const isConvertingCurrency = ref(false);
+
+// watch(() => form.exchange_rate, (newRate, oldRate) => {
+//     handleCurrencyChange(form.products, newRate, oldRate, 'price_per_unit');
+// });
 
 const currencyOptions = computed(() => props.currencies ? props.currencies.map(c => ({ label: `${c.code} - ${c.name}`, value: c.code })) : []);
 
@@ -165,12 +167,17 @@ const userOptions = computed(() => [
 
 const taxOptions = computed(() => [
     { label: '— Tanpa Pajak (Non-PKP) —', value: null },
-    ...props.taxes.map(t => ({ label: `${t.name} (${t.rate}%)`, value: t.id }))
+    ...props.taxes.filter(t => !t.is_withholding).map(t => ({ label: `${t.name} (${t.rate}%)`, value: t.id }))
+]);
+
+const withholdingTaxOptions = computed(() => [
+    { label: '— Tanpa PPh —', value: null },
+    ...props.taxes.filter(t => t.is_withholding).map(t => ({ label: `${t.name} (${t.rate}%)`, value: t.id }))
 ]);
 
 const addProduct = () => {
     form.products.push({
-        product_id: null, quantity: 1, price_per_unit: 0, discounts: [], update_master_price: false, selected: false
+        product_id: null, quantity: 1, price_per_unit: 0, base_idr_price: 0, discounts: [], update_master_price: false, selected: false
     });
 };
 
@@ -196,6 +203,7 @@ const onProductSelect = (index) => {
     const product = props.products.find(p => p.product_id === selectedId);
     if (product) {
         const basePrice = getSupplierPriceForProduct(product, form.supplier_id);
+        form.products[index].base_idr_price = basePrice;
         form.products[index].price_per_unit = parseFloat((basePrice / (form.exchange_rate || 1)).toFixed(6));
     }
 };
@@ -230,12 +238,34 @@ const toggleSelectAll = () => {
 
 const applyBulkDiscount = () => {
     if (!bulkDiscountInput.value) return;
-    
     const hasSelected = form.products.some(item => item.selected);
-    const parsedDiscounts = String(bulkDiscountInput.value).split('+').map(d => parseFloat(d.trim())).filter(d => !isNaN(d) && d > 0);
-    
+    if (!hasSelected) {
+        toast.add({
+            severity: 'warn',
+            summary: 'Pilih Produk',
+            detail: 'Silakan centang/pilih produk yang ingin diberi diskon terlebih dahulu.',
+            life: 3000
+        });
+        return;
+    }
+    const cleanedInput = String(bulkDiscountInput.value).replace(/,/g, '.');
+    const parsedDiscounts = cleanedInput
+        .split('+')
+        .map(d => parseFloat(d.trim()))
+        .filter(d => !isNaN(d) && d > 0);
+
+    if (parsedDiscounts.length === 0) {
+        toast.add({
+            severity: 'warn',
+            summary: 'Format Salah',
+            detail: 'Gunakan format diskon valid (contoh: 10+5 atau 10.5+5).',
+            life: 3000
+        });
+        return;
+    }
+
     form.products.forEach(item => {
-        if (!hasSelected || item.selected) {
+        if (item.selected) {
             item.discounts = [...parsedDiscounts];
         }
     });
@@ -243,6 +273,12 @@ const applyBulkDiscount = () => {
     bulkDiscountInput.value = '';
     selectAllItems.value = false;
     form.products.forEach(item => item.selected = false);
+    toast.add({
+        severity: 'success',
+        summary: 'Diskon Diterapkan',
+        detail: 'Diskon bertingkat berhasil diterapkan pada produk terpilih.',
+        life: 2500
+    });
 };
 
 // Kalkulator
@@ -292,15 +328,6 @@ const calcDpp = computed(() => {
 const calcPpn = computed(() => roundCurrency(calcDpp.value * (selectedTaxRate.value / 100)));
 const calcGrandTotal = computed(() => calcTaxableBase.value + calcPpn.value + calcAdditionalCostsTotal.value);
 
-const formatCurrencyCode = (val, currencyCode = 'IDR') => {
-    const isBase = currencyCode === 'IDR';
-    return new Intl.NumberFormat('id-ID', { 
-        style: 'currency', 
-        currency: currencyCode, 
-        minimumFractionDigits: isBase ? 0 : 2,
-        maximumFractionDigits: isBase ? 0 : 2
-    }).format(val || 0);
-};
 const formatCurrency = (val) => formatCurrencyCode(val, form.currency_code || 'IDR');
 
 const submit = () => {
@@ -353,22 +380,7 @@ const submit = () => {
                         <DateInput v-model="form.order_date" label="Tanggal Pesan" required :errorMessage="form.errors.order_date" />
                         <DateInput v-model="form.due_date" label="Jatuh Tempo" :errorMessage="form.errors.due_date" />
                         <SelectInput v-model="form.requester_employee_id" :options="userOptions" label="Diminta Oleh" placeholder="Sistem Default" :errorMessage="form.errors.requester_employee_id" />
-                        <SelectInput 
-                            v-model="form.currency_code" 
-                            :options="(currencies ?? []).map(c => ({ value: c.code, label: `${c.code} — ${c.name}` }))" 
-                            label="Mata Uang" 
-                            placeholder="IDR (default)"
-                        />
-                        <div class="flex flex-col gap-1.5">
-                            <label class="text-sm font-medium text-gray-700 dark:text-gray-300">Kurs Tukar (ke IDR)</label>
-                            <input 
-                                type="number" step="0.0001" 
-                                v-model="form.exchange_rate" 
-                                :disabled="form.currency_code === 'IDR'"
-                                class="w-full px-4 py-2 border rounded-lg dark:bg-gray-900 dark:border-gray-700 disabled:opacity-50"
-                                placeholder="1.00"
-                            />
-                        </div>
+                        <SelectInput v-model="form.project_id" :options="projects.map(p => ({ value: p.project_id, label: `${p.project_number} - ${p.name}` }))" label="Proyek (Opsional)" placeholder="Pilih Proyek" :errorMessage="form.errors.project_id" />
                     </div>
                 </CardSection>
 
@@ -402,14 +414,17 @@ const submit = () => {
             <CardWrapper>
                 <CardSection title="Rincian Item Barang" :icon="Package">
                     
-                    <div class="flex flex-col sm:flex-row items-center gap-3 mb-4 bg-white dark:bg-gray-800 p-3 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm">
-                        <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 flex items-center gap-1 w-full sm:w-auto">
-                            <Zap class="text-blue-500" :size="14" /> Bulk Diskon Bertingkat:
-                        </span>
-                        <div class="flex gap-2 w-full sm:w-auto">
-                            <TextInput v-model="bulkDiscountInput" placeholder="Cth: 10+5" class="w-full sm:w-32" />
-                            <SecondaryButton type="button" @click="applyBulkDiscount" label="Terapkan" class="shrink-0" title="Terapkan ke yang dicentang (atau Semua jika tidak ada yang dicentang)" />
+                    <div class="flex flex-col gap-2 mb-4 bg-white dark:bg-gray-800 p-3 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm">
+                        <div class="flex flex-col sm:flex-row items-center gap-3 w-full">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 flex items-center gap-1 w-full sm:w-auto">
+                                <Zap class="text-blue-500" :size="14" /> Bulk Diskon Bertingkat:
+                            </span>
+                            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                                <TextInput v-model="bulkDiscountInput" placeholder="Cth: 10+5 atau 10.5+5" class="w-full sm:w-48" title="Gunakan titik (.) untuk desimal, cth: 10.5+5" />
+                                <SecondaryButton type="button" @click="applyBulkDiscount" label="Terapkan" class="shrink-0" title="Centang barang yang ingin didiskon terlebih dahulu" />
+                            </div>
                         </div>
+                        <span class="text-[10px] text-gray-400 italic">*) Centang produk dahulu & gunakan titik (.) untuk desimal (Cth: 10.5+5)</span>
                     </div>
 
                     <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg custom-scrollbar hidden md:block">
@@ -462,7 +477,7 @@ const submit = () => {
                                             :invalid="!!form.errors[`products.${index}.quantity`]"
                                             :pt="{ pcInputText: { root: { class: '!text-center' } } }" />
                                     </td>
-                                    <td class="px-3 py-3">
+                                    <td class="px-3 py-3 relative min-w-[150px]">
                                         <CurrencyInput v-model="item.price_per_unit" :errorMessage="form.errors[`products.${index}.price_per_unit`]" />
                                     </td>
                                     <td class="px-3 py-3">
@@ -549,7 +564,7 @@ const submit = () => {
                                     </div>
                                     <div>
                                         <label class="text-[10px] font-bold text-gray-500 uppercase mb-1 block">Harga/Unit</label>
-                                        <InputNumber v-model="item.price_per_unit" mode="decimal" locale="id-ID" fluid />
+                                        <CurrencyInput v-model="item.price_per_unit" />
                                     </div>
                                 </div>
                                 
@@ -582,9 +597,9 @@ const submit = () => {
                 </CardSection>
             </CardWrapper>
 
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 
-                <div class="space-y-6 flex flex-col">
+                <div class="lg:col-span-5 space-y-6 flex flex-col">
                     <CardWrapper>
                         <CardSection>
                             <template #title>
@@ -621,7 +636,7 @@ const submit = () => {
                     </CardWrapper>
                 </div>
 
-                <CardWrapper class="h-fit">
+                <CardWrapper class="lg:col-span-7 h-fit">
                     <CardSection title="Kalkulasi Akhir Pembelian" :icon="Calculator" class="bg-gray-50/50 dark:bg-gray-800/30">
                         <div class="space-y-4">
                             
@@ -697,6 +712,25 @@ const submit = () => {
                                     </div>
                                 </div>
                             </div>
+                            
+                            <div v-if="form.tax_id" class="pt-1">
+                                <TextInput
+                                    v-model="form.efaktur_number"
+                                    label="Nomor Seri Faktur Pajak (NSFP)"
+                                    placeholder="Contoh: 010.000-24.12345678"
+                                    :errorMessage="form.errors.efaktur_number"
+                                />
+                            </div>
+
+                            <div class="pt-1">
+                                <SelectInput 
+                                    v-model="form.withholding_tax_id" 
+                                    :options="withholdingTaxOptions" 
+                                    placeholder="Tanpa PPh" 
+                                    label="Potong Pungut (PPh)" 
+                                    :errorMessage="form.errors.withholding_tax_id" 
+                                />
+                            </div>
 
                             <div v-if="calcAdditionalCostsTotal > 0" class="flex justify-between text-sm pt-2">
                                 <span class="text-gray-500">Biaya Tambahan</span>
@@ -720,15 +754,9 @@ const submit = () => {
 
             </div>
 
-            <!-- Spacer to prevent content from being hidden behind sticky footer -->
-            <div class="h-10"></div>
-
-            <div class="sticky bottom-0 z-40 p-4 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border border-gray-200 dark:border-gray-700 rounded-lg shadow-[0_-8px_30px_rgba(0,0,0,0.12)] dark:shadow-[0_-8px_30px_rgba(0,0,0,0.4)] flex flex-col md:flex-row justify-between items-center gap-4 transition-all mt-6">
-                <div class="w-full md:w-auto"></div>
-                <div class="flex items-center gap-3 w-full md:w-auto">
-                    <PrimaryButton type="submit" :icon="Save" label="Update Purchase Order" :isLoading="form.processing" :disabled="calcGrandTotal <= 0 || form.products.length === 0" class="w-full md:w-auto justify-center" />
-                </div>
-            </div>
+            <FloatingFormActions>
+                <PrimaryButton type="submit" :icon="Save" label="Update Purchase Order" :isLoading="form.processing" :disabled="calcGrandTotal <= 0 || form.products.length === 0" class="w-full md:w-auto justify-center" />
+            </FloatingFormActions>
 
         </form>
     </AuthenticatedLayout>

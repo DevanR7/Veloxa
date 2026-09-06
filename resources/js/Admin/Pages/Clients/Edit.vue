@@ -9,27 +9,35 @@ import TextInput from '@/Components/Form/TextInput.vue';
 import TextareaInput from '@/Components/Form/TextareaInput.vue';
 import CurrencyInput from '@/Components/Form/CurrencyInput.vue';
 import CheckboxInput from '@/Components/Form/CheckboxInput.vue';
-import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
+import SelectInput from '@/Components/Form/SelectInput.vue';
+import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
 import * as Lucide from 'lucide-vue-next';
-import { Save, Store, Lock, Building, Activity, ShieldCheck, User, Phone, Mail } from 'lucide-vue-next';
+import { Store, Building, Activity, ShieldCheck, User, Phone, Mail, CreditCard } from 'lucide-vue-next';
 
 const props = defineProps({
     client: {
         type: Object,
         required: true,
-    }
+    },
+    branches: { type: Array, default: () => [] },
+    employees: { type: Array, default: () => [] },
 });
 
 const form = useForm({
     client_name: props.client.client_name || '',
     email: props.client.email || '',
-    password: '',
-    password_confirmation: '',
+    nik: props.client.nik || '',
+    npwp: props.client.npwp || '',
     person_in_charge: props.client.person_in_charge || '',
     phone_numbers: (props.client.phone_numbers && props.client.phone_numbers.length > 0) ? props.client.phone_numbers : [''],
     address: props.client.address || '',
     has_credit_limit: props.client.has_credit_limit || false,
     credit_limit: props.client.credit_limit || 0,
+    branch_id: props.client.branch_id || null,
+    employee_id_sales: props.client.employee_id_sales || null,
+    show_deposit_balance: props.client.show_deposit_balance !== undefined ? props.client.show_deposit_balance : true,
+    allow_deposit_usage: props.client.allow_deposit_usage !== undefined ? props.client.allow_deposit_usage : true,
+    is_active: props.client.is_active !== undefined ? props.client.is_active : true,
 });
 
 const submit = () => form.put(route('admin.clients.update', props.client.client_id));
@@ -74,7 +82,7 @@ const getInitials = (name) => {
             </div>
         </div>
 
-        <form @submit.prevent="submit" class="pb-28">
+        <form @submit.prevent="submit" class="pb-12 space-y-6">
             <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
                 
                 <CardWrapper>
@@ -83,34 +91,57 @@ const getInitials = (name) => {
                             <TextInput label="Nama Entitas / Perusahaan *" v-model="form.client_name" :leftIcon="Store" :errorMessage="form.errors.client_name" placeholder="Contoh: PT. Maju Jaya" required />
                             <div class="grid grid-cols-2 gap-4">
                                 <TextInput label="Penanggung Jawab (PIC)" v-model="form.person_in_charge" :leftIcon="User" :errorMessage="form.errors.person_in_charge" placeholder="Contoh: Budi Santoso" />
-                                <div class="space-y-2">
-                                    <label class="text-sm font-medium text-gray-700 dark:text-gray-300">Nomor Handphone (WA)</label>
-                                    <div v-for="(phone, index) in form.phone_numbers" :key="index" class="flex gap-2">
-                                        <TextInput v-model="form.phone_numbers[index]" :leftIcon="Phone" :errorMessage="form.errors['phone_numbers.' + index]" placeholder="Contoh: 08123456789" class="flex-1" />
-                                        <button v-if="form.phone_numbers.length > 1" @click.prevent="removePhone(index)" class="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors border border-transparent shrink-0 h-[42px]">
-                                            <Lucide.Trash2 :size="18" />
-                                        </button>
-                                    </div>
-                                    <button @click.prevent="addPhone" class="text-xs text-primary-600 hover:text-primary-700 font-medium flex items-center gap-1 mt-1">
-                                        <Lucide.Plus :size="14" /> Tambah Nomor Lainnya
-                                    </button>
-                                </div>
+                                <TextInput type="email" label="Alamat Email Klien" v-model="form.email" :leftIcon="Mail" :errorMessage="form.errors.email" placeholder="contoh@perusahaan.com (Opsional)" />
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <TextInput label="NIK Kependudukan (Opsional)" v-model="form.nik" :leftIcon="CreditCard" :errorMessage="form.errors.nik" placeholder="16 Digit NIK" />
+                                <TextInput label="NPWP Perusahaan/Pajak (Opsional)" v-model="form.npwp" :leftIcon="CreditCard" :errorMessage="form.errors.npwp" placeholder="15/16 Digit NPWP" />
                             </div>
                             <TextareaInput label="Alamat Fisik / Penagihan" v-model="form.address" :rows="3" :errorMessage="form.errors.address" placeholder="Contoh: Jl. Sudirman No. 123, Jakarta" />
+                            
+                            <div class="grid grid-cols-2 gap-4 mt-4">
+                                <SelectInput 
+                                    label="Cabang (Branch) *" 
+                                    v-model="form.branch_id" 
+                                    :options="props.branches" 
+                                    optionLabel="name" 
+                                    optionValue="id"
+                                    :errorMessage="form.errors.branch_id"
+                                    placeholder="Pilih Cabang Penanggung Jawab" 
+                                    required
+                                />
+                                <SelectInput 
+                                    label="Staf Sales / PIC Lapangan" 
+                                    v-model="form.employee_id_sales" 
+                                    :options="props.employees" 
+                                    optionLabel="name" 
+                                    optionValue="id"
+                                    :errorMessage="form.errors.employee_id_sales"
+                                    placeholder="Pilih Staf Sales (Opsional)" 
+                                />
+                            </div>
                         </div>
                     </CardSection>
                 </CardWrapper>
 
                 <div class="space-y-6">
                     <CardWrapper>
-                        <CardSection title="Kredensial Akses Portal Klien" :icon="Lock">
+                        <CardSection title="Kontak Email Perusahaan" :icon="Mail">
                             <div class="space-y-4">
-                                <TextInput type="email" label="Alamat Email (Username)" v-model="form.email" :leftIcon="Mail" :errorMessage="form.errors.email" placeholder="contoh@perusahaan.com (Opsional)" />
-                                <div class="grid grid-cols-2 gap-4">
-                                    <TextInput type="password" label="Kata Sandi Baru" v-model="form.password" :leftIcon="Lock" :errorMessage="form.errors.password" placeholder="Kosongkan jika tidak diubah" />
-                                    <TextInput type="password" label="Ulangi Kata Sandi" v-model="form.password_confirmation" :leftIcon="Lock" placeholder="Kosongkan jika tidak diubah" />
-                                </div>
-                                <p class="text-[10px] text-gray-500">Biarkan kolom kata sandi kosong jika tidak ingin mengubah password lama.</p>
+                                <TextInput type="email" label="Alamat Email Utama" v-model="form.email" :leftIcon="Mail" :errorMessage="form.errors.email" placeholder="contoh@perusahaan.com (Opsional)" />
+                                <p class="text-[10px] text-gray-500">Email perusahaan untuk keperluan korespondensi (bukan email login portal).</p>
+                            </div>
+                        </CardSection>
+                    </CardWrapper>
+
+                    <CardWrapper>
+                        <CardSection title="Status Klien" :icon="Activity">
+                            <div class="space-y-4">
+                                <CheckboxInput
+                                    v-model="form.is_active"
+                                    label="Klien Aktif"
+                                    description="Jika dinonaktifkan, klien ini tidak akan muncul di daftar pilihan pembuatan transaksi baru."
+                                />
                             </div>
                         </CardSection>
                     </CardWrapper>
@@ -126,21 +157,26 @@ const getInitials = (name) => {
                             </div>
                         </CardSection>
                     </CardWrapper>
+
+                    <CardWrapper>
+                        <CardSection title="Pengaturan Saldo Deposit" :icon="CreditCard">
+                            <div class="space-y-4">
+                                <CheckboxInput v-model="form.show_deposit_balance" label="Tampilkan Saldo Deposit di Portal Klien" />
+                                <p class="text-[10px] text-gray-500 mt-0 ml-7">Jika dinonaktifkan, klien tidak akan dapat melihat informasi saldo deposit mereka.</p>
+                                
+                                <CheckboxInput v-model="form.allow_deposit_usage" label="Izinkan Penggunaan Saldo untuk Checkout/Pembayaran" />
+                                <p class="text-[10px] text-gray-500 mt-0 ml-7">Jika dinonaktifkan, klien tidak dapat memotong tagihan menggunakan saldo deposit.</p>
+                            </div>
+                        </CardSection>
+                    </CardWrapper>
                 </div>
             </div>
 
-            <div class="fixed bottom-0 left-0 lg:left-64 right-0 z-40 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-t border-gray-200 dark:border-gray-700 p-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] transition-all duration-300">
-                <div class="max-w-7xl mx-auto flex items-center justify-between">
-                    <div class="hidden sm:block">
-                        <p class="text-sm font-bold text-gray-800 dark:text-gray-200">Perbarui Data Klien</p>
-                        <p class="text-xs text-gray-500">Perubahan profil akan berlaku langsung setelah disimpan.</p>
-                    </div>
-                    <div class="flex items-center gap-3 w-full sm:w-auto">
-                        <BackButton :href="route('admin.clients.index')" label="Batal" class="flex-1 sm:flex-none justify-center" />
-                        <PrimaryButton type="submit" :icon="Save" label="Simpan Perubahan" :isLoading="form.processing" class="flex-1 sm:flex-none justify-center" />
-                    </div>
-                </div>
-            </div>
+            <FloatingFormActions 
+                :isProcessing="form.processing"
+                saveLabel="Simpan Perubahan"
+                :cancelHref="route('admin.clients.index')"
+            />
         </form>
     </AuthenticatedLayout>
 </template>

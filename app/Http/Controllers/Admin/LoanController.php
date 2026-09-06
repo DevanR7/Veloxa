@@ -52,7 +52,7 @@ class LoanController extends Controller implements HasMiddleware
         if ($request->filled('end_date')) $query->whereDate('loan_date', '<=', $request->end_date);
         if ($request->filled('tab') && $request->tab !== 'all') $query->where('status', $request->tab);
 
-        $loans = $query->latest('loan_date')->latest('loan_id')->paginate(15)->withQueryString();
+        $loans = $query->latest('loan_date')->latest('loan_id')->paginate(request('per_page', 15))->withQueryString();
         
         // --- STATISTIK UNTUK GRID CARDS ---
         $statRemainingBalance = Loan::where('status', 'active')->sum('remaining_balance');

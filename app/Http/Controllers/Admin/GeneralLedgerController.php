@@ -45,7 +45,7 @@ class GeneralLedgerController extends Controller implements HasMiddleware
             $query->where('branch_id', $request->branch_id);
         }
 
-        $journalEntries = $query->paginate(50)->appends($request->query());
+        $journalEntries = $query->paginate(request('per_page', 50))->appends($request->query());
         
         $accounts = ChartOfAccount::where('is_active', true)
             ->orderBy('account_number')

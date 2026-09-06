@@ -13,9 +13,12 @@ return new class extends Migration
     {
         Schema::create('departments', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('parent_department_id')->nullable()->constrained('departments')->nullOnDelete();
+            $table->unsignedSmallInteger('level')->default(0);
             $table->string('name');
             $table->string('code')->unique()->nullable();
             $table->boolean('is_active')->default(true);
+            $table->text('description')->nullable();
             $table->timestamps();
         });
     }

@@ -13,6 +13,7 @@ return new class extends Migration
     {
         Schema::create('presence_schedules', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('branch_id')->nullable()->constrained('branches')->nullOnDelete();
             $table->string('name');
             $table->integer('day_of_week'); // 1 = Monday, 7 = Sunday
             $table->time('start_time');
@@ -25,6 +26,7 @@ return new class extends Migration
 
         Schema::create('presence_sessions', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('branch_id')->nullable()->constrained('branches')->nullOnDelete();
             $table->foreignId('presence_schedule_id')->nullable()->constrained('presence_schedules')->nullOnDelete();
             $table->string('name');
             $table->date('date');
@@ -38,11 +40,15 @@ return new class extends Migration
 
         Schema::create('presence_logs', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('branch_id')->nullable()->constrained('branches')->nullOnDelete();
             $table->foreignId('presence_session_id')->constrained('presence_sessions')->onDelete('cascade');
             $table->foreignId('employee_id')->constrained('employees')->onDelete('cascade');
             $table->timestamp('attended_at');
             $table->enum('status', ['on_time', 'late', 'cancelled'])->default('on_time');
             $table->string('notes')->nullable();
+            $table->string('ip_address')->nullable();
+            $table->string('latitude')->nullable();
+            $table->string('longitude')->nullable();
             $table->timestamps();
         });
     }

@@ -73,19 +73,38 @@ const handleLogout = () => router.post(route('admin.logout'));
             </button>
 
             <Teleport to="body">
-                <div v-if="isProfileOpen" @click="isProfileOpen = false" class="fixed inset-0 z-[100]"></div>
-                <div v-if="isProfileOpen" class="fixed bottom-20 left-4 w-56 bg-white divide-y divide-gray-100 dark:divide-gray-800 rounded-lg shadow-2xl border border-gray-100 dark:bg-gray-800 dark:border-gray-700 z-[101] overflow-hidden transition-all duration-300 ease-in-out">
-                    <div class="py-1">
-                        <Link :href="route('admin.profile.edit')" @click="isProfileOpen = false" class="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700 font-medium whitespace-nowrap">
-                            <UserCog :size="18" class="text-gray-400" /> Edit Profil
-                        </Link>
+                <Transition
+                    enter-active-class="transition-opacity duration-200 ease-out"
+                    enter-from-class="opacity-0"
+                    enter-to-class="opacity-100"
+                    leave-active-class="transition-opacity duration-150 ease-in"
+                    leave-from-class="opacity-100"
+                    leave-to-class="opacity-0"
+                >
+                    <div v-if="isProfileOpen" @click="isProfileOpen = false" class="fixed inset-0 z-[100]"></div>
+                </Transition>
+
+                <Transition
+                    enter-active-class="transition-all duration-200 ease-out origin-bottom-left"
+                    enter-from-class="opacity-0 scale-90 translate-y-3"
+                    enter-to-class="opacity-100 scale-100 translate-y-0"
+                    leave-active-class="transition-all duration-150 ease-in origin-bottom-left"
+                    leave-from-class="opacity-100 scale-100 translate-y-0"
+                    leave-to-class="opacity-0 scale-90 translate-y-3"
+                >
+                    <div v-if="isProfileOpen" class="fixed bottom-20 left-4 w-56 bg-white divide-y divide-gray-100 dark:divide-gray-800 rounded-xl shadow-2xl border border-gray-100 dark:bg-gray-800 dark:border-gray-700 z-[101] overflow-hidden backdrop-blur-xl">
+                        <div class="py-1">
+                            <Link :href="route('admin.profile.edit')" @click="isProfileOpen = false" class="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700 font-medium whitespace-nowrap transition-colors">
+                                <UserCog :size="18" class="text-gray-400" /> Edit Profil
+                            </Link>
+                        </div>
+                        <div class="py-1">
+                            <button @click="handleLogout" class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 font-semibold whitespace-nowrap transition-colors">
+                                <LogOut :size="18" /> Keluar
+                            </button>
+                        </div>
                     </div>
-                    <div class="py-1">
-                        <button @click="handleLogout" class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 font-semibold whitespace-nowrap">
-                            <LogOut :size="18" /> Keluar
-                        </button>
-                    </div>
-                </div>
+                </Transition>
             </Teleport>
         </div>
     </aside>

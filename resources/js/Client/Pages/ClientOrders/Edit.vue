@@ -30,8 +30,14 @@ const props = defineProps({
     }
 });
 
+const getCleanNotes = (rawNotes) => {
+    if (!rawNotes) return '';
+    const systemRegex = /\[Sistem:([\s\S]*?)\]/g;
+    return rawNotes.replace(systemRegex, '').trim();
+};
+
 const form = useForm({
-    notes: props.order?.notes || '',
+    notes: getCleanNotes(props.order?.notes),
     products: props.order?.items ? props.order.items.map(item => ({
         product_id: item.product_id,
         product_code: item.product?.product_code,

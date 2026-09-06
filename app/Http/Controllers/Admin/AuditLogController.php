@@ -28,6 +28,11 @@ class AuditLogController extends Controller implements HasMiddleware
         if ($request->filled('user_id')) {
             $query->where('user_id', $request->user_id);
         }
+        
+        // Filter User Type (Admin vs Client)
+        if ($request->filled('user_type')) {
+            $query->where('user_type', $request->user_type);
+        }
 
         // 2. Filter Action
         if ($request->filled('action')) {
@@ -53,23 +58,38 @@ class AuditLogController extends Controller implements HasMiddleware
         $logs = $query->latest()->paginate($perPage)->withQueryString();
 
         // Data untuk Dropdown User (Format khusus untuk PrimeVue)
-        // Kita menggunakan getKeyName() agar Laravel otomatis mendeteksi nama kolom Primary Key Anda (entah itu id, user_id, uuid, dll)
-        $users = User::select((new User())->getKeyName(), 'full_name')
+        $adminUsers = User::select((new User())->getKeyName(), 'full_name')
             ->orderBy('full_name')
             ->get()
             ->map(fn($user) => [
-                'label' => $user->full_name, 
-                'value' => $user->getKey() // Mengambil nilai dari kolom Primary Key secara dinamis
+                'label' => 'Admin: ' . $user->full_name, 
+                'value' => $user->getKey()
             ]);
+            
+        $clientUsers = \App\Models\ClientUser::select('client_user_id', 'name')
+            ->orderBy('name')
+            ->get()
+            ->map(fn($user) => [
+                'label' => 'Klien: ' . $user->name, 
+                'value' => $user->client_user_id
+            ]);
+            
+        $users = $adminUsers->merge($clientUsers)->values();
+
         // Memetakan Nama Model ke format PrimeVue Dropdown
         $subjects = collect([
             'App\Models\Invoice' => 'Sales Invoice',
             'App\Models\PurchaseOrder' => 'Purchase Order',
+            'App\Models\ClientOrder' => 'Pesanan Klien (Online)',
+            'App\Models\OrderChangeRequest' => 'Revisi Pesanan',
             'App\Models\Product' => 'Produk',
-            'App\Models\Client' => 'Klien',
+            'App\Models\Client' => 'Perusahaan Klien',
+            'App\Models\ClientUser' => 'User Klien',
             'App\Models\Supplier' => 'Supplier',
             'App\Models\Payment' => 'Pembayaran (Sales)',
+            'App\Models\BulkInvoicePayment' => 'Pembayaran Massal (Sales)',
             'App\Models\PurchaseOrderPayment' => 'Pembayaran (Purchase)',
+            'App\Models\BulkPurchasePayment' => 'Pembayaran Massal (Purchase)',
             'App\Models\Expense' => 'Pengeluaran',
             'App\Models\User' => 'User System',
             'App\Models\StockOpname' => 'Stock Opname',
@@ -78,13 +98,14 @@ class AuditLogController extends Controller implements HasMiddleware
             'App\Models\FixedAsset' => 'Aset Tetap',
             'App\Models\EquityTransaction' => 'Transaksi Modal',
             'App\Models\Employee' => 'Karyawan',
+            'App\Models\Currency' => 'Mata Uang',
         ])->map(fn($label, $value) => ['label' => $label, 'value' => $value])->values();
 
         return Inertia::render('AuditLogs/Index', [
             'logs' => $logs,
             'users' => $users,
             'subjects' => $subjects,
-            'filters' => $request->only(['user_id', 'action', 'start_date', 'end_date', 'subject_type'])
+            'filters' => $request->only(['user_id', 'user_type', 'action', 'start_date', 'end_date', 'subject_type'])
         ]);
     }
 }

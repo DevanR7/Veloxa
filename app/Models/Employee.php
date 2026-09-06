@@ -117,6 +117,21 @@ class Employee extends Model
         return $query->get();
     }
 
+    public function presenceLogs()
+    {
+        return $this->hasMany(PresenceLog::class);
+    }
+
+    public function payrolls()
+    {
+        return $this->hasMany(Payroll::class, 'employee_id', 'id');
+    }
+
+    public function payrollComponents()
+    {
+        return $this->hasMany(EmployeePayrollComponent::class, 'employee_id', 'id');
+    }
+
     public function invoices()
     {
         return $this->hasMany(Invoice::class, 'pic_employee_id');
@@ -164,5 +179,20 @@ class Employee extends Model
             })
             ->orderBy('start_date', 'desc')
             ->first();
+    }
+
+    public function reimbursements()
+    {
+        return $this->hasMany(Reimbursement::class, 'employee_id');
+    }
+
+    public function leaveBalances()
+    {
+        return $this->hasMany(LeaveBalance::class, 'employee_id');
+    }
+
+    public function leaveRequests()
+    {
+        return $this->hasMany(LeaveRequest::class, 'employee_id');
     }
 }

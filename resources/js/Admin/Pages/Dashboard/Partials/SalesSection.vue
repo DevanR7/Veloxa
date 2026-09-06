@@ -131,7 +131,7 @@ const getStatusLabel = (status) => {
                 <div>
                     <p class="text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-widest">Total Sales Order</p>
                     <p class="text-2xl font-black text-slate-900 dark:text-white font-mono mt-0.5">{{ stats.so_breakdown.total }}</p>
-                    <p class="text-[11px] text-blue-600 dark:text-blue-400 font-semibold mt-0.5">{{ formatCurrency(stats.so_breakdown.total_value) }}</p>
+                    <p class="text-[11px] text-blue-600 dark:text-blue-400 font-semibold mt-0.5" title="Nilai dihitung berdasarkan proporsi persentase komisi Sales Utama dan Sales Melayani">Omset (Disesuaikan Split Komisi): {{ formatCurrency(stats.so_breakdown.total_value) }}</p>
                 </div>
             </div>
 
@@ -218,7 +218,7 @@ const getStatusLabel = (status) => {
                     <span class="w-1.5 h-4 bg-blue-500 rounded-full"></span>
                     <h4 class="font-bold text-gray-900 dark:text-white text-sm">Pesanan Penjualan Terakhir (Sales Order)</h4>
                 </div>
-                <Link :href="route('admin.client-orders.index')" class="text-xs font-bold text-blue-600 hover:underline inline-flex items-center gap-0.5">
+                <Link :href="route('admin.sales-orders.index')" class="text-xs font-bold text-blue-600 hover:underline inline-flex items-center gap-0.5">
                     Semua SO <ChevronRight :size="14" />
                 </Link>
             </div>
@@ -236,7 +236,7 @@ const getStatusLabel = (status) => {
                         <tr v-for="so in recentClientOrders" :key="so.order_id" 
                             class="border-b border-gray-100 dark:border-zinc-800 hover:bg-gray-50/50 dark:hover:bg-zinc-800/30 transition-colors">
                             <td class="px-5 py-3">
-                                <Link :href="route('admin.client-orders.show', so.order_id)" class="font-bold text-slate-900 dark:text-white hover:underline font-mono text-[11px]">
+                                <Link :href="route('admin.sales-orders.show', so.order_id)" class="font-bold text-slate-900 dark:text-white hover:underline font-mono text-[11px]">
                                     {{ so.order_number }}
                                 </Link>
                                 <span class="text-[10px] text-gray-400 font-mono mt-0.5 block">{{ formatDate(so.order_date) }}</span>

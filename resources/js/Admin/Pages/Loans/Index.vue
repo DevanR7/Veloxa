@@ -232,7 +232,7 @@ const submitLoan = (id) => {
                 </template>
             </ResponsiveTable>
 
-            <DataTablePaginator :totalRecords="loans.total" :rows="loans.per_page" :first="(loans.current_page - 1) * loans.per_page" @page="(e) => router.get(route('admin.loans.index', { page: e.page + 1, ...route().params }), {}, { preserveState: true, preserveScroll: true })" />
+            <DataTablePaginator :totalRecords="loans.total" :rows="loans.per_page" :first="(loans.current_page - 1) * loans.per_page" @page="(e) => router.get(route('admin.loans.index', { ...route().params, page: e.page + 1, per_page: e.rows }), {}, { preserveState: true, preserveScroll: true })" />
         </div>
 
         <Modal :show="showCancelModal" header="Batalkan Dokumen Pinjaman (Void)" maxWidth="md" @close="showCancelModal = false">

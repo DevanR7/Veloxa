@@ -16,7 +16,7 @@ return new class extends Migration
             $table->foreignId('user_id')
                 ->constrained('users', 'user_id');
             $table->foreignId('branch_id')->nullable()->constrained('branches')->restrictOnDelete();
-            $table->enum('status', ['draft', 'completed', 'cancelled'])->default('draft');
+            $table->enum('status', ['draft', 'pending_approval', 'completed', 'rejected', 'cancelled'])->default('draft');
             $table->decimal('total_adjustment_value', 20, 2)->default(0);
             $table->timestamps();
         });

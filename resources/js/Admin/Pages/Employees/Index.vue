@@ -276,7 +276,7 @@ const getEmploymentStatusLabel = (status) => {
                 :totalRecords="employees.total"
                 :rows="employees.per_page"
                 :first="(employees.current_page - 1) * employees.per_page"
-                @page="(e) => router.get(route('admin.employees.index'), { page: e.page + 1, search: search.value, tab: currentTab, status: status.value }, { preserveState: true })"
+                @page="(e) => router.get(route('admin.employees.index'), { search: search.value, tab: currentTab, status: status.value, page: e.page + 1, per_page: e.rows }, { preserveState: true })"
             />
             </template>
             
@@ -311,7 +311,7 @@ const getEmploymentStatusLabel = (status) => {
                         :totalRecords="logs.total"
                         :rows="logs.per_page"
                         :first="(logs.current_page - 1) * logs.per_page"
-                        @page="(e) => router.get(route('admin.employees.index'), { page: e.page + 1, tab: 'logs' }, { preserveState: true })"
+                        @page="(e) => router.get(route('admin.employees.index'), { tab: 'logs', page: e.page + 1, per_page: e.rows }, { preserveState: true })"
                     />
                 </div>
             </template>

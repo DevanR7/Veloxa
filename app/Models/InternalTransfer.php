@@ -61,27 +61,24 @@ class InternalTransfer extends Model
         return $this->belongsTo(Branch::class, 'branch_id');
     }
 
-    public static function generateNumber($date = null): string
+    public static function generateNumber($date = null, $branchId = null): string
     {
-        $date = $date ? \Carbon\Carbon::parse($date) : now();
-        $year = $date->format('Y');
-        $month = $date->format('m');
-        $user = Auth::user();
-        $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
-        $branchId = $user ? $user->branch_id : null;
+        $d = $date ? \Carbon\Carbon::parse($date) : now();
+        $user = \Illuminate\Support\Facades\Auth::user();
+        
+        if (!$branchId && $user && $user->branch_id) {
+            $branchId = $user->branch_id;
+        }
 
-        $prefix = "TRF";
-        return self::generateGaplessNumber(
-            $date,
+        $prefix = strtoupper(\App\Models\Setting::getValue('prefix_itf', 'ITF'));
+
+        return self::generateStandardNumber(
+            $d,
             $prefix,
             'internal_transfers',
             'transfer_number',
-            function($sequence) use ($prefix, $branchCode, $year, $month) {
-                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
-                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
-            },
-            $branchId,
-            'TRF'
+            'internal_transfers',
+            $branchId
         );
     }
 }

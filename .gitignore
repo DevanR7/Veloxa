@@ -1,46 +1,188 @@
-*.log
-.DS_Store
+# ==============================================================================
+# 1. Environment & Sensitive Credentials (Kerahasiaan & Keamanan Tinggi)
+# ==============================================================================
 .env
-.env.backup
-.env.production
-.phpactor.json
-.phpunit.result.cache
-/.fleet
-/.idea
-/.nova
-/.phpunit.cache
-/.vscode
-/.zed
+.env.*
+!.env.example
+
+# SSL/TLS Private & Public Keys, Certificates
+*.key
+*.pem
+*.pub
+*.crt
+*.cer
+*.der
+*.pfx
+*.p12
+*.csr
+/storage/*.key
+oauth-*.key
+
+# Cloud & Third-party Secrets / Credentials
 /auth.json
+credentials.json
+client_secret*.json
+google-services.json
+firebase-adminsdk*.json
+.aws/
+.gcloud/
+id_rsa*
+id_ed25519*
+
+# ==============================================================================
+# 2. Databases & Backups (Data Sensitif & Backup Lokal)
+# ==============================================================================
+# SQLite
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.db
+*.db-journal
+/database/*.sqlite
+/database/*.sqlite-journal
+
+# SQL Dumps & Database Backups
+*.sql
+*.sql.gz
+*.sql.bz2
+*.sql.tar.gz
+*.dump
+*.dump.*
+
+# Backups & Compressed Archives
+*.bak
+*.backup
+*.backup.*
+*.old
+backup-*.zip
+backup*.tar.gz
+/storage/app/backup/
+/storage/app/backups/
+/storage/app/Laravel/
+/storage/app/private/backups/
+
+# ==============================================================================
+# 3. Dependencies & Package Managers (Ukuran Besar, Dikelola Composer & NPM)
+# ==============================================================================
 /node_modules
+/vendor
+.pnpm-store/
+.yarn/
+.yarn-cache/
+
+# ==============================================================================
+# 4. Build Artifacts & Compiled Assets (Dihasilkan Otomatis oleh Vite/Mix)
+# ==============================================================================
 /public/build
 /public/hot
 /public/storage
-/storage/*.key
-/storage/pail
-/vendor
-Homestead.json
-Homestead.yaml
-Thumbs.db
+dist/
+.vite/
+.turbo/
+.parcel-cache/
 
-# Laravel IDE Helper
+# ==============================================================================
+# 5. Logs & Debugging (File Log & Profiler)
+# ==============================================================================
+*.log
+/storage/logs/*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+/storage/pail
+/storage/debugbar/
+/storage/clockwork/
+
+# ==============================================================================
+# 6. Laravel Storage & Framework Runtime Cache (Sampah Cache/Session/View)
+# ==============================================================================
+/storage/framework/cache/*
+!/storage/framework/cache/.gitignore
+/storage/framework/cache/data/*
+!/storage/framework/cache/data/.gitignore
+/storage/framework/sessions/*
+!/storage/framework/sessions/.gitignore
+/storage/framework/views/*
+!/storage/framework/views/.gitignore
+/storage/framework/testing/*
+!/storage/framework/testing/.gitignore
+/bootstrap/cache/*.php
+!/bootstrap/cache/.gitignore
+/bootstrap/cache/*.tmp
+
+# Uploaded User Documents & Media (Private & Public Local Storage)
+/storage/app/public/*
+!/storage/app/public/.gitignore
+/storage/app/private/*
+!/storage/app/private/.gitignore
+
+# ==============================================================================
+# 7. IDE, Editor & Operating System Artifacts (Konfigurasi Lokal & Sampah OS)
+# ==============================================================================
+# Editors & IDEs
+/.fleet
+/.idea
+/.nova
+/.vscode
+/.zed
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+*~
+.project
+.settings/
+
+# Operating System Files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+
+# ==============================================================================
+# 8. Tooling, IDE Helper & Testing Caches
+# ==============================================================================
 _ide_helper.php
 _ide_helper_models.php
 .phpstorm.meta.php
+.phpactor.json
+Homestead.json
+Homestead.yaml
+.phpunit.result.cache
+/.phpunit.cache
+.pest/
+coverage/
+.coverage/
+*.xml.cache
+*.phpunit.cache
 
-# Local Scratch, Scripts & Output
+# ==============================================================================
+# 9. Local Scratch Scripts, Agent Responses & Temporary Files (Pengembangan Lokal)
+# ==============================================================================
 /scratch*
+scratch/
 *_diff.txt
 test_output.txt
-/export_*.txt
-/export_*.ps1
-/generate_vue_*.ps1
-/fix_orders.cjs
-/generate_policies.php
+agent_responses.txt
+ai_response*.txt
+/export_*
+/generate_*
+/fix_*
 /global_replace.php
 /rename_files.php
+/test_*.*
 test_tcpdf_layout.php
-
-# Databases (Local SQLite)
-/database/*.sqlite
-/database/*.sqlite3
+*(disable)*
+*(disabled)*
+*.tmp
+*.temp
+*.orig
+*.rej
+*.patch
+*.diff

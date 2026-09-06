@@ -27,28 +27,35 @@ class StockOpname extends Model
         return $this->belongsTo(User::class, 'user_id', 'user_id');
     }
 
-   public static function generateNumber($date = null)
+    public static function generateNumber($date = null, $branchId = null): string
     {
-        $date = $date ? \Carbon\Carbon::parse($date) : now();
-        $year = $date->format('Y');
-        $month = $date->format('m');
+        $d = $date ? \Carbon\Carbon::parse($date) : now();
         $user = \Illuminate\Support\Facades\Auth::user();
-        $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
-        $branchId = $user ? $user->branch_id : null;
+        
+        if (!$branchId && $user && $user->branch_id) {
+            $branchId = $user->branch_id;
+        }
 
-        $prefix = "SO";
-        return self::generateGaplessNumber(
-            $date,
+        $prefix = strtoupper(\App\Models\Setting::getValue('prefix_sop', 'SOP'));
+
+        return self::generateStandardNumber(
+            $d,
             $prefix,
             'stock_opnames',
             'opname_number',
-            function($sequence) use ($prefix, $branchCode, $year, $month) {
-                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
-                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
-            },
-            $branchId,
-            'SO'
+            'stock_opnames',
+            $branchId
         );
+    }
+
+    public static function generateDraftNumber(): string
+    {
+        return 'DRAFT-SOP-' . now()->timestamp . '-' . mt_rand(1000, 9999);
+    }
+
+    public function cancellationLog(): \Illuminate\Database\Eloquent\Relations\MorphOne
+    {
+        return $this->morphOne(\App\Models\DocumentCancellationLog::class, 'document');
     }
 
     public function branch()

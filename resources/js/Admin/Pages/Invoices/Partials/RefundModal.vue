@@ -2,7 +2,7 @@
 import { watch, computed } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 
-import Modal from '@/Components/UI/Modal.vue';
+import BottomSheet from '@/Components/UI/BottomSheet.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import CurrencyInput from '@/Components/Form/CurrencyInput.vue';
@@ -85,7 +85,7 @@ const close = () => {
 </script>
 
 <template>
-    <Modal :show="show" header="Tarik Refund Tunai (Kembalikan ke Klien)" maxWidth="40rem" @close="close">
+    <BottomSheet :show="show" header="Tarik Refund Tunai (Kembalikan ke Klien)" maxWidth="40rem" @close="close">
         <form @submit.prevent="submit" class="p-4 sm:p-6 space-y-5">
             
             <div class="bg-amber-50 dark:bg-amber-900/20 p-4 rounded-lg border border-amber-200 dark:border-amber-800 flex justify-between items-center shadow-sm">
@@ -146,6 +146,6 @@ const close = () => {
                 />
             </div>
         </form>
-    </Modal>
+    </BottomSheet>
 </template>
 

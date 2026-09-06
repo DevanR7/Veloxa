@@ -30,7 +30,7 @@ class CompanyGalleryController extends Controller implements HasMiddleware
      */
     public function index(Request $request): Response
     {
-        $galleries = CompanyGallery::latest()->paginate(12)->appends($request->query());
+        $galleries = CompanyGallery::latest()->paginate(request('per_page', 12))->appends($request->query());
         
         return Inertia::render('CompanyGalleries/Index', [
             'galleries' => $galleries

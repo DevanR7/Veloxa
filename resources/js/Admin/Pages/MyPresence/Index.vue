@@ -130,7 +130,7 @@ const submitPresence = (sessionId) => {
         });
     };
     
-    if (navigator.geolocation) {
+    if (navigator.geolocation && (window.isSecureContext || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
         navigator.geolocation.getCurrentPosition(
             (position) => {
                 presenceForm.latitude = position.coords.latitude;
@@ -138,11 +138,10 @@ const submitPresence = (sessionId) => {
                 finalizeSubmit();
             },
             (error) => {
-                console.warn("Geolocation tracking blocked or failed:", error);
-                // Tetap kirim absen meskipun tanpa koordinat
+                // Silently fallback without triggering security warnings
                 finalizeSubmit();
             },
-            { enableHighAccuracy: true, timeout: 5000 }
+            { enableHighAccuracy: true, timeout: 3000 }
         );
     } else {
         finalizeSubmit();
@@ -360,7 +359,7 @@ const submitPresence = (sessionId) => {
                 <div>
                     <TextareaInput
                         v-model="presenceForm.notes"
-                        label="Catatan / Alasan Kehadiran"
+                        :label="isLate ? 'Alasan Keterlambatan (Wajib)' : 'Catatan Kehadiran (Opsional)'"
                         :placeholder="isLate ? 'Contoh: Macet di jalan, ban bocor, atau alasan lainnya...' : 'Ketik catatan tambahan di sini (opsional)...'"
                         :required="isLate"
                         rows="3"

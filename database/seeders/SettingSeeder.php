@@ -20,6 +20,7 @@ class SettingSeeder extends Seeder
             ['key' => 'company_phone', 'value' => '081-809-550-671'],
             ['key' => 'system_version', 'value' => '2.5.8'],
             ['key' => 'target_sales_monthly', 'value' => '500000000'],
+            ['key' => 'depreciation_start_policy', 'value' => 'full_month_from_acquisition'],
         ];
 
         foreach ($settings as $s) {
@@ -44,8 +45,13 @@ class SettingSeeder extends Seeder
             'acct_default_vat_in'            => '1107', // PPN Masukan
             'acct_default_vat_out'           => '2107', // PPN Keluaran
             'acct_default_other_income'             => '7101', // Pendapatan Biaya Tambahan
-            'acct_default_asset_disposal_gain_loss' => '7102', // Laba Pelepasan Aset
+            'acct_default_asset_disposal_gain'      => '700101', // Laba Pelepasan Aset
+            'acct_default_asset_disposal_loss'      => '800101', // Rugi Pelepasan Aset
             'acct_default_forex_gain_loss'          => '7103', // Laba Selisih Kurs
+            'acct_default_salary_expense'           => '6101', // Beban Gaji & Upah
+            'acct_default_salary_payable'           => '2108', // Hutang Gaji & Upah
+            'acct_default_bpjs_payable'             => '2109', // Hutang BPJS
+            'acct_default_tax_payable'              => '2110', // Hutang PPh 21
         ];
 
         foreach ($accountMapping as $key => $accNumber) {
@@ -53,6 +59,45 @@ class SettingSeeder extends Seeder
             if ($account) {
                 Setting::updateOrCreate(['key' => $key], ['value' => $account->account_id]);
             }
+        }
+
+        // 3. Prefix Penomoran Dokumen
+        $prefixes = [
+            'prefix_sq' => 'SQ',
+            'prefix_do' => 'SJ',
+            'prefix_sr' => 'SR',
+            'prefix_receipt' => 'RCP',
+            'prefix_bulk_sls' => 'BIP',
+            'prefix_grn' => 'GRN',
+            'prefix_pr' => 'PR',
+            'prefix_receipt_po' => 'PPO',
+            'prefix_bulk_po' => 'BPP',
+            'prefix_ocr' => 'OCR',
+            'prefix_stf' => 'STF',
+            'prefix_sop' => 'SOP',
+            'prefix_itf' => 'ITF',
+            'prefix_exp' => 'EXP',
+            'prefix_loan' => 'LOAN',
+            'prefix_eq' => 'EQ',
+            'prefix_rec' => 'REC',
+            'prefix_jum' => 'JUM',
+            'prefix_fa' => 'FA',
+            'prefix_ctr' => 'CTR',
+            'prefix_pay' => 'PAY',
+            'prefix_lpay' => 'LPAY',
+            'prefix_lrq' => 'LRQ',
+            'prefix_otr' => 'OTR',
+            'prefix_iadj' => 'ADJ-INV',
+            'prefix_padj' => 'ADJ-PO',
+            'prefix_bom' => 'BOM',
+            'prefix_mpo' => 'MPO',
+            'prefix_prj' => 'PRJ',
+            'prefix_pmu' => 'PMU',
+            'prefix_reim' => 'REIM',
+        ];
+
+        foreach ($prefixes as $key => $val) {
+            Setting::firstOrCreate(['key' => $key], ['value' => $val]);
         }
     }
 }

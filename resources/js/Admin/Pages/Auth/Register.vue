@@ -4,9 +4,10 @@ import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import GuestLayout from '../../Layouts/GuestLayout.vue'; 
 
 import TextInput from '@/Components/Form/TextInput.vue';
+import PasswordInput from '@/Components/Form/PasswordInput.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import AdminTermsContent from '@/Admin/Components/Auth/AdminTermsContent.vue';
-import { Lock, AlertCircle, KeyRound, Info, ChevronsDown, ShieldCheck } from 'lucide-vue-next';
+import { AlertCircle, Info, ChevronsDown, ShieldCheck } from 'lucide-vue-next';
 
 import Password from 'primevue/password';
 import Message from 'primevue/message';
@@ -148,39 +149,24 @@ const submit = () => {
             <TextInput id="username" v-model="form.username" label="Username" leftIcon="person" placeholder="Masukkan username" :errorMessage="form.errors.username" required class="!text-sm" />
             <TextInput id="email" type="email" v-model="form.email" label="Email Address" leftIcon="mail" placeholder="nama@email.com" :errorMessage="form.errors.email" required class="!text-sm" />
 
-            <div class="flex flex-col gap-1.5 w-full">
-                <label for="password" class="text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Password <span class="text-red-500">*</span>
-                </label>
-                <div class="relative w-full">
-                    <span class="absolute left-3 top-1/2 -translate-y-1/2 z-10 flex items-center pointer-events-none">
-                        <div class="flex items-center border-r border-gray-200 dark:border-gray-700 pr-2.5 py-0.5">
-                            <Lock :size="20" class="text-gray-400 dark:text-gray-500" />
-                        </div>
-                    </span>
-                    <Password v-model="form.password" inputId="password" :feedback="true" toggleMask :invalid="!!form.errors.password" placeholder="••••••••" required fluid class="w-full" inputClass="!pl-12 !text-sm" />
-                </div>
-                <small v-if="form.errors.password" class="text-red-500 flex items-center gap-1 mt-1">
-                    <AlertCircle :size="14" class="shrink-0" /> {{ form.errors.password }}
-                </small>
-            </div>
+            <PasswordInput 
+                id="password" 
+                v-model="form.password" 
+                label="Password" 
+                placeholder="Minimal 8 karakter" 
+                required 
+                :errorMessage="form.errors.password" 
+            />
 
-            <div class="flex flex-col gap-1.5 w-full">
-                <label for="password_confirmation" class="text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Konfirmasi Password <span class="text-red-500">*</span>
-                </label>
-                <div class="relative w-full">
-                    <span class="absolute left-3 top-1/2 -translate-y-1/2 z-10 flex items-center pointer-events-none">
-                        <div class="flex items-center border-r border-gray-200 dark:border-gray-700 pr-2.5 py-0.5">
-                            <KeyRound :size="20" class="text-gray-400 dark:text-gray-500" />
-                        </div>
-                    </span>
-                    <Password v-model="form.password_confirmation" inputId="password_confirmation" :feedback="false" toggleMask :invalid="!!form.errors.password_confirmation" placeholder="••••••••" required fluid class="w-full" inputClass="!pl-12 !text-sm" />
-                </div>
-                <small v-if="form.errors.password_confirmation" class="text-red-500 flex items-center gap-1 mt-1">
-                    <AlertCircle :size="14" class="shrink-0" /> {{ form.errors.password_confirmation }}
-                </small>
-            </div>
+            <PasswordInput 
+                id="password_confirmation" 
+                v-model="form.password_confirmation" 
+                label="Konfirmasi Password" 
+                placeholder="Ketik ulang password" 
+                required 
+                :showStrengthMeter="false" 
+                :errorMessage="form.errors.password_confirmation" 
+            />
 
             <div class="pt-2">
                 <div ref="recaptchaContainer" class="min-h-[78px]"></div>

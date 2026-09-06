@@ -1,7 +1,6 @@
 <script setup>
 import { ref, watch } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { useConfirm } from "primevue/useconfirm";
 import throttle from 'lodash/throttle';
 
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
@@ -11,8 +10,10 @@ import DataTablePaginator from '@/Components/UI/DataTablePaginator.vue';
 import ResponsiveTable from '@/Components/UI/ResponsiveTable.vue';
 import TableActionButton from '@/Components/UI/TableActionButton.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
+import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
+import BottomSheet from '@/Components/UI/BottomSheet.vue';
 import Column from 'primevue/column';
 
 import { Search, Plus, Eye, Edit, Trash2, RotateCcw, Store, Package } from 'lucide-vue-next';
@@ -22,9 +23,30 @@ const props = defineProps({
     filters: Object,
 });
 
-const confirm = useConfirm();
 const search = ref(props.filters.search || '');
 const status = ref(props.filters.status || null);
+
+// BottomSheet Confirmation Modal State
+const showConfirmModal = ref(false);
+const confirmTitle = ref('');
+const confirmMessage = ref('');
+const confirmActionType = ref('danger'); // 'danger' | 'success'
+const confirmActionHandler = ref(null);
+
+const openConfirm = ({ title, message, type = 'danger', onConfirm }) => {
+    confirmTitle.value = title;
+    confirmMessage.value = message;
+    confirmActionType.value = type;
+    confirmActionHandler.value = onConfirm;
+    showConfirmModal.value = true;
+};
+
+const handleConfirm = () => {
+    if (confirmActionHandler.value) {
+        confirmActionHandler.value();
+    }
+    showConfirmModal.value = false;
+};
 
 watch([search, status], throttle(([newSearch, newStatus]) => {
     router.get(route('admin.suppliers.index'), { search: newSearch, status: newStatus }, { preserveState: true, replace: true });
@@ -34,13 +56,21 @@ const onPageChange = (event) => {
     router.get(route('admin.suppliers.index'), { page: event.page + 1, per_page: event.rows, search: search.value, status: status.value }, { preserveState: true, preserveScroll: true });
 };
 
-const deleteSupplier = (id) => {
-    confirm.require({
-        message: 'Apakah Anda yakin ingin menonaktifkan supplier ini?',
-        header: 'Hapus Supplier',
-        icon: 'pi pi-exclamation-triangle',
-        acceptClass: 'p-button-danger',
-        accept: () => router.delete(route('admin.suppliers.destroy', id))
+const deleteSupplier = (supplier) => {
+    openConfirm({
+        title: 'Nonaktifkan Supplier',
+        message: `Apakah Anda yakin ingin menonaktifkan supplier ${supplier.supplier_name}?`,
+        type: 'danger',
+        onConfirm: () => router.delete(route('admin.suppliers.destroy', supplier.supplier_id))
+    });
+};
+
+const restoreSupplier = (supplier) => {
+    openConfirm({
+        title: 'Pulihkan Supplier',
+        message: `Apakah Anda yakin ingin memulihkan kembali supplier ${supplier.supplier_name}?`,
+        type: 'success',
+        onConfirm: () => router.patch(route('admin.suppliers.restore', supplier.supplier_id))
     });
 };
 
@@ -61,12 +91,18 @@ const statusOptions = [
         </PageHeader>
 
         <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
-            <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col md:flex-row gap-4 items-center justify-between rounded-t-2xl">
-                <div class="w-full md:w-1/2">
-                    <TextInput v-model="search" :leftIcon="Search" placeholder="Cari Nama, Kode, PIC, atau Telp..." />
-                </div>
-                <div class="w-full md:w-auto flex justify-start md:justify-end">
+            <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col gap-4 rounded-t-lg">
+                <!-- Baris 1: TabSwitcher cakupan global -->
+                <div class="w-full flex justify-start overflow-x-auto pb-1 sm:pb-0">
                     <TabSwitcher v-model="status" :options="statusOptions" />
+                </div>
+
+                <!-- Divider -->
+                <div class="border-t border-gray-150 dark:border-gray-800 -mx-4"></div>
+
+                <!-- Baris 2: Pencarian -->
+                <div class="w-full sm:w-80">
+                    <TextInput v-model="search" :leftIcon="Search" placeholder="Cari Nama, Kode, PIC, atau Telp..." />
                 </div>
             </div>
 
@@ -107,11 +143,11 @@ const statusOptions = [
                         <Column header="Aksi" :exportable="false" style="width: 10rem" alignFrozen="right" frozen>
                             <template #body="{ data }">
                                 <div class="flex items-center justify-end gap-1.5 pr-2">
-                                    <TableActionButton v-if="data.deleted_at" :icon="RotateCcw" @click="router.patch(route('admin.suppliers.restore', data.supplier_id))" title="Pulihkan" severity="success" />
+                                    <TableActionButton v-if="data.deleted_at" :icon="RotateCcw" @click="restoreSupplier(data)" title="Pulihkan" severity="success" />
                                     
                                     <TableActionButton :icon="Eye" :href="route('admin.suppliers.show', data.supplier_id)" title="Detail & Ledger" severity="info" />
                                     <TableActionButton v-if="!data.deleted_at" :icon="Edit" :href="route('admin.suppliers.edit', data.supplier_id)" title="Edit" severity="warning" />
-                                    <TableActionButton v-if="!data.deleted_at" :icon="Trash2" @click="deleteSupplier(data.supplier_id)" title="Hapus" severity="danger" />
+                                    <TableActionButton v-if="!data.deleted_at" :icon="Trash2" @click="deleteSupplier(data)" title="Hapus" severity="danger" />
                                 </div>
                             </template>
                         </Column>
@@ -130,9 +166,10 @@ const statusOptions = [
                             <span v-else class="px-2 py-0.5 rounded text-[9px] font-bold uppercase bg-red-50 text-red-600">Dihapus</span>
                         </div>
                         <div class="flex justify-end items-center gap-1.5 pt-2 border-t border-gray-100 dark:border-gray-800">
+                            <TableActionButton v-if="item.deleted_at" :icon="RotateCcw" @click="restoreSupplier(item)" title="Pulihkan" severity="success" />
                             <TableActionButton :icon="Eye" :href="route('admin.suppliers.show', item.supplier_id)" title="Detail" severity="info" />
                             <TableActionButton v-if="!item.deleted_at" :icon="Edit" :href="route('admin.suppliers.edit', item.supplier_id)" severity="warning" />
-                            <TableActionButton v-if="!item.deleted_at" :icon="Trash2" @click="deleteSupplier(item.supplier_id)" severity="danger" />
+                            <TableActionButton v-if="!item.deleted_at" :icon="Trash2" @click="deleteSupplier(item)" severity="danger" />
                         </div>
                     </div>
                 </template>
@@ -140,6 +177,22 @@ const statusOptions = [
 
             <DataTablePaginator :totalRecords="suppliers.total" :rows="suppliers.per_page" :first="(suppliers.current_page - 1) * suppliers.per_page" @page="onPageChange" />
         </div>
+
+        <!-- BottomSheet Modal Konfirmasi Aksi (Desktop Modal / Mobile Bottom Sheet) -->
+        <BottomSheet :show="showConfirmModal" :header="confirmTitle" maxWidth="28rem" @close="showConfirmModal = false">
+            <div class="space-y-4 pt-1">
+                <p class="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">{{ confirmMessage }}</p>
+                <div class="flex items-center justify-end gap-3 pt-3 border-t border-gray-100 dark:border-gray-800">
+                    <SecondaryButton label="Batal" @click="showConfirmModal = false" class="!text-xs" />
+                    <PrimaryButton 
+                        :label="confirmTitle.includes('Nonaktifkan') ? 'Ya, Lanjutkan' : 'Ya, Pulihkan'" 
+                        @click="handleConfirm" 
+                        :class="confirmActionType === 'danger' ? '!bg-red-600 hover:!bg-red-700 !border-red-600' : ''"
+                        class="!text-xs" 
+                    />
+                </div>
+            </div>
+        </BottomSheet>
     </AuthenticatedLayout>
 </template>
 

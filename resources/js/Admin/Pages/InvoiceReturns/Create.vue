@@ -7,13 +7,14 @@ import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
 import CardWrapper from '@/Components/Card/CardWrapper.vue';
-import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
+import CardSection from '@/Components/Card/CardSection.vue';
 import SelectInput from '@/Components/Form/SelectInput.vue';
 import DateInput from '@/Components/Form/DateInput.vue';
 import TextareaInput from '@/Components/Form/TextareaInput.vue';
+import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
 
 import InputNumber from 'primevue/inputnumber';
-import { Save, ArrowRightLeft, Package, Info, AlertTriangle, Calculator } from 'lucide-vue-next';
+import { Save, Package, Info, AlertTriangle, Calculator, FileText } from 'lucide-vue-next';
 
 const props = defineProps({
     invoices: Array,
@@ -65,6 +66,8 @@ watch(() => form.invoice_id, async (newId) => {
             product_name: i.product?.product_name,
             max_qty: i.quantity - (i.quantity_returned || 0),
             base_price: i.price_per_unit,
+            original_qty: i.quantity,
+            original_subtotal: parseFloat(i.subtotal),
             quantity: 0
         }));
 
@@ -78,21 +81,62 @@ watch(() => form.invoice_id, async (newId) => {
     }
 }, { immediate: true });
 
-const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
+const formatCurrencyCode = (val, currency = 'IDR') => new Intl.NumberFormat('id-ID', { style: 'currency', currency, minimumFractionDigits: 0 }).format(val || 0);
+const formatCurrency = (val) => formatCurrencyCode(val, selectedInvoiceData.value?.currency_code || 'IDR');
 
-// Kalkulator Proyeksi Nilai Retur
-const projectedReturnTotal = computed(() => {
+// Kalkulator Proyeksi Nilai Retur Proporsional (Sesuai Backend)
+const calculateItemReturn = (item) => {
     if (!selectedInvoiceData.value) return 0;
-    const globalDisc = parseFloat(selectedInvoiceData.value.discount_percentage) || 0;
-    
+    const qtyReturned = parseFloat(item.quantity) || 0;
+    if (qtyReturned <= 0) return 0;
+
+    const invoiceSubtotal = parseFloat(selectedInvoiceData.value.subtotal) || 0;
+    const invoiceTaxable = parseFloat(selectedInvoiceData.value.taxable_amount) || 0;
+    const invoicePpn = parseFloat(selectedInvoiceData.value.ppn) || 0;
+
+    const itemSubtotalForReturnedQty = (item.original_subtotal / item.original_qty) * qtyReturned;
+    const proportionalRatio = invoiceSubtotal > 0 ? (itemSubtotalForReturnedQty / invoiceSubtotal) : 0;
+            
+    const proportionalTaxable = invoiceTaxable * proportionalRatio;
+    const proportionalPpn = invoicePpn * proportionalRatio;
+            
+    return proportionalTaxable + proportionalPpn;
+};
+
+const projectedTaxableReturn = computed(() => {
+    if (!selectedInvoiceData.value) return 0;
+    const invoiceSubtotal = parseFloat(selectedInvoiceData.value.subtotal) || 0;
+    const invoiceTaxable = parseFloat(selectedInvoiceData.value.taxable_amount) || 0;
+
     return form.items.reduce((sum, item) => {
-        const qty = parseFloat(item.quantity) || 0;
-        let netPrice = item.base_price;
-        if (globalDisc > 0) {
-            netPrice = netPrice * (1 - (globalDisc / 100));
+        const qtyReturned = parseFloat(item.quantity) || 0;
+        if (qtyReturned > 0) {
+            const itemSubtotalForReturnedQty = (item.original_subtotal / item.original_qty) * qtyReturned;
+            const proportionalRatio = invoiceSubtotal > 0 ? (itemSubtotalForReturnedQty / invoiceSubtotal) : 0;
+            return sum + (invoiceTaxable * proportionalRatio);
         }
-        return sum + (qty * netPrice);
+        return sum;
     }, 0);
+});
+
+const projectedPpnReturn = computed(() => {
+    if (!selectedInvoiceData.value) return 0;
+    const invoiceSubtotal = parseFloat(selectedInvoiceData.value.subtotal) || 0;
+    const invoicePpn = parseFloat(selectedInvoiceData.value.ppn) || 0;
+
+    return form.items.reduce((sum, item) => {
+        const qtyReturned = parseFloat(item.quantity) || 0;
+        if (qtyReturned > 0) {
+            const itemSubtotalForReturnedQty = (item.original_subtotal / item.original_qty) * qtyReturned;
+            const proportionalRatio = invoiceSubtotal > 0 ? (itemSubtotalForReturnedQty / invoiceSubtotal) : 0;
+            return sum + (invoicePpn * proportionalRatio);
+        }
+        return sum;
+    }, 0);
+});
+
+const projectedReturnTotal = computed(() => {
+    return projectedTaxableReturn.value + projectedPpnReturn.value;
 });
 
 const submit = () => {
@@ -131,113 +175,148 @@ const submit = () => {
     <Head title="Catat Retur Penjualan" />
 
     <AuthenticatedLayout>
-        <PageHeader title="Catat Retur Barang Klien" subtitle="Pengembalian fisik barang dan pemotongan saldo piutang.">
+        <PageHeader title="Catat Retur Barang Klien" subtitle="Pengembalian fisik barang dan pemotongan saldo piutang secara rinci (ERP Standard).">
             <BackButton :href="route('admin.invoice-returns.index')" />
         </PageHeader>
 
-        <form @submit.prevent="submit" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div class="lg:col-span-8 space-y-6">
-                <CardWrapper class="p-6">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                        <SelectInput v-model="form.invoice_id" :options="invoiceOptions" label="Pilih Faktur Referensi *" required filter class="md:col-span-2" />
-                        
-                        <DateInput v-model="form.return_date" label="Tanggal Dokumen Retur *" required :errorMessage="form.errors.return_date" />
-                        
-                        <div>
-                            <SelectInput 
-                                v-model="form.return_handling_type" 
-                                :options="handlingOptions" 
-                                label="Perlakuan Saldo (Handling) *" 
-                                required 
-                                :disabled="selectedInvoiceData?.status === 'paid'"
-                            />
-                            <div class="mt-2 p-3 bg-slate-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-800 text-[10px] text-gray-500 dark:text-gray-400 space-y-1">
-                                <div class="flex items-center gap-1.5 font-bold text-gray-700 dark:text-gray-300">
-                                    <Info :size="12" /> Info Penanganan Dana:
+        <form @submit.prevent="submit" class="w-full pb-20">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                
+                <!-- Main Input Cards (lg:col-span-8) -->
+                <div class="lg:col-span-8 space-y-6">
+                    <CardWrapper>
+                        <CardSection title="Informasi Dokumen & Penanganan" :icon="FileText">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <SelectInput v-model="form.invoice_id" :options="invoiceOptions" label="Pilih Faktur Referensi *" required filter class="md:col-span-2" />
+                                
+                                <DateInput v-model="form.return_date" label="Tanggal Dokumen Retur *" required :errorMessage="form.errors.return_date" />
+                                
+                                <div>
+                                    <SelectInput 
+                                        v-model="form.return_handling_type" 
+                                        :options="handlingOptions" 
+                                        label="Perlakuan Saldo (Handling) *" 
+                                        required 
+                                        :disabled="selectedInvoiceData?.status === 'paid'"
+                                    />
+                                    <div class="mt-2 p-2.5 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 space-y-1">
+                                        <div class="flex items-center gap-1.5 font-bold text-slate-700 dark:text-slate-300">
+                                            <Info :size="13" /> Info Penanganan Dana:
+                                        </div>
+                                        <p><strong>Potong Tagihan:</strong> Mengurangi saldo piutang faktur aktif.</p>
+                                        <p><strong>Titip Deposit:</strong> Jika faktur LUNAS, dana diendapkan sebagai deposit kredit klien.</p>
+                                    </div>
                                 </div>
-                                <p><strong>Potong Tagihan:</strong> Mengurangi saldo piutang faktur aktif.</p>
-                                <p><strong>Titip Deposit:</strong> Jika faktur LUNAS, dana diendapkan sebagai deposit kredit klien.</p>
+                                
+                                <div class="md:col-span-2">
+                                    <div v-if="selectedInvoiceData?.status === 'paid'" class="flex gap-2 text-xs text-amber-700 bg-amber-50 dark:bg-amber-950/30 p-3 rounded-lg border border-amber-200 dark:border-amber-900 leading-tight mb-3">
+                                        <Info :size="16" class="shrink-0 mt-0.5" /> Karena faktur referensi ini telah LUNAS, saldo retur otomatis akan dikonversi menjadi Deposit Klien.
+                                    </div>
+
+                                    <TextareaInput v-model="form.notes" label="Alasan / Kondisi Retur *" required placeholder="Cth: Barang cacat pabrik atau pecah saat pengiriman..." :rows="2" :errorMessage="form.errors.notes" />
+                                </div>
                             </div>
-                        </div>
-                    </div>
-                    
-                    <div v-if="selectedInvoiceData?.status === 'paid'" class="flex gap-2 text-[10px] text-amber-700 bg-amber-50 p-2.5 rounded-lg border border-amber-200 leading-tight mb-4">
-                        <Info :size="14" class="shrink-0" /> Karena faktur referensi ini telah LUNAS, saldo retur otomatis akan dikonversi menjadi Deposit Klien.
-                    </div>
+                        </CardSection>
+                    </CardWrapper>
 
-                    <TextareaInput v-model="form.notes" label="Alasan / Kondisi Retur *" required placeholder="Cth: Barang pecah saat pengiriman..." :rows="2" :errorMessage="form.errors.notes" />
-                </CardWrapper>
-
-                <CardWrapper>
-                    <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex justify-between items-center">
-                        <h3 class="font-bold text-gray-700 dark:text-gray-300 flex items-center gap-2"><Package :size="18"/> Identifikasi Barang Diretur</h3>
-                        <div v-if="isLoadingItems" class="text-xs text-blue-500 animate-pulse">Memuat data faktur...</div>
-                    </div>
-                    
-                    <div v-if="!form.invoice_id" class="p-12 text-center text-gray-400 italic">
-                        <ArrowRightLeft :size="32" class="mx-auto mb-2 opacity-30" /> Silakan pilih faktur referensi di atas terlebih dahulu.
-                    </div>
-
-                    <div v-else class="p-4 overflow-x-auto">
-                        <table class="w-full text-left text-sm whitespace-nowrap">
-                            <thead class="text-[10px] text-gray-500 uppercase border-b border-gray-200 dark:border-gray-700">
-                                <tr>
-                                    <th class="py-2 px-3">Nama Produk</th>
-                                    <th class="py-2 px-3 text-right">Harga Jual (Base)</th>
-                                    <th class="py-2 px-3 text-center">Batas Maks. Retur</th>
-                                    <th class="py-2 px-3 text-center w-32">Kuantitas Diretur</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
-                                <tr v-for="(item, index) in form.items" :key="index" class="hover:bg-gray-50/50">
-                                    <td class="py-3 px-3 font-bold">{{ item.product_name }}</td>
-                                    <td class="py-3 px-3 text-right font-mono text-xs">{{ formatCurrency(item.base_price) }}</td>
-                                    <td class="py-3 px-3 text-center font-bold text-gray-500">{{ item.max_qty }}</td>
-                                    <td class="py-3 px-3">
-                                        <InputNumber v-model="item.quantity" :min="0" :max="item.max_qty" fluid :pt="{ pcInputText: { root: { class: '!text-center !font-bold !text-red-600' } } }" />
-                                    </td>
-                                </tr>
-                                <tr v-if="form.items.length === 0 && !isLoadingItems">
-                                    <td colspan="4" class="py-6 text-center text-red-500 text-xs font-bold">Semua barang di faktur ini sudah diretur habis.</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </CardWrapper>
-            </div>
-
-            <div class="lg:col-span-4 sticky top-6">
-                <CardWrapper class="bg-gradient-to-br from-red-50 to-orange-50 dark:from-red-900/20 dark:to-orange-900/20 border-red-200 dark:border-red-900/50">
-                    <div class="p-6">
-                        <div class="flex items-center gap-2 mb-4 text-red-800 dark:text-red-400 font-bold border-b border-red-200 dark:border-red-800/50 pb-2">
-                            <Calculator :size="18" /> Estimasi Nilai Retur
-                        </div>
-                        
-                        <div class="space-y-4 text-sm mb-6">
-                            <div v-if="selectedInvoiceData" class="flex flex-col gap-1 p-3 bg-white/60 dark:bg-gray-900/50 rounded border border-red-100 dark:border-red-800/50 text-xs">
-                                <div class="flex justify-between"><span>Diskon Global Faktur:</span> <span class="font-bold">{{ parseFloat(selectedInvoiceData.discount_percentage) || 0 }}%</span></div>
-                                <div class="flex justify-between"><span>PPN Faktur:</span> <span class="font-bold">{{ selectedInvoiceData.ppn > 0 ? 'Dikenakan' : 'Tidak (Komersial)' }}</span></div>
-                            </div>
+                    <CardWrapper>
+                        <CardSection title="Identifikasi Barang Diretur" :icon="Package">
+                            <template #action>
+                                <span v-if="isLoadingItems" class="text-xs text-sky-500 animate-pulse font-medium">Memuat rincian faktur...</span>
+                            </template>
                             
-                            <div class="flex justify-between text-lg font-black text-gray-900 dark:text-white pt-2">
-                                <span>Total Proyeksi</span>
-                                <span class="text-red-600 font-mono">{{ formatCurrency(projectedReturnTotal) }}</span>
+                            <div v-if="!form.invoice_id" class="p-12 text-center text-slate-400 italic flex flex-col items-center justify-center">
+                                <FileText :size="48" class="mb-3 opacity-20" />
+                                <span>Silakan pilih faktur referensi di atas terlebih dahulu untuk memuat daftar barang.</span>
                             </div>
-                        </div>
 
-                        <div class="flex flex-col gap-2 text-[10px] text-red-700 bg-red-100/50 p-3 rounded-lg border border-red-200 leading-relaxed dark:bg-red-950/30 dark:border-red-900">
-                            <span class="font-bold flex items-center gap-1"><AlertTriangle :size="12" /> Catatan Sistem:</span>
-                            1. Nilai ini adalah proyeksi estimasi kotor.<br>
-                            2. Jika faktur dikenakan PPN, sistem akuntansi akan otomatis memecah jurnal HPP, PPN Keluaran, dan Piutang Netto.<br>
-                            3. Stok barang akan otomatis ditambahkan kembali ke Gudang/Cabang faktur berasal.
-                        </div>
+                            <div v-else class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
+                                <table class="w-full text-left text-xs whitespace-nowrap">
+                                    <thead class="text-[10px] text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
+                                        <tr>
+                                            <th class="py-3 px-4">Nama Produk</th>
+                                            <th class="py-3 px-3 text-right">Harga Satuan</th>
+                                            <th class="py-3 px-3 text-center">Tersedia</th>
+                                            <th class="py-3 px-3 text-center w-36">Kuantitas Diretur</th>
+                                            <th class="py-3 px-4 text-right">Estimasi Nominal Retur</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                                        <tr v-for="(item, index) in form.items" :key="index" class="hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-colors">
+                                            <td class="py-3 px-4 font-bold text-slate-800 dark:text-slate-200">{{ item.product_name }}</td>
+                                            <td class="py-3 px-3 text-right font-mono text-slate-500 dark:text-slate-400">{{ formatCurrency(item.base_price) }}</td>
+                                            <td class="py-3 px-3 text-center font-bold text-slate-400 dark:text-slate-500 bg-slate-50/50 dark:bg-slate-800/10">{{ item.max_qty }}</td>
+                                            <td class="py-3 px-3">
+                                                <InputNumber v-model="item.quantity" :min="0" :max="item.max_qty" fluid :pt="{ pcInputText: { root: { class: '!text-center !font-bold !text-rose-600 focus:!ring-rose-500 !text-xs !py-1.5' } } }" />
+                                            </td>
+                                            <td class="py-3 px-4 text-right font-black text-slate-800 dark:text-slate-200 font-mono">
+                                                {{ calculateItemReturn(item) > 0 ? formatCurrency(calculateItemReturn(item)) : '-' }}
+                                            </td>
+                                        </tr>
+                                        <tr v-if="form.items.length === 0 && !isLoadingItems">
+                                            <td colspan="5" class="py-8 text-center text-rose-500 text-xs font-bold bg-rose-50/30 dark:bg-rose-900/10">Semua barang di faktur ini sudah diretur (Terkuras habis).</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </CardSection>
+                    </CardWrapper>
+                </div>
 
-                        <div class="mt-6 pt-4 border-t border-red-200/50 flex justify-end">
-                            <PrimaryButton type="submit" :icon="Save" label="Proses Retur" :isLoading="form.processing" :disabled="projectedReturnTotal <= 0" class="w-full justify-center py-3 text-sm !bg-red-600 hover:!bg-red-700 !border-red-600 shadow-md" />
-                        </div>
-                    </div>
-                </CardWrapper>
+                <!-- Right Column: Calculation Summary (lg:col-span-4) -->
+                <div class="lg:col-span-4 sticky top-6">
+                    <CardWrapper class="bg-gradient-to-br from-slate-50 to-rose-50/40 dark:from-slate-900 dark:to-rose-950/20 border-rose-200 dark:border-rose-900/40">
+                        <CardSection title="Rincian Akuntansi Retur" :icon="Calculator">
+                            <div class="space-y-4 text-xs">
+                                <!-- Referensi Faktur Asli -->
+                                <div v-if="selectedInvoiceData" class="flex flex-col gap-1.5 p-3 bg-white/90 dark:bg-slate-900/90 rounded-lg border border-slate-200 dark:border-slate-800 text-[11px] shadow-xs">
+                                    <div class="font-bold text-[10px] uppercase tracking-widest text-slate-400 border-b border-slate-100 dark:border-slate-800 pb-1 mb-1">Referensi Kalkulasi Faktur Asli</div>
+                                    <div class="flex justify-between text-slate-500"><span>Subtotal Gross:</span> <span>{{ formatCurrency(selectedInvoiceData.subtotal) }}</span></div>
+                                    <div class="flex justify-between text-slate-500"><span>Diskon Global & Pembulatan:</span> <span>{{ formatCurrency((parseFloat(selectedInvoiceData.discount_amount) || 0) + (parseFloat(selectedInvoiceData.rounding_discount_amount) || 0)) }}</span></div>
+                                    <div class="flex justify-between font-bold text-slate-700 dark:text-slate-300 mt-1 pt-1 border-t border-slate-100 dark:border-slate-800"><span>Dasar Pengenaan Pajak (DPP):</span> <span>{{ formatCurrency(selectedInvoiceData.taxable_amount) }}</span></div>
+                                    <div class="flex justify-between text-sky-600 dark:text-sky-400 font-bold"><span>PPN Keluaran:</span> <span>{{ selectedInvoiceData.ppn > 0 ? formatCurrency(selectedInvoiceData.ppn) : 'Tidak Dikenakan' }}</span></div>
+                                    <div class="flex justify-between font-black text-slate-900 dark:text-white mt-1 pt-1 border-t border-slate-200 dark:border-slate-700"><span>Grand Total Faktur:</span> <span>{{ formatCurrency(selectedInvoiceData.total_amount) }}</span></div>
+                                </div>
+                                
+                                <!-- Proyeksi Retur Proporsional -->
+                                <div class="flex flex-col gap-2.5 bg-white/60 dark:bg-slate-900/60 p-3.5 rounded-lg border border-rose-200/60 dark:border-rose-900/40">
+                                    <div class="font-bold text-[10px] uppercase tracking-widest text-rose-600 dark:text-rose-400 border-b border-rose-100 dark:border-rose-900/50 pb-1 mb-1">Proyeksi Jurnal Pembalik</div>
+                                    <div class="flex justify-between text-xs">
+                                        <span class="text-slate-600 dark:text-slate-400">Pengembalian DPP (Netto):</span>
+                                        <span class="font-bold text-slate-800 dark:text-slate-200">{{ formatCurrency(projectedTaxableReturn) }}</span>
+                                    </div>
+                                    <div class="flex justify-between text-xs">
+                                        <span class="text-slate-600 dark:text-slate-400">Pengembalian PPN (Pajak):</span>
+                                        <span class="font-bold text-sky-600 dark:text-sky-400">{{ formatCurrency(projectedPpnReturn) }}</span>
+                                    </div>
+                                    <div class="flex justify-between items-end pt-3 mt-1 border-t-2 border-rose-200 dark:border-rose-900">
+                                        <span class="text-xs font-black text-slate-900 dark:text-white uppercase tracking-widest leading-tight">Total Nilai<br>Retur</span>
+                                        <span class="text-xl text-rose-600 dark:text-rose-400 font-mono font-black tracking-tight">{{ formatCurrency(projectedReturnTotal) }}</span>
+                                    </div>
+                                </div>
+
+                                <div class="flex flex-col gap-1.5 text-[11px] text-rose-700 dark:text-rose-300 bg-rose-100/50 dark:bg-rose-950/30 p-3 rounded-lg border border-rose-200 dark:border-rose-900 leading-relaxed">
+                                    <span class="font-bold flex items-center gap-1"><AlertTriangle :size="13" /> Catatan Otomasi Sistem:</span>
+                                    <ol class="list-decimal list-inside space-y-0.5">
+                                        <li>Retur dihitung <strong>secara proporsional</strong> terhadap total tagihan.</li>
+                                        <li>Dokumen disimpan sebagai <strong>DRAFT</strong> terlebih dahulu.</li>
+                                        <li>Jurnal & Stok <strong>BELUM</strong> dieksekusi sebelum diposting.</li>
+                                    </ol>
+                                </div>
+                            </div>
+                        </CardSection>
+                    </CardWrapper>
+                </div>
             </div>
+
+            <!-- Sticky Floating Action Bar at Bottom -->
+            <FloatingFormActions 
+                :isProcessing="form.processing"
+                saveLabel="Simpan sebagai Draft"
+                cancelLabel="Batal"
+                :cancelHref="route('admin.invoice-returns.index')"
+            />
         </form>
     </AuthenticatedLayout>
 </template>
+

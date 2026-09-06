@@ -11,7 +11,7 @@ class AnnouncementController extends Controller
 {
     public function index(): JsonResponse
     {
-        $clientId = Auth::guard('client')->id();
+        $clientId = session('active_client_id');
         $announcements = Announcement::where('is_active', true)
             ->where(function ($query) use ($clientId) {
                 $query->where('type', 'broadcast')

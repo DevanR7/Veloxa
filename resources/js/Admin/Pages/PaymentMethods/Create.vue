@@ -22,8 +22,8 @@ const typeOptions = [
 
 const providerOptions = [
     { label: 'Midtrans', value: 'midtrans' },
-    { label: 'Xendit', value: 'xendit' },
-    { label: 'Stripe', value: 'stripe' },
+
+
 ];
 
 const inputConfigOptions = [

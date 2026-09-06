@@ -111,7 +111,11 @@
         <p>Maaf, Anda tidak memiliki izin untuk mengakses halaman atau fitur ini. Silakan hubungi Administrator jika Anda merasa ini adalah kesalahan.</p>
         <div class="btn-group">
             <a href="javascript:history.back()" class="btn-secondary">← Kembali</a>
-            <a href="/velx" class="btn-primary">Ke Dashboard</a>
+            @if(request()->is('velx*'))
+                <a href="/velx" class="btn-primary">Ke Dashboard Admin</a>
+            @else
+                <a href="/client" class="btn-primary">Ke Dashboard Klien</a>
+            @endif
         </div>
     </div>
 </body>

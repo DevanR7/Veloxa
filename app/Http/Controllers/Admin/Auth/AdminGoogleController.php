@@ -114,7 +114,8 @@ class AdminGoogleController extends Controller
             // Login
             Auth::login($user, true);
             
-            return redirect()->intended(route('admin.dashboard'));
+            return redirect()->intended(route('admin.dashboard'))
+                ->with('success', "Selamat datang kembali, {$user->full_name}!");
 
         } catch (Exception $e) {
             Log::error('Google login error (admin)', [

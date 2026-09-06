@@ -29,8 +29,16 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
     public function index(Request $request): Response
     {
         $viewTab = $request->input('view', 'pending');
+        $sourceFilter = $request->input('source'); // 'client' or 'sales'
 
         $uniqueDatesQuery = OrderChangeRequest::query();
+        
+        if ($sourceFilter) {
+            $uniqueDatesQuery->whereHas('order', function ($q) use ($sourceFilter) {
+                $q->where('order_source', $sourceFilter);
+            });
+        }
+
         if ($viewTab === 'pending') {
             $uniqueDatesQuery->where('status', 'pending');
         } else {
@@ -48,6 +56,12 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
 
         $query = OrderChangeRequest::with(['order', 'client']);
 
+        if ($sourceFilter) {
+            $query->whereHas('order', function ($q) use ($sourceFilter) {
+                $q->where('order_source', $sourceFilter);
+            });
+        }
+
         if ($viewTab === 'pending') {
             $query->where('status', 'pending');
         } else {
@@ -56,18 +70,15 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
 
         if ($request->filled('search')) {
             $search = $request->search;
-            $requestId = ltrim(str_ireplace('REQ-', '', $search), '0');
 
-            $query->where(function ($q) use ($search, $requestId) {
-                if (is_numeric($requestId) && $requestId > 0) {
-                    $q->where('request_id', $requestId);
-                }
-                $q->orWhereHas('order', function ($subQ) use ($search) {
-                    $subQ->where('order_number', 'like', "%{$search}%");
-                })
-                ->orWhereHas('client', function ($subQ) use ($search) {
-                    $subQ->where('client_name', 'like', "%{$search}%");
-                });
+            $query->where(function ($q) use ($search) {
+                $q->where('request_number', 'like', "%{$search}%")
+                  ->orWhereHas('order', function ($subQ) use ($search) {
+                      $subQ->where('order_number', 'like', "%{$search}%");
+                  })
+                  ->orWhereHas('client', function ($subQ) use ($search) {
+                      $subQ->where('client_name', 'like', "%{$search}%");
+                  });
             });
         }
 
@@ -89,13 +100,19 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
         $sort = $request->get('sort', 'terbaru');
         $query->orderBy('created_at', $sort === 'terlama' ? 'asc' : 'desc');
         
-        $changeRequests = $query->paginate(20)->appends($request->query());
+        $changeRequests = $query->paginate(request('per_page', 20))->appends($request->query());
+
+        $counts = [
+            'pending' => OrderChangeRequest::when($sourceFilter, fn($q) => $q->whereHas('order', fn($sq) => $sq->where('order_source', $sourceFilter)))->where('status', 'pending')->count(),
+            'history' => OrderChangeRequest::when($sourceFilter, fn($q) => $q->whereHas('order', fn($sq) => $sq->where('order_source', $sourceFilter)))->where('status', '!=', 'pending')->count(),
+        ];
 
         return Inertia::render('OrderChangeRequests/Index', [
             'changeRequests' => $changeRequests,
             'uniqueDates' => $uniqueDates,
             'viewTab' => $viewTab,
-            'filters' => $request->only(['search', 'date_filter', 'type_filter', 'status_filter', 'sort'])
+            'counts' => $counts,
+            'filters' => array_merge($request->only(['search', 'date_filter', 'type_filter', 'status_filter', 'sort']), ['source' => $sourceFilter])
         ]);
     }
 
@@ -141,19 +158,33 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
                     $currentItems = $order->items->keyBy('product_id');
                     $newTotalAmount = 0;
 
+                    $targetBranchId = $order->branch_id ?: (Auth::user()?->branch_id ?: (\App\Models\Branch::where('is_hq', true)->first()->id ?? \App\Models\Branch::first()->id ?? 1));
+                    if (!$order->branch_id && $targetBranchId) {
+                        $order->branch_id = $targetBranchId;
+                        $order->save();
+                    }
+
                     foreach ($changeRequest->items as $reqItem) {
                         $productId = $reqItem->product_id;
-                        $requestedQty = $reqItem->requested_quantity;
-                        $price = $reqItem->price_per_unit;
+                        $requestedQty = (float) $reqItem->requested_quantity;
+                        $price = (float) $reqItem->price_per_unit;
                         $subtotal = $requestedQty * $price;
                         
                         $product = \App\Models\Product::find($productId);
-                        $stockRecord = \App\Models\ProductStock::where('product_id', $productId)->where('branch_id', $order->branch_id)->first();
+                        $stockRecord = \App\Models\ProductStock::where('product_id', $productId)
+                            ->where('branch_id', $targetBranchId)
+                            ->first();
+
+                        if (!$stockRecord) {
+                            $stockRecord = \App\Models\ProductStock::where('product_id', $productId)->first();
+                        }
+
+                        $availableStock = $stockRecord ? (float) $stockRecord->stock_quantity : 0;
 
                         if ($reqItem->action === 'add') {
-                            if (!$stockRecord || $stockRecord->stock_quantity < $requestedQty) {
+                            if ($availableStock < $requestedQty) {
                                 $pname = $product ? $product->product_name : 'Unknown';
-                                throw new \Exception("Gagal: Stok produk '{$pname}' tidak cukup untuk penambahan ini.");
+                                throw new \Exception("Gagal: Stok produk '{$pname}' tidak cukup untuk penambahan ini (Sisa tersedia: {$availableStock}).");
                             }
                             
                             $order->items()->create([
@@ -171,12 +202,12 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
                         }
                         elseif ($reqItem->action === 'update_qty') {
                             if (isset($currentItems[$productId])) {
-                                $oldQty = $currentItems[$productId]->quantity;
+                                $oldQty = (float) $currentItems[$productId]->quantity;
                                 $diff = $requestedQty - $oldQty; 
                                 
-                                if ($diff > 0 && (!$stockRecord || $stockRecord->stock_quantity < $diff)) {
+                                if ($diff > 0 && ($availableStock < $diff)) {
                                     $pname = $product ? $product->product_name : 'Unknown';
-                                    throw new \Exception("Gagal: Stok produk '{$pname}' tidak cukup untuk penambahan qty.");
+                                    throw new \Exception("Gagal: Stok produk '{$pname}' tidak cukup untuk penambahan qty (Sisa tersedia: {$availableStock}).");
                                 }
 
                                 $currentItems[$productId]->update([
@@ -185,8 +216,9 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
                                     'subtotal' => $subtotal,
                                 ]);
                             } else {
-                                if (!$stockRecord || $stockRecord->stock_quantity < $requestedQty) {
-                                     throw new \Exception("Stok tidak cukup.");
+                                if ($availableStock < $requestedQty) {
+                                    $pname = $product ? $product->product_name : 'Unknown';
+                                    throw new \Exception("Gagal: Stok produk '{$pname}' tidak cukup (Sisa tersedia: {$availableStock}).");
                                 }
                                 $order->items()->create([
                                     'product_id' => $productId,
@@ -200,26 +232,86 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
                     }
                     
                     $finalTotal = $order->items()->sum('subtotal');
-                    $order->update(['total_amount' => $finalTotal]);
+                    $itemCount = $order->items()->count();
+
+                    if ($itemCount === 0) {
+                        $order->update([
+                            'total_amount' => 0,
+                            'status' => 'rejected'
+                        ]);
+                        $order->appendSystemLog("Pesanan otomatis dibatalkan karena semua item telah dihapus melalui pengajuan perubahan.");
+                    } else {
+                        $order->update(['total_amount' => $finalTotal]);
+                    }
                 }
             }
             elseif ($newStatus === 'rejected') {
                 $alasan = $validated['admin_notes'] ?: 'Ditolak oleh Admin tanpa catatan spesifik.';
-                $reqFormat = "REQ-" . str_pad($changeRequest->request_id, 4, '0', STR_PAD_LEFT);
+                $reqFormat = $changeRequest->request_number ?: "REQ-" . str_pad($changeRequest->request_id, 4, '0', STR_PAD_LEFT);
                 
-                $order->update([
-                    'notes' => $order->notes . "\n\n[Sistem: Pengajuan Perubahan dari Klien ($reqFormat) telah DITOLAK. Alasan: $alasan]"
-                ]);
+                $order->appendSystemLog("Pengajuan Perubahan dari Klien ($reqFormat) telah DITOLAK. Alasan: $alasan");
             }
 
             DB::commit();
             return redirect()
-                ->route('admin.order-change-requests.index')
+                ->route('admin.order-change-requests.index', ['source' => $order->order_source])
                 ->with('success', 'Permintaan perubahan pesanan berhasil diproses (Status: ' . strtoupper($newStatus) . ').');
 
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal memproses permintaan: ' . $e->getMessage());
+        }
+    }
+
+    public function reconcile(Request $request, OrderChangeRequest $changeRequest): RedirectResponse
+    {
+        $validated = $request->validate([
+            'admin_notes' => 'nullable|string|max:1000',
+            'items' => 'required|array|min:1',
+            'items.*.product_id' => 'required|exists:products,product_id',
+            'items.*.quantity' => 'required|numeric|min:0.01',
+            'items.*.price_per_unit' => 'required|numeric|min:0',
+            'items.*.discounts' => 'nullable|array',
+            'items.*.subtotal' => 'required|numeric|min:0',
+            'reconciled_subtotal' => 'required|numeric|min:0',
+            'reconciled_discount_percentage' => 'nullable|numeric|min:0|max:100',
+            'reconciled_discount_amount' => 'nullable|numeric|min:0',
+            'reconciled_total' => 'required|numeric|min:0',
+        ]);
+
+        if ($changeRequest->status !== 'pending' && $changeRequest->status !== 'negotiation') {
+            return back()->with('error', 'Permintaan ini tidak dalam status yang dapat direkonsiliasi.');
+        }
+
+        try {
+            DB::beginTransaction();
+
+            $changeRequest->update([
+                'status' => 'negotiation',
+                'admin_notes' => $validated['admin_notes'] ?? null,
+                'admin_reconciled_data' => $validated['items'],
+                'reconciled_subtotal' => $validated['reconciled_subtotal'],
+                'reconciled_discount_percentage' => $validated['reconciled_discount_percentage'] ?? 0,
+                'reconciled_discount_amount' => $validated['reconciled_discount_amount'] ?? 0,
+                'reconciled_total' => $validated['reconciled_total'],
+                'reconciled_at' => now(),
+                'negotiation_round' => DB::raw('negotiation_round + 1'),
+                'processed_by_user_id' => Auth::id(),
+                'processed_at' => now(),
+            ]);
+
+            $order = $changeRequest->order;
+            $reqFormat = $changeRequest->request_number ?: "REQ-" . str_pad($changeRequest->request_id, 4, '0', STR_PAD_LEFT);
+            $order->appendSystemLog("Admin mengirimkan penyesuaian (Rekonsiliasi) atas Pengajuan Perubahan ($reqFormat). Menunggu respons klien.");
+
+            DB::commit();
+            return redirect()
+                ->route('admin.order-change-requests.index', ['source' => $order->order_source])
+                ->with('success', 'Counter-proposal berhasil dikirim ke Klien (Status: NEGOTIATION).');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal memproses rekonsiliasi: ' . $e->getMessage());
         }
     }
 }

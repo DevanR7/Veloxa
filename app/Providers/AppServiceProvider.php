@@ -26,6 +26,7 @@ use App\Models\ClientOrder;
 use App\Models\PurchaseOrder;
 use App\Models\Supplier;
 use App\Models\Product;
+use App\Models\ProductReview;
 use App\Models\Invoice;
 use App\Models\InvoiceReturn;
 use App\Models\PurchaseReturn;
@@ -33,6 +34,9 @@ use App\Models\Announcement;
 use App\Models\OrderChangeRequest;
 use App\Models\Payment;
 use App\Models\PurchaseOrderPayment;
+
+// Import Observers
+use App\Observers\ProductReviewObserver;
 
 // Import Policies
 use App\Policies\OrderPolicy;   
@@ -59,10 +63,20 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Register Observers
+        ProductReview::observe(ProductReviewObserver::class);
+
         // =====================================================================
-        // [PERBAIKAN NGROK] Memaksa penggunaan HTTPS saat diakses via Ngrok
+        // [PERBAIKAN HTTPS & NGROK] Memaksa penggunaan HTTPS saat diakses via HTTPS / Proxy / Ngrok
         // =====================================================================
-        if (str_contains(request()->getHost(), 'ngrok') || request()->header('x-forwarded-proto') === 'https') {
+        if (
+            request()->isSecure() ||
+            request()->header('x-forwarded-proto') === 'https' ||
+            request()->header('x-forwarded-ssl') === 'on' ||
+            request()->server('HTTPS') === 'on' ||
+            str_contains(request()->getHost(), 'ngrok') ||
+            str_starts_with(config('app.url'), 'https://')
+        ) {
             URL::forceScheme('https');
         }
 
@@ -122,12 +136,16 @@ class AppServiceProvider extends ServiceProvider
                 }
             } catch (\Exception $e) { }
 
-            $pendingChangeRequests = 0;
+            $pendingSalesChangeRequests = 0;
+            $pendingClientChangeRequests = 0;
             try {
                 if (Schema::hasTable('order_change_requests')) { 
-                    $pendingChangeRequests = OrderChangeRequest::where('status', 'pending')->count();
+                    $pendingSalesChangeRequests = OrderChangeRequest::whereHas('order', fn($q) => $q->where('order_source', 'sales'))->where('status', 'pending')->count();
+                    $pendingClientChangeRequests = OrderChangeRequest::whereHas('order', fn($q) => $q->where('order_source', 'client'))->where('status', 'pending')->count();
                 }
             } catch (\Exception $e) { }
+
+            $pendingChangeRequests = $pendingSalesChangeRequests + $pendingClientChangeRequests;
 
             $overdueInvoices = 0;
             try {
@@ -166,9 +184,13 @@ class AppServiceProvider extends ServiceProvider
             // Kirim variabel ke View Admin
             $view->with([
                 'badgePendingOrders' => $pendingOrdersCount,
+                'badgeSalesChangeRequests' => $pendingSalesChangeRequests,
+                'badgeTotalSalesOrderInternalGroup' => ($pendingOrdersCount + $pendingSalesChangeRequests),
+
                 'badgeClientReviews' => $pendingClientReviews,
+                'badgeClientChangeRequests' => $pendingClientChangeRequests,
                 'badgeChangeRequests' => $pendingChangeRequests,
-                'badgeTotalClientOrderGroup' => ($pendingOrdersCount + $pendingClientReviews + $pendingChangeRequests),
+                'badgeTotalClientOrderGroup' => ($pendingClientReviews + $pendingClientChangeRequests),
                 
                 'badgeOverdueInvoices' => $overdueInvoices,
                 'badgeTotalInvoiceGroup' => $overdueInvoices,
@@ -276,11 +298,12 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(\App\Models\BankReconciliation::class, \App\Policies\BankReconciliationPolicy::class);
         Gate::policy(\App\Models\InternalTransfer::class, \App\Policies\InternalTransferPolicy::class);
         Gate::policy(\App\Models\StockTransfer::class, \App\Policies\StockTransferPolicy::class);
+        Gate::policy(\App\Models\StockOpname::class, \App\Policies\StockOpnamePolicy::class);
         Gate::policy(\App\Models\ChartOfAccount::class, \App\Policies\ChartOfAccountPolicy::class);
         Gate::policy(\App\Models\Budget::class, \App\Policies\BudgetPolicy::class);
         Gate::policy(\App\Models\CostCenter::class, \App\Policies\CostCenterPolicy::class);
         Gate::policy(\App\Models\RecurringJournal::class, \App\Policies\RecurringJournalPolicy::class);
-        Gate::policy(\App\Models\Currency::class, \App\Policies\CurrencyPolicy::class);
+        // Gate::policy(\App\Models\Currency::class, \App\Policies\CurrencyPolicy::class);
 
         // Superadmin Bypass 
         Gate::before(function ($user, $ability) {

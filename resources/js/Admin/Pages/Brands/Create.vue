@@ -5,12 +5,12 @@ import PageHeader from '@/Components/UI/PageHeader.vue';
 import CardWrapper from '@/Components/Card/CardWrapper.vue';
 import CardSection from '@/Components/Card/CardSection.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
-import CheckboxInput from '@/Components/Form/CheckboxInput.vue';
 import ImageCropperInput from '@/Components/Form/ImageCropperInput.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
 import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
+import Badge from '@/Components/Badge.vue';
 
-import { Save, ShieldCheck, Image as ImageIcon, Info } from 'lucide-vue-next';
+import { Award, Image as ImageIcon, Settings, HelpCircle } from 'lucide-vue-next';
 
 const form = useForm({
     name: '',
@@ -25,57 +25,95 @@ const submit = () => form.post(route('admin.brands.store'));
     <Head title="Tambah Merek" />
 
     <AuthenticatedLayout>
-        <PageHeader title="Tambah Merek Baru" subtitle="Daftarkan merek dagang baru beserta logonya.">
+        <PageHeader 
+            title="Tambah Merek Baru" 
+            subtitle="Daftarkan merek dagang baru beserta logonya ke dalam katalog."
+        >
             <BackButton :href="route('admin.brands.index')" />
         </PageHeader>
 
         <form @submit.prevent="submit" class="w-full pb-20">
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 
+                <!-- KOLOM UTAMA (LEFT: 2/3 DISPLAY) -->
                 <div class="lg:col-span-2 space-y-6">
                     <CardWrapper>
-                        <CardSection title="Identitas Merek" :icon="ShieldCheck">
+                        <CardSection title="Identitas & Visual Merek" :icon="Award">
                             <div class="space-y-6">
-                                <TextInput label="Nama Merek / Brand" v-model="form.name" placeholder="Contoh: Honda, Samsung, Nike..." required :errorMessage="form.errors.name" />
-                            </div>
-                        </CardSection>
-                    </CardWrapper>
+                                <TextInput 
+                                    label="Nama Merek / Brand" 
+                                    v-model="form.name" 
+                                    placeholder="Contoh: Honda, Samsung, Nike, Shell..." 
+                                    required 
+                                    :errorMessage="form.errors.name" 
+                                />
 
-                    <CardWrapper>
-                        <CardSection title="Visual Logo" :icon="ImageIcon">
-                            <ImageCropperInput 
-                                v-model="form.logo" 
-                                label="Unggah Logo (Opsional)" 
-                                :errorMessage="form.errors.logo" 
-                                shape="square"
-                                previewContainerClass="w-full max-w-sm h-32 md:h-40"
-                                previewObjectFit="contain"
-                            />
+                                <div>
+                                    <label class="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+                                        Logo Merek (Opsional)
+                                    </label>
+                                    <ImageCropperInput 
+                                        v-model="form.logo" 
+                                        label="Unggah File Logo" 
+                                        :errorMessage="form.errors.logo" 
+                                        shape="square"
+                                        previewContainerClass="w-full max-w-sm h-36 md:h-44"
+                                        previewObjectFit="contain"
+                                    />
+                                </div>
+                            </div>
                         </CardSection>
                     </CardWrapper>
                 </div>
 
+                <!-- KOLOM SIDEBAR (RIGHT: 1/3 DISPLAY) -->
                 <div class="lg:col-span-1 space-y-6">
+                    
+                    <!-- CARD STATUS KEAKTIFAN -->
                     <CardWrapper>
-                        <CardSection title="Status Merek" :icon="ShieldCheck">
-                            <div class="p-4 bg-slate-50/50 dark:bg-slate-900/50 rounded-md border border-slate-200 dark:border-slate-800">
-                                <CheckboxInput label="Status Merek Aktif" v-model="form.is_active" />
-                                <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-2 leading-relaxed">
-                                    Merek yang tidak aktif akan disembunyikan dari pilihan saat Anda mendaftarkan produk baru.
+                        <CardSection title="Status Keaktifan" :icon="Settings">
+                            <div class="p-4 bg-slate-50/80 dark:bg-slate-900/50 rounded-lg border border-slate-200 dark:border-slate-800 space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <h5 class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest">Status Merek</h5>
+                                    <Badge v-if="form.is_active" variant="success">Merek Aktif</Badge>
+                                    <Badge v-else variant="danger">Merek Non-Aktif</Badge>
+                                </div>
+                                
+                                <label 
+                                    class="flex items-center justify-between p-3 rounded-md border transition-all cursor-pointer select-none"
+                                    :class="form.is_active ? 'bg-emerald-50/60 border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-800' : 'bg-rose-50/60 border-rose-200 dark:bg-rose-950/20 dark:border-rose-800'"
+                                >
+                                    <div class="flex items-center gap-2.5">
+                                        <input type="checkbox" v-model="form.is_active" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
+                                        <span class="text-xs font-bold" :class="form.is_active ? 'text-emerald-800 dark:text-emerald-300' : 'text-rose-800 dark:text-rose-300'">
+                                            {{ form.is_active ? 'Aktifkan Merek' : 'Non-Aktifkan Merek' }}
+                                        </span>
+                                    </div>
+                                </label>
+
+                                <p class="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">
+                                    Merek yang nonactive tidak akan muncul sebagai opsi pilihan ketika admin mendaftarkan produk baru.
                                 </p>
                             </div>
                         </CardSection>
                     </CardWrapper>
 
-                    <div class="p-5 bg-indigo-50 dark:bg-indigo-900/20 rounded-md border border-indigo-100 dark:border-indigo-800 flex items-start gap-4">
-                        <Info class="text-indigo-500 shrink-0" :size="20" />
-                        <div>
-                            <p class="text-xs font-bold text-indigo-700 dark:text-indigo-400 uppercase tracking-wide">Tips Logo Merek</p>
-                            <p class="text-[11px] text-indigo-600 dark:text-indigo-300 mt-1 leading-relaxed">
-                                Gunakan logo dengan latar belakang transparan (.png) atau rasio persegi (1:1) agar terlihat proporsional di katalog produk.
-                            </p>
+                    <!-- PANDUAN LOGO MEREK (HELP CARD) -->
+                    <div class="p-5 bg-sky-50/80 dark:bg-sky-950/30 rounded-lg border border-sky-200/70 dark:border-sky-900/40 space-y-3">
+                        <div class="flex items-center gap-2 text-sky-800 dark:text-sky-300">
+                            <HelpCircle :size="18" class="shrink-0 text-sky-600 dark:text-sky-400" />
+                            <h4 class="text-xs font-bold uppercase tracking-wider">Tips Format Logo</h4>
                         </div>
+                        <ul class="text-[11px] text-sky-900/80 dark:text-sky-200/80 space-y-2 leading-relaxed list-disc pl-4">
+                            <li>
+                                <strong>Format Gambar:</strong> Gunakan file berformat PNG transparan atau SVG untuk hasil tampilan terbaik.
+                            </li>
+                            <li>
+                                <strong>Rasio Visual:</strong> Format rasio 1:1 (persegi) direkomendasikan agar logo tampil seragam di kartu produk & katalog POS.
+                            </li>
+                        </ul>
                     </div>
+
                 </div>
                 
             </div>
@@ -83,7 +121,7 @@ const submit = () => form.post(route('admin.brands.store'));
             <!-- ACTION BUTTONS BAR -->
             <FloatingFormActions 
                 :isProcessing="form.processing"
-                saveLabel="Simpan Merek"
+                saveLabel="Simpan Merek Baru"
                 :cancelHref="route('admin.brands.index')"
             />
         </form>

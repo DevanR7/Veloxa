@@ -3,48 +3,42 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Models\ClientOrder;
-use App\Notifications\ClientResetPasswordNotification;
-use Illuminate\Contracts\Auth\CanResetPassword;
-use Illuminate\Auth\Passwords\CanResetPassword as CanResetPasswordTrait;
 use App\Traits\LogsActivity;
 
-class Client extends Authenticatable implements CanResetPassword
+class Client extends Model
 {
-    use HasApiTokens, HasFactory, Notifiable, SoftDeletes, CanResetPasswordTrait, LogsActivity;
+    use HasFactory, SoftDeletes, LogsActivity;
+
     protected $primaryKey = 'client_id';
 
     protected $fillable = [
         'client_name',
         'email',
-        'password',
+        'nik',
+        'npwp',
         'person_in_charge',
         'address',
         'phone_numbers',
         'is_approved',
-        'is_locked',
-        'google_id', 
-        'avatar_path',
+        'is_active',
         'has_credit_limit',
         'credit_limit',
-    ];
-
-    protected $hidden = [
-        'password',
-        'remember_token',
+        'show_deposit_balance',
+        'allow_deposit_usage',
+        'branch_id',
+        'employee_id_sales',
     ];
 
     protected $casts = [
-        'email_verified_at' => 'datetime',
-        'password' => 'hashed',
         'is_approved' => 'boolean',
+        'is_active' => 'boolean',
         'has_credit_limit' => 'boolean',
+        'show_deposit_balance' => 'boolean',
+        'allow_deposit_usage' => 'boolean',
         'credit_limit' => 'float',
         'phone_numbers' => 'array',
     ];
@@ -53,11 +47,17 @@ class Client extends Authenticatable implements CanResetPassword
         'balance',
         'pending_balance',
         'avatar_url',
+        'is_locked',
     ];
 
-    public function sendPasswordResetNotification($token)
+    /**
+     * Relasi: Perusahaan bisa diakses oleh banyak user login (ClientUser).
+     */
+    public function users(): BelongsToMany
     {
-        $this->notify(new ClientResetPasswordNotification($token));
+        return $this->belongsToMany(ClientUser::class, 'client_user_access', 'client_id', 'client_user_id')
+            ->withPivot('is_default')
+            ->withTimestamps();
     }
 
     public function invoices(): HasMany
@@ -65,9 +65,19 @@ class Client extends Authenticatable implements CanResetPassword
         return $this->hasMany(Invoice::class, 'client_id', 'client_id');
     }
 
-    public function orders(): HasMany 
+    public function orders(): HasMany
     {
         return $this->hasMany(ClientOrder::class, 'client_id', 'client_id');
+    }
+
+    public function branch()
+    {
+        return $this->belongsTo(Branch::class, 'branch_id');
+    }
+
+    public function salesperson()
+    {
+        return $this->belongsTo(Employee::class, 'employee_id_sales');
     }
 
     public function clientOrders(): HasMany
@@ -98,11 +108,12 @@ class Client extends Authenticatable implements CanResetPassword
                     ->sum('amount');
     }
 
+    /**
+     * Avatar URL: Menggunakan ui-avatars berdasarkan nama perusahaan.
+     * Logo perusahaan bisa ditambahkan di masa depan.
+     */
     public function getAvatarUrlAttribute()
     {
-        if ($this->avatar_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($this->avatar_path)) {
-            return asset('storage/' . $this->avatar_path);
-        }
         $name = urlencode($this->client_name);
         return "https://ui-avatars.com/api/?name={$name}&color=7F9CF5&background=EBF4FF";
     }
@@ -152,5 +163,22 @@ class Client extends Authenticatable implements CanResetPassword
     public function getCreditExposure(): float
     {
         return $this->getCurrentPiutang() + $this->getOpenDeliveries();
+    }
+
+    /**
+     * Helper to determine if client is locked (if all its associated users are locked).
+     */
+    public function getIsLockedAttribute(): bool
+    {
+        if (!$this->relationLoaded('users')) {
+            return false; // Safest default to avoid N+1 if not eagerly loaded in some contexts, but usually we eager load it.
+        }
+        
+        $users = $this->users;
+        if ($users->isEmpty()) {
+            return false;
+        }
+        
+        return $users->every(fn($user) => $user->is_locked);
     }
 }

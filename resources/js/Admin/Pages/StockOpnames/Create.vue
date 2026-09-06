@@ -15,10 +15,13 @@ import { ClipboardCheck, Filter, HelpCircle } from 'lucide-vue-next';
 
 const props = defineProps({
     categories: Array,
-    brands: Array
+    brands: Array,
+    branches: Array,
+    defaultBranchId: [Number, String]
 });
 
 const form = useForm({
+    branch_id: props.defaultBranchId || null,
     opname_date: new Date(),
     notes: '',
     category_id: null,
@@ -43,7 +46,10 @@ const submit = () => {
     <Head title="Mulai Stock Opname" />
 
     <AuthenticatedLayout>
-        <PageHeader title="Mulai Stock Opname Baru" subtitle="Inisiasi dokumen draft, tentukan cakupan barang (Cycle Counting), dan bekukan stok (Stock Freeze).">
+        <PageHeader 
+            title="Mulai Stock Opname Baru" 
+            subtitle="Inisiasi dokumen draft, tentukan cakupan barang (Cycle Counting), dan bekukan stok (Stock Freeze)."
+        >
             <BackButton :href="route('admin.stock-opnames.index')" />
         </PageHeader>
 
@@ -56,6 +62,15 @@ const submit = () => {
                     <CardWrapper>
                         <CardSection title="Detail Dokumen Opname" :icon="ClipboardCheck">
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <SelectInput 
+                                    v-if="branches && branches.length > 0"
+                                    label="Lokasi Gudang / Cabang *" 
+                                    v-model="form.branch_id" 
+                                    :options="branches" 
+                                    required
+                                    placeholder="Pilih Gudang / Cabang..."
+                                    :errorMessage="form.errors.branch_id" 
+                                />
                                 <DateInput 
                                     label="Tanggal Opname *" 
                                     v-model="form.opname_date" 
@@ -111,10 +126,10 @@ const submit = () => {
                 </div>
             </div>
 
-            <!-- Sticky Bottom Action Bar -->
+            <!-- Sticky Bottom Action Bar (Hanya Simpan Draf & Batal) -->
             <FloatingFormActions 
                 :isProcessing="form.processing"
-                saveLabel="Buat Draft & Bekukan Stok"
+                saveLabel="Simpan Draf & Bekukan Stok"
                 :cancelHref="route('admin.stock-opnames.index')"
                 cancelLabel="Batal"
             />

@@ -100,7 +100,7 @@ const deleteCostCenter = (id) => {
                     </DataTable>
                 </template>
             </ResponsiveTable>
-            <DataTablePaginator :totalRecords="costCenters.total" :rows="costCenters.per_page" :first="(costCenters.current_page - 1) * costCenters.per_page" @page="(e) => router.get(route('admin.cost-centers.index', { page: e.page + 1, ...route().params }), {}, { preserveState: true, preserveScroll: true })" />
+            <DataTablePaginator :totalRecords="costCenters.total" :rows="costCenters.per_page" :first="(costCenters.current_page - 1) * costCenters.per_page" @page="(e) => router.get(route('admin.cost-centers.index', { ...route().params, page: e.page + 1, per_page: e.rows }), {}, { preserveState: true, preserveScroll: true })" />
         </div>
     </AuthenticatedLayout>
 </template>

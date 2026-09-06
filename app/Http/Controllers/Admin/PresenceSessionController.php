@@ -15,7 +15,7 @@ class PresenceSessionController extends Controller
 {
     public function index(Request $request)
     {
-        Gate::authorize('view-presence-sessions');
+        Gate::authorize('viewAny', PresenceSession::class);
 
         $query = PresenceSession::with('branch');
 
@@ -28,7 +28,7 @@ class PresenceSessionController extends Controller
             $query->where('branch_id', $request->branch_id);
         }
 
-        $sessions = $query->orderBy('date', 'desc')->orderBy('start_time', 'desc')->paginate(10)->withQueryString();
+        $sessions = $query->orderBy('date', 'desc')->orderBy('start_time', 'desc')->paginate(request('per_page', 10))->withQueryString();
         $branches = $user->isGlobal() ? \App\Models\Branch::orderBy('name')->get() : [];
 
         return Inertia::render('PresenceSessions/Index', [
@@ -40,7 +40,7 @@ class PresenceSessionController extends Controller
 
     public function create()
     {
-        Gate::authorize('manage-presence-sessions');
+        Gate::authorize('create', PresenceSession::class);
         $user = Auth::user();
         $branches = $user->isGlobal() ? \App\Models\Branch::orderBy('name')->get() : [];
 
@@ -51,7 +51,7 @@ class PresenceSessionController extends Controller
 
     public function store(Request $request)
     {
-        Gate::authorize('manage-presence-sessions');
+        Gate::authorize('create', PresenceSession::class);
 
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
@@ -100,7 +100,7 @@ class PresenceSessionController extends Controller
 
     public function edit(PresenceSession $presence_session)
     {
-        Gate::authorize('manage-presence-sessions');
+        Gate::authorize('update', $presence_session);
         $user = Auth::user();
         $branches = $user->isGlobal() ? \App\Models\Branch::orderBy('name')->get() : [];
 
@@ -112,7 +112,7 @@ class PresenceSessionController extends Controller
 
     public function update(Request $request, PresenceSession $presence_session)
     {
-        Gate::authorize('manage-presence-sessions');
+        Gate::authorize('update', $presence_session);
 
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
@@ -161,7 +161,7 @@ class PresenceSessionController extends Controller
 
     public function destroy(PresenceSession $presence_session)
     {
-        Gate::authorize('manage-presence-sessions');
+        Gate::authorize('delete', $presence_session);
         $presence_session->delete();
         return redirect()->route('admin.presence-sessions.index')
             ->with('success', 'Sesi presensi berhasil dihapus.');

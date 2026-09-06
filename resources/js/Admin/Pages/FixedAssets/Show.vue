@@ -59,9 +59,45 @@ const actionMenuItems = computed(() => {
             class: 'text-red-600 dark:text-red-400'
         });
     }
+
+    if (props.fixedAsset.status === 'active') {
+        items.push({
+            label: 'Pelepasan / Jual Aset (Dispose)',
+            icon: ArrowDownRight,
+            command: () => isDisposeModalOpen.value = true,
+            class: 'text-amber-600 dark:text-amber-400'
+        });
+    }
     
     return items;
 });
+
+const isDisposeModalOpen = ref(false);
+import { useForm } from '@inertiajs/vue3';
+import Modal from '@/Components/UI/Modal.vue';
+import TextInput from '@/Components/Form/TextInput.vue';
+import CurrencyInput from '@/Components/Form/CurrencyInput.vue';
+
+const disposeForm = useForm({
+    disposal_date: new Date().toISOString().slice(0, 10),
+    disposal_price: 0,
+    disposal_notes: ''
+});
+
+const submitDispose = () => {
+    disposeForm.post(route('admin.fixed-assets.dispose', props.fixedAsset.asset_id), {
+        onSuccess: () => isDisposeModalOpen.value = false
+    });
+};
+
+const getBookValueAfter = (index) => {
+    // Current book value + sum of all depreciations after this one
+    let bv = parseFloat(props.fixedAsset.current_book_value);
+    for (let i = 0; i < index; i++) {
+        bv += parseFloat(props.fixedAsset.depreciations[i].amount);
+    }
+    return bv;
+};
 </script>
 
 <template>
@@ -195,12 +231,12 @@ const actionMenuItems = computed(() => {
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100 dark:divide-gray-800 bg-white dark:bg-gray-900">
-                            <tr v-for="(dep, idx) in fixedAsset.depreciations" :key="dep.id" class="hover:bg-gray-50/50">
+                            <tr v-for="(dep, idx) in fixedAsset.depreciations" :key="dep.depreciation_id" class="hover:bg-gray-50/50">
                                 <td class="p-3 text-center font-bold text-gray-400">#{{ fixedAsset.depreciations.length - idx }}</td>
                                 <td class="p-3 font-medium text-gray-900 dark:text-white">{{ formatDate(dep.depreciation_date) }}</td>
-                                <td class="p-3 font-mono text-xs text-indigo-600 dark:text-indigo-400 font-bold">DEPR-{{ fixedAsset.asset_id }}-{{ dep.id }}</td>
-                                <td class="p-3 text-right font-bold text-red-500 font-mono">{{ formatCurrency(dep.depreciation_amount) }}</td>
-                                <td class="p-3 text-right font-black text-gray-900 dark:text-gray-100 font-mono">{{ formatCurrency(dep.book_value_after) }}</td>
+                                <td class="p-3 font-mono text-xs text-indigo-600 dark:text-indigo-400 font-bold">DEPR-{{ fixedAsset.asset_id }}-{{ dep.depreciation_id }}</td>
+                                <td class="p-3 text-right font-bold text-red-500 font-mono">{{ formatCurrency(dep.amount) }}</td>
+                                <td class="p-3 text-right font-black text-gray-900 dark:text-gray-100 font-mono">{{ formatCurrency(getBookValueAfter(idx)) }}</td>
                             </tr>
                             <tr v-if="fixedAsset.depreciations?.length === 0">
                                 <td colspan="5" class="py-12 text-center text-gray-400 italic">
@@ -212,5 +248,52 @@ const actionMenuItems = computed(() => {
                 </div>
             </CardSection>
         </CardWrapper>
+
+        <!-- Modal Pelepasan Aset -->
+        <Modal :show="isDisposeModalOpen" @close="isDisposeModalOpen = false" maxWidth="md">
+            <form @submit.prevent="submitDispose">
+                <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                    <h2 class="text-lg font-bold text-gray-900 dark:text-white">Pelepasan Aset (Disposal)</h2>
+                    <p class="text-sm text-gray-500 mt-1">Sistem akan secara otomatis membuat jurnal pembalikan akumulasi penyusutan, pencatatan kas (jika dijual), dan pengakuan Laba/Rugi Pelepasan Aset.</p>
+                </div>
+                <div class="p-6 space-y-4">
+                    <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg mb-4">
+                        <div class="flex justify-between text-sm mb-2">
+                            <span class="text-gray-500">Nilai Buku Saat Ini:</span>
+                            <span class="font-bold text-gray-900 dark:text-white">{{ formatCurrency(fixedAsset.current_book_value) }}</span>
+                        </div>
+                        <div class="flex justify-between text-sm">
+                            <span class="text-gray-500">Akumulasi Penyusutan:</span>
+                            <span class="font-bold text-red-600">{{ formatCurrency(totalDepreciation) }}</span>
+                        </div>
+                    </div>
+
+                    <TextInput 
+                        type="date" 
+                        v-model="disposeForm.disposal_date" 
+                        label="Tanggal Pelepasan *" 
+                        :error="disposeForm.errors.disposal_date" 
+                        required 
+                    />
+
+                    <CurrencyInput 
+                        v-model="disposeForm.disposal_price" 
+                        label="Nilai Jual Aset (Rp) - Isi 0 jika Dibuang (Write-off)" 
+                        :error="disposeForm.errors.disposal_price" 
+                        required 
+                    />
+
+                    <TextInput 
+                        v-model="disposeForm.disposal_notes" 
+                        label="Catatan / Alasan Pelepasan" 
+                        :error="disposeForm.errors.disposal_notes" 
+                    />
+                </div>
+                <div class="px-6 py-4 bg-gray-50 dark:bg-gray-800/50 border-t border-gray-200 dark:border-gray-700 flex justify-end gap-3 rounded-b-lg">
+                    <button type="button" @click="isDisposeModalOpen = false" class="px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg">Batal</button>
+                    <PrimaryButton type="submit" label="Proses Pelepasan (Disposal)" :isLoading="disposeForm.processing" class="!bg-amber-600 hover:!bg-amber-700 focus:!ring-amber-500" />
+                </div>
+            </form>
+        </Modal>
     </AuthenticatedLayout>
 </template>

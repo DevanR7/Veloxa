@@ -20,6 +20,15 @@
     background-color: #1f2937; /* tailwind gray-800 */
 }
 
+/* Hide scrollbar for Chrome, Safari, Opera, Firefox and Edge */
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
 /* PrimeVue Global Overrides */
 .p-password input {
     width: 100% !important;
@@ -27,6 +36,22 @@
 
 .p-tooltip {
     pointer-events: none !important;
+}
+
+/* Pastikan label di dalam Select box selalu terpotong elipsis (...) jika panjang agar tidak merusak lebar tabel / layout */
+.p-select,
+.p-multiselect {
+    min-width: 0 !important;
+    max-width: 100% !important;
+}
+
+.p-select .p-select-label,
+.p-multiselect .p-multiselect-label {
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
 }
 
 /* ==========================================================

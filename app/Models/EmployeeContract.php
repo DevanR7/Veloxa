@@ -7,10 +7,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Traits\HasDocumentNumbering;
 
 class EmployeeContract extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, HasDocumentNumbering;
 
     protected $primaryKey = 'contract_id';
 
@@ -163,5 +164,26 @@ class EmployeeContract extends Model
             'amendment' => 'Amandemen',
             default => $this->contract_category,
         };
+    }
+
+    public static function generateNumber($date = null, $branchId = null): string
+    {
+        $d = $date ? \Carbon\Carbon::parse($date) : now();
+        $user = \Illuminate\Support\Facades\Auth::user();
+        
+        if (!$branchId && $user && $user->branch_id) {
+            $branchId = $user->branch_id;
+        }
+
+        $prefix = strtoupper(\App\Models\Setting::getValue('prefix_ctr', 'CTR'));
+
+        return self::generateStandardNumber(
+            $d,
+            $prefix,
+            'employee_contracts',
+            'contract_number',
+            'employee_contracts',
+            $branchId
+        );
     }
 }

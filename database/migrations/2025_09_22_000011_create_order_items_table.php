@@ -17,6 +17,7 @@ return new class extends Migration
                 ->constrained('products', 'product_id');
             $table->decimal('quantity', 15, 2);
             $table->decimal('price_per_unit', 20, 2);
+            $table->json('discounts')->nullable();
             $table->decimal('subtotal', 20, 2);
             $table->timestamps();
         });

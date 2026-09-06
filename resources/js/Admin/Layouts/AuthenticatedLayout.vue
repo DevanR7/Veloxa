@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, watch } from 'vue';
+import { ref, onMounted, onUnmounted, watch } from 'vue';
 import { usePage, router } from '@inertiajs/vue3';
 import { useToast } from 'primevue/usetoast';
 import Toast from 'primevue/toast';
@@ -8,15 +8,49 @@ import { CheckCircle2, XCircle, AlertTriangle, Info, X } from 'lucide-vue-next';
 import Topbar from '../Components/Layout/Topbar.vue';
 import Sidebar from '../Components/AdminSidebar.vue';
 import HelpCenter from '../Components/UI/HelpCenter.vue';
+import { getEchoInstance } from '@/echo';
 
 const isSidebarOpen = ref(false);
 const toggleSidebar = () => { isSidebarOpen.value = !isSidebarOpen.value; };
 
 const isSidebarLocked = ref(true);
 
+let pollTimer = null;
+let echoAdminChannel = null;
+
+const refreshSidebarBadges = () => {
+    router.reload({ only: ['badges'], preserveScroll: true, preserveState: true });
+};
+
 onMounted(() => {
     const lockedState = localStorage.getItem('sidebar-locked');
     if (lockedState !== null) isSidebarLocked.value = lockedState === 'true';
+
+    // Real-time Chat listener via Ably / Echo
+    const echo = getEchoInstance();
+    if (echo) {
+        try {
+            echoAdminChannel = echo.private('chat.admin')
+                .listen('.ChatMessageSent', refreshSidebarBadges)
+                .listen('ChatMessageSent', refreshSidebarBadges)
+                .listen('App\\Events\\ChatMessageSent', refreshSidebarBadges);
+        } catch (e) {
+            console.warn('Gagal koneksi Echo admin sidebar channel:', e);
+        }
+    }
+
+    // Polling fallback (setiap 15 detik) untuk lingkungan shared hosting / tanpa realtime socket
+    pollTimer = setInterval(refreshSidebarBadges, 15000);
+});
+
+onUnmounted(() => {
+    if (echoAdminChannel) {
+        const echo = getEchoInstance();
+        if (echo) echo.leave('chat.admin');
+    }
+    if (pollTimer) {
+        clearInterval(pollTimer);
+    }
 });
 
 const toggleSidebarLock = () => {

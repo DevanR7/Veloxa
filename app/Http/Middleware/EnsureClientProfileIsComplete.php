@@ -6,14 +6,15 @@ use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
+use App\Models\Client;
 
 class EnsureClientProfileIsComplete
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $client = Auth::guard('client')->user();
+        $clientUser = Auth::guard('client')->user();
 
-        if (!$client) {
+        if (!$clientUser) {
             return $next($request);
         }
 
@@ -25,14 +26,25 @@ class EnsureClientProfileIsComplete
             return $next($request);
         }
 
+        // Cek kelengkapan profil perusahaan aktif (bukan user login)
+        $activeClientId = session('active_client_id');
+        if (!$activeClientId) {
+            return $next($request);
+        }
+
+        $client = Client::find($activeClientId);
+        if (!$client) {
+            return $next($request);
+        }
+
         $requiredFields = ['client_name', 'address', 'phone_numbers', 'person_in_charge'];
         foreach ($requiredFields as $field) {
-        if (empty($client->$field)) {
-            return redirect()->route('client.profile.edit')
-                ->with('info', 'Harap lengkapi informasi profil Anda (Nama, Alamat, Telepon, PIC) untuk melanjutkan.');
+            if (empty($client->$field)) {
+                return redirect()->route('client.profile.edit')
+                    ->with('info', 'Harap lengkapi informasi profil perusahaan Anda (Nama, Alamat, Telepon, PIC) untuk melanjutkan.');
+            }
         }
-    }
 
-    return $next($request);
+        return $next($request);
     }
 }

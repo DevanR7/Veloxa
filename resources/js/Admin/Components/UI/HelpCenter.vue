@@ -7,7 +7,9 @@ import {
     WalletCards, RefreshCcw, CreditCard, LineChart, Network, NotebookPen, 
     Building2, ShieldCheck, LockKeyhole, FileBarChart, Settings, Store, 
     Landmark, Shield, Megaphone, HardDriveDownload, ChevronLeft, Banknote,
-    CalendarClock, Clock, UserCheck, FileSignature, Building, Images, BadgeCheck
+    CalendarClock, Clock, UserCheck, FileSignature, Building, Images, BadgeCheck, DatabaseBackup,
+    FileEdit, Truck, PackageCheck, MessageSquareQuote, FileSpreadsheet, ClipboardList,
+    FolderKanban, MessageSquare, Undo2, FileOutput, Star
 } from 'lucide-vue-next';
 
 // IMPORT INDIVIDUAL MODULAR HELP COMPONENTS
@@ -45,7 +47,7 @@ import MigrationHelp from './HelpPartials/MigrationHelp.vue';
 import CostCentersHelp from './HelpPartials/CostCentersHelp.vue';
 import BudgetsHelp from './HelpPartials/BudgetsHelp.vue';
 import RecurringJournalsHelp from './HelpPartials/RecurringJournalsHelp.vue';
-import CurrenciesHelp from './HelpPartials/CurrenciesHelp.vue';
+// import CurrenciesHelp from './HelpPartials/CurrenciesHelp.vue';
 import PresenceSchedulesHelp from './HelpPartials/PresenceSchedulesHelp.vue';
 import PresenceSessionsHelp from './HelpPartials/PresenceSessionsHelp.vue';
 import PresenceLogsHelp from './HelpPartials/PresenceLogsHelp.vue';
@@ -55,6 +57,22 @@ import EmployeeContractsHelp from './HelpPartials/EmployeeContractsHelp.vue';
 import JobTitlesHelp from './HelpPartials/JobTitlesHelp.vue';
 import DepartmentsHelp from './HelpPartials/DepartmentsHelp.vue';
 import CompanyGalleriesHelp from './HelpPartials/CompanyGalleriesHelp.vue';
+import BackupsHelp from './HelpPartials/BackupsHelp.vue';
+import ClientsHelp from './HelpPartials/ClientsHelp.vue';
+import ClientUsersHelp from './HelpPartials/ClientUsersHelp.vue';
+import SalesQuotationsHelp from './HelpPartials/SalesQuotationsHelp.vue';
+import DeliveryOrdersHelp from './HelpPartials/DeliveryOrdersHelp.vue';
+import GoodsReceiptNotesHelp from './HelpPartials/GoodsReceiptNotesHelp.vue';
+import ProductReviewsHelp from './HelpPartials/ProductReviewsHelp.vue';
+import BillOfMaterialsHelp from './HelpPartials/BillOfMaterialsHelp.vue';
+import ProductionOrdersHelp from './HelpPartials/ProductionOrdersHelp.vue';
+import CRMLeadsHelp from './HelpPartials/CRMLeadsHelp.vue';
+import ProjectsHelp from './HelpPartials/ProjectsHelp.vue';
+import PayrollHelp from './HelpPartials/PayrollHelp.vue';
+import ReimbursementsHelp from './HelpPartials/ReimbursementsHelp.vue';
+import LeaveRequestsHelp from './HelpPartials/LeaveRequestsHelp.vue';
+import EfakturHelp from './HelpPartials/EfakturHelp.vue';
+import ChatCenterHelp from './HelpPartials/ChatCenterHelp.vue';
 
 const helpComponents = {
     dashboard: DashboardHelp,
@@ -91,7 +109,7 @@ const helpComponents = {
     cost_centers: CostCentersHelp,
     budgets: BudgetsHelp,
     recurring_journals: RecurringJournalsHelp,
-    currencies: CurrenciesHelp,
+    // currencies: CurrenciesHelp,
     presence_schedules: PresenceSchedulesHelp,
     presence_sessions: PresenceSessionsHelp,
     presence_logs: PresenceLogsHelp,
@@ -100,7 +118,23 @@ const helpComponents = {
     employee_contracts: EmployeeContractsHelp,
     job_titles: JobTitlesHelp,
     departments: DepartmentsHelp,
-    company_galleries: CompanyGalleriesHelp
+    company_galleries: CompanyGalleriesHelp,
+    backups: BackupsHelp,
+    clients: ClientsHelp,
+    client_users: ClientUsersHelp,
+    sales_quotations: SalesQuotationsHelp,
+    delivery_orders: DeliveryOrdersHelp,
+    goods_receipt_notes: GoodsReceiptNotesHelp,
+    product_reviews: ProductReviewsHelp,
+    bill_of_materials: BillOfMaterialsHelp,
+    production_orders: ProductionOrdersHelp,
+    crm_leads: CRMLeadsHelp,
+    projects: ProjectsHelp,
+    payroll: PayrollHelp,
+    reimbursements: ReimbursementsHelp,
+    leave_requests: LeaveRequestsHelp,
+    efaktur: EfakturHelp,
+    chat_center: ChatCenterHelp
 };
 
 const isOpen = ref(false);
@@ -146,20 +180,38 @@ const modules = [
         bg: 'bg-purple-100 dark:bg-purple-900/30'
     },
     {
-        key: 'relations',
-        title: 'Manajemen Relasi Bisnis',
+        key: 'clients',
+        title: 'Data Perusahaan Klien (Clients)',
         category: 'Relasi',
-        icon: Users,
-        routes: ['admin.clients.*', 'admin.suppliers.*'],
+        icon: Building2,
+        routes: ['admin.clients.*'],
         color: 'text-teal-600 dark:text-teal-400',
         bg: 'bg-teal-100 dark:bg-teal-900/30'
+    },
+    {
+        key: 'client_users',
+        title: 'Akun Portal Klien (Client Users)',
+        category: 'Relasi',
+        icon: UserCheck,
+        routes: ['admin.client-users.*'],
+        color: 'text-sky-600 dark:text-sky-400',
+        bg: 'bg-sky-100 dark:bg-sky-900/30'
+    },
+    {
+        key: 'relations',
+        title: 'Manajemen Pemasok (Suppliers)',
+        category: 'Relasi',
+        icon: Users,
+        routes: ['admin.suppliers.*'],
+        color: 'text-emerald-600 dark:text-emerald-400',
+        bg: 'bg-emerald-100 dark:bg-emerald-900/30'
     },
     {
         key: 'sales_orders',
         title: 'Sales Orders (SO)',
         category: 'Transaksi Jual',
         icon: ShoppingCart,
-        routes: ['admin.sales-orders.*', 'admin.client-orders.*'],
+        routes: ['admin.sales-orders.*', 'admin.sales-orders.*'],
         color: 'text-blue-600 dark:text-blue-400',
         bg: 'bg-blue-100 dark:bg-blue-900/30'
     },
@@ -504,8 +556,135 @@ const modules = [
         routes: ['admin.company-gallery.*'],
         color: 'text-teal-600 dark:text-teal-400',
         bg: 'bg-teal-100 dark:bg-teal-900/30'
+    },
+    {
+        key: 'backups',
+        title: 'Manajemen Backup',
+        category: 'Utilities',
+        icon: DatabaseBackup,
+        routes: ['admin.backups.*'],
+        color: 'text-indigo-600 dark:text-indigo-400',
+        bg: 'bg-indigo-100 dark:bg-indigo-900/30'
+    },
+    {
+        key: 'sales_quotations',
+        title: 'Sales Quotation (Penawaran Harga)',
+        category: 'Transaksi Jual',
+        icon: FileEdit,
+        routes: ['admin.sales-quotations.*'],
+        color: 'text-violet-600 dark:text-violet-400',
+        bg: 'bg-violet-100 dark:bg-violet-900/30'
+    },
+    {
+        key: 'delivery_orders',
+        title: 'Surat Jalan (Delivery Orders)',
+        category: 'Transaksi Jual',
+        icon: Truck,
+        routes: ['admin.delivery-orders.*'],
+        color: 'text-orange-600 dark:text-orange-400',
+        bg: 'bg-orange-100 dark:bg-orange-900/30'
+    },
+    {
+        key: 'goods_receipt_notes',
+        title: 'Penerimaan Barang (GRN)',
+        category: 'Pembelian',
+        icon: PackageCheck,
+        routes: ['admin.goods-receipt-notes.*'],
+        color: 'text-teal-600 dark:text-teal-400',
+        bg: 'bg-teal-100 dark:bg-teal-900/30'
+    },
+    {
+        key: 'product_reviews',
+        title: 'Ulasan Produk (Product Reviews)',
+        category: 'Inventori',
+        icon: Star,
+        routes: ['admin.product-reviews.*'],
+        color: 'text-yellow-600 dark:text-yellow-400',
+        bg: 'bg-yellow-100 dark:bg-yellow-900/30'
+    },
+    {
+        key: 'bill_of_materials',
+        title: 'Bill of Material (BOM)',
+        category: 'Produksi',
+        icon: FileSpreadsheet,
+        routes: ['admin.bill-of-materials.*'],
+        color: 'text-cyan-600 dark:text-cyan-400',
+        bg: 'bg-cyan-100 dark:bg-cyan-900/30'
+    },
+    {
+        key: 'production_orders',
+        title: 'Perintah Produksi',
+        category: 'Produksi',
+        icon: ClipboardList,
+        routes: ['admin.production-orders.*'],
+        color: 'text-rose-600 dark:text-rose-400',
+        bg: 'bg-rose-100 dark:bg-rose-900/30'
+    },
+    {
+        key: 'crm_leads',
+        title: 'CRM - Lead Management',
+        category: 'Sales',
+        icon: FolderKanban,
+        routes: ['admin.leads.*', 'admin.crm.*'],
+        color: 'text-sky-600 dark:text-sky-400',
+        bg: 'bg-sky-100 dark:bg-sky-900/30'
+    },
+    {
+        key: 'projects',
+        title: 'Manajemen Proyek',
+        category: 'Produksi',
+        icon: FolderKanban,
+        routes: ['admin.projects.*'],
+        color: 'text-indigo-600 dark:text-indigo-400',
+        bg: 'bg-indigo-100 dark:bg-indigo-900/30'
+    },
+    {
+        key: 'payroll',
+        title: 'Penggajian (Payroll)',
+        category: 'HR',
+        icon: Banknote,
+        routes: ['admin.payrolls.*', 'admin.payroll.*'],
+        color: 'text-emerald-600 dark:text-emerald-400',
+        bg: 'bg-emerald-100 dark:bg-emerald-900/30'
+    },
+    {
+        key: 'reimbursements',
+        title: 'Klaim Biaya (Reimbursement)',
+        category: 'HR',
+        icon: RotateCcw,
+        routes: ['admin.reimbursements.*'],
+        color: 'text-violet-600 dark:text-violet-400',
+        bg: 'bg-violet-100 dark:bg-violet-900/30'
+    },
+    {
+        key: 'leave_requests',
+        title: 'Pengajuan Cuti (Leave Requests)',
+        category: 'HR',
+        icon: CalendarClock,
+        routes: ['admin.leave-requests.*', 'admin.leave-types.*'],
+        color: 'text-teal-600 dark:text-teal-400',
+        bg: 'bg-teal-100 dark:bg-teal-900/30'
+    },
+    {
+        key: 'efaktur',
+        title: 'e-Faktur Pajak (NSFP & Export)',
+        category: 'Akuntansi',
+        icon: FileOutput,
+        routes: ['admin.e-faktur.*', 'admin.nsfp.*', 'admin.tax-invoices.*'],
+        color: 'text-slate-600 dark:text-slate-400',
+        bg: 'bg-slate-100 dark:bg-slate-900/30'
+    },
+    {
+        key: 'chat_center',
+        title: 'Live Chat Center',
+        category: 'Konfigurasi',
+        icon: MessageSquare,
+        routes: ['admin.chats.*', 'admin.chat.*'],
+        color: 'text-blue-600 dark:text-blue-400',
+        bg: 'bg-blue-100 dark:bg-blue-900/30'
     }
 ];
+
 
 const getActiveModuleKey = () => {
     for (const mod of modules) {
@@ -654,7 +833,7 @@ onUnmounted(() => {
                                         <!-- Category Filters Tabs (Pills style with flex-wrap to avoid cutoff/clipping issues) -->
                                         <div class="px-5 py-3.5 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 flex flex-wrap gap-1.5 shrink-0">
                                             <button 
-                                                v-for="cat in ['Semua', 'Utama', 'HR', 'Kehadiran', 'Inventori', 'Sales', 'Relasi', 'Transaksi Jual', 'Pembelian', 'Pembayaran', 'Akuntansi', 'Konfigurasi', 'Utilities']" 
+                                                v-for="cat in ['Semua', 'Utama', 'HR', 'Kehadiran', 'Inventori', 'Sales', 'Relasi', 'Transaksi Jual', 'Pembelian', 'Pembayaran', 'Akuntansi', 'Produksi', 'Konfigurasi', 'Utilities']" 
                                                 :key="cat"
                                                 @click="activeCategoryFilter = cat"
                                                 type="button"

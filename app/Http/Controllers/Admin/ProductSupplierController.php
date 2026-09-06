@@ -9,9 +9,17 @@ use App\Models\Supplier;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 
-class ProductSupplierController extends Controller
+class ProductSupplierController extends Controller implements HasMiddleware
 {
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('can:edit-products'),
+        ];
+    }
     /**
      * Tambahkan supplier baru ke dalam katalog produk.
      */

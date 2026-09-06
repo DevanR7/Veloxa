@@ -95,7 +95,7 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
             $query->latest('adjustment_date')->latest('adjustment_id');
         }
 
-        $adjustments = $query->paginate(15)
+        $adjustments = $query->paginate(request('per_page', 15))
                              ->appends($request->query());
 
         // Pastikan load relasi 'supplier' agar dropdown di Vue Modal berfungsi dengan baik
@@ -120,7 +120,8 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
         }
         
         $purchaseOrder->load('supplier');
-        $currencies = \App\Models\Currency::where('is_active', true)->get();
+        // $currencies = \App\Models\Currency::where('is_active', true)->get();
+        $currencies = [];
 
         return Inertia::render('PurchaseOrderAdjustments/CreateManual', [
             'purchaseOrder' => $purchaseOrder,
@@ -134,7 +135,7 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
             'purchase_order_id' => 'required|exists:purchase_orders,po_id',
             'adjustment_date' => 'required|date',
             'type' => 'required|in:credit_note,debit_note',
-            'currency_code' => 'required|exists:currencies,code',
+            'currency_code' => 'nullable|string|max:3',
             'amount' => 'required|numeric|min:0.01',
             'exchange_rate' => 'required|numeric|min:0.000001',
             'reason' => 'required|string|max:1000',
@@ -238,7 +239,8 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
         $products = Product::with(['unit', 'stocks'])->where('is_active', true)->orderBy('product_name')->get();
         $users = User::all();
         $taxes = Tax::where('is_active', true)->get();
-        $currencies = \App\Models\Currency::where('is_active', true)->get();
+        // $currencies = \App\Models\Currency::where('is_active', true)->get();
+        $currencies = [];
 
         return Inertia::render('PurchaseOrderAdjustments/CreateAuto', [
             'purchaseOrder' => $purchaseOrder,
@@ -278,7 +280,7 @@ class PurchaseOrderAdjustmentController extends Controller implements HasMiddlew
             'additional_costs' => 'nullable|array',
             'additional_costs.*.description' => 'required_with:additional_costs|string|max:255',
             'additional_costs.*.amount' => 'required_with:additional_costs|numeric',
-            'currency_code' => 'required|exists:currencies,code',
+            'currency_code' => 'nullable|string|max:3',
             'exchange_rate' => 'required|numeric|min:0.000001',
             'notes' => 'required|string|min:5',
             'document_notes' => 'nullable|string|max:1000',

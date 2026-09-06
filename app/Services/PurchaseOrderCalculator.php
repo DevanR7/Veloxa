@@ -19,13 +19,20 @@ class PurchaseOrderCalculator
      * - tax_id (int|null)
      * - default_tax_rate_percent (float) // fallback
      * - additional_costs_total (float) // FIX: Dinamis menampung semua biaya tambahan
+     * - currency_code (string|null) // Untuk menentukan tingkat presisi desimal
      *
      * returns array with keys: subtotal, disc_fee_amount, rounding_discount_amount, taxable_base, dpp, ppn, grand_total, tax_rate_percent, dpp_factor, additional_costs_total
      */
     public static function calculate(array $options): array
     {
-        // 1. Subtotal (Bulatkan ke Integer)
-        $subtotal = round(floatval($options['subtotal'] ?? 0));
+        $currencyCode = strtoupper($options['currency_code'] ?? 'IDR');
+
+        $roundVal = function ($value) {
+            return round($value);
+        };
+
+        // 1. Subtotal
+        $subtotal = $roundVal($options['subtotal'] ?? 0);
 
         $applyDiscFee = !empty($options['apply_disc_fee']);
         $discFeePercent = isset($options['disc_fee_percent']) ? floatval($options['disc_fee_percent']) : null;
@@ -37,8 +44,7 @@ class PurchaseOrderCalculator
         $useCustomDpp = !empty($options['use_custom_dpp_factor']);
         $customDppFactor = isset($options['custom_dpp_factor']) ? floatval($options['custom_dpp_factor']) : null;
 
-        // FIX: Ubah dari shipping_amount tunggal menjadi total akumulasi biaya tambahan
-        $additionalCostsTotal = floatval($options['additional_costs_total'] ?? 0);
+        $additionalCostsTotal = $roundVal($options['additional_costs_total'] ?? 0);
 
         // Determine tax rate
         $taxRatePercent = floatval($options['default_tax_rate_percent'] ?? 0);
@@ -49,7 +55,7 @@ class PurchaseOrderCalculator
             }
         }
 
-        // 2. Compute Disc Fee Amount (Bulatkan ke Integer)
+        // 2. Compute Disc Fee Amount
         $discFeeAmount = 0.0;
         if ($applyDiscFee) {
             if (!is_null($discFeePercent) && $discFeePercent > 0) {
@@ -57,36 +63,33 @@ class PurchaseOrderCalculator
             } elseif (!is_null($discFeeAmountOverride)) {
                 $discFeeAmount = $discFeeAmountOverride;
             }
-            $discFeeAmount = round($discFeeAmount); // FIX: Integer Rounding
+            $discFeeAmount = $roundVal($discFeeAmount);
         }
 
         // Rounding discount (Inputan user biasanya sudah bulat)
-        $roundDiscount = ($applyRounding ? floatval($roundingAmount) : 0.0);
+        $roundDiscount = ($applyRounding ? $roundVal($roundingAmount) : 0.0);
 
         // 3. Taxable Base (Harga Setelah Diskon)
         $taxableBase = $subtotal - $discFeeAmount - $roundDiscount;
-        $taxableBase = round($taxableBase);
+        $taxableBase = $roundVal($taxableBase);
         
         if ($taxableBase < 0) $taxableBase = 0;
 
-        // 4. DPP Calculation (Bulatkan ke Integer)
-        // Faktor DPP default 11/12 (approx 0.916666...)
+        // 4. DPP Calculation
         $dppFactor = $useCustomDpp && $customDppFactor ? $customDppFactor : (11/12);
         
         if ($useCustomDpp) {
             $dpp = $taxableBase * $dppFactor;
         } else {
-            // Logic default: DPP = TaxableBase
             $dpp = $taxableBase; 
         }
         
-        $dpp = round($dpp); // FIX: Integer Rounding
+        $dpp = $roundVal($dpp);
 
-        // 5. PPN Calculation (Bulatkan ke Integer)
-        $ppn = round($dpp * ($taxRatePercent / 100.0)); // FIX: Integer Rounding
+        // 5. PPN Calculation
+        $ppn = $roundVal($dpp * ($taxRatePercent / 100.0));
 
         // 6. Grand Total
-        // Rumus: Base + PPN + Biaya Tambahan Dinamis
         $grandTotal = $taxableBase + $ppn + $additionalCostsTotal;
 
         return [
@@ -96,10 +99,10 @@ class PurchaseOrderCalculator
             'taxable_base' => $taxableBase,
             'dpp' => $dpp,
             'ppn' => $ppn,
-            'grand_total' => $grandTotal,
+            'grand_total' => $roundVal($grandTotal),
             'tax_rate_percent' => $taxRatePercent,
             'dpp_factor' => $dppFactor,
-            'additional_costs_total' => $additionalCostsTotal, // Disimpan untuk dikembalikan
+            'additional_costs_total' => $additionalCostsTotal,
         ];
     }
 }

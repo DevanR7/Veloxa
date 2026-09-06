@@ -56,21 +56,24 @@ class ManualJournal extends Model
         return $this->belongsTo(User::class, 'user_id', 'user_id');
     }
 
-    public static function generateJournalNumber($date = null): string
+    public static function generateJournalNumber($date = null, $branchId = null): string
     {
-        $dateObj = $date ? \Carbon\Carbon::parse($date) : now();
-        $prefix = "JUM";
+        $d = $date ? \Carbon\Carbon::parse($date) : now();
+        $user = \Illuminate\Support\Facades\Auth::user();
         
-        return self::generateGaplessNumber(
-            $dateObj,
+        if (!$branchId && $user && $user->branch_id) {
+            $branchId = $user->branch_id;
+        }
+
+        $prefix = strtoupper(\App\Models\Setting::getValue('prefix_jum', 'JUM'));
+
+        return self::generateStandardNumber(
+            $d,
             $prefix,
             'manual_journals',
             'journal_number',
-            function($sequence) use ($prefix, $dateObj) {
-                $yearMonth = $dateObj->format('Ym');
-                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
-                return "{$prefix}-{$yearMonth}-{$sequencePadded}";
-            }
+            'manual_journals',
+            $branchId
         );
     }
 }

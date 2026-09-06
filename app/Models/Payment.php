@@ -7,10 +7,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use App\Traits\LogsActivity;
 use App\Traits\Tenantable;
+use App\Traits\HasDocumentNumbering;
+use App\Models\Setting;
 
 class Payment extends Model
 {
-    use HasFactory, LogsActivity, Tenantable;
+    use HasFactory, LogsActivity, Tenantable, HasDocumentNumbering;
 
     protected $primaryKey = 'payment_id';
 
@@ -20,6 +22,7 @@ class Payment extends Model
         'bulk_invoice_payment_id',
         'payment_method_id',
         'company_bank_account_id',
+        'payment_number',
         'reference_number',
         'payment_date',
         'amount',
@@ -68,5 +71,20 @@ class Payment extends Model
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class, 'branch_id');
+    }
+
+    public static function generateReceiptNumber($paymentDate = null, $branchId = null): string
+    {
+        $date = $paymentDate ? \Carbon\Carbon::parse($paymentDate) : now();
+        $prefix = strtoupper(Setting::getValue('prefix_receipt', 'RCP'));
+        
+        return self::generateStandardNumber(
+            $date,
+            $prefix,
+            'payments',
+            'payment_number',
+            'payments',
+            $branchId
+        );
     }
 }

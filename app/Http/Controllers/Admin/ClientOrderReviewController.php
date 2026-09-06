@@ -33,8 +33,8 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('can:view-client-orders', only: ['index', 'show']),
-            new Middleware('can:approve-client-orders', only: ['approve']),
-            new Middleware('can:reject-client-orders', only: ['reject']),
+            new Middleware('can:approve-client-orders', only: ['approve', 'processToInvoice']),
+            new Middleware('can:reject-client-orders', only: ['reject', 'requestRevision', 'edit', 'update']),
         ];
     }
 
@@ -47,10 +47,14 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
 
         if ($viewTab === 'pending') {
             $query->where('status', 'pending_review')->where('order_source', 'client');
+        } elseif ($viewTab === 'approved') {
+            $query->where('status', 'approved');
+        } elseif ($viewTab === 'revision_requested') {
+            $query->where('status', 'revision_requested');
         } elseif ($viewTab === 'credit_limit_block') {
             $query->where('status', 'pending_review')->where('order_source', 'sales');
         } else {
-            $query->where('status', '!=', 'pending_review')->where('order_source', 'client');
+            $query->whereIn('status', ['invoiced', 'rejected', 'cancelled'])->where('order_source', 'client');
         }
 
         if ($request->filled('search')) {
@@ -71,7 +75,7 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
             } catch (\Exception $e) {}
         }
 
-        if ($viewTab === 'history' && $request->filled('status_filter') && in_array($request->status_filter, ['approved', 'rejected', 'invoiced'])) {
+        if ($viewTab === 'history' && $request->filled('status_filter') && in_array($request->status_filter, ['invoiced', 'rejected', 'cancelled'])) {
             $query->where('status', $request->status_filter);
         }
 
@@ -82,15 +86,19 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
             $query->orderBy('order_date', 'desc')->orderBy('order_id', 'desc');
         }
 
-        $clientOrders = $query->paginate(15)->appends($request->query());
+        $clientOrders = $query->paginate(request('per_page', 15))->appends($request->query());
 
         $uniqueDatesQuery = ClientOrder::withoutGlobalScopes()->whereNull('deleted_at');
         if ($viewTab === 'pending') {
             $uniqueDatesQuery->where('status', 'pending_review')->where('order_source', 'client');
+        } elseif ($viewTab === 'approved') {
+            $uniqueDatesQuery->where('status', 'approved');
+        } elseif ($viewTab === 'revision_requested') {
+            $uniqueDatesQuery->where('status', 'revision_requested');
         } elseif ($viewTab === 'credit_limit_block') {
             $uniqueDatesQuery->where('status', 'pending_review')->where('order_source', 'sales');
         } else {
-            $uniqueDatesQuery->where('status', '!=', 'pending_review')->where('order_source', 'client');
+            $uniqueDatesQuery->whereIn('status', ['invoiced', 'rejected', 'cancelled'])->where('order_source', 'client');
         }
 
         $uniqueDates = $uniqueDatesQuery
@@ -102,10 +110,19 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
                 $item->ym => Carbon::createFromFormat('Y-m', $item->ym)->isoFormat('MMMM YYYY')
             ]);
 
+        $counts = [
+            'pending' => ClientOrder::withoutGlobalScopes()->whereNull('deleted_at')->where('status', 'pending_review')->where('order_source', 'client')->count(),
+            'approved' => ClientOrder::withoutGlobalScopes()->whereNull('deleted_at')->where('status', 'approved')->count(),
+            'revision_requested' => ClientOrder::withoutGlobalScopes()->whereNull('deleted_at')->where('status', 'revision_requested')->count(),
+            'credit_limit_block' => ClientOrder::withoutGlobalScopes()->whereNull('deleted_at')->where('status', 'pending_review')->where('order_source', 'sales')->count(),
+            'history' => ClientOrder::withoutGlobalScopes()->whereNull('deleted_at')->whereIn('status', ['invoiced', 'rejected', 'cancelled'])->where('order_source', 'client')->count(),
+        ];
+
         return Inertia::render('ClientOrderReviews/Index', [
             'clientOrders' => $clientOrders,
             'viewTab' => $viewTab,
             'uniqueDates' => $uniqueDates,
+            'counts' => $counts,
             'filters' => $request->only(['search', 'date_filter', 'status_filter', 'sort'])
         ]);
     }
@@ -138,13 +155,23 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
             return back()->with('error', 'Pesanan ini tidak dapat disetujui.');
         }
 
-        if ($order->order_source === 'sales') {
-            $order->update([
-                'status' => 'approved',
-                'notes' => $order->notes . "\n\n[Sistem: Blokir Limit Kredit telah disetujui oleh " . \Illuminate\Support\Facades\Auth::user()->name . ".]"
-            ]);
-            return redirect()->route('admin.client-order-reviews.index', ['view' => 'credit_limit_block'])
-                ->with('success', "Blokir limit kredit untuk Pesanan {$order->order_number} berhasil disetujui.");
+        $order->status = 'approved';
+        $order->appendSystemLog("Pesanan telah DISETUJUI oleh " . \Illuminate\Support\Facades\Auth::user()->name . " pada " . now()->format('d/m/Y H:i') . ".");
+        $order->save();
+
+        $viewRoute = $order->order_source === 'sales' ? 'credit_limit_block' : 'pending';
+        return redirect()->route('admin.client-order-reviews.index', ['view' => $viewRoute])
+            ->with('success', "Pesanan {$order->order_number} berhasil disetujui.");
+    }
+
+    public function processToInvoice($id): RedirectResponse
+    {
+        Gate::authorize('approve-client-orders');
+        
+        $order = ClientOrder::withoutGlobalScopes()->where('order_id', $id)->firstOrFail();
+
+        if ($order->status !== 'approved') {
+            return back()->with('error', 'Pesanan belum disetujui atau sudah diproses ke invoice.');
         }
 
         $arAccountId = $this->accountingSettings->getAccountsReceivableId();
@@ -196,7 +223,14 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
             $invoice = Invoice::create([
                 'client_id' => $order->client_id,
                 'branch_id' => $order->branch_id,
-                'invoice_number' => Invoice::generateInvoiceNumber($order->order_date, null, $order->order_source, false),
+                'invoice_number' => Invoice::generateInvoiceNumber(
+                    orderDate: $order->order_date, 
+                    salesUserId: null, 
+                    orderSource: $order->order_source, 
+                    hasTax: false, 
+                    branchId: $order->branch_id, 
+                    clientId: $order->client_id
+                ),
                 'order_date' => $order->order_date,
                 'due_date' => $order->order_date->addDays(30), 
                 'subtotal' => $subtotalInvoice,
@@ -204,7 +238,7 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
                 'discount_amount' => $discountAmount,
                 'total_amount' => $totalAmountInvoice,
                 'status' => 'draft',
-                'salesperson_employee_id' => null,
+                'employee_id_sales' => $order->employee_id_sales ?? ($order->client ? $order->client->employee_id_sales : null),
                 'amount_paid' => 0,
                 'notes' => ($cleanNotes = trim(preg_replace('/\[Sistem:.*?\]/s', '', $order->notes ?? '')))
                     ? "Berdasarkan Pesanan Klien #{$order->order_number}:\n{$cleanNotes}"
@@ -221,11 +255,11 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
             DB::commit();
 
             return redirect()->route('admin.invoices.show', $invoice->invoice_id)
-                ->with('success', "Pesanan {$order->order_number} berhasil disetujui. Draft Invoice #{$invoice->invoice_number} telah dibuat dan siap ditinjau.");
+                ->with('success', "Pesanan {$order->order_number} berhasil diproses. Draft Invoice #{$invoice->invoice_number} telah dibuat dan siap ditinjau.");
                 
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Gagal menyetujui pesanan: ' . $e->getMessage());
+            return back()->with('error', 'Gagal memproses pesanan ke invoice: ' . $e->getMessage());
         }
     }
 
@@ -247,8 +281,7 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
             $order->status = 'rejected';
             
             if ($request->filled('rejection_notes')) {
-                $order->notes = ($order->notes ? $order->notes . "\n\n" : '') .
-                    "[Sistem: Pesanan DITOLAK Admin. Alasan: " . $validated['rejection_notes'] . "]";
+                $order->appendSystemLog("Pesanan DITOLAK Admin pada " . now()->format('d/m/Y H:i') . ". Alasan: " . $validated['rejection_notes']);
             }
 
             $order->save();
@@ -260,6 +293,197 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal menolak pesanan: ' . $e->getMessage());
+        }
+    }
+
+    public function edit($id): Response|RedirectResponse
+    {
+        Gate::authorize('reject-client-orders');
+        
+        $order = ClientOrder::withoutGlobalScopes()->where('order_id', $id)->firstOrFail();
+
+        if (!in_array($order->order_source, ['client', 'sales']) || $order->status !== 'pending_review') {
+            return redirect()->route('admin.client-order-reviews.index')->with('error', 'Pesanan tidak dapat diedit saat ini.');
+        }
+
+        $order->load(['items.product.unit', 'client']);
+
+        $hqBranch = \App\Models\Branch::where('is_hq', true)->first();
+        $hqBranchId = $hqBranch ? $hqBranch->id : null;
+
+        $products = Product::whereHas('stocks', function($query) use ($hqBranchId) {
+                if ($hqBranchId) {
+                    $query->where('branch_id', $hqBranchId);
+                }
+                $query->where('stock_quantity', '>', 0)
+                      ->whereNotNull('selling_price');
+            })
+            ->with(['unit'])
+            ->orderBy('product_name')
+            ->get()
+            ->map(function ($p) {
+                return [
+                    'product_id' => $p->product_id,
+                    'product_code' => $p->product_code,
+                    'product_name' => $p->product_name,
+                    'unit_name' => $p->unit ? $p->unit->name : 'Unit',
+                    'selling_price' => (float) $p->selling_price,
+                    'stock_quantity' => (float) $p->stock_quantity,
+                ];
+            });
+            
+        return Inertia::render('ClientOrderReviews/Edit', [
+            'products' => $products,
+            'order' => $order
+        ]);
+    }
+
+    public function update(Request $request, $id): RedirectResponse
+    {
+        Gate::authorize('reject-client-orders');
+        
+        $order = ClientOrder::withoutGlobalScopes()->where('order_id', $id)->firstOrFail();
+
+        if (!in_array($order->order_source, ['client', 'sales']) || $order->status !== 'pending_review') {
+            return redirect()->route('admin.client-order-reviews.index')->with('error', 'Pesanan tidak valid untuk diedit.');
+        }
+
+        $inputData = $request->all();
+        if (isset($inputData['products']) && is_array($inputData['products'])) {
+            foreach ($inputData['products'] as $key => $item) {
+                if (isset($item['quantity'])) {
+                    $inputData['products'][$key]['quantity'] = str_replace(',', '.', $item['quantity']);
+                }
+            }
+            $request->replace($inputData);
+        }
+
+        $validated = $request->validate([
+            'document_notes' => 'nullable|string|max:1000',
+            'revision_notes' => 'nullable|string|max:1000',
+            'products' => 'required|array|min:1',
+            'products.*.product_id' => 'required|exists:products,product_id',
+            'products.*.quantity' => 'required|numeric|min:0.01',
+        ]);
+
+        $hqBranchId = $order->branch_id;
+
+        try {
+            DB::beginTransaction();
+            
+            // Simpan snapshot item asli jika belum ada
+            if (empty($order->original_items_snapshot)) {
+                $snapshot = $order->items->map(function($i) {
+                    return [
+                        'product_id' => $i->product_id,
+                        'product_name' => $i->product->product_name ?? 'Produk',
+                        'product_code' => $i->product->product_code ?? '',
+                        'unit_name' => $i->product->unit->name ?? 'Unit',
+                        'quantity' => (float) $i->quantity,
+                        'price_per_unit' => (float) $i->price_per_unit,
+                        'subtotal' => (float) $i->subtotal,
+                    ];
+                })->toArray();
+                $order->original_items_snapshot = $snapshot;
+            }
+
+            // Hapus items lama
+            $order->items()->delete();
+            
+            $totalAmount = 0;
+            $itemsDataForOrder = [];
+
+            foreach ($validated['products'] as $productData) {
+                $product = Product::find($productData['product_id']);
+                if (!$product) throw new \Exception("Produk tidak valid.");
+
+                $stockRecord = \App\Models\ProductStock::where('product_id', $product->product_id)
+                    ->where('branch_id', $hqBranchId)
+                    ->lockForUpdate()
+                    ->first();
+
+                $reqQty = (float)$productData['quantity'];
+                if (!$stockRecord || (float)$stockRecord->stock_quantity < $reqQty) {
+                    $sisa = $stockRecord ? floatval($stockRecord->stock_quantity) : 0;
+                    throw new \Exception("Stok produk '{$product->product_name}' tidak mencukupi (Sisa: {$sisa}).");
+                }
+
+                $price = $stockRecord->selling_price ?? 0;
+                $subtotal = $reqQty * $price;
+                $totalAmount += $subtotal;
+
+                $itemsDataForOrder[] = [
+                    'product_id' => $product->product_id,
+                    'quantity' => $reqQty,
+                    'price_per_unit' => $price,
+                    'subtotal' => $subtotal,
+                ];
+            }
+
+            $order->status = 'revision_requested';
+            $order->total_amount = $totalAmount;
+            
+            // Re-construct notes by appending the old system logs (if any exist in the notes column instead of system_notes)
+            // Wait, we can just replace the clean text and keep the system logs.
+            $oldSystemLogs = '';
+            if (preg_match_all('/\[Sistem:.*?\]/s', $order->notes ?? '', $matches)) {
+                $oldSystemLogs = implode("\n\n", $matches[0]);
+            }
+            
+            $newDocumentNotes = trim($validated['document_notes'] ?? '');
+            if ($oldSystemLogs) {
+                $order->notes = $newDocumentNotes ? $newDocumentNotes . "\n\n" . $oldSystemLogs : $oldSystemLogs;
+            } else {
+                $order->notes = $newDocumentNotes;
+            }
+            
+            $revisionMsg = trim($validated['revision_notes'] ?? '');
+            $order->appendSystemLog("Admin MERUBAH ITEM PESANAN dan MEMINTA REVISI pada " . now()->format('d/m/Y H:i') . ". Catatan: " . ($revisionMsg ?: 'Telah disesuaikan oleh admin.'));
+
+            $order->save();
+            $order->items()->createMany($itemsDataForOrder);
+
+            DB::commit();
+
+            return redirect()->route('admin.client-order-reviews.index')
+                ->with('success', "Pesanan {$order->order_number} berhasil diedit dan diajukan revisi ke Klien.");
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal memperbarui pesanan: ' . $e->getMessage())->withInput();
+        }
+    }
+
+    public function requestRevision(Request $request, $id): RedirectResponse
+    {
+        Gate::authorize('reject-client-orders');
+        
+        $order = ClientOrder::withoutGlobalScopes()->where('order_id', $id)->firstOrFail();
+
+        if (!in_array($order->order_source, ['client', 'sales']) || $order->status !== 'pending_review') {
+            return back()->with('error', 'Pesanan ini tidak dapat diajukan revisi.');
+        }
+
+        $validated = $request->validate([
+            'revision_notes' => 'required|string|max:1000'
+        ], [
+            'revision_notes.required' => 'Catatan instruksi revisi wajib diisi.'
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $order->status = 'revision_requested';
+            $order->appendSystemLog("Admin MEMINTA REVISI pada " . now()->format('d/m/Y H:i') . ". Catatan: " . $validated['revision_notes']);
+            $order->save();
+
+            DB::commit();
+
+            return redirect()->route('admin.client-order-reviews.index')
+                ->with('success', "Permintaan revisi untuk Pesanan {$order->order_number} berhasil dikirim ke Klien.");
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal mengajukan revisi: ' . $e->getMessage());
         }
     }
 }

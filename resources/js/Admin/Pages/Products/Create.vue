@@ -1,266 +1,209 @@
 <script setup>
 import { ref } from 'vue';
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, useForm, router } from '@inertiajs/vue3';
 import { useToast } from 'primevue/usetoast';
-
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
-import CardWrapper from '@/Components/Card/CardWrapper.vue';
-import CardSection from '@/Components/Card/CardSection.vue';
-import TextInput from '@/Components/Form/TextInput.vue';
-import SelectInput from '@/Components/Form/SelectInput.vue';
-import CurrencyInput from '@/Components/Form/CurrencyInput.vue';
-import TextareaInput from '@/Components/Form/TextareaInput.vue';
-import CheckboxInput from '@/Components/Form/CheckboxInput.vue';
-import ImageCropperInput from '@/Components/Form/ImageCropperInput.vue';
-import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
-import ScannerModal from '@/Components/UI/ScannerModal.vue';
 import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
-
+import TabGeneralInfo from './Partials/TabGeneralInfo.vue';
+import TabFinancialPricing from './Partials/TabFinancialPricing.vue';
+import TabMarketplaceGallery from './Partials/TabMarketplaceGallery.vue';
+import TabShippingStatus from './Partials/TabShippingStatus.vue';
 import { 
-    Save, Package, Image as ImageIcon, Sparkles, ScanLine, 
-    Tag, Truck, Layers, Coins, Info, Camera
+    Package, 
+    Coins, 
+    Globe, 
+    Truck, 
+    Save, 
+    ArrowLeft 
 } from 'lucide-vue-next';
 
 const props = defineProps({
-    categories: Array,
-    brands: Array,
-    units: Array,
-    suppliers: Array
+    categories: { type: Array, default: () => [] },
+    brands: { type: Array, default: () => [] },
+    units: { type: Array, default: () => [] },
+    suppliers: { type: Array, default: () => [] }
 });
 
 const toast = useToast();
+const activeTab = ref('info');
+
 const form = useForm({
-    product_name: '',
+    supplier_id: props.suppliers?.length > 0 ? props.suppliers[0].value : null,
     product_code: '',
+    product_name: '',
+    slug: '',
     category_id: null,
     brand_id: null,
-    supplier_id: null,
-    unit_id: null,
     purchase_price: 0,
     selling_price: 0,
     stock_quantity: 0,
-    reorder_point: 0,
+    unit_id: props.units?.length > 0 ? props.units[0].value : null,
+    reorder_point: 5,
     description: '',
-    is_active: true,
     image: null,
+    gallery: [],
+    is_active: true,
+    is_published_web: true,
+    is_featured: false,
+    rating_avg: 0,
+    rating_count: 0,
+    weight_gram: 0,
+    length_cm: 0,
+    width_cm: 0,
+    height_cm: 0,
 });
 
-// ============================================================================
-// LOGIKA PINTAR SKU GENERATOR
-// ============================================================================
-const generateSKU = () => {
-    if (!form.product_name) {
-        toast.add({ severity: 'warn', summary: 'Nama Kosong', detail: 'Isi nama produk dahulu untuk generate SKU.', life: 3000 });
-        return;
-    }
-    
-    let prefix = '';
-    // Pisahkan nama produk berdasarkan spasi
-    const words = form.product_name.trim().split(/\s+/);
-
-    if (words.length > 1) {
-        // Jika lebih dari 1 kata: Ambil huruf pertama dari tiap kata (maksimal 4 huruf)
-        prefix = words.map(w => w.charAt(0).replace(/[^a-zA-Z0-9]/g, '')).join('').substring(0, 4).toUpperCase();
-    } else {
-        // Jika hanya 1 kata: Ambil 3 huruf pertama
-        const cleanName = form.product_name.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
-        prefix = cleanName.length >= 3 ? cleanName.substring(0, 3) : cleanName.padEnd(3, 'X');
-    }
-    
-    // Generate angka acak 4 digit
-    const randomNum = Math.floor(1000 + Math.random() * 9000);
-    
-    // Format akhir tanpa embel-embel "PRD"
-    form.product_code = `${prefix}-${randomNum}`;
-    
-    toast.add({ severity: 'success', summary: 'SKU Berhasil', detail: 'Kode produk otomatis telah dibuat.', life: 2000 });
+// Mapping field error ke Tab yang sesuai
+const tabFields = {
+    info: ['product_name', 'product_code', 'slug', 'category_id', 'brand_id', 'unit_id', 'supplier_id', 'stock_quantity', 'reorder_point'],
+    financial: ['purchase_price', 'selling_price'],
+    marketplace: ['description', 'image', 'gallery', 'is_published_web', 'is_featured', 'rating_avg', 'rating_count'],
+    shipping: ['weight_gram', 'length_cm', 'width_cm', 'height_cm', 'is_active']
 };
 
-// ============================================================================
-// LOGIKA SCANNER (USB & KAMERA)
-// ============================================================================
-const handleUSBScanner = (e) => {
-    // USB Scanner biasanya mengirimkan teks diikuti tombol 'Enter'
-    // Kita cegah form agar tidak auto-submit saat scanner menekan Enter
-    e.preventDefault();
-    toast.add({ severity: 'info', summary: 'Barcode Terdeteksi', detail: 'Input scanner berhasil ditangkap.', life: 2000 });
-};
-
-const isScannerOpen = ref(false);
-
-const openCameraScanner = () => {
-    isScannerOpen.value = true;
-};
-
-const handleBarcodeScanned = (decodedText) => {
-    form.product_code = decodedText;
-    toast.add({ severity: 'success', summary: 'Scan Berhasil', detail: `Barcode ${decodedText} tertangkap kamera.`, life: 3000 });
+const getTabErrorCount = (tabKey) => {
+    const fields = tabFields[tabKey] || [];
+    return fields.reduce((count, field) => {
+        return count + (form.errors[field] ? 1 : 0);
+    }, 0);
 };
 
 const submit = () => {
     form.post(route('admin.products.store'), {
-        onSuccess: () => toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Produk baru telah didaftarkan.', life: 3000 }),
+        preserveScroll: true,
+        onError: (errors) => {
+            // Auto switch ke tab pertama yang memiliki error
+            for (const [tabKey, fields] of Object.entries(tabFields)) {
+                if (fields.some(f => errors[f])) {
+                    activeTab.value = tabKey;
+                    break;
+                }
+            }
+            toast.add({
+                severity: 'error',
+                summary: 'Validasi Gagal',
+                detail: 'Mohon periksa kembali kolom yang bertanda merah.',
+                life: 3500
+            });
+        }
     });
 };
 </script>
 
 <template>
-    <Head title="Pendaftaran Master Produk" />
+    <Head title="Tambah Produk Master Baru" />
 
     <AuthenticatedLayout>
-        <PageHeader title="Tambah Produk Baru" subtitle="Input master data barang dan stok fisik gudang awal.">
-            <BackButton :href="route('admin.products.index')" />
-        </PageHeader>
+        <div class="space-y-6 pb-20">
+            
+            <!-- PAGE HEADER -->
+            <PageHeader 
+                title="Tambah Produk Baru" 
+                subtitle="Daftarkan master produk, kalkulasi margin profit, dan atur stok awal gudang."
+            >
+                <BackButton :href="route('admin.products.index')" />
+            </PageHeader>
 
-        <form @submit.prevent="submit" class="w-full pb-20">
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- SEGMENTED TAB NAVIGATION -->
+            <div class="flex items-center gap-2 overflow-x-auto p-1.5 bg-slate-100 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs sticky top-16 z-10 backdrop-blur-md">
                 
-                <div class="lg:col-span-2 space-y-8">
-                    
-                    <CardWrapper>
-                        <CardSection title="Identitas & Klasifikasi" :icon="Package">
-                            <div class="space-y-6">
-                                <TextInput 
-                                    label="Nama Produk" 
-                                    v-model="form.product_name" 
-                                    placeholder="Contoh: Oli Mesin Shell Helix 1L" 
-                                    required 
-                                    :errorMessage="form.errors.product_name" 
-                                />
+                <button 
+                    type="button" 
+                    @click="activeTab = 'info'" 
+                    class="flex-1 min-w-[140px] px-4 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 select-none"
+                    :class="activeTab === 'info' ? 'bg-white dark:bg-gray-800 text-sky-600 dark:text-sky-400 shadow-xs border border-slate-200 dark:border-gray-700' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'"
+                >
+                    <Package :size="16" />
+                    <span>Informasi & Stok</span>
+                    <span v-if="getTabErrorCount('info') > 0" class="px-1.5 py-0.2 rounded-full text-[10px] bg-rose-600 text-white font-mono font-bold">
+                        {{ getTabErrorCount('info') }}
+                    </span>
+                </button>
 
-                                <div class="relative">
-                                    <label class="block mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-300">
-                                        Kode SKU / Barcode <span class="text-red-500">*</span>
-                                    </label>
-                                    
-                                    <div class="flex shadow-sm rounded-md overflow-hidden border border-gray-200 dark:border-gray-800 focus-within:border-sky-500 focus-within:ring-1 focus-within:ring-sky-500 transition-colors bg-white dark:bg-gray-900">
-                                        <button type="button" @click="openCameraScanner" class="bg-slate-50 dark:bg-slate-800 px-3.5 flex items-center justify-center text-gray-500 hover:text-blue-600 transition-colors border-r border-gray-200 dark:border-gray-800" title="Scan via Kamera">
-                                            <Camera :size="18" />
-                                        </button>
-                                        
-                                        <input 
-                                            type="text" 
-                                            v-model="form.product_code"
-                                            @keydown.enter="handleUSBScanner"
-                                            class="w-full p-2.5 text-sm font-mono font-bold bg-transparent text-gray-900 dark:text-white border-none focus:ring-0 placeholder-gray-400"
-                                            placeholder="Tembak scanner atau ketik..."
-                                            required
-                                        />
+                <button 
+                    type="button" 
+                    @click="activeTab = 'financial'" 
+                    class="flex-1 min-w-[140px] px-4 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 select-none"
+                    :class="activeTab === 'financial' ? 'bg-white dark:bg-gray-800 text-sky-600 dark:text-sky-400 shadow-xs border border-slate-200 dark:border-gray-700' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'"
+                >
+                    <Coins :size="16" />
+                    <span>Finansial & Margin</span>
+                    <span v-if="getTabErrorCount('financial') > 0" class="px-1.5 py-0.2 rounded-full text-[10px] bg-rose-600 text-white font-mono font-bold">
+                        {{ getTabErrorCount('financial') }}
+                    </span>
+                </button>
 
-                                        <button type="button" @click="generateSKU" class="bg-sky-50 dark:bg-sky-950/30 px-4 flex items-center justify-center gap-1.5 text-sky-700 dark:text-sky-400 font-bold text-xs hover:bg-sky-100 transition-colors border-l border-gray-200 dark:border-gray-800">
-                                            <Sparkles :size="14" /> AUTO
-                                        </button>
-                                    </div>
-    
-                                    <div v-if="form.errors.product_code" class="text-red-500 text-xs mt-1">{{ form.errors.product_code }}</div>
-                                    <p class="text-[11px] text-gray-500 mt-1.5 flex items-center gap-1">
-                                        <Info :size="12" /> Gunakan scanner USB atau klik tombol Kamera/Auto.
-                                    </p>
-                                </div>
+                <button 
+                    type="button" 
+                    @click="activeTab = 'marketplace'" 
+                    class="flex-1 min-w-[140px] px-4 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 select-none"
+                    :class="activeTab === 'marketplace' ? 'bg-white dark:bg-gray-800 text-sky-600 dark:text-sky-400 shadow-xs border border-slate-200 dark:border-gray-700' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'"
+                >
+                    <Globe :size="16" />
+                    <span>Marketplace & Galeri</span>
+                    <span v-if="getTabErrorCount('marketplace') > 0" class="px-1.5 py-0.2 rounded-full text-[10px] bg-rose-600 text-white font-mono font-bold">
+                        {{ getTabErrorCount('marketplace') }}
+                    </span>
+                </button>
 
-                                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    <SelectInput label="Kategori Produk" v-model="form.category_id" :options="categories" placeholder="Pilih Kategori" :errorMessage="form.errors.category_id" />
-                                    <SelectInput label="Merek / Brand" v-model="form.brand_id" :options="brands" placeholder="Pilih Merek" :errorMessage="form.errors.brand_id" />
-                                    <SelectInput label="Satuan Fisik" v-model="form.unit_id" :options="units" required placeholder="Contoh: Pcs, Box, Liter" :errorMessage="form.errors.unit_id" />
-                                    <SelectInput label="Supplier Utama" v-model="form.supplier_id" :options="suppliers" required placeholder="Asal pengadaan barang" :errorMessage="form.errors.supplier_id" />
-                                </div>
-
-                                <TextareaInput label="Spesifikasi & Keterangan Tambahan" v-model="form.description" :rows="3" placeholder="Warna, ukuran, material, atau catatan internal lainnya..." />
-                            </div>
-                        </CardSection>
-                    </CardWrapper>
-
-                    <CardWrapper>
-                        <CardSection title="Finansial & Inventaris Awal" :icon="Coins">
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <CurrencyInput label="Harga Modal (Beli)" v-model="form.purchase_price" :errorMessage="form.errors.purchase_price" />
-                                <CurrencyInput label="Harga Jual" v-model="form.selling_price" :errorMessage="form.errors.selling_price" />
-                                
-                                <div class="flex flex-col gap-1.5">
-                                    <label class="text-sm font-medium text-gray-700 dark:text-gray-300">Stok Awal Fisik</label>
-                                    <div class="relative flex items-center">
-                                        <Layers :size="18" class="absolute left-3 text-gray-400" />
-                                        <input 
-                                            type="number" 
-                                            step="0.01" 
-                                            v-model="form.stock_quantity"
-                                            class="w-full pl-10 pr-4 py-2 border rounded-lg dark:bg-gray-900 dark:border-gray-700 font-bold"
-                                            placeholder="0.00"
-                                        />
-                                    </div>
-                                    <p class="text-[10px] text-gray-400 mt-1 italic">*Stok ini akan otomatis terdaftar di cabang Anda saat ini.</p>
-                                </div>
-                                <div class="flex flex-col gap-1.5">
-                                    <label class="text-sm font-medium text-gray-700 dark:text-gray-300">Minimum Stok (Reorder Point)</label>
-                                    <div class="relative flex items-center">
-                                        <Info :size="18" class="absolute left-3 text-gray-400" />
-                                        <input 
-                                            type="number" 
-                                            step="0.01" 
-                                            v-model="form.reorder_point"
-                                            class="w-full pl-10 pr-4 py-2 border rounded-lg dark:bg-gray-900 dark:border-gray-700 font-bold"
-                                            placeholder="0.00"
-                                        />
-                                    </div>
-                                    <p class="text-[10px] text-gray-400 mt-1 italic">*Batas stok minimum untuk peringatan pemesanan ulang.</p>
-                                </div>
-                            </div>
-                        </CardSection>
-                    </CardWrapper>
-
-                </div>
-
-                <div class="lg:col-span-1 space-y-8">
-                    
-                    <CardWrapper>
-                        <CardSection title="Visual & Status" :icon="ImageIcon">
-                            <div class="space-y-8">
-                                <ImageCropperInput 
-                                    v-model="form.image" 
-                                    label="Foto Barang" 
-                                    :errorMessage="form.errors.image" 
-                                    shape="square"
-                                />
-
-                                <div class="p-4 bg-slate-50/50 dark:bg-slate-900/50 rounded-md border border-slate-200 dark:border-slate-800">
-                                    <h5 class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-4">Pengaturan Status</h5>
-                                    <CheckboxInput label="Produk Aktif Dijual" v-model="form.is_active" />
-                                    <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-2 leading-relaxed">
-                                        Produk nonaktif tidak akan muncul di POS kasir atau katalog klien.
-                                    </p>
-                                </div>
-                            </div>
-                        </CardSection>
-                    </CardWrapper>
-
-                    <div class="p-5 bg-indigo-50 dark:bg-indigo-900/20 rounded-lg border border-indigo-100 dark:border-indigo-800 flex items-start gap-4">
-                        <Info class="text-indigo-500 shrink-0" :size="20" />
-                        <div>
-                            <p class="text-xs font-bold text-indigo-700 dark:text-indigo-400 uppercase tracking-wide">Tips SKU</p>
-                            <p class="text-[11px] text-indigo-600 dark:text-indigo-300 mt-1 leading-relaxed">
-                                Gunakan <strong>Auto SKU</strong> untuk kecepatan input, atau tembak kode barcode fisik produk menggunakan scanner untuk sinkronisasi gudang yang lebih akurat.
-                            </p>
-                        </div>
-                    </div>
-
-                </div>
+                <button 
+                    type="button" 
+                    @click="activeTab = 'shipping'" 
+                    class="flex-1 min-w-[140px] px-4 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 select-none"
+                    :class="activeTab === 'shipping' ? 'bg-white dark:bg-gray-800 text-sky-600 dark:text-sky-400 shadow-xs border border-slate-200 dark:border-gray-700' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'"
+                >
+                    <Truck :size="16" />
+                    <span>Ekspedisi & Status</span>
+                    <span v-if="getTabErrorCount('shipping') > 0" class="px-1.5 py-0.2 rounded-full text-[10px] bg-rose-600 text-white font-mono font-bold">
+                        {{ getTabErrorCount('shipping') }}
+                    </span>
+                </button>
 
             </div>
 
-            <!-- ACTION BUTTONS BAR -->
-            <FloatingFormActions 
-                :isProcessing="form.processing"
-                saveLabel="Daftarkan Produk"
-                :cancelHref="route('admin.products.index')"
-            />
-        </form>
+            <!-- FORM CONTENT AREA -->
+            <form @submit.prevent="submit">
+                <div v-show="activeTab === 'info'">
+                    <TabGeneralInfo 
+                        :form="form" 
+                        :categories="categories" 
+                        :brands="brands" 
+                        :units="units" 
+                        :suppliers="suppliers" 
+                        :isEdit="false"
+                    />
+                </div>
 
-        <ScannerModal 
-            v-model:show="isScannerOpen" 
-            @scanned="handleBarcodeScanned" 
-        />
+                <div v-show="activeTab === 'financial'">
+                    <TabFinancialPricing 
+                        :form="form" 
+                        :isEdit="false"
+                    />
+                </div>
+
+                <div v-show="activeTab === 'marketplace'">
+                    <TabMarketplaceGallery 
+                        :form="form" 
+                    />
+                </div>
+
+                <div v-show="activeTab === 'shipping'">
+                    <TabShippingStatus 
+                        :form="form" 
+                    />
+                </div>
+
+                <!-- FLOATING FORM ACTIONS (STICKY FOOTER) -->
+                <FloatingFormActions
+                    :loading="form.processing"
+                    :disabled="form.processing"
+                    submit-label="Simpan Master Produk"
+                    @cancel="router.visit(route('admin.products.index'))"
+                />
+            </form>
+
+        </div>
     </AuthenticatedLayout>
 </template>
-

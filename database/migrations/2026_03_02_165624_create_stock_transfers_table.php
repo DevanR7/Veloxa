@@ -19,6 +19,8 @@ return new class extends Migration
             $table->foreignId('destination_branch_id')->nullable()->constrained('branches')->restrictOnDelete();
             
             $table->foreignId('created_by')->constrained('users', 'user_id');
+            $table->foreignId('approved_by')->nullable()->constrained('users', 'user_id')->nullOnDelete();
+            $table->timestamp('approved_at')->nullable();
             $table->foreignId('received_by')->nullable()->constrained('users', 'user_id');
             
             $table->date('transfer_date');
@@ -26,7 +28,10 @@ return new class extends Migration
             
             // Status: draft, in_transit (Dikirim), completed (Diterima), cancelled
             $table->string('status', 20)->default('draft');
+            $table->boolean('returns_processed')->default(false);
             $table->text('notes')->nullable();
+            $table->text('reject_notes')->nullable();
+            $table->text('approval_notes')->nullable();
             
             $table->timestamps();
         });

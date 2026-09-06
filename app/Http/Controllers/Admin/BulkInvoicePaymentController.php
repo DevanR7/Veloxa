@@ -283,6 +283,7 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
                     if ($jumlahBayar <= 0.01) continue;
 
                     $invoice->payments()->create([
+                        'payment_number' => \App\Models\Payment::generateReceiptNumber($validated['payment_date'], $invoice->branch_id),
                         'branch_id' => $invoice->branch_id, // <--- [PERBAIKAN TEMUAN 2]
                         'bulk_invoice_payment_id' => $bulkPayment->bulk_invoice_payment_id,
                         'payment_date' => $validated['payment_date'],
@@ -379,7 +380,7 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
                 $q->where('branch_id', $user->branch_id);
             });
         }
-        $pendingBulkPayments = $query->orderBy('created_at', 'desc')->paginate(10);
+        $pendingBulkPayments = $query->orderBy('created_at', 'desc')->paginate(request('per_page', 10));
         return Inertia::render('BulkPayments/Pending', ['pendingBulkPayments' => $pendingBulkPayments]);
     }
 
@@ -485,6 +486,7 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
                 if ($jumlahBayar <= 0.01) continue;
 
                 $invoice->payments()->create([
+                    'payment_number' => \App\Models\Payment::generateReceiptNumber($bulkInvoicePayment->payment_date, $invoice->branch_id),
                     'branch_id' => $invoice->branch_id, // <--- [PERBAIKAN TEMUAN 2]
                     'bulk_invoice_payment_id' => $bulkInvoicePayment->bulk_invoice_payment_id,
                     'payment_date' => $bulkInvoicePayment->payment_date,
@@ -640,6 +642,9 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
 
     public function destroy(Request $request, BulkInvoicePayment $bulkInvoicePayment): RedirectResponse
     {
+        if ($bulkInvoicePayment->paymentMethod && $bulkInvoicePayment->paymentMethod->type === 'gateway') {
+            return back()->with('error', 'GAGAL: Pembayaran melalui Payment Gateway (Online) tidak dapat dihapus secara manual dari sistem.');
+        }
         if ($bulkInvoicePayment->status === 'cancelled') {
             return back()->with('error', 'Pembayaran massal ini sudah dibatalkan.');
         }
@@ -773,20 +778,21 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
 
             if ($totalTagihan <= 0) return response()->json(['status' => 'error', 'message' => 'Semua invoice terpilih sudah lunas.']);
 
-            // TENTUKAN JUMLAH YANG INGIN DIBAYAR (Ambil dari custom jika ada)
-            $amountToProcess = $totalTagihan;
-            if ($request->filled('custom_amount')) {
-                $amountToProcess = min((float) $request->input('custom_amount'), $totalTagihan);
-            }
-
             // Hitung Penggunaan Deposit
             $useCredit = $request->boolean('use_credit');
             $creditUsed = 0;
             if ($useCredit && $client->balance > 0) {
-                $creditUsed = min($client->balance, $amountToProcess);
+                $creditUsed = min($client->balance, $totalTagihan);
             }
 
-            $grossAmount = round($amountToProcess - $creditUsed);
+            $maxGrossAmount = round($totalTagihan - $creditUsed);
+            $customAmount = $request->input('custom_amount');
+
+            if ($customAmount !== null && $customAmount > 0) {
+                $grossAmount = min(round($customAmount), $maxGrossAmount);
+            } else {
+                $grossAmount = $maxGrossAmount;
+            }
 
             if ($grossAmount <= 0) return response()->json(['status' => 'full_credit', 'message' => 'Tagihan lunas dengan deposit. Silakan gunakan pembayaran manual (Tombol Simpan).']);
             if ($grossAmount < 1000) return response()->json(['status' => 'error', 'message' => 'Sisa tagihan yang dibayar via Gateway kurang dari Rp 1.000 (aturan Midtrans).'], 422);

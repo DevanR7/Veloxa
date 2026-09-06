@@ -191,30 +191,19 @@ const selectedClientId = computed(() => selectedInvoices.value.length > 0 ? sele
 const selectedClientBalance = computed(() => selectedInvoices.value.length > 0 ? (selectedInvoices.value[0].client?.balance || 0) : 0);
 const totalSelectedAmount = computed(() => selectedInvoices.value.reduce((sum, inv) => sum + Math.max(0, inv.total_amount - inv.amount_paid), 0));
 
+const canSubmitPayment = computed(() => {
+    if (selectedInvoices.value.length === 0) return false;
+    const clientId = selectedInvoices.value[0].client_id;
+    return selectedInvoices.value.every(i => i.client_id === clientId && ['unpaid', 'partially_paid', 'overdue'].includes(i.status));
+});
+
 const isInvoiceSelected = (id) => selectedInvoices.value.some(i => i.invoice_id === id);
 const canBeSelected = (invoice) => {
-    const isStatusValid = ['unpaid', 'partially_paid', 'overdue'].includes(invoice.status);
-    if (!isStatusValid) return false;
-    
-    // Jika sudah ada invoice terpilih, hanya izinkan invoice dari client yang sama
-    if (selectedInvoices.value.length > 0 && selectedInvoices.value[0].client_id !== invoice.client_id) {
-        return false;
-    }
-    return true;
+    return invoice.status !== 'cancelled';
 };
 
 const toggleSelection = (invoice) => {
-    if (!canBeSelected(invoice)) {
-        if (selectedInvoices.value.length > 0 && selectedInvoices.value[0].client_id !== invoice.client_id) {
-            toast.add({ 
-                severity: 'error', 
-                summary: 'Pelanggan Berbeda', 
-                detail: 'Pembayaran Massal (Bulk Payment) hanya dapat dilakukan untuk faktur dari Pelanggan yang sama!', 
-                life: 5000 
-            });
-        }
-        return;
-    }
+    if (!canBeSelected(invoice)) return;
 
     const idx = selectedInvoices.value.findIndex(i => i.invoice_id === invoice.invoice_id);
     if (idx > -1) {
@@ -229,7 +218,69 @@ const clearSelection = () => {
 };
 
 const openBulkModal = () => {
+    if (!canSubmitPayment.value) {
+        toast.add({ 
+            severity: 'error', 
+            summary: 'Pilihan Tidak Valid', 
+            detail: 'Pembayaran Massal hanya bisa dilakukan untuk faktur Belum Lunas dari Pelanggan yang sama.', 
+            life: 5000 
+        });
+        return;
+    }
     isPaymentModalOpen.value = true;
+};
+
+const submitBulkPrint = async () => {
+    if (selectedInvoices.value.length === 0) return;
+    
+    const invoiceIds = selectedInvoices.value.map(i => i.invoice_id);
+    
+    try {
+        const response = await window.axios.post(route('admin.invoices.bulk-print'), {
+            invoice_ids: invoiceIds
+        }, {
+            responseType: 'blob'
+        });
+        
+        const url = window.URL.createObjectURL(new Blob([response.data]));
+        const link = document.createElement('a');
+        link.href = url;
+        
+        let fileName = 'bulk_invoices.pdf';
+        const contentDisposition = response.headers['content-disposition'];
+        if (contentDisposition) {
+            const fileNameMatch = contentDisposition.match(/filename="?([^"]+)"?/);
+            if (fileNameMatch && fileNameMatch.length === 2) {
+                fileName = fileNameMatch[1];
+            }
+        }
+        
+        link.setAttribute('download', fileName);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(url);
+        
+        clearSelection();
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'Gagal', detail: 'Terjadi kesalahan saat mencetak PDF massal', life: 3000 });
+    }
+};
+
+const reorganizeNumbers = (scope) => {
+    confirmDialog.require({
+        message: scope === 'all' 
+            ? 'PERHATIAN: Anda akan mengatur ulang SEMUA nomor faktur. Ini dapat mengubah nomor faktur yang sudah dicetak/dibayar. Yakin?'
+            : 'Faktur Draft, Menunggu Persetujuan, dan Belum Bayar akan diurutkan ulang untuk menutup gap nomor. Lanjutkan?',
+        header: 'Konfirmasi Re-organisasi',
+        icon: 'pi pi-exclamation-triangle',
+        acceptLabel: 'Ya, Lanjutkan',
+        rejectLabel: 'Batal',
+        acceptClass: scope === 'all' ? 'p-button-danger' : 'p-button-primary',
+        accept: () => {
+            router.post(route('admin.invoices.reorganize'), { scope: scope }, { preserveScroll: true });
+        }
+    });
 };
 
 const handlePaymentSuccess = () => {
@@ -243,9 +294,15 @@ const handlePaymentSuccess = () => {
 
     <AuthenticatedLayout>
         <PageHeader title="Faktur Penjualan (Invoices)" subtitle="Pusat penagihan, manajemen piutang, dan pencatatan pendapatan perusahaan.">
-            <Link :href="route('admin.invoices.create')">
-                <PrimaryButton :icon="Plus" label="Terbitkan Faktur Bebas" />
-            </Link>
+            <div class="flex items-center gap-2">
+                <div class="flex items-center bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
+                    <button @click="reorganizeNumbers('drafts_only')" class="px-3 py-2 text-xs font-bold text-gray-700 dark:text-gray-300 hover:bg-white dark:hover:bg-gray-700 rounded-md transition shadow-sm" title="Reorganize Draft/Unpaid">Re-organize (Draft)</button>
+                    <button @click="reorganizeNumbers('all')" class="px-3 py-2 text-xs font-bold text-red-600 dark:text-red-400 hover:bg-white dark:hover:bg-gray-700 rounded-md transition shadow-sm" title="Reorganize Semua (Bahaya)">Re-organize (All)</button>
+                </div>
+                <Link :href="route('admin.invoices.create')">
+                    <PrimaryButton :icon="Plus" label="Terbitkan Faktur" />
+                </Link>
+            </div>
         </PageHeader>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
@@ -291,6 +348,7 @@ const handlePaymentSuccess = () => {
                         <span v-else-if="invoices?.total">{{ invoices?.total || 0 }} dokumen ditemukan</span>
                     </div>
                 </div>
+                <div class="border-t border-gray-200 dark:border-gray-700 -mx-4"></div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4">
                     <TextInput v-model="search" :leftIcon="Search" placeholder="Cari No. Faktur atau Klien..." class="w-full" />
                     <DateInput v-model="start_date" placeholder="Dari Tanggal" class="w-full" />
@@ -360,9 +418,19 @@ const handlePaymentSuccess = () => {
 
                         <Column field="invoice_number" header="Nomor Faktur & Tanggal" sortable>
                             <template #body="{ data }">
-                                <div class="flex flex-col gap-0.5" :class="{ 'opacity-50': data.status === 'cancelled' }">
-                                    <span class="font-black text-gray-900 dark:text-white font-mono tracking-wider text-sm">{{ data.invoice_number }}</span>
-                                    <span class="text-[11px] text-gray-500">{{ formatDate(data.order_date) }} <span v-if="data.status !== 'paid' && data.status !== 'cancelled' && data.status !== 'draft' && data.status !== 'pending_approval'" class="text-red-500 font-bold ml-1 border-l pl-1 border-gray-300">Tempo: {{ formatDate(data.due_date) }}</span></span>
+                                <div class="flex flex-col gap-1" :class="{ 'opacity-50': data.status === 'cancelled' }">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="font-black text-gray-900 dark:text-white font-mono tracking-wider text-sm">{{ data.invoice_number }}</span>
+                                        
+                                        <!-- Micro Badges for Document Attributes -->
+                                        <span v-if="data.has_adjustment || (data.adjustments && data.adjustments.length > 0)" class="text-[9px] bg-purple-50 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 border border-purple-200 dark:border-purple-800 px-1.5 py-0.2 rounded font-extrabold uppercase tracking-wider whitespace-nowrap shadow-2xs" title="Faktur Memiliki Nota Penyesuaian (Adjustment)">ADJ</span>
+                                        
+                                        <span v-if="data.returns && data.returns.length > 0" class="text-[9px] bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300 border border-orange-200 dark:border-orange-800 px-1.5 py-0.2 rounded font-extrabold uppercase tracking-wider whitespace-nowrap shadow-2xs">RETUR</span>
+                                    </div>
+                                    <span class="text-[11px] text-gray-500">
+                                        {{ formatDate(data.order_date) }} 
+                                        <span v-if="data.status !== 'paid' && data.status !== 'cancelled' && data.status !== 'draft' && data.status !== 'pending_approval'" class="text-red-500 font-bold ml-1 border-l pl-1 border-gray-300">Tempo: {{ formatDate(data.due_date) }}</span>
+                                    </span>
                                 </div>
                             </template>
                         </Column>
@@ -375,32 +443,41 @@ const handlePaymentSuccess = () => {
 
                         <Column field="status" header="Status" align="center" sortable>
                             <template #body="{ data }">
-                                <div class="flex flex-col items-center gap-1">
-                                    <span v-if="data.status === 'draft'" class="text-[10px] bg-gray-100 text-gray-600 px-2.5 py-1 rounded font-bold uppercase tracking-wider border border-gray-200 whitespace-nowrap">Draf</span>
-                                    <span v-else-if="data.status === 'pending_approval'" class="text-[10px] bg-blue-50 text-blue-600 px-2.5 py-1 rounded font-bold uppercase tracking-wider border border-blue-200 whitespace-nowrap">Menunggu Approval</span>
-                                    <span v-else-if="data.status === 'paid'" class="text-[10px] bg-green-50 text-green-600 px-2.5 py-1 rounded font-bold uppercase tracking-wider border border-green-200 dark:bg-green-900/30 inline-flex items-center gap-1 whitespace-nowrap"><CheckCircle2 :size="12"/> Lunas</span>
-                                    <span v-else-if="data.status === 'unpaid'" class="text-[10px] bg-red-50 text-red-600 px-2.5 py-1 rounded font-bold uppercase tracking-wider border border-red-200 dark:bg-red-900/30 whitespace-nowrap">Belum Bayar</span>
-                                    <span v-else-if="data.status === 'partially_paid'" class="text-[10px] bg-amber-50 text-amber-600 px-2.5 py-1 rounded font-bold uppercase tracking-wider border border-amber-200 dark:bg-amber-900/30 whitespace-nowrap">Cicilan</span>
-                                    <span v-else-if="data.status === 'overdue'" class="text-[10px] bg-red-600 text-white px-2.5 py-1 rounded font-bold uppercase tracking-wider shadow-sm animate-pulse whitespace-nowrap">Jatuh Tempo</span>
-                                    <span v-else class="text-[10px] bg-gray-800 text-gray-300 px-2.5 py-1 rounded font-bold uppercase tracking-wider line-through whitespace-nowrap">Batal</span>
+                                <div class="flex flex-col items-center justify-center gap-1 py-0.5">
+                                    <!-- Primary Payment Status Badge -->
+                                    <span v-if="data.status === 'draft'" class="text-[10px] bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300 px-2.5 py-0.5 rounded-md font-bold uppercase tracking-wider border border-gray-300 dark:border-gray-700 whitespace-nowrap shadow-2xs">Draf</span>
+                                    <span v-else-if="data.status === 'pending_approval'" class="text-[10px] bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 px-2.5 py-0.5 rounded-md font-bold uppercase tracking-wider border border-blue-200 dark:border-blue-800 whitespace-nowrap shadow-2xs">Menunggu Approval</span>
+                                    <span v-else-if="data.status === 'paid'" class="text-[10px] bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300 px-2.5 py-0.5 rounded-md font-bold uppercase tracking-wider border border-emerald-200 dark:border-emerald-800 inline-flex items-center gap-1 whitespace-nowrap shadow-2xs"><CheckCircle2 :size="12"/> Lunas</span>
+                                    <span v-else-if="data.status === 'unpaid'" class="text-[10px] bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300 px-2.5 py-0.5 rounded-md font-bold uppercase tracking-wider border border-red-200 dark:border-red-800 whitespace-nowrap shadow-2xs">Belum Bayar</span>
+                                    <span v-else-if="data.status === 'partially_paid'" class="text-[10px] bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300 px-2.5 py-0.5 rounded-md font-bold uppercase tracking-wider border border-amber-200 dark:border-amber-800 whitespace-nowrap shadow-2xs">Cicilan</span>
+                                    <span v-else-if="data.status === 'overdue'" class="text-[10px] bg-red-600 text-white px-2.5 py-0.5 rounded-md font-bold uppercase tracking-wider shadow-xs animate-pulse whitespace-nowrap">Jatuh Tempo</span>
+                                    <span v-else class="text-[10px] bg-gray-800 text-gray-300 px-2.5 py-0.5 rounded-md font-bold uppercase tracking-wider line-through whitespace-nowrap shadow-2xs">Batal</span>
                                     
-                                    <span v-if="data.returns && data.returns.length > 0" class="text-[9px] bg-orange-50 text-orange-600 px-2 py-0.5 rounded font-bold uppercase tracking-wider border border-orange-200 whitespace-nowrap">Ada Retur</span>
-
-                                    <span v-if="data.status !== 'draft' && data.status !== 'pending_approval' && data.status !== 'cancelled' && data.delivery_status" class="text-[9px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded font-bold uppercase tracking-wider border border-indigo-200 whitespace-nowrap">{{ data.delivery_status }}</span>
+                                    <!-- Secondary Delivery Status Badge -->
+                                    <span v-if="data.status !== 'draft' && data.status !== 'pending_approval' && data.status !== 'cancelled' && data.delivery_status" class="text-[10px] bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 px-2.5 py-0.5 rounded-md font-bold uppercase tracking-wider whitespace-nowrap shadow-2xs">{{ data.delivery_status }}</span>
                                 </div>
                             </template>
                         </Column>
 
                         <Column field="total_amount" header="Total Tagihan" align="right" sortable>
                             <template #body="{ data }">
-                                <span class="font-black text-gray-900 dark:text-white text-base font-mono" :class="{ 'opacity-50': data.status === 'cancelled' }">{{ formatCurrency(data.total_amount) }}</span>
+                                <div class="flex flex-col items-end">
+                                    <span class="font-black text-gray-900 dark:text-white text-base font-mono" :class="{ 'opacity-50': data.status === 'cancelled' }">
+                                        {{ formatCurrency(data.final_total_amount ?? data.total_amount) }}
+                                    </span>
+                                    <span v-if="data.final_total_amount !== undefined && Math.abs((data.final_total_amount ?? 0) - data.total_amount) > 0.01" class="text-[10px] text-gray-400 font-mono line-through" title="Total Asli Sebelum Adjustment/Retur">
+                                        {{ formatCurrency(data.total_amount) }}
+                                    </span>
+                                </div>
                             </template>
                         </Column>
 
                         <Column field="amount_paid" header="Sisa Tagihan" align="right" sortable>
                             <template #body="{ data }">
                                 <span v-if="['draft', 'pending_approval', 'cancelled', 'paid'].includes(data.status)" class="text-gray-400 font-bold">-</span>
-                                <span v-else class="font-bold font-mono text-red-600 dark:text-red-400">{{ formatCurrency(Math.max(0, data.total_amount - data.amount_paid)) }}</span>
+                                <span v-else class="font-bold font-mono text-red-600 dark:text-red-400">
+                                    {{ formatCurrency(Math.max(0, data.real_remaining_balance ?? data.remaining_balance ?? 0)) }}
+                                </span>
                             </template>
                         </Column>
 
@@ -444,25 +521,33 @@ const handlePaymentSuccess = () => {
 
                         <div class="flex justify-between items-start pr-8">
                             <div class="flex flex-col">
-                                <span class="font-bold font-mono text-gray-900">{{ item.invoice_number }}</span>
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="font-bold font-mono text-gray-900">{{ item.invoice_number }}</span>
+                                    <span v-if="item.has_adjustment || (item.adjustments && item.adjustments.length > 0)" class="text-[8px] font-extrabold uppercase px-1.5 py-0.2 rounded bg-purple-50 text-purple-700 border border-purple-200 dark:bg-purple-900/30 dark:text-purple-300">
+                                        ADJ
+                                    </span>
+                                    <span v-if="item.returns && item.returns.length > 0" class="text-[8px] font-extrabold uppercase px-1.5 py-0.2 rounded bg-orange-50 text-orange-700 border border-orange-200">
+                                        RETUR
+                                    </span>
+                                </div>
                                 <span class="text-xs text-gray-500 mt-0.5">{{ item.client?.client_name }}</span>
                             </div>
                         </div>
                         <div class="flex items-center gap-2">
-                            <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded" :class="item.status === 'paid' ? 'bg-green-50 text-green-600' : (['draft', 'pending_approval'].includes(item.status) ? 'bg-gray-100 text-gray-600' : 'bg-red-50 text-red-600')">
+                            <span class="text-[9px] font-bold uppercase px-2 py-0.5 rounded" :class="item.status === 'paid' ? 'bg-green-50 text-green-700 border border-green-200' : (['draft', 'pending_approval'].includes(item.status) ? 'bg-gray-100 text-gray-600 border border-gray-200' : 'bg-red-50 text-red-700 border border-red-200')">
                                 {{ item.status.replace('_', ' ') }}
                             </span>
-                            <span v-if="item.returns && item.returns.length > 0" class="text-[8px] font-bold uppercase px-1.5 py-0.5 rounded bg-orange-50 text-orange-600 border border-orange-200">
-                                ADA RETUR
-                            </span>
-                            <span v-if="!['draft', 'pending_approval', 'cancelled'].includes(item.status) && item.delivery_status" class="text-[8px] font-bold uppercase px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600 border border-indigo-200">
+                            <span v-if="!['draft', 'pending_approval', 'cancelled'].includes(item.status) && item.delivery_status" class="text-[8px] font-bold uppercase px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
                                 {{ item.delivery_status }}
                             </span>
                         </div>
                         <div class="flex justify-between items-center pt-2 border-t border-gray-100 dark:border-gray-800">
                             <div class="flex flex-col">
                                 <span class="text-xs text-gray-400 font-mono">{{ formatDate(item.order_date) }}</span>
-                                <span class="font-black text-gray-900 dark:text-white font-mono">{{ formatCurrency(item.total_amount) }}</span>
+                                <span class="font-black text-gray-900 dark:text-white font-mono">{{ formatCurrency(item.final_total_amount ?? item.total_amount) }}</span>
+                                <span v-if="item.final_total_amount !== undefined && Math.abs((item.final_total_amount ?? 0) - item.total_amount) > 0.01" class="text-[10px] text-gray-400 font-mono line-through">
+                                    {{ formatCurrency(item.total_amount) }}
+                                </span>
                             </div>
                             <div class="flex items-center justify-end gap-1.5">
                                 <TableActionButton :icon="Eye" :href="route('admin.invoices.show', item.invoice_id)" title="Detail" severity="info" />
@@ -476,7 +561,7 @@ const handlePaymentSuccess = () => {
                 :totalRecords="activeTab === 'payments' ? (bulkPayments?.total || 0) : (invoices?.total || 0)" 
                 :rows="activeTab === 'payments' ? (bulkPayments?.per_page || 15) : (invoices?.per_page || 15)" 
                 :first="activeTab === 'payments' ? ((bulkPayments?.current_page || 1) - 1) * (bulkPayments?.per_page || 15) : ((invoices?.current_page || 1) - 1) * (invoices?.per_page || 15)" 
-                @page="(e) => router.get(route('admin.invoices.index', { page: e.page + 1, ...route().params }), {}, { preserveState: true, preserveScroll: true })" 
+                @page="(e) => router.get(route('admin.invoices.index', { ...route().params, page: e.page + 1, per_page: e.rows }), {}, { preserveState: true, preserveScroll: true })" 
             />
         </div>
 
@@ -488,7 +573,17 @@ const handlePaymentSuccess = () => {
             :submitIcon="Banknote"
             @submit="openBulkModal"
             @clear="clearSelection"
-        />
+        >
+            <template #actions>
+                <button 
+                    @click="submitBulkPrint" 
+                    type="button"
+                    class="text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-300 dark:hover:bg-indigo-800 uppercase px-4 py-2.5 transition-colors rounded-lg flex items-center gap-2 border border-indigo-200 dark:border-indigo-800 mr-2"
+                >
+                    <Printer :size="16" /> Cetak PDF Massal
+                </button>
+            </template>
+        </BulkSelectionBar>
 
         <PaymentModal 
             v-model:show="isPaymentModalOpen" 

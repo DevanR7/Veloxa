@@ -29,6 +29,7 @@ class PurchaseOrder extends Model
 
     protected $fillable = [
         'branch_id', 
+        'project_id',
         'po_number',
         'supplier_invoice_number',
         'supplier_id',
@@ -59,7 +60,10 @@ class PurchaseOrder extends Model
         'total_refunded',
         'total_returned', 
         'currency_code',
-        'exchange_rate'
+        'exchange_rate',
+        'efaktur_number',
+        'withholding_tax_id',
+        'withholding_tax_amount'
     ];
 
     protected $appends = [
@@ -90,9 +94,10 @@ class PurchaseOrder extends Model
         'amount_paid' => 'float',
         'total_refunded' => 'float',
         'total_returned' => 'float',
+        'withholding_tax_amount' => 'float',
     ];
 
-    public function currency(): BelongsTo { return $this->belongsTo(Currency::class, 'currency_code', 'code'); }
+    // public function currency(): BelongsTo { return $this->belongsTo(Currency::class, 'currency_code', 'code'); }
     
     // =========================================================================
     // FIX BUG: GENERATOR NOMOR PO DINAMIS (MENDUKUNG BACKDATING)
@@ -120,21 +125,19 @@ class PurchaseOrder extends Model
         $supplier = Supplier::find($supplierId);
         $supCode = ($supplier && !empty($supplier->supplier_code)) ? strtoupper($supplier->supplier_code) : "SUP-{$supplierId}";
 
-        return self::generateGaplessNumber(
+        return self::generateStandardNumber(
             $date,
             $prefixPO,
             'purchase_orders',
             'po_number',
-            function($sequence) use ($prefixPO, $branchCode, $supCode, $year, $month) {
-                $seqFormatted = str_pad($sequence, 4, '0', STR_PAD_LEFT);
-                return "{$prefixPO}/{$branchCode}/{$supCode}/{$year}/{$month}/{$seqFormatted}";
-            },
+            'purchase_orders',
             $branchId,
-            (string)$supplierId // Gunakan string untuk counter group, di PO sebelumnya tidak pakai counterGroup tapi save ke tabel po_counters manual, oops!
+            null,
+            $supCode
         );
     }
 
-    public function picEmployee(): BelongsTo
+    public function requester(): BelongsTo
     {
         return $this->belongsTo(Employee::class, 'requester_employee_id');
     }
@@ -144,6 +147,11 @@ class PurchaseOrder extends Model
         return $this->belongsTo(Supplier::class, 'supplier_id', 'supplier_id');
     }
 
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class, 'project_id', 'project_id');
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(PurchaseOrderItem::class, 'po_id', 'po_id');
@@ -151,7 +159,12 @@ class PurchaseOrder extends Model
 
     public function tax(): BelongsTo
     {
-        return $this->belongsTo(Tax::class, 'tax_id');
+        return $this->belongsTo(Tax::class, 'tax_id', 'id');
+    }
+
+    public function withholdingTax(): BelongsTo
+    {
+        return $this->belongsTo(Tax::class, 'withholding_tax_id', 'id');
     }
 
     public function payments(): HasMany
@@ -177,10 +190,10 @@ class PurchaseOrder extends Model
 
     // --- 3 LAPIS SALDO (DELTA ENGINE FIX) ---
 
-    // 1. Nilai mentah (Digunakan MURNI oleh Mesin Delta Overpayment)
     public function getRemainingBalanceAttribute(): float
     {
         $total = $this->grand_total; 
+        $wht = $this->withholding_tax_amount ?? 0;
         
         if ($this->relationLoaded('adjustments')) {
             $totalAdjustments = $this->adjustments->where('is_calculation_adjustment', true) 
@@ -193,7 +206,7 @@ class PurchaseOrder extends Model
         }
 
         $totalReturns = $this->relationLoaded('deductingReturns') ? $this->deductingReturns->sum('total_amount') : $this->deductingReturns()->sum('total_amount');
-        $netObligation = $total + $totalAdjustments - $totalReturns;
+        $netObligation = $total - $wht + $totalAdjustments - $totalReturns;
         $totalPaid = $this->payments()->where('status', 'completed')->sum('amount');
         
         return round($netObligation - $totalPaid, 2);

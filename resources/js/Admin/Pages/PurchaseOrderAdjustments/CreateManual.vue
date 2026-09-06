@@ -94,28 +94,10 @@ const submit = () => {
                                     required 
                                 />
 
-                                <div class="grid grid-cols-2 gap-4">
-                                    <SelectInput 
-                                        label="Mata Uang *" 
-                                        v-model="form.currency_code" 
-                                        :options="currencyOptions" 
-                                        :errorMessage="form.errors.currency_code" 
-                                        required 
-                                    />
-                                    <CurrencyInput 
-                                        :label="`Nominal Mutasi (${form.currency_code}) *`" 
-                                        v-model="form.amount" 
-                                        :errorMessage="form.errors.amount" 
-                                        required 
-                                    />
-                                </div>
-
-                                <TextInput 
-                                    type="number" 
-                                    step="0.000001" 
-                                    label="Kurs Mata Uang *" 
-                                    v-model="form.exchange_rate" 
-                                    :errorMessage="form.errors.exchange_rate" 
+                                <CurrencyInput 
+                                    label="Nominal Mutasi (IDR) *" 
+                                    v-model="form.amount" 
+                                    :errorMessage="form.errors.amount" 
                                     required 
                                 />
 

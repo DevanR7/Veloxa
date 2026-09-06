@@ -19,7 +19,9 @@ class TemplateProductExport implements WithHeadings, ShouldAutoSize
             'purchase_price',
             'selling_price',
             'stock_quantity',
-            'description'
+            'description',
+            'is_active',
+            'reorder_point'
         ];
     }
 }

@@ -99,6 +99,8 @@ const formatCurrency = (val) => {
                         Batal
                     </button>
                     
+                    <slot name="actions"></slot>
+                    
                     <PrimaryButton 
                         @click="emit('submit')" 
                         :disabled="!canSubmit"

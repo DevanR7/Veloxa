@@ -63,7 +63,7 @@ class ClientResetPasswordNotification extends Notification
             ->from('troisdinamikasentosa@gmail.com', 'Trois Dinamika Sentosa') 
             
             ->subject('Permintaan Reset Password - Portal Klien Trois Dinamika')
-            ->greeting('Halo, ' . ($notifiable->client_name ?? 'Mitra Setia Trois Dinamika') . '!')
+            ->greeting('Halo, ' . ($notifiable->name ?? 'Mitra Setia Trois Dinamika') . '!')
             ->line('Kami menerima permintaan untuk mengatur ulang (reset) password akun Portal Klien Anda.')
             ->action('Reset Password Sekarang', $resetUrl)
             ->line('Demi keamanan data Anda, tautan reset password ini hanya berlaku selama ' . $expireMinutes . ' menit.')

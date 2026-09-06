@@ -11,15 +11,18 @@ use App\Models\PaymentMethod;
 use App\Models\CompanyBankAccount;
 use App\Traits\LogsActivity;
 use App\Traits\Tenantable;
+use App\Traits\HasDocumentNumbering;
+use App\Models\Setting;
 
 class PurchaseOrderPayment extends Model
 {
-    use HasFactory, LogsActivity, Tenantable;
+    use HasFactory, LogsActivity, Tenantable, HasDocumentNumbering;
 
     protected $fillable = [
         'branch_id', 
         'po_id', 
         'bulk_purchase_payment_id',
+        'payment_number',
         'received_by_user_id', 
         'payment_date', 
         'amount', 
@@ -64,5 +67,20 @@ class PurchaseOrderPayment extends Model
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class, 'branch_id');
+    }
+
+    public static function generateReceiptNumber($paymentDate = null, $branchId = null): string
+    {
+        $date = $paymentDate ? \Carbon\Carbon::parse($paymentDate) : now();
+        $prefix = strtoupper(\App\Models\Setting::getValue('prefix_receipt_po', 'PPO'));
+        
+        return self::generateStandardNumber(
+            $date,
+            $prefix,
+            'purchase_order_payments',
+            'payment_number',
+            'purchase_order_payments',
+            $branchId
+        );
     }
 }

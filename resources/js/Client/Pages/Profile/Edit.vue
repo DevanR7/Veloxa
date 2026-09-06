@@ -25,6 +25,7 @@ import {
 
 const props = defineProps({
     client: Object,
+    clientUser: Object,
 });
 
 // State Mode Terkunci (Locked by default for protection)
@@ -41,6 +42,7 @@ const avatarPreview = ref(null);
 const fileInputRef = ref(null);
 
 const form = useForm({
+    name: props.clientUser?.name || '',
     client_name: props.client?.client_name || '',
     person_in_charge: props.client?.person_in_charge || '',
     address: props.client?.address || '',
@@ -192,13 +194,13 @@ const submit = () => {
                             
                             <div class="w-24 h-24 rounded-full ring-4 ring-blue-500/20 dark:ring-blue-500/30 overflow-hidden bg-slate-800 flex items-center justify-center relative shadow-inner">
                                 <img 
-                                    v-if="avatarPreview || client?.avatar_url" 
-                                    :src="avatarPreview || client.avatar_url" 
+                                    v-if="avatarPreview || clientUser?.avatar_url" 
+                                    :src="avatarPreview || clientUser.avatar_url" 
                                     alt="Avatar" 
                                     class="w-full h-full object-cover" 
                                 />
                                 <span v-else class="text-2xl font-extrabold text-slate-200">
-                                    {{ getInitials(client?.client_name) }}
+                                    {{ getInitials(clientUser?.name) }}
                                 </span>
                                 
                                 <!-- Overlay Hover saat un-locked -->
@@ -220,7 +222,7 @@ const submit = () => {
                         <div class="flex-1 text-center md:text-left space-y-2">
                             <div class="flex flex-wrap items-center justify-center md:justify-start gap-2.5">
                                 <h2 class="text-xl font-bold text-gray-900 dark:text-white tracking-tight">
-                                    {{ client?.client_name }}
+                                    {{ clientUser?.name }}
                                 </h2>
                                 <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                                     <CheckCircle2 class="w-3 h-3" /> Akun Terverifikasi
@@ -232,9 +234,9 @@ const submit = () => {
                                     <User class="w-3.5 h-3.5 text-gray-400" /> PIC: <strong class="text-gray-800 dark:text-gray-200 font-medium">{{ client?.person_in_charge || '-' }}</strong>
                                 </span>
                                 <span class="flex items-center gap-1.5">
-                                    <Mail class="w-3.5 h-3.5 text-gray-400" /> {{ client?.email }}
+                                    <Mail class="w-3.5 h-3.5 text-gray-400" /> {{ clientUser?.email }}
                                 </span>
-                                <span class="flex items-center gap-1.5">
+                                <span class="flex items-center gap-1.5" v-if="client">
                                     <Phone class="w-3.5 h-3.5 text-gray-400" /> {{ (client?.phone_numbers && client.phone_numbers.length > 0) ? client.phone_numbers[0] : '-' }}
                                 </span>
                             </div>
@@ -264,7 +266,21 @@ const submit = () => {
                                 </div>
                                 
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <div>
+                                    <div class="md:col-span-2">
+                                        <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5 flex items-center gap-1.5">
+                                            <User class="w-3.5 h-3.5 text-gray-400" />
+                                            Nama Lengkap Anda (Login) <span class="text-red-500">*</span>
+                                        </label>
+                                        <InputText 
+                                            v-model="form.name" 
+                                            :disabled="isLocked" 
+                                            class="w-full transition-colors" 
+                                            :class="isLocked ? 'bg-gray-50 dark:bg-zinc-800/50 cursor-not-allowed opacity-80' : ''"
+                                            placeholder="Nama Lengkap Anda" 
+                                        />
+                                        <Message v-if="form.errors.name" severity="error" size="small" variant="simple" class="mt-1">{{ form.errors.name }}</Message>
+                                    </div>
+                                    <div v-if="client">
                                         <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5 flex items-center gap-1.5">
                                             <Building class="w-3.5 h-3.5 text-gray-400" />
                                             Nama Perusahaan / Klien <span class="text-red-500">*</span>
@@ -279,7 +295,7 @@ const submit = () => {
                                         <Message v-if="form.errors.client_name" severity="error" size="small" variant="simple" class="mt-1">{{ form.errors.client_name }}</Message>
                                     </div>
                                     
-                                    <div>
+                                    <div v-if="client">
                                         <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5 flex items-center gap-1.5">
                                             <User class="w-3.5 h-3.5 text-gray-400" />
                                             Person in Charge (PIC) <span class="text-red-500">*</span>
@@ -294,7 +310,7 @@ const submit = () => {
                                         <Message v-if="form.errors.person_in_charge" severity="error" size="small" variant="simple" class="mt-1">{{ form.errors.person_in_charge }}</Message>
                                     </div>
 
-                                    <div>
+                                    <div v-if="client">
                                         <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5 flex items-center gap-1.5">
                                             <Phone class="w-3.5 h-3.5 text-gray-400" />
                                             Nomor Telepon WhatsApp / HP <span class="text-red-500">*</span>
@@ -314,11 +330,11 @@ const submit = () => {
                                             <Mail class="w-3.5 h-3.5 text-gray-400" />
                                             Email Terdaftar
                                         </label>
-                                        <InputText :value="client?.email" disabled class="w-full bg-gray-50 dark:bg-zinc-800/60 cursor-not-allowed opacity-80" />
+                                        <InputText :value="clientUser?.email" disabled class="w-full bg-gray-50 dark:bg-zinc-800/60 cursor-not-allowed opacity-80" />
                                         <span class="text-[11px] text-gray-400 mt-1 block">Email digunakan sebagai username login utama.</span>
                                     </div>
 
-                                    <div class="md:col-span-2">
+                                    <div class="md:col-span-2" v-if="client">
                                         <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5 flex items-center gap-1.5">
                                             <MapPin class="w-3.5 h-3.5 text-gray-400" />
                                             Alamat Lengkap <span class="text-red-500">*</span>

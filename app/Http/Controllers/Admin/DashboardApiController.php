@@ -36,6 +36,22 @@ class DashboardApiController extends Controller
         }
         return $query->whereYear($column, $f['selectedYear']);
     }
+    private function getAttributedAmountSql(string $tablePrefix, $employeeId): string
+    {
+        if (!$employeeId) {
+            return "{$tablePrefix}.total_amount";
+        }
+        $empId = (int) $employeeId;
+        return "(
+            CASE 
+                WHEN {$tablePrefix}.employee_id_sales = {$empId} AND {$tablePrefix}.serving_employee_id = {$empId} THEN {$tablePrefix}.total_amount
+                WHEN {$tablePrefix}.employee_id_sales = {$empId} THEN ({$tablePrefix}.total_amount * COALESCE({$tablePrefix}.primary_commission_percentage, 100) / 100)
+                WHEN {$tablePrefix}.serving_employee_id = {$empId} THEN ({$tablePrefix}.total_amount * COALESCE({$tablePrefix}.serving_commission_percentage, 0) / 100)
+                ELSE 0 
+            END
+        )";
+    }
+
     // Filter helper
     private function getFilters(Request $request) {
         $user = Auth::user();
@@ -102,8 +118,22 @@ class DashboardApiController extends Controller
         $cacheVersion = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
         $cacheKey = 'dashboard_finance_v' . $cacheVersion . '_' . md5(json_encode($f));
 
-        $data = \Illuminate\Support\Facades\Cache::remember($cacheKey, 60 * 15, function () use ($f) {
+        return \Illuminate\Support\Facades\Cache::remember($cacheKey, 60 * 15, function () use ($f) {
             extract($f);
+
+            $employeeIdFilter = \App\Models\Employee::where('user_id', $selectedUserId)->value('id');
+
+            $baseSalesQuery = Invoice::when($selectedBranchId, fn($q) => $q->where('invoices.branch_id', $selectedBranchId))
+                ->when(true, fn($q) => $this->applyDateFilter($q, 'invoices.order_date', $f))->where('invoices.status', '!=', 'cancelled');
+                
+            if ($employeeIdFilter) {
+                $baseSalesQuery->where(function($q) use ($employeeIdFilter) {
+                    $q->where('invoices.employee_id_sales', $employeeIdFilter)
+                      ->orWhere('invoices.serving_employee_id', $employeeIdFilter);
+                });
+            }
+
+            $attributedAmountSql = $this->getAttributedAmountSql('invoices', $employeeIdFilter);
 
         // 1. REVENUE & EXPENSES
         $inc_sales = Payment::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
@@ -380,20 +410,30 @@ class DashboardApiController extends Controller
         $data = \Illuminate\Support\Facades\Cache::remember($cacheKey, 60 * 15, function () use ($f) {
             extract($f);
 
-        $soStatsRaw = ClientOrder::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
-            ->when($selectedUserId, function($q) use ($selectedUserId) {
-                // Gunakan relasi employee karena client_orders sudah pake employee_id_sales
-                $employeeId = \App\Models\Employee::where('user_id', $selectedUserId)->value('id');
-                if ($employeeId) $q->where('employee_id_sales', $employeeId);
+        $employeeId = null;
+        if ($selectedUserId) {
+            $employeeId = \App\Models\Employee::where('user_id', $selectedUserId)->value('id');
+        }
+
+        $baseSoQuery = ClientOrder::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
+            ->when($employeeId, function($q) use ($employeeId) {
+                $q->where(function($q2) use ($employeeId) {
+                    $q2->where('employee_id_sales', $employeeId)
+                       ->orWhere('serving_employee_id', $employeeId);
+                });
             })
-            ->when(true, fn($q) => $this->applyDateFilter($q, 'order_date', $f))
-            ->selectRaw("
+            ->when(true, fn($q) => $this->applyDateFilter($q, 'order_date', $f));
+
+        $attributedSoAmountSql = $this->getAttributedAmountSql('orders', $employeeId);
+        $attributedInvoiceAmountSql = $this->getAttributedAmountSql('invoices', $employeeId);
+
+        $soStatsRaw = (clone $baseSoQuery)->selectRaw("
                 COUNT(CASE WHEN status = 'pending' THEN 1 END) as pending,
                 COUNT(CASE WHEN status = 'approved' THEN 1 END) as approved,
                 COUNT(CASE WHEN status = 'processing' THEN 1 END) as processing,
                 COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed,
                 COUNT(CASE WHEN status = 'rejected' THEN 1 END) as rejected,
-                COUNT(*) as total, SUM(total_amount) as total_value
+                COUNT(*) as total, SUM({$attributedSoAmountSql}) as total_value
             ")->first();
 
         $so_breakdown = [
@@ -413,7 +453,10 @@ class DashboardApiController extends Controller
             ->join('products', 'invoice_items.product_id', '=', 'products.product_id')
             ->when(true, fn($q) => $this->applyDateFilter($q, 'invoices.order_date', $f))
             ->where('invoices.status', '!=', 'cancelled')
-            ->when($employeeIdFilter, fn($q) => $q->where('invoices.employee_id_sales', $employeeIdFilter))
+            ->when($employeeIdFilter, fn($q) => $q->where(function($q2) use ($employeeIdFilter) {
+                $q2->where('invoices.employee_id_sales', $employeeIdFilter)
+                   ->orWhere('invoices.serving_employee_id', $employeeIdFilter);
+            }))
             ->when($selectedBranchId, fn($q) => $q->where('invoices.branch_id', $selectedBranchId))
             ->select('products.product_name', DB::raw('SUM(invoice_items.quantity) as total_qty'))
             ->groupBy('products.product_id', 'products.product_name')->orderByDesc('total_qty')->limit(15)->get();
@@ -422,8 +465,11 @@ class DashboardApiController extends Controller
         $top_products_data = $topProducts->pluck('total_qty')->toArray();
 
         $recentClientOrders = ClientOrder::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
-            ->when($employeeIdFilter, fn($q) => $q->where('employee_id_sales', $employeeIdFilter))
-            ->with(['client', 'salesperson'])
+            ->when($employeeIdFilter, fn($q) => $q->where(function($q2) use ($employeeIdFilter) {
+                $q2->where('employee_id_sales', $employeeIdFilter)
+                   ->orWhere('serving_employee_id', $employeeIdFilter);
+            }))
+            ->with(['client', 'salesperson', 'servingSalesperson'])
             ->latest('order_date')->take(5)->get();
 
         // PARETO CLIENTS (Top 80% Revenue Contributors)
@@ -432,9 +478,12 @@ class DashboardApiController extends Controller
             ->join('clients', 'invoices.client_id', '=', 'clients.client_id')
             ->when(true, fn($q) => $this->applyDateFilter($q, 'invoices.order_date', $f))
             ->where('invoices.status', '!=', 'cancelled')
-            ->when($employeeIdFilter, fn($q) => $q->where('invoices.employee_id_sales', $employeeIdFilter))
+            ->when($employeeIdFilter, fn($q) => $q->where(function($q2) use ($employeeIdFilter) {
+                $q2->where('invoices.employee_id_sales', $employeeIdFilter)
+                   ->orWhere('invoices.serving_employee_id', $employeeIdFilter);
+            }))
             ->when($selectedBranchId, fn($q) => $q->where('invoices.branch_id', $selectedBranchId))
-            ->select('clients.client_name', DB::raw('SUM(invoices.total_amount) as total_revenue'))
+            ->select('clients.client_name', DB::raw("SUM({$attributedInvoiceAmountSql}) as total_revenue"))
             ->groupBy('clients.client_id', 'clients.client_name')
             ->orderByDesc('total_revenue')
             ->limit(10)
@@ -477,7 +526,25 @@ class DashboardApiController extends Controller
         $baseSalesQuery = Invoice::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
             ->when(true, fn($q) => $this->applyDateFilter($q, 'order_date', $f))->where('status', '!=', 'cancelled');
             
-        if ($employeeIdFilter) $baseSalesQuery->where('employee_id_sales', $employeeIdFilter);
+        if ($employeeIdFilter) {
+            $baseSalesQuery->where(function($q) use ($employeeIdFilter) {
+                $q->where('employee_id_sales', $employeeIdFilter)
+                  ->orWhere('serving_employee_id', $employeeIdFilter);
+            });
+        }
+
+        $empId = $employeeIdFilter ? (int) $employeeIdFilter : null;
+        $attributedAmountSql = "total_amount";
+        if ($empId) {
+            $attributedAmountSql = "(
+                CASE 
+                    WHEN employee_id_sales = {$empId} AND serving_employee_id = {$empId} THEN total_amount
+                    WHEN employee_id_sales = {$empId} THEN (total_amount * COALESCE(primary_commission_percentage, 100) / 100)
+                    WHEN serving_employee_id = {$empId} THEN (total_amount * COALESCE(serving_commission_percentage, 0) / 100)
+                    ELSE 0 
+                END
+            )";
+        }
 
         $salesStatsRaw = (clone $baseSalesQuery)->selectRaw("
             COUNT(CASE WHEN status = 'paid' THEN 1 END) as paid,
@@ -498,7 +565,7 @@ class DashboardApiController extends Controller
             COUNT(CASE WHEN status IN ('unpaid', 'partially_paid') AND DATEDIFF(due_date, CURRENT_DATE) > 7 THEN 1 END) as safe_due,
             SUM(CASE WHEN status IN ('unpaid', 'partially_paid') AND DATEDIFF(due_date, CURRENT_DATE) > 7 THEN (total_amount - amount_paid) ELSE 0 END) as safe_due_nominal,
 
-            COUNT(*) as total, SUM(total_amount) as total_value, COUNT(DISTINCT client_id) as distinct_clients
+            COUNT(*) as total, SUM({$attributedAmountSql}) as total_value, COUNT(DISTINCT client_id) as distinct_clients
         ")->first();
 
         $invoice_breakdown = [
@@ -527,9 +594,12 @@ class DashboardApiController extends Controller
         $recentInvoices = (clone $baseSalesQuery)->with(['client', 'salesperson'])->latest('order_date')->take(5)->get();
 
         $topClients = Invoice::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))
-                ->when($employeeIdFilter, fn($q) => $q->where('employee_id_sales', $employeeIdFilter))
+                ->when($employeeIdFilter, fn($q) => $q->where(function($q2) use ($employeeIdFilter) {
+                    $q2->where('employee_id_sales', $employeeIdFilter)
+                       ->orWhere('serving_employee_id', $employeeIdFilter);
+                }))
                 ->when(true, fn($q) => $this->applyDateFilter($q, 'order_date', $f))->where('status', '!=', 'cancelled')
-                ->select('client_id', DB::raw('SUM(total_amount) as total_spent'))
+                ->select('client_id', DB::raw("SUM({$attributedAmountSql}) as total_spent"))
                 ->with('client:client_id,client_name')->groupBy('client_id')->orderByDesc('total_spent')->take(5)->get();
 
         // 7. AGING SCHEDULE AR (Optimized)
@@ -660,7 +730,7 @@ class DashboardApiController extends Controller
         extract($f);
 
         // LOW STOCK ALERT
-        $lowStockProducts = Product::where('is_active', true)
+        $lowStockQuery = Product::where('is_active', true)
             ->join('product_stocks', function($join) use ($selectedBranchId) {
                 $join->on('products.product_id', '=', 'product_stocks.product_id');
                 if ($selectedBranchId) {
@@ -670,9 +740,13 @@ class DashboardApiController extends Controller
             ->where(function($q) {
                 $q->whereRaw('product_stocks.stock_quantity <= COALESCE(products.reorder_point, 0)')
                   ->orWhere('product_stocks.stock_quantity', '<=', 0);
-            })
+            });
+
+        $lowStockCount = (clone $lowStockQuery)->count();
+
+        $lowStockProducts = (clone $lowStockQuery)
             ->select('products.*', 'product_stocks.stock_quantity as current_stock', 'product_stocks.branch_id as stock_branch_id')
-            ->take(10)
+            ->take(15)
             ->get();
 
         $recentStockTransfers = StockTransfer::when($selectedBranchId, function($q) use ($selectedBranchId) {
@@ -703,6 +777,7 @@ class DashboardApiController extends Controller
 
         return response()->json([
             'lowStockProducts' => $lowStockProducts,
+            'lowStockCount' => $lowStockCount,
             'recentStockTransfers' => $recentStockTransfers,
             'deadStockProducts' => $deadStockProducts
         ]);
@@ -722,16 +797,30 @@ class DashboardApiController extends Controller
         
         $employeeIdFilter = \App\Models\Employee::where('user_id', $selectedUserId)->value('id');
         
+        $lowStockCount = Product::where('is_active', true)
+            ->join('product_stocks', function($join) use ($selectedBranchId) {
+                $join->on('products.product_id', '=', 'product_stocks.product_id');
+                if ($selectedBranchId) {
+                    $join->where('product_stocks.branch_id', '=', $selectedBranchId);
+                }
+            })
+            ->where(function($q) {
+                $q->whereRaw('product_stocks.stock_quantity <= COALESCE(products.reorder_point, 0)')
+                  ->orWhere('product_stocks.stock_quantity', '<=', 0);
+            })
+            ->count();
+
         $pendingActions = [
             'invoice_draft' => Invoice::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))->where('status', 'draft')->when($employeeIdFilter, fn($q) => $q->where('employee_id_sales', $employeeIdFilter))->count(),
             'po_draft' => ($isAdmin) ? PurchaseOrder::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))->where('status', 'draft')->count() : 0,
             'pending_clearance_count' => $pendingSalesPayments->count() + $pendingPoPayments->count(),
             'pending_clearance_amount' => $pendingSalesPayments->sum('amount') + $pendingPoPayments->sum('amount'),
-            'so_change_requests_pending' => OrderChangeRequest::when($selectedBranchId, fn($q) => $q->whereHas('clientOrder', fn($sq) => $sq->where('branch_id', $selectedBranchId)))->where('status', 'pending')->count(),
-            'stock_transfers_pending' => StockTransfer::when($selectedBranchId, fn($q) => $q->where(function($q2) use ($selectedBranchId) { $q2->where('origin_branch_id', $selectedBranchId)->orWhere('destination_branch_id', $selectedBranchId); }))->where('status', 'pending')->count(),
+            'so_change_requests_pending' => OrderChangeRequest::when($selectedBranchId, fn($q) => $q->whereHas('order', fn($sq) => $sq->where('branch_id', $selectedBranchId)))->whereHas('order', fn($q) => $q->where('order_source', 'sales'))->where('status', 'pending')->count(),
+            'stock_transfers_pending' => StockTransfer::when($selectedBranchId, fn($q) => $q->where(function($q2) use ($selectedBranchId) { $q2->where('origin_branch_id', $selectedBranchId)->orWhere('destination_branch_id', $selectedBranchId); }))->whereIn('status', ['pending_approval', 'in_transit'])->count(),
             'stock_opnames_draft' => StockOpname::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))->where('status', 'draft')->count(),
             'so_pending_count' => ClientOrder::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))->where('status', 'pending')->count(),
             'so_pending_review_count' => ClientOrder::when($selectedBranchId, fn($q) => $q->where('branch_id', $selectedBranchId))->where('status', 'pending_review')->count(),
+            'low_stock_count' => $lowStockCount,
         ];
 
         // CREDIT EXPOSURE ALERTS

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Halaman Tidak Ditemukan - Partner Portal</title>
+    <title>Halaman Tidak Ditemukan - Client Portal</title>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
     <style>
         body {
@@ -75,7 +75,7 @@
     <div class="container">
         <h1>404</h1>
         <h2>Halaman Tidak Ditemukan</h2>
-        <p>Maaf, halaman atau rujukan yang Anda cari di Partner Portal tidak tersedia, sudah kadaluarsa, atau Anda tidak memiliki izin akses.</p>
+        <p>Maaf, halaman atau rujukan yang Anda cari di Client Portal tidak tersedia, sudah kadaluarsa, atau Anda tidak memiliki izin akses.</p>
         <a href="/client">Kembali ke Portal</a>
     </div>
 </body>

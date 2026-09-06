@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\Tax;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 uses(RefreshDatabase::class);
 
@@ -154,4 +155,68 @@ it('tests non-linear flow (Confirm -> Pay -> Adjust -> Cancel Adjust)', function
     $invoice->refresh();
     expect($invoice->real_remaining_balance)->toBe(0.0);
     expect($invoice->status)->toBe('paid');
+});
+
+it('tests cancel scenarios requested by user', function () {
+    // 1. Create Invoice -> Draft -> Batal (Skenario 3)
+    $invoiceData1 = [
+        'client_id' => $this->client->client_id,
+        'order_date' => now()->format('Y-m-d'),
+        'due_date' => now()->addDays(7)->format('Y-m-d'),
+        'products' => [['product_id' => $this->product->product_id, 'quantity' => 1, 'custom_price' => 1000]]
+    ];
+    $this->post(route('admin.invoices.store'), $invoiceData1)->assertSessionHasNoErrors();
+    $inv1 = Invoice::latest('invoice_id')->first();
+    expect($inv1->status)->toBe('draft');
+    
+    $this->delete(route('admin.invoices.destroy', $inv1), ['cancel_reason' => 'Batal saat draft'])->assertSessionHasNoErrors();
+    $inv1->refresh();
+    expect($inv1->status)->toBe('cancelled');
+
+    // 2. Create Invoice -> Draft -> Ajukan Persetujuan -> Batal (Skenario 4)
+    $this->post(route('admin.invoices.store'), $invoiceData1)->assertSessionHasNoErrors();
+    $inv2 = Invoice::latest('invoice_id')->first();
+    $this->post(route('admin.invoices.request-approval', $inv2))->assertSessionHasNoErrors();
+    $inv2->refresh();
+    expect($inv2->status)->toBe('pending_approval');
+    
+    $this->delete(route('admin.invoices.destroy', $inv2), ['cancel_reason' => 'Batal saat pending'])->assertSessionHasNoErrors();
+    $inv2->refresh();
+    expect($inv2->status)->toBe('cancelled');
+
+    // 3. Create Invoice -> Draft -> Ajukan Persetujuan -> Posting -> Batal (Skenario 2)
+    $this->post(route('admin.invoices.store'), $invoiceData1)->assertSessionHasNoErrors();
+    $inv3 = Invoice::latest('invoice_id')->first();
+    $this->post(route('admin.invoices.request-approval', $inv3))->assertSessionHasNoErrors();
+    $this->post(route('admin.invoices.confirm', $inv3))->assertSessionHasNoErrors();
+    $inv3->refresh();
+    expect($inv3->status)->toBe('unpaid');
+    
+    $this->delete(route('admin.invoices.destroy', $inv3), ['cancel_reason' => 'Batal setelah posting'])->assertSessionHasNoErrors();
+    $inv3->refresh();
+    expect($inv3->status)->toBe('cancelled');
+
+    // 4. Create Invoice -> Posting -> Bayar Lunas -> Batal (Skenario 5 - Should Fail)
+    $this->post(route('admin.invoices.store'), $invoiceData1)->assertSessionHasNoErrors();
+    $inv4 = Invoice::latest('invoice_id')->first();
+    $this->post(route('admin.invoices.confirm', $inv4))->assertSessionHasNoErrors();
+    
+    $paymentData = [
+        'client_id' => $inv4->client_id,
+        'payment_date' => now()->format('Y-m-d'),
+        'payment_method_id' => \App\Models\PaymentMethod::where('type', 'direct')->first()->payment_method_id,
+        'company_bank_account_id' => \App\Models\CompanyBankAccount::first()->company_bank_account_id,
+        'total_amount' => $inv4->total_amount,
+        'invoice_ids' => [$inv4->invoice_id]
+    ];
+    $this->post(route('admin.bulk-invoice-payments.store'), $paymentData)->assertSessionHasNoErrors();
+    $inv4->refresh();
+    expect($inv4->status)->toBe('paid');
+    
+    // Attempt to cancel
+    $response = $this->delete(route('admin.invoices.destroy', $inv4), ['cancel_reason' => 'Mencoba membatalkan invoice lunas']);
+    // Session should have error
+    $response->assertSessionHas('error', 'Gagal: Invoice ini memiliki pembayaran yang tercatat. Silakan hapus/batalkan pembayaran terkait terlebih dahulu.');
+    $inv4->refresh();
+    expect($inv4->status)->toBe('paid'); // status should not change
 });

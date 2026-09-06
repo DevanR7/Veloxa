@@ -4,7 +4,7 @@ import { useConfirm } from "primevue/useconfirm";
 import { router } from '@inertiajs/vue3';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
-import Modal from '@/Components/UI/Modal.vue';
+import BottomSheet from '@/Components/UI/BottomSheet.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
 import { Banknote, Clock, Trash2, FileText, Undo2, Plus, AlertTriangle, Eye } from 'lucide-vue-next';
 import PaymentDetailModal from '@/Admin/Pages/Shared/PaymentDetailModal.vue';
@@ -224,7 +224,7 @@ const cancelSnapSession = () => {
         </div>
         
         <!-- Modal Alasan Pembatalan -->
-        <Modal :show="showCancelModal" header="Alasan Pembatalan Pembayaran" maxWidth="md" @close="showCancelModal = false">
+        <BottomSheet :show="showCancelModal" header="Alasan Pembatalan Pembayaran" maxWidth="md" @close="showCancelModal = false">
             <div class="p-6">
                 <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">Silakan masukkan alasan pembatalan pembayaran ini untuk keperluan riwayat (tracing) sistem.</p>
                 <TextInput v-model="cancelReason" label="Alasan Pembatalan (Wajib)" autofocus required placeholder="Cth: Salah input nominal bank..." />
@@ -233,7 +233,7 @@ const cancelSnapSession = () => {
                     <PrimaryButton label="Hapus Pembayaran" :icon="Trash2" severity="danger" class="!bg-red-600 hover:!bg-red-700 !border-red-600" @click="executeDeletePayment" />
                 </div>
             </div>
-        </Modal>
+        </BottomSheet>
 
         <!-- Modal Detail Pembayaran -->
         <PaymentDetailModal 

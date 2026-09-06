@@ -10,13 +10,14 @@ use Illuminate\Support\Facades\DB;
 use App\Models\Invoice;
 use App\Models\Client;
 use App\Models\User;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use App\Models\InvoiceReturnItem;
 use App\Traits\LogsActivity;
 use App\Traits\Tenantable;
 
 class InvoiceReturn extends Model
 {
-    use HasFactory, LogsActivity, Tenantable, \App\Traits\HasDocumentNumbering;
+    use HasFactory, LogsActivity, Tenantable, SoftDeletes, \App\Traits\HasDocumentNumbering;
     protected $primaryKey = 'return_id';
 
     protected $fillable = [ 
@@ -28,8 +29,10 @@ class InvoiceReturn extends Model
         'return_date',
         'return_handling_type',
         'notes',
+        'reject_reason',
         'total_amount',
         'total_hpp_amount',
+        'status',
     ];
 
     protected $casts = [
@@ -38,31 +41,27 @@ class InvoiceReturn extends Model
         'total_hpp_amount' => 'float',
     ];
 
-    public static function generateReturnNumber($date = null): string
+    public static function generateReturnNumber($date = null, $branchId = null): string
     {
         $date = $date ? \Carbon\Carbon::parse($date) : now();
         $year = $date->format('Y');
         $month = $date->format('m');
 
-        // --- MULTI-BRANCH LOGIC ---
-        $user = \Illuminate\Support\Facades\Auth::user();
-        $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
-        $branchId = $user ? $user->branch_id : null;
-
-        $prefix = "SR";
+        $prefix = \App\Models\Setting::getValue('prefix_sr', 'SR');
         
-        return self::generateGaplessNumber(
+        return self::generateStandardNumber(
             $date,
             $prefix,
             'invoice_returns',
             'return_number',
-            function($sequence) use ($prefix, $branchCode, $year, $month) {
-                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
-                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
-            },
-            $branchId,
-            'SR'
+            'SR',
+            $branchId
         );
+    }
+
+    public static function generateDraftNumber(): string
+    {
+        return 'DRAFT-' . now()->format('Ymd-His');
     }
 
     public function invoice(): BelongsTo
@@ -88,5 +87,10 @@ class InvoiceReturn extends Model
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class, 'branch_id');
+    }
+
+    public function cancellationLog(): \Illuminate\Database\Eloquent\Relations\MorphOne
+    {
+        return $this->morphOne(DocumentCancellationLog::class, 'document');
     }
 }

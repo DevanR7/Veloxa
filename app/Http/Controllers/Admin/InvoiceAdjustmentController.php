@@ -83,7 +83,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
 
         $adjustments = $query->latest('adjustment_date')
                              ->latest('adjustment_id')
-                             ->paginate(15)
+                             ->paginate(request('per_page', 15))
                              ->appends($request->query());
 
         $invoices = Invoice::where('status', '!=', 'cancelled')
@@ -106,7 +106,8 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
 
         $invoice->load('client');
 
-        $currencies = \App\Models\Currency::where('is_active', true)->get();
+        // $currencies = \App\Models\Currency::where('is_active', true)->get();
+        $currencies = [];
 
         return Inertia::render('InvoiceAdjustments/CreateManual', [
             'invoice' => $invoice,
@@ -120,7 +121,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
             'invoice_id' => 'required|exists:invoices,invoice_id',
             'adjustment_date' => 'required|date',
             'type' => 'required|in:credit_note,debit_note',
-            'currency_code' => 'required|exists:currencies,code',
+            'currency_code' => 'nullable|string|max:3',
             'amount' => 'required|numeric|min:0.01',
             'exchange_rate' => 'required|numeric|min:0.000001',
             'reason' => 'required|string|max:1000',
@@ -184,11 +185,12 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
         }
 
         $invoice->load('items.product', 'tax');
-        $products = Product::where('is_active', true)->orderBy('product_name')->get();
+        $products = Product::with('unit')->where('is_active', true)->orderBy('product_name')->get()->each->append(['selling_price']);
         $taxes = Tax::where('is_active', true)->get();
         $clients = Client::orderBy('client_name')->get();
         $salesUsers = Employee::getAvailableSales();
-        $currencies = \App\Models\Currency::where('is_active', true)->get();
+        // $currencies = \App\Models\Currency::where('is_active', true)->get();
+        $currencies = [];
 
         return Inertia::render('InvoiceAdjustments/CreateAuto', [
             'invoice' => $invoice,
@@ -213,7 +215,10 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
         
         $validated = $request->validate([
             'client_id' => 'required|exists:clients,client_id',
-            'salesperson_employee_id' => 'nullable|exists:employees,id',
+            'employee_id_sales' => 'nullable|exists:employees,id',
+            'serving_employee_id' => 'nullable|exists:employees,id',
+            'primary_commission_percentage' => 'nullable|numeric|min:0|max:100',
+            'serving_commission_percentage' => 'nullable|numeric|min:0|max:100',
             'order_date' => 'required|date',
             'due_date' => 'required|date',
             'total_coly' => 'nullable|integer|min:0',
@@ -236,7 +241,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
             'additional_costs' => 'nullable|array',
             'additional_costs.*.description' => 'required_with:additional_costs|string',
             'additional_costs.*.amount' => 'required_with:additional_costs|numeric',
-            'currency_code' => 'required|exists:currencies,code',
+            'currency_code' => 'nullable|string|max:3',
             'exchange_rate' => 'required|numeric|min:0.000001',
             'notes' => 'required|string|min:5',
             'document_notes' => 'nullable|string|max:1000',
@@ -248,7 +253,7 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
             
             $oldHeaderSnapshot = [
                 'client_id' => $invoice->client_id,
-                'salesperson_employee_id' => $invoice->salesperson_employee_id,
+                'employee_id_sales' => $invoice->employee_id_sales,
                 'order_date' => $invoice->order_date,
                 'due_date' => $invoice->due_date,
                 'total_coly' => $invoice->total_coly,
@@ -344,10 +349,47 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
                 }
             }
 
+            // Track item price / discount / additions / removals for changeLogs
+            foreach ($validated['products'] as $newItem) {
+                $prodId = $newItem['product_id'];
+                $oldItem = $oldItemsMap->get($prodId);
+                $product = Product::find($prodId);
+                $productName = $product ? $product->product_name : "ID #{$prodId}";
+
+                if ($oldItem) {
+                    $oldPrice = (float)$oldItem->price_per_unit;
+                    $newPrice = isset($newItem['price_per_unit']) ? (float)$newItem['price_per_unit'] : $oldPrice;
+                    if (abs($newPrice - $oldPrice) > 0.01) {
+                        $changeLogs[] = "{$productName}: Harga Rp " . number_format($oldPrice, 0, ',', '.') . " -> Rp " . number_format($newPrice, 0, ',', '.');
+                    }
+                    $oldDiscounts = $oldItem->discounts ? (array)$oldItem->discounts : [];
+                    $newDiscounts = !empty($newItem['discounts']) ? (array)$newItem['discounts'] : [];
+                    if ($oldDiscounts != $newDiscounts) {
+                        $changeLogs[] = "{$productName}: Diskon diubah";
+                    }
+                } else {
+                    $changeLogs[] = "{$productName}: Item baru ditambahkan";
+                }
+            }
+
+            foreach ($oldItemsMap as $oldProdId => $oldItem) {
+                $stillExists = collect($validated['products'])->pluck('product_id')->map(fn($id) => (string)$id)->contains((string)$oldProdId);
+                if (!$stillExists) {
+                    $oldProd = Product::find($oldProdId);
+                    $prodName = $oldProd ? $oldProd->product_name : "ID #{$oldProdId}";
+                    $changeLogs[] = "{$prodName}: Item Dihapus dari Faktur";
+                }
+            }
+
             if ($invoice->client_id != $validated['client_id']) $changeLogs[] = "Pelanggan diubah";
-            if ($invoice->salesperson_employee_id != ($validated['salesperson_employee_id'] ?? null)) $changeLogs[] = "Sales diubah";
+            if ($invoice->employee_id_sales != ($validated['employee_id_sales'] ?? null)) $changeLogs[] = "Sales Utama diubah";
+            if ($invoice->serving_employee_id != ($validated['serving_employee_id'] ?? null)) $changeLogs[] = "Sales Melayani diubah";
+            if ($invoice->primary_commission_percentage != ($validated['primary_commission_percentage'] ?? 100)) $changeLogs[] = "Persentase Komisi diubah";
+            if ($invoice->serving_commission_percentage != ($validated['serving_commission_percentage'] ?? 0)) $changeLogs[] = "Persentase Komisi Melayani diubah";
             if (\Carbon\Carbon::parse($invoice->order_date)->format('Y-m-d') != \Carbon\Carbon::parse($validated['order_date'])->format('Y-m-d')) $changeLogs[] = "Tanggal Faktur diubah";
-            if ($invoice->notes != ($validated['document_notes'] ?? null)) $changeLogs[] = "Catatan Dokumen diubah";
+            if (\Carbon\Carbon::parse($invoice->due_date)->format('Y-m-d') != \Carbon\Carbon::parse($validated['due_date'])->format('Y-m-d')) $changeLogs[] = "Jatuh Tempo diubah";
+            if ((int)($invoice->total_coly ?? 1) != (int)($validated['total_coly'] ?? 1)) $changeLogs[] = "Jumlah Koli diubah";
+            if (trim((string)$invoice->notes) !== trim((string)($validated['document_notes'] ?? ''))) $changeLogs[] = "Catatan Dokumen diubah";
 
             $applyDiscFee = $validated['apply_disc_fee'] ?? false;
             $discFeePercent = $validated['disc_fee_percent'] ?? null;
@@ -405,9 +447,46 @@ class InvoiceAdjustmentController extends Controller implements HasMiddleware
                 }
             }
 
+            // Generate new invoice number if order_date or sales or tax changed
+            $newInvoiceNumber = $invoice->invoice_number;
+            $hasTax = !empty($taxId);
+            $oldHasTax = !empty($invoice->tax_id);
+            if (\Carbon\Carbon::parse($invoice->order_date)->format('Y-m-d') != \Carbon\Carbon::parse($validated['order_date'])->format('Y-m-d') ||
+                $invoice->employee_id_sales != ($validated['employee_id_sales'] ?? null) ||
+                $oldHasTax != $hasTax ||
+                $invoice->client_id != $validated['client_id']
+            ) {
+                $orderSource = 'sales';
+                
+                $tempNumber = Invoice::generateInvoiceNumber(
+                    $validated['order_date'], 
+                    $validated['employee_id_sales'] ?? null, 
+                    $orderSource, 
+                    $hasTax, 
+                    $invoice->branch_id, 
+                    $validated['client_id']
+                );
+
+                // Extract old sequence (e.g. 0006)
+                if (preg_match('/\/(\d{4})(?:\/|$)/', $invoice->invoice_number, $matches)) {
+                    $oldSeq = $matches[1];
+                    $newInvoiceNumber = preg_replace('/\/(\d{4})(\/|$)/', "/{$oldSeq}$2", $tempNumber, 1);
+                } else {
+                    $newInvoiceNumber = $tempNumber;
+                }
+
+                if ($invoice->invoice_number !== $newInvoiceNumber) {
+                    $changeLogs[] = "Nomor Faktur: {$invoice->invoice_number} -> {$newInvoiceNumber}";
+                }
+            }
+
             $invoice->update([
+                'invoice_number' => $newInvoiceNumber,
                 'client_id' => $validated['client_id'],
-                'salesperson_employee_id' => $validated['salesperson_employee_id'] ?? null,
+                'employee_id_sales' => $validated['employee_id_sales'] ?? null,
+                'serving_employee_id' => $validated['serving_employee_id'] ?? null,
+                'primary_commission_percentage' => $validated['primary_commission_percentage'] ?? 100,
+                'serving_commission_percentage' => $validated['serving_commission_percentage'] ?? 0,
                 'order_date' => $validated['order_date'],
                 'due_date' => $validated['due_date'],
                 'total_coly' => $validated['total_coly'] ?? 1,

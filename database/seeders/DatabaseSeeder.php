@@ -33,19 +33,22 @@ class DatabaseSeeder extends Seeder
                 
                 // B. Master Data Akuntansi & Keuangan
                 ChartOfAccountsSeeder::class,   
-                CurrencySeeder::class,
+                // CurrencySeeder::class,
                 SettingSeeder::class, // Setting butuh COA
                 CompanyBankAccountSeeder::class, // Bank butuh COA
                 PaymentMethodSeeder::class,
                 TaxSeeder::class,
-                UnitSeeder::class,
+                //UnitSeeder::class,
                 
                 // C. Master Data Bisnis
                 SupplierSeeder::class,
                 ClientSeeder::class,
-                ProductSeeder::class,     
-                CategorySeeder::class,
+                LeadStageSeeder::class,
+                //ProductSeeder::class,     
+                //CategorySeeder::class,
                 CostCenterSeeder::class,
+                DisposalAccountsSeeder::class,
+                PrintTemplateSeeder::class,
                 
                 // D. Data Transaksi Awal (Opsional - untuk demo)
                 // PurchaseOrderSeeder::class,      
@@ -95,7 +98,7 @@ class DatabaseSeeder extends Seeder
             // Level 1 (Master Data)
             'products', 
             'categories', 'clients', 'suppliers', 'company_bank_accounts', 'payment_methods',
-            'taxes', 'units', 'currencies', 'announcements',
+            'taxes', 'units', 'currencies', 'announcements', 'print_templates',
 
             // Level 0 (System Core)
             'model_has_roles', 'model_has_permissions', 'role_has_permissions',

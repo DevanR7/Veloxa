@@ -28,7 +28,7 @@ class EmployeeController extends Controller
             $logs = \App\Models\AuditLog::with('user')
                 ->where('subject_type', 'App\Models\Employee')
                 ->latest()
-                ->paginate(15)
+                ->paginate(request('per_page', 15))
                 ->withQueryString();
             
             return Inertia::render('Employees/Index', [
@@ -56,7 +56,7 @@ class EmployeeController extends Controller
         }
 
         $employees = $query->latest()
-            ->paginate(10)
+            ->paginate(request('per_page', 10))
             ->withQueryString();
 
         return Inertia::render('Employees/Index', [

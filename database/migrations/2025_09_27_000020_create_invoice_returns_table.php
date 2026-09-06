@@ -22,9 +22,11 @@ return new class extends Migration
             $table->enum('return_handling_type', ['deduct_invoice', 'store_as_credit'])
                 ->default('deduct_invoice');
             $table->text('notes')->nullable();
+            $table->text('reject_reason')->nullable();
             $table->decimal('total_amount', 20, 2);
             $table->decimal('total_hpp_amount', 20, 2)->default(0);
             $table->string('status')->default('completed');
+            $table->softDeletes();
             $table->timestamps();
         });
     }

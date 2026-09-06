@@ -48,7 +48,7 @@ class SupplierController extends Controller implements HasMiddleware
             });
         }
 
-        $suppliers = $query->latest('supplier_id')->paginate(10)->withQueryString();
+        $suppliers = $query->latest('supplier_id')->paginate(request('per_page', 10))->withQueryString();
         
         return Inertia::render('Suppliers/Index', [
             'suppliers' => $suppliers,
@@ -111,22 +111,22 @@ class SupplierController extends Controller implements HasMiddleware
 
         switch ($tab) {
             case 'purchase_orders':
-                $data = $supplier->purchaseOrders()->latest('order_date')->paginate(10);
+                $data = $supplier->purchaseOrders()->latest('order_date')->paginate(request('per_page', 10));
                 return response()->json($data);
             
             case 'products':
-                $data = $supplier->products()->with(['category', 'unit'])->latest()->paginate(10);
+                $data = $supplier->products()->with(['category', 'unit'])->latest()->paginate(request('per_page', 10));
                 return response()->json($data);
 
             case 'ledger':
-                $data = $supplier->ledgers()->with('user')->latest('transaction_date')->latest('ledger_id')->paginate(10);
+                $data = $supplier->ledgers()->with('user')->latest('transaction_date')->latest('ledger_id')->paginate(request('per_page', 10));
                 return response()->json($data);
 
             case 'returns':
                 $returns = \App\Models\PurchaseReturn::where('supplier_id', $supplier->supplier_id)
                             ->with('purchaseOrder')
                             ->latest('return_date')
-                            ->paginate(10);
+                            ->paginate(request('per_page', 10));
                 return response()->json($returns);
 
             case 'adjustments':
@@ -135,7 +135,7 @@ class SupplierController extends Controller implements HasMiddleware
                             })
                             ->with('purchaseOrder')
                             ->latest('adjustment_date')
-                            ->paginate(10);
+                            ->paginate(request('per_page', 10));
                 return response()->json($data);
 
             default:

@@ -6,9 +6,12 @@ import Toast from 'primevue/toast';
 import ConfirmDialog from 'primevue/confirmdialog';
 import { CheckCircle2, XCircle, AlertTriangle, Info, X } from 'lucide-vue-next';
 
+import { useTranslation } from '@/Composables/useTranslation';
+
 // Integrasi Notifikasi Toast Otomatis via Flash Message
 const page = usePage();
 const toast = useToast();
+const { __ } = useTranslation();
 
 let removeErrorListener = null;
 
@@ -17,15 +20,15 @@ const showFlashMessages = () => {
     if (!flash) return;
 
     if (flash.success) {
-        toast.add({ severity: 'success', summary: 'Berhasil', detail: flash.success, life: 4000 });
+        toast.add({ severity: 'success', summary: __('toast.success', {}, 'Berhasil'), detail: flash.success, life: 4000 });
         flash.success = null;
     }
     if (flash.error) {
-        toast.add({ severity: 'error', summary: 'Gagal', detail: flash.error, life: 5000 });
+        toast.add({ severity: 'error', summary: __('toast.error', {}, 'Gagal'), detail: flash.error, life: 5000 });
         flash.error = null;
     }
     if (flash.message) {
-        toast.add({ severity: 'info', summary: 'Info', detail: flash.message, life: 4000 });
+        toast.add({ severity: 'info', summary: __('toast.info', {}, 'Info'), detail: flash.message, life: 4000 });
         flash.message = null;
     }
 };
@@ -48,10 +51,10 @@ onMounted(() => {
 
             toast.add({ 
                 severity: 'warn', 
-                summary: isAuthError ? 'Gagal Login' : 'Peringatan Form', 
+                summary: isAuthError ? __('toast.login_failed', {}, 'Gagal Login') : __('toast.form_warning', {}, 'Peringatan Form'), 
                 detail: firstError 
-                    ? (isAuthError ? firstError : `${firstError} (Silakan cek isian form bertanda merah)`) 
-                    : 'Silakan lengkapi data formulir yang bertanda merah.', 
+                    ? (isAuthError ? firstError : `${firstError} (${__('toast.form_check', {}, 'Silakan cek isian form bertanda merah')})`) 
+                    : __('toast.form_complete', {}, 'Silakan lengkapi data formulir yang bertanda merah.'), 
                 life: 5000 
             });
         }
@@ -59,7 +62,7 @@ onMounted(() => {
 
     // Override native window.alert to use PrimeVue Toast globally
     window.alert = (message) => {
-        toast.add({ severity: 'warn', summary: 'Peringatan', detail: message, life: 5000 });
+        toast.add({ severity: 'warn', summary: __('toast.warning', {}, 'Peringatan'), detail: message, life: 5000 });
     };
 });
 

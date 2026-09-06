@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
+use App\Models\Client;
 use App\Models\ClientOrder;
 use Illuminate\Http\Request; 
 use Illuminate\Support\Facades\Auth;
@@ -17,12 +18,14 @@ class SalesPlacedOrderController extends Controller
 {
     public function index(Request $request): Response
     {
-        $client = Auth::guard('client')->user();
-        $query = $client->orders()->where('order_source', 'sales')->where('status', '!=', 'draft');
+        $client = Client::findOrFail(session('active_client_id'));
+        $query = $client->orders()
+            ->where('order_source', 'sales')
+            ->whereNotIn('status', ['draft', 'pending', 'pending_review']);
 
         $uniqueDates = $client->orders()
             ->where('order_source', 'sales')
-            ->where('status', '!=', 'draft')
+            ->whereNotIn('status', ['draft', 'pending', 'pending_review'])
             ->select(DB::raw("DATE_FORMAT(order_date, '%Y-%m') as ym"))
             ->distinct()
             ->orderBy('ym', 'desc')
@@ -56,8 +59,8 @@ class SalesPlacedOrderController extends Controller
 
     public function show(ClientOrder $order): Response|RedirectResponse
     {
-        if ($order->client_id !== Auth::guard('client')->id() || $order->status === 'draft') {
-            return redirect()->route('client.sales-orders.index')->with('error', 'Pesanan tidak ditemukan.');
+        if ($order->client_id !== session('active_client_id') || in_array($order->status, ['draft', 'pending', 'pending_review'])) {
+            return redirect()->route('client.sales-orders.index')->with('error', 'Pesanan tidak ditemukan atau sedang dalam proses peninjauan internal.');
         }
 
         $order->load(['items.product', 'salesperson', 'changeRequests.items.product', 'changeRequests.processor']);

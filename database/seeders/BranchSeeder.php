@@ -19,20 +19,20 @@ class BranchSeeder extends Seeder
             'phone' => '081-809-550-671',
         ]);
 
-        // 2. Cabang Bergantung Pusat (TDS)
+        // 2. Cabang Djansen
         Branch::create([
-            'name' => 'Cabang Jogja (TDS)',
-            'code' => 'TDS-JOGJA',
+            'name' => 'Cabang Djansen',
+            'code' => 'DJANSEN',
             'is_hq' => false,
             'inventory_source_branch_id' => $hq->id,
             'address' => 'Jl. Malioboro, Yogyakarta',
             'phone' => '081-123-456-789',
         ]);
 
-        // 3. Cabang Mandiri (MAN)
+        // 3. Cabang Kelvin
         Branch::create([
-            'name' => 'Cabang Surabaya (Mandiri)',
-            'code' => 'MAN-SBY',
+            'name' => 'Cabang Kelvin',
+            'code' => 'KELVIN',
             'is_hq' => false,
             'inventory_source_branch_id' => null,
             'address' => 'Jl. Tunjungan, Surabaya',

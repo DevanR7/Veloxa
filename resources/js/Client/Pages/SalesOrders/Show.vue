@@ -15,7 +15,7 @@ import {
     Package, Calendar, User, FileText, CheckCircle2, 
     AlertCircle, FileEdit, Clock, XCircle, ChevronDown, ChevronUp, 
     Info, History, DollarSign, Tag, ShieldCheck, CornerDownRight, 
-    Receipt, Check
+    Receipt, Check, Trash2
 } from 'lucide-vue-next';
 
 const props = defineProps({
@@ -100,8 +100,12 @@ const hasPendingRequest = computed(() => {
     return changeRequests.value.some(r => r.status === 'pending');
 });
 
+const negotiationRequest = computed(() => {
+    return changeRequests.value.find(r => r.status === 'negotiation');
+});
+
 const canRequestChange = computed(() => {
-    return !['completed', 'cancelled', 'rejected'].includes(props.order?.status) && !hasPendingRequest.value;
+    return ['approved', 'pending', 'pending_review'].includes(props.order?.status) && !props.order?.invoice_id && !hasPendingRequest.value && !negotiationRequest.value;
 });
 
 // parsing notes dan log sistem
@@ -164,12 +168,10 @@ const orderSteps = computed(() => {
         ];
     }
 
-    const step1State = status !== 'pending' && status !== 'pending_review' ? 'completed' : 'active';
+    const step1State = status === 'draft' ? 'active' : (['pending', 'pending_review'].includes(status) ? 'active' : 'completed');
     
     let step2State = 'pending';
-    if (status === 'approved') {
-        step2State = 'active';
-    } else if (['processing', 'completed'].includes(status)) {
+    if (['approved', 'processing', 'completed'].includes(status)) {
         step2State = 'completed';
     }
     
@@ -355,6 +357,28 @@ const orderSteps = computed(() => {
             </div>
         </div>
 
+        <!-- Banner Counter-Proposal (Negosiasi) dari Admin -->
+        <div 
+            v-if="negotiationRequest" 
+            class="mb-6 p-4 bg-indigo-50 dark:bg-indigo-950/40 border-l-4 border-indigo-600 rounded-lg shadow-sm flex flex-col sm:flex-row sm:items-center gap-4 text-sm"
+        >
+            <div class="p-2.5 bg-white dark:bg-indigo-900/60 rounded-full text-indigo-600 shadow-sm shrink-0 mx-auto sm:mx-0">
+                <ArrowRightLeft class="w-6 h-6" />
+            </div>
+            <div class="flex-1 text-center sm:text-left">
+                <h4 class="font-bold text-indigo-900 dark:text-indigo-200 text-base">Tinjau Usulan Balasan (Rekonsiliasi) Admin</h4>
+                <p class="text-indigo-700 dark:text-indigo-400 mt-1">Admin telah merespons pengajuan perubahan Anda dengan rincian penyesuaian (Counter-Proposal).</p>
+            </div>
+            <div class="shrink-0 flex justify-center mt-2 sm:mt-0">
+                <Link 
+                    :href="route('client.requestChange.reviewReconciliation', [order.order_id, negotiationRequest.request_id])" 
+                    class="inline-flex items-center gap-2 px-4 py-2 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition-colors"
+                >
+                    Tinjau Sekarang
+                </Link>
+            </div>
+        </div>
+
         <!-- Single Unified Master Card (Layout Faktur / Order Document) -->
         <div class="space-y-6 mb-6">
             <CardWrapper>
@@ -527,15 +551,24 @@ const orderSteps = computed(() => {
                             <Link 
                                 v-if="canRequestChange" 
                                 :href="route('client.sales-orders.requestChange.create', order.order_id)"
-                                class="w-full block"
+                                class="w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold py-2.5 px-4 rounded-md text-sm flex items-center justify-center gap-2 transition-colors shadow-xs focus:outline-none focus:ring-2 focus:ring-amber-500"
                             >
-                                <button class="w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold py-2.5 px-4 rounded-md text-sm flex items-center justify-center gap-2 transition-colors shadow-xs focus:outline-none focus:ring-2 focus:ring-amber-500">
-                                    <FileEdit class="w-4 h-4" /> Ajukan Perubahan Pesanan
-                                </button>
+                                <FileEdit class="w-4 h-4" /> Ajukan Perubahan Pesanan
                             </Link>
 
-                            <div v-else-if="hasPendingRequest" class="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-md text-xs text-amber-800 dark:text-amber-300 text-center font-semibold">
-                                Pengajuan Perubahan Dalam Peninjauan Admin
+                            <div v-else-if="hasPendingRequest" class="flex flex-col gap-2">
+                                <div class="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-md text-xs text-amber-800 dark:text-amber-300 text-center font-semibold">
+                                    Pengajuan Perubahan Dalam Peninjauan Admin
+                                </div>
+                                <Link 
+                                    :href="route('client.sales-orders.requestChange.destroy', [order.order_id, changeRequests.find(r => r.status === 'pending')?.request_id])"
+                                    method="delete"
+                                    as="button"
+                                    type="button"
+                                    class="w-full bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 font-semibold py-2 px-3 rounded-md text-sm flex items-center justify-center gap-2 transition-colors shadow-xs border border-rose-200 dark:border-rose-800/60"
+                                >
+                                    <Trash2 class="w-4 h-4" /> Tarik Pengajuan Perubahan
+                                </Link>
                             </div>
                         </div>
                     </div>

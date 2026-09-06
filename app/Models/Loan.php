@@ -57,34 +57,24 @@ class Loan extends Model
         return $this->morphOne(\App\Models\DocumentCancellationLog::class, 'document');
     }
 
-    public static function generateNumber($date = null): string
+    public static function generateNumber($date = null, $branchId = null): string
     {
-        try {
-            $parsedDate = $date ? \Carbon\Carbon::parse($date) : now();
-        } catch (\Exception $e) {
-            $parsedDate = now();
+        $d = $date ? \Carbon\Carbon::parse($date) : now();
+        $user = \Illuminate\Support\Facades\Auth::user();
+        
+        if (!$branchId && $user && $user->branch_id) {
+            $branchId = $user->branch_id;
         }
 
-        $year = $parsedDate->format('Y');
-        $month = $parsedDate->format('m');
-        
-        $user = auth()->user();
-        $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
-        $branchId = $user ? $user->branch_id : null;
+        $prefix = strtoupper(\App\Models\Setting::getValue('prefix_loan', 'LOAN'));
 
-        $prefix = "LOAN";
-        
-        return self::generateGaplessNumber(
-            $parsedDate, 
-            $prefix, 
-            'loans', 
+        return self::generateStandardNumber(
+            $d,
+            $prefix,
+            'loans',
             'loan_number',
-            function($sequence) use ($prefix, $branchCode, $year, $month) {
-                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
-                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
-            },
-            $branchId, 
-            'LOAN'
+            'loans',
+            $branchId
         );
     }
 }

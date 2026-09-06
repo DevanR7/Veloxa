@@ -3,7 +3,8 @@ defineProps({
     title: { type: String, required: true },
     subtitle: { type: String, default: null },
     badge: { type: String, default: null },
-    badgeVariant: { type: String, default: 'secondary' }
+    badgeVariant: { type: String, default: 'secondary' },
+    icon: { type: [String, Object, Function], default: null }
 });
 
 const getBadgeClasses = (variant) => {
@@ -23,6 +24,7 @@ const getBadgeClasses = (variant) => {
         
         <div>
             <div class="flex flex-wrap items-center gap-2.5">
+                <component v-if="icon && (typeof icon === 'object' || typeof icon === 'function')" :is="icon" :size="24" class="text-gray-700 dark:text-gray-300 shrink-0" />
                 <h1 class="text-2xl font-bold text-gray-900 dark:text-white">{{ title }}</h1>
                 <span v-if="badge" :class="['px-2.5 py-0.5 rounded-full text-xs font-bold border shadow-sm tracking-wide', getBadgeClasses(badgeVariant)]">
                     {{ badge }}

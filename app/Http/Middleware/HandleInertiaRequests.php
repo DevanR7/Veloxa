@@ -7,6 +7,7 @@ use Inertia\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
 use App\Models\Announcement;
+use App\Models\Client;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -15,7 +16,7 @@ class HandleInertiaRequests extends Middleware
      *
      * @var string
      */
-    protected $rootView = 'app';
+    protected $rootView = 'client.app';
 
     /**
      * Determine the root view that is loaded on the first page visit.
@@ -28,10 +29,6 @@ class HandleInertiaRequests extends Middleware
 
         if ($request->is('client') || $request->is('client/*')) {
             return 'client.app';
-        }
-
-        if ($request->is('partner') || $request->is('partner/*')) {
-            return 'partner.app';
         }
 
         return $this->rootView;
@@ -56,6 +53,10 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             
+            'locale' => fn () => app()->getLocale(),
+            'translations' => fn () => $this->getTranslations(app()->getLocale()),
+            'csrf_token' => fn () => csrf_token(),
+
             // 1. Konfigurasi Aplikasi Global (Lazy Evaluation & Caching)
             'appName' => config('app.name'),
             'systemVersion' => fn () => Cache::remember('system_version', 3600, function () {
@@ -100,9 +101,10 @@ class HandleInertiaRequests extends Middleware
                         'permissions' => $request->user()->getAllPermissions()->pluck('name'),
                         'employee_id' => $request->user()->employee ? $request->user()->employee->id : null,
                     ] : [
-                        'id'          => $request->user()->client_id,
-                        'full_name'   => $request->user()->client_name,
-                        'username'    => $request->user()->client_name,
+                        // ClientUser (bukan Client lagi)
+                        'id'          => $request->user()->client_user_id,
+                        'full_name'   => $request->user()->name,
+                        'username'    => $request->user()->name,
                         'email'       => $request->user()->email,
                         'avatar_url'  => $request->user()->avatar_url,
                         'isGlobal'    => false,
@@ -112,16 +114,30 @@ class HandleInertiaRequests extends Middleware
                         'employee_id' => null,
                     ]
                 ) : null,
+                // Perusahaan aktif (dari session)
+                'activeClient' => fn () => session('active_client_id')
+                    ? Client::find(session('active_client_id'))
+                    : null,
+                // Daftar perusahaan yang bisa diakses user
+                'availableClients' => fn () => (auth()->guard('client')->user())
+                    ? auth()->guard('client')->user()->clients()->get(['clients.client_id', 'client_name'])
+                    : [],
             ],
 
             // 6. Badges / Beacons data untuk Sidebar (Lazy-loaded)
             'badges' => fn () => ($request->user() instanceof \App\Models\User)
                 ? [
-                    // Client Order badges
+                    // Sales Order Internal badges
                     'badgePendingOrders' => $this->getPendingOrdersCount(),
+                    'badgeSalesChangeRequests' => $this->getPendingSalesChangeRequests(),
+                    'badgeTotalSalesOrderInternalGroup' => ($this->getPendingOrdersCount() + $this->getPendingSalesChangeRequests()),
+
+                    // Client Order & Live Chat badges
                     'badgeClientReviews' => $this->getPendingClientReviews(),
-                    'badgeChangeRequests' => $this->getPendingChangeRequests(),
-                    'badgeTotalClientOrderGroup' => ($this->getPendingOrdersCount() + $this->getPendingClientReviews() + $this->getPendingChangeRequests()),
+                    'badgeClientChangeRequests' => $this->getPendingClientChangeRequests(),
+                    'badgeChangeRequests' => ($this->getPendingSalesChangeRequests() + $this->getPendingClientChangeRequests()),
+                    'badgeUnreadChats' => $this->getUnreadChatCount($request),
+                    'badgeTotalClientOrderGroup' => ($this->getPendingClientReviews() + $this->getPendingClientChangeRequests() + $this->getUnreadChatCount($request)),
                     
                     // Invoice / Billing badges
                     'badgeOverdueInvoices' => $this->getOverdueInvoices($request),
@@ -159,15 +175,31 @@ class HandleInertiaRequests extends Middleware
                         + $this->getDraftBankReconciliations($request)
                         + $this->getDraftRecurringJournals($request)),
                 ]
-                : (auth()->guard('client')->user() 
-                    ? [
-                        // Client badges
-                        'badgePendingClientOrders' => $this->getClientPendingOrders(auth()->guard('client')->user()),
-                        'badgeUnpaidInvoices' => $this->getClientUnpaidInvoices(auth()->guard('client')->user()),
-                        'badgeOverdueInvoicesClient' => $this->getClientOverdueInvoices(auth()->guard('client')->user()),
-                        'badgeTotalBillingGroup' => $this->getClientUnpaidInvoices(auth()->guard('client')->user()),
-                      ]
-                    : []),
+                : (function () {
+                    $clientId = session('active_client_id');
+                    if (!$clientId) return [];
+                    $client = \App\Models\Client::find($clientId);
+                    if (!$client) return [];
+
+                    $onlineOrdersCount = $this->getClientOnlineOrdersCount($client);
+                    $salesOrdersCount  = $this->getClientSalesOrdersCount($client);
+                    $unpaidInvoices    = $this->getClientUnpaidInvoices($client);
+                    $overdueInvoices   = $this->getClientOverdueInvoices($client);
+                    $pendingPayments   = $this->getClientPendingPaymentsCount($client);
+
+                    return [
+                        'badgeClientOnlineOrders'    => $onlineOrdersCount,
+                        'badgeClientSalesOrders'     => $salesOrdersCount,
+                        'badgeClientSalesQuotations' => $this->getClientSalesQuotationsCount($client),
+                        'badgeUnpaidInvoices'        => $unpaidInvoices,
+                        'badgeOverdueInvoicesClient' => $overdueInvoices,
+                        'badgePendingPayments'       => $pendingPayments,
+
+                        'badgeTotalClientOrderGroup' => $onlineOrdersCount,
+                        'badgeTotalSalesOrderGroup'  => $salesOrdersCount,
+                        'badgeTotalBillingGroup'     => ($unpaidInvoices + $pendingPayments),
+                    ];
+                })(),
         ];
     }
 
@@ -175,7 +207,7 @@ class HandleInertiaRequests extends Middleware
     {
         try {
             if (\Illuminate\Support\Facades\Schema::hasTable('orders')) { 
-                return \App\Models\ClientOrder::whereIn('status', ['draft', 'pending'])->count();
+                return \App\Models\ClientOrder::where('order_source', 'sales')->whereIn('status', ['draft', 'pending'])->count();
             }
         } catch (\Exception $e) { }
         return 0;
@@ -186,6 +218,30 @@ class HandleInertiaRequests extends Middleware
         try {
             if (\Illuminate\Support\Facades\Schema::hasTable('orders')) { 
                 return \App\Models\ClientOrder::where('order_source', 'client')->where('status', 'pending_review')->count();
+            }
+        } catch (\Exception $e) { }
+        return 0;
+    }
+
+    private function getPendingSalesChangeRequests()
+    {
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('order_change_requests')) { 
+                return \App\Models\OrderChangeRequest::whereHas('order', function($q) {
+                    $q->where('order_source', 'sales');
+                })->where('status', 'pending')->count();
+            }
+        } catch (\Exception $e) { }
+        return 0;
+    }
+
+    private function getPendingClientChangeRequests()
+    {
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('order_change_requests')) { 
+                return \App\Models\OrderChangeRequest::whereHas('order', function($q) {
+                    $q->where('order_source', 'client');
+                })->where('status', 'pending')->count();
             }
         } catch (\Exception $e) { }
         return 0;
@@ -398,14 +454,80 @@ class HandleInertiaRequests extends Middleware
         return 0;
     }
 
-    private function getClientPendingOrders($client)
+    private function getClientOnlineOrdersCount($client)
     {
         try {
             if (\Illuminate\Support\Facades\Schema::hasTable('orders')) { 
-                return \App\Models\ClientOrder::where('client_id', $client->client_id)
-                    ->whereIn('status', ['pending', 'pending_review'])
+                $unfinishedOrders = \App\Models\ClientOrder::where('client_id', $client->client_id)
+                    ->where('order_source', 'client')
+                    ->whereNotIn('status', ['completed', 'cancelled', 'rejected'])
+                    ->count();
+
+                $pendingChangeRequests = \Illuminate\Support\Facades\Schema::hasTable('order_change_requests')
+                    ? \App\Models\OrderChangeRequest::where('client_id', $client->client_id)
+                        ->where('status', 'pending')
+                        ->whereHas('order', fn($q) => $q->where('order_source', 'client'))
+                        ->count()
+                    : 0;
+
+                return $unfinishedOrders + $pendingChangeRequests;
+            }
+        } catch (\Exception $e) { }
+        return 0;
+    }
+
+    private function getClientSalesQuotationsCount($client)
+    {
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('sales_quotations')) { 
+                return \App\Models\SalesQuotation::where('client_id', $client->client_id)
+                    ->where('status', 'negotiation')
                     ->count();
             }
+        } catch (\Exception $e) { }
+        return 0;
+    }
+
+    private function getClientSalesOrdersCount($client)
+    {
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('orders')) { 
+                $unfinishedOrders = \App\Models\ClientOrder::where('client_id', $client->client_id)
+                    ->where('order_source', 'sales')
+                    ->whereNotIn('status', ['draft', 'completed', 'cancelled', 'rejected'])
+                    ->count();
+
+                $pendingChangeRequests = \Illuminate\Support\Facades\Schema::hasTable('order_change_requests')
+                    ? \App\Models\OrderChangeRequest::where('client_id', $client->client_id)
+                        ->where('status', 'pending')
+                        ->whereHas('order', fn($q) => $q->where('order_source', 'sales'))
+                        ->count()
+                    : 0;
+
+                return $unfinishedOrders + $pendingChangeRequests;
+            }
+        } catch (\Exception $e) { }
+        return 0;
+    }
+
+    private function getClientPendingPaymentsCount($client)
+    {
+        try {
+            $singlePaymentsCount = 0;
+            if (\Illuminate\Support\Facades\Schema::hasTable('payments')) { 
+                $singlePaymentsCount = \App\Models\Payment::whereHas('invoice', fn($q) => $q->where('client_id', $client->client_id))
+                    ->whereIn('status', ['pending_verification', 'pending_clearance'])
+                    ->count();
+            }
+
+            $bulkPaymentsCount = 0;
+            if (\Illuminate\Support\Facades\Schema::hasTable('bulk_invoice_payments')) { 
+                $bulkPaymentsCount = \App\Models\BulkInvoicePayment::where('client_id', $client->client_id)
+                    ->whereIn('status', ['pending_verification', 'pending'])
+                    ->count();
+            }
+
+            return $singlePaymentsCount + $bulkPaymentsCount;
         } catch (\Exception $e) { }
         return 0;
     }
@@ -433,5 +555,39 @@ class HandleInertiaRequests extends Middleware
             }
         } catch (\Exception $e) { }
         return 0;
+    }
+
+    private function getUnreadChatCount(Request $request)
+    {
+        $user = $request->user();
+        if (!$user) return 0;
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('chat_messages') && \Illuminate\Support\Facades\Schema::hasTable('chat_threads')) { 
+                return \App\Models\ChatMessage::where('sender_id', '!=', $user->user_id)
+                    ->where('is_read', false)
+                    ->whereHas('thread', function ($q) use ($user) {
+                        $q->where('type', 'client')
+                          ->orWhere(function ($sub) use ($user) {
+                              $sub->where('type', 'internal')
+                                  ->where(function ($sub2) use ($user) {
+                                      $sub2->where('assigned_admin_id', $user->user_id)
+                                           ->orWhere('target_admin_id', $user->user_id);
+                                  });
+                          });
+                    })
+                    ->count();
+            }
+        } catch (\Exception $e) { }
+        return 0;
+    }
+
+    private function getTranslations(string $locale): array
+    {
+        $path = lang_path("{$locale}.json");
+        if (file_exists($path)) {
+            $content = file_get_contents($path);
+            return json_decode($content, true) ?? [];
+        }
+        return [];
     }
 }

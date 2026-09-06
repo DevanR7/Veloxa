@@ -14,40 +14,59 @@ class ClientSeeder extends Seeder
      */
     public function run(): void
     {
-        DB::table('clients')->insert([
+        $clientsData = [
             [
                 'client_name'      => 'Toko Besi Maju Mundur',
                 'person_in_charge' => 'Pak Eko',
                 'address'          => 'Jl. Pahlawan No. 10, Semarang',
-                'phone_numbers'    => json_encode(['085678901234']),
-                'email'            => 'ekomaju@example.com',
-                'password'         => Hash::make('password'), // ✅ sudah bisa dipakai
+                'phone_numbers'    => ['085678901234'],
+                'email'            => 'devanramiroputratjen@gmail.com', // Company email
+                'password'         => Hash::make('password'), // User password
                 'is_approved'      => true,
-                'created_at'       => now(),
-                'updated_at'       => now(),
             ],
             [
                 'client_name'      => 'Toko Bangunan Kokoh',
                 'person_in_charge' => 'Ibu Wati',
                 'address'          => 'Jl. Gajah Mada No. 25, Semarang',
-                'phone_numbers'    => json_encode(['085712345678']),
+                'phone_numbers'    => ['085712345678'],
                 'email'            => 'watikokoh@example.com',
                 'password'         => Hash::make('password'),
                 'is_approved'      => true,
-                'created_at'       => now(),
-                'updated_at'       => now(),
             ],
             [
                 'client_name'      => 'PT. Bangun Jaya Persada',
                 'person_in_charge' => 'Bpk. Ahmad Sujatmiko',
                 'email'            => 'procurement@bangunjaya.co.id',
-                'password'         => bcrypt('password123'),
+                'password'         => Hash::make('password123'),
                 'is_approved'      => true,
                 'address'          => 'Jl. Gatot Subroto No. 45, Jakarta Selatan',
-                'phone_numbers'    => json_encode(['085712345678']),
-                'created_at'       => now(),
-                'updated_at'       => now(),
+                'phone_numbers'    => ['085712345678'],
             ],
-        ]);
+        ];
+
+        foreach ($clientsData as $data) {
+            $client = \App\Models\Client::create([
+                'client_name'      => $data['client_name'],
+                'person_in_charge' => $data['person_in_charge'],
+                'address'          => $data['address'],
+                'phone_numbers'    => $data['phone_numbers'],
+                'email'            => $data['email'],
+                'is_approved'      => $data['is_approved'],
+            ]);
+
+            $clientUser = \App\Models\ClientUser::firstOrCreate(
+                ['email' => $data['email']],
+                [
+                    'name' => $data['person_in_charge'],
+                    'password' => $data['password'],
+                    'is_locked' => false,
+                ]
+            );
+
+            $clientUser->clients()->attach($client->client_id, [
+                'is_default' => true,
+                'role' => 'admin',
+            ]);
+        }
     }
 }

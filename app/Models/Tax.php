@@ -16,11 +16,14 @@ class Tax extends Model
         'name',
         'rate',
         'is_active',
+        'tax_type',
+        'is_withholding',
     ];
 
     protected $casts = [
         'rate' => 'float',
         'is_active' => 'boolean',
+        'is_withholding' => 'boolean',
     ];
     
     public function invoices()

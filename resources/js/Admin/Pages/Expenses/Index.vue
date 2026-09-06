@@ -242,7 +242,7 @@ const requestApproval = (id) => router.post(route('admin.expenses.requestApprova
                 </template>
             </ResponsiveTable>
 
-            <DataTablePaginator :totalRecords="expenses.total" :rows="expenses.per_page" :first="(expenses.current_page - 1) * expenses.per_page" @page="(e) => router.get(route('admin.expenses.index', { page: e.page + 1, ...route().params }), {}, { preserveState: true, preserveScroll: true })" />
+            <DataTablePaginator :totalRecords="expenses.total" :rows="expenses.per_page" :first="(expenses.current_page - 1) * expenses.per_page" @page="(e) => router.get(route('admin.expenses.index', { ...route().params, page: e.page + 1, per_page: e.rows }), {}, { preserveState: true, preserveScroll: true })" />
         </div>
 
         <Modal :show="showCancelModal" header="Batalkan Dokumen Pengeluaran (Void)" maxWidth="md" @close="showCancelModal = false">

@@ -33,14 +33,15 @@ return new class extends Migration
             $table->foreignId('branch_id')->nullable()->constrained()->nullOnDelete();
             
             // Employment and Status
-            $table->enum('status', ['active', 'inactive', 'terminated', 'resigned'])->default('active');
-            $table->enum('employment_status', ['permanent', 'contract', 'intern'])->default('permanent');
+            $table->enum('status', ['active', 'inactive', 'terminated', 'resigned'])->default('inactive');
+            $table->enum('employment_status', ['permanent', 'contract', 'probation', 'intern', 'freelance', 'part_time', 'daily'])->nullable()->default(null);
             $table->date('resignation_date')->nullable();
             
             // Payroll / Finance Basic Info
             $table->string('bank_name')->nullable();
             $table->string('bank_account_number')->nullable();
             $table->string('npwp')->nullable();
+            $table->string('photo_path')->nullable();
             
             $table->timestamps();
             $table->softDeletes();

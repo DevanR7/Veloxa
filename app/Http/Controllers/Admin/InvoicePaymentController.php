@@ -158,6 +158,7 @@ class InvoicePaymentController extends Controller implements HasMiddleware
     private function processDepositPayment(Invoice $invoice, Client $client, $amount, $date)
     {
         $payment = $invoice->payments()->create([
+            'payment_number' => Payment::generateReceiptNumber($date, $invoice->branch_id),
             'branch_id' => $invoice->branch_id, // SUNTIKAN BRANCH_ID
             'amount' => $amount,
             'payment_date' => $date,
@@ -206,6 +207,7 @@ class InvoicePaymentController extends Controller implements HasMiddleware
         $status = ($pm && $pm->internal_status_default == 'pending_verification') ? 'pending_verification' : 'completed';
 
         $payment = $invoice->payments()->create([
+            'payment_number' => Payment::generateReceiptNumber($data['payment_date'], $invoice->branch_id),
             'branch_id' => $invoice->branch_id, // SUNTIKAN BRANCH_ID
             'amount' => $totalInput, 
             'payment_date' => $data['payment_date'],
@@ -288,7 +290,8 @@ class InvoicePaymentController extends Controller implements HasMiddleware
 
         $request->validate([
             'use_credit' => 'boolean',
-            'payment_method_id' => 'required|exists:payment_methods,payment_method_id'
+            'payment_method_id' => 'required|exists:payment_methods,payment_method_id',
+            'custom_amount' => 'nullable|numeric|min:0'
         ]);
         
         $paymentMethod = PaymentMethod::find($request->payment_method_id);
@@ -302,7 +305,14 @@ class InvoicePaymentController extends Controller implements HasMiddleware
             $creditToUse = min($clientBalance, $sisaTagihan);
         }
 
-        $grossAmount = round($sisaTagihan - $creditToUse);
+        $maxGrossAmount = round($sisaTagihan - $creditToUse);
+        $customAmount = $request->input('custom_amount');
+        
+        if ($customAmount !== null && $customAmount > 0) {
+            $grossAmount = min(round($customAmount), $maxGrossAmount);
+        } else {
+            $grossAmount = $maxGrossAmount;
+        }
 
         if ($grossAmount <= 0) {
             return response()->json(['status' => 'full_credit', 'message' => 'Tagihan lunas dengan deposit. Silakan gunakan pembayaran manual.']);
@@ -441,6 +451,9 @@ class InvoicePaymentController extends Controller implements HasMiddleware
 
     public function destroy(Request $request, Payment $payment): RedirectResponse
     {
+        if ($payment->paymentMethod && $payment->paymentMethod->type === 'gateway') {
+            return back()->with('error', 'GAGAL: Pembayaran melalui Payment Gateway (Online) tidak dapat dihapus secara manual dari sistem.');
+        }
         if ($payment->bulk_invoice_payment_id) {
             $bulkPayment = \App\Models\BulkInvoicePayment::find($payment->bulk_invoice_payment_id);
             if ($bulkPayment) {

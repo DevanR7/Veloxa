@@ -37,7 +37,7 @@ class UnitController extends Controller implements HasMiddleware
             $query->where('name', 'like', '%' . $request->search . '%');
         }
 
-        $units = $query->latest('unit_id')->paginate(10)->withQueryString();
+        $units = $query->latest('unit_id')->paginate(request('per_page', 10))->withQueryString();
 
         return Inertia::render('Units/Index', [
             'units' => $units,

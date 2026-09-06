@@ -140,7 +140,7 @@ const deleteImage = (galleryId) => {
             :totalRecords="galleries.total" 
             :rows="galleries.per_page" 
             :first="(galleries.current_page - 1) * galleries.per_page" 
-            @page="(e) => router.get(route('admin.company-gallery.index', { page: e.page + 1, ...route().params }), {}, { preserveState: true, preserveScroll: true })" 
+            @page="(e) => router.get(route('admin.company-gallery.index', { ...route().params, page: e.page + 1, per_page: e.rows }), {}, { preserveState: true, preserveScroll: true })" 
         />
 
     </AuthenticatedLayout>

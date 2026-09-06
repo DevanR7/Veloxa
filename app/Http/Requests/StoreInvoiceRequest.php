@@ -46,18 +46,21 @@ class StoreInvoiceRequest extends FormRequest
             'disc_fee_amount' => 'nullable|numeric|min:0',
             
             'apply_rounding_discount' => 'nullable|boolean',
-            'rounding_discount_amount' => 'nullable|numeric|min:0',
+            'rounding_discount_amount' => 'nullable|numeric',
             
             'use_custom_dpp_factor' => 'nullable|boolean',
             'custom_dpp_factor' => 'nullable|numeric|min:0',
             
             'tax_id' => 'nullable|exists:taxes,id',
+            'withholding_tax_id' => 'nullable|exists:taxes,id',
+            'efaktur_number' => 'nullable|string|max:19',
             
             // Lainnya
             'delivery_status' => 'nullable|in:pending,processing,packing,shipping,delivered,returned',
             'notes' => 'nullable|string',
             'salesperson_employee_id' => 'nullable|exists:employees,id',
-            'currency_code' => 'nullable|string|exists:currencies,code',
+            'project_id' => 'nullable|exists:projects,project_id',
+            'currency_code' => 'nullable|string|max:3',
             'exchange_rate' => 'nullable|numeric|min:0.000001',
         ];
     }

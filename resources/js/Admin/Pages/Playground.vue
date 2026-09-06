@@ -12,6 +12,7 @@ import TextareaInput from '@/Components/Form/TextareaInput.vue';
 import CheckboxInput from '@/Components/Form/CheckboxInput.vue';
 import MultiSelectInput from '@/Components/Form/MultiSelectInput.vue';
 import FileInput from '@/Components/Form/FileInput.vue';
+import FileDropzone from '@/Components/Form/FileDropzone.vue';
 import ImageCropperInput from '@/Components/Form/ImageCropperInput.vue';
 
 import ActivityTimeline from '@/Components/UI/ActivityTimeline.vue';
@@ -755,12 +756,13 @@ const toggleTheme = () => {
                 <div class="bg-white dark:bg-zinc-900 p-6 rounded-lg shadow-sm border border-gray-100 dark:border-zinc-800">
                     <h3 class="font-bold text-lg mb-5 dark:text-white flex items-center gap-2">
                         <span class="material-symbols-rounded text-blue-500">cloud_upload</span>
-                        Dropzone (Advanced)
+                        FileDropzone (Custom Dropzone Uploader)
                     </h3>
-                    <FileInput 
+                    <FileDropzone 
                         v-model="formUpload.logo_perusahaan"
-                        label="Upload Logo Perusahaan"
-                        helpText="Tarik gambar ke sini untuk mengganti logo Trois Dinamika"
+                        label="Upload Logo Perusahaan & Dokumen"
+                        dropzoneTitle="Tarik & lepas berkas ke sini"
+                        hint="Mendukung Gambar, PDF, Excel up to 10MB"
                         required
                     />
                 </div>
@@ -768,15 +770,14 @@ const toggleTheme = () => {
                 <div class="bg-white dark:bg-zinc-900 p-6 rounded-lg shadow-sm border border-gray-100 dark:border-zinc-800">
                     <h3 class="font-bold text-lg mb-5 dark:text-white flex items-center gap-2">
                         <span class="material-symbols-rounded text-green-500">attach_file</span>
-                        File Input (Basic)
+                        FileInput (Basic Uploader - Compact)
                     </h3>
                     <FileInput 
                         v-model="formUpload.dokumen_legal"
                         label="Lampiran NPWP & Akta"
-                        mode="basic"
                         multiple
                         accept=".pdf,.doc,.docx"
-                        helpText="Pilih dokumen PDF/Word"
+                        placeholder="Pilih berkas PDF atau Word..."
                     />
                 </div>
 

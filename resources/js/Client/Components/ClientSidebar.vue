@@ -26,25 +26,35 @@ const getInitials = (name) => {
     if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
     return name.substring(0, 2).toUpperCase();
 };
+
+const activeClient = computed(() => page.props.auth.activeClient);
+const availableClients = computed(() => page.props.auth.availableClients || []);
+const clientUser = computed(() => page.props.auth.user);
+
+const switchCompany = (clientId) => {
+    isProfileOpen.value = false;
+    router.post(route('client.switch-company'), { client_id: clientId }, {
+        preserveScroll: true
+    });
+};
 </script>
 
 <template>
     <aside 
-        class="fixed inset-y-0 left-0 z-50 flex flex-col transition-all duration-300 ease-in-out bg-slate-900 border-r border-slate-800 shadow-2xl overflow-hidden"
-        :class="[
-            isOpen ? 'translate-x-0 w-64' : '-translate-x-full lg:translate-x-0',
-            isExpanded ? 'lg:w-64' : 'lg:w-[76px]'
-        ]"
-        @mouseenter="isHovered = true"
-        @mouseleave="isHovered = false"
+        @mouseenter="isHovered = true" @mouseleave="isHovered = false"
+        class="fixed top-0 left-0 z-50 h-[100dvh] flex flex-col transition-all duration-300 ease-in-out bg-slate-900 border-r border-slate-800 shadow-2xl lg:shadow-none overflow-hidden"
+        :class="[ isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0', isExpanded ? 'w-64' : 'w-[76px]' ]"
     >
-        <div class="h-16 flex items-center shrink-0 border-b border-slate-800/60 relative px-4" :class="isExpanded ? 'justify-between' : 'justify-center'">
-            <Link :href="route('client.dashboard')" class="flex items-center gap-3 transition-opacity duration-300 overflow-hidden outline-none" :class="isExpanded ? 'w-full' : 'w-8'">
-                <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shrink-0 shadow-lg shadow-blue-500/30 font-bold text-white tracking-widest leading-none">
-                    V
+        <div class="h-16 flex items-center px-4 border-b border-slate-800/60 flex-shrink-0 relative overflow-hidden">
+            <Link :href="route('client.dashboard')" class="flex items-center justify-start whitespace-nowrap overflow-hidden transition-all duration-300 ease-in-out" :class="isExpanded ? 'opacity-100' : 'opacity-100'">
+                <div class="w-11 h-11 shrink-0 flex items-center justify-center transition-opacity hover:opacity-90">
+                    <div class="w-9 h-9 bg-white/10 rounded-lg p-1.5 shadow-sm border border-white/5">
+                        <img src="/images/TDS-Logo-White.svg" alt="TDS" class="w-full h-full object-contain">
+                    </div>
                 </div>
-                <div class="flex flex-col whitespace-nowrap transition-opacity duration-300" :class="isExpanded ? 'opacity-100' : 'opacity-0'">
-                    <span class="text-sm font-bold text-white tracking-wide uppercase leading-tight">Portal Klien</span>
+                <div class="transition-all duration-300 overflow-hidden flex flex-col items-start" :class="isExpanded ? 'opacity-100 ml-3 w-36' : 'opacity-0 ml-0 w-0'">
+                    <span class="text-[13px] font-semibold text-white leading-none tracking-tight truncate w-full text-left">TDS Client Portal </span>
+                    <span class="text-[9px] uppercase tracking-widest text-slate-400 mt-1.5 font-medium leading-none truncate w-full text-left">Portal Klien</span>
                 </div>
             </Link>
             
@@ -58,40 +68,77 @@ const getInitials = (name) => {
             </button>
         </div>
 
-        <div ref="scrollWrapper" @scroll="handleScroll" class="flex-1 overflow-y-auto custom-scrollbar overflow-x-hidden py-4" :class="isExpanded ? 'px-3' : 'px-2 lg:px-4'">
+        <div ref="scrollWrapper" @scroll="handleScroll" class="flex-1 flex flex-col overflow-y-auto pt-2 px-4 pb-8 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
             <SidebarLinks :isCollapsed="!isExpanded" />
+            <div class="mt-auto pt-12 flex justify-center items-center overflow-hidden shrink-0">
+                <span class="font-mono font-medium text-slate-500 tracking-widest whitespace-nowrap transition-all duration-300" :class="isExpanded ? 'text-[9px] opacity-100' : 'text-[8px] opacity-70 scale-90'">
+                    {{ isExpanded ? 'VERSION ' : 'V' }}{{ page.props.systemVersion || '2.5.8' }}
+                </span>
+            </div>
         </div>
 
         <div class="p-4 border-t border-slate-800 bg-slate-900/50 flex-shrink-0">
             <button @click="isProfileOpen = !isProfileOpen" class="flex items-center w-full rounded-lg hover:bg-slate-800/60 transition-colors focus:outline-none overflow-hidden">
                 <div class="w-11 h-11 shrink-0 flex items-center justify-center">
-                    <img v-if="client?.avatar_url" :src="client.avatar_url" alt="Avatar" class="w-9 h-9 rounded-full ring-2 ring-slate-700 hover:ring-blue-500 transition-all object-cover">
+                    <img v-if="clientUser?.avatar_url" :src="clientUser.avatar_url" alt="Avatar" class="w-9 h-9 rounded-full ring-2 ring-slate-700 hover:ring-blue-500 transition-all object-cover">
                     <div v-else class="w-9 h-9 rounded-full ring-2 ring-slate-700 hover:ring-blue-500 transition-all bg-gradient-to-br from-slate-700 to-slate-800 flex items-center justify-center text-xs font-bold text-slate-200">
-                        {{ getInitials(client?.full_name || client?.client_name || client?.name) }}
+                        {{ getInitials(clientUser?.full_name || clientUser?.name) }}
                     </div>
                 </div>
                 <div class="transition-all duration-300 overflow-hidden items-start flex flex-col" :class="isExpanded ? 'opacity-100 ml-3 w-full' : 'opacity-0 ml-0 w-0'">
-                    <p class="text-sm font-semibold text-white truncate w-full text-left">{{ client?.full_name || client?.client_name || client?.name }}</p>
-                    <div class="text-[9px] font-semibold tracking-widest uppercase mt-0.5 flex items-center gap-1.5 text-blue-400">
-                        <Building2 :size="12" /> PORTAL KLIEN
+                    <p class="text-sm font-semibold text-white truncate w-full text-left">{{ activeClient?.client_name || clientUser?.name }}</p>
+                    <div class="text-[9px] font-semibold tracking-widest uppercase mt-0.5 flex items-center gap-1.5 text-blue-400 truncate w-full">
+                        <Building2 :size="12" class="shrink-0" /> <span class="truncate">{{ clientUser?.full_name || clientUser?.name }}</span>
                     </div>
                 </div>
             </button>
 
             <Teleport to="body">
-                <div v-if="isProfileOpen" @click="isProfileOpen = false" class="fixed inset-0 z-[100]"></div>
-                <div v-if="isProfileOpen" class="fixed bottom-20 left-4 w-56 bg-slate-800 divide-y divide-slate-700/50 rounded-lg shadow-2xl border border-slate-700 z-[101] overflow-hidden transition-all duration-300 ease-in-out">
-                    <div class="py-1">
-                        <Link :href="route('client.profile.edit')" @click="isProfileOpen = false" class="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-700/50 font-medium whitespace-nowrap">
-                            <UserCog :size="18" class="text-slate-400" /> Profil Klien
-                        </Link>
+                <Transition
+                    enter-active-class="transition-opacity duration-200 ease-out"
+                    enter-from-class="opacity-0"
+                    enter-to-class="opacity-100"
+                    leave-active-class="transition-opacity duration-150 ease-in"
+                    leave-from-class="opacity-100"
+                    leave-to-class="opacity-0"
+                >
+                    <div v-if="isProfileOpen" @click="isProfileOpen = false" class="fixed inset-0 z-[100]"></div>
+                </Transition>
+
+                <Transition
+                    enter-active-class="transition-all duration-200 ease-out origin-bottom-left"
+                    enter-from-class="opacity-0 scale-90 translate-y-3"
+                    enter-to-class="opacity-100 scale-100 translate-y-0"
+                    leave-active-class="transition-all duration-150 ease-in origin-bottom-left"
+                    leave-from-class="opacity-100 scale-100 translate-y-0"
+                    leave-to-class="opacity-0 scale-90 translate-y-3"
+                >
+                    <div v-if="isProfileOpen" class="fixed bottom-20 left-4 w-64 bg-white divide-y divide-gray-100 dark:divide-gray-800 rounded-xl shadow-2xl border border-gray-100 dark:bg-gray-800 dark:border-gray-700 z-[101] overflow-hidden backdrop-blur-xl">
+                        <!-- Company Switcher -->
+                        <div v-if="availableClients.length > 1" class="py-1 max-h-40 overflow-y-auto custom-scrollbar">
+                            <div class="px-4 py-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wider">Pilih Perusahaan</div>
+                            <button 
+                                v-for="c in availableClients" :key="c.client_id"
+                                @click="switchCompany(c.client_id)"
+                                class="w-full flex items-center justify-between px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700 font-medium transition-colors"
+                            >
+                                <span class="truncate pr-2">{{ c.client_name }}</span>
+                                <div v-if="c.client_id === activeClient?.client_id" class="w-2 h-2 rounded-full bg-blue-500 shrink-0 shadow-[0_0_8px_rgba(59,130,246,0.8)]"></div>
+                            </button>
+                        </div>
+
+                        <div class="py-1">
+                            <Link :href="route('client.profile.edit')" @click="isProfileOpen = false" class="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700 font-medium whitespace-nowrap transition-colors">
+                                <UserCog :size="18" class="text-gray-400" /> Profil & Pengaturan
+                            </Link>
+                        </div>
+                        <div class="py-1">
+                            <button @click="handleLogout" class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 font-semibold whitespace-nowrap transition-colors">
+                                <LogOut :size="18" /> Keluar
+                            </button>
+                        </div>
                     </div>
-                    <div class="py-1">
-                        <button @click="handleLogout" class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-400 hover:bg-red-500/10 font-semibold whitespace-nowrap">
-                            <LogOut :size="18" /> Keluar
-                        </button>
-                    </div>
-                </div>
+                </Transition>
             </Teleport>
         </div>
     </aside>

@@ -13,6 +13,7 @@ import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import ActionMenu from '@/Components/UI/ActionMenu.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import DataTablePaginator from '@/Components/UI/DataTablePaginator.vue';
+import BottomSheet from '@/Components/UI/BottomSheet.vue';
 
 // Import Komponen Refund Supplier
 import SupplierRefundModal from './Partials/SupplierRefundModal.vue';
@@ -68,29 +69,55 @@ const actionMenuItems = computed(() => {
     return items;
 });
 
+// BottomSheet Confirmation Modal State
+const showConfirmModal = ref(false);
+const confirmTitle = ref('');
+const confirmMessage = ref('');
+const confirmActionType = ref('danger'); // 'danger' | 'success'
+const confirmActionHandler = ref(null);
+
+const openConfirm = ({ title, message, type = 'danger', onConfirm }) => {
+    confirmTitle.value = title;
+    confirmMessage.value = message;
+    confirmActionType.value = type;
+    confirmActionHandler.value = onConfirm;
+    showConfirmModal.value = true;
+};
+
+const handleConfirm = () => {
+    if (confirmActionHandler.value) {
+        confirmActionHandler.value();
+    }
+    showConfirmModal.value = false;
+};
+
 const disableSupplier = () => {
-    confirm.require({
-        message: 'Apakah Anda yakin ingin menonaktifkan supplier ini?',
-        header: 'Hapus Supplier',
-        icon: 'pi pi-exclamation-triangle',
-        acceptClass: 'p-button-danger',
-        accept: () => router.delete(route('admin.suppliers.destroy', props.supplier.supplier_id))
+    openConfirm({
+        title: 'Nonaktifkan Supplier',
+        message: `Apakah Anda yakin ingin menonaktifkan supplier ${props.supplier.supplier_name}?`,
+        type: 'danger',
+        onConfirm: () => router.delete(route('admin.suppliers.destroy', props.supplier.supplier_id))
     });
 };
 
 const restoreSupplier = () => {
-    router.patch(route('admin.suppliers.restore', props.supplier.supplier_id));
+    openConfirm({
+        title: 'Pulihkan Supplier',
+        message: `Apakah Anda yakin ingin memulihkan kembali supplier ${props.supplier.supplier_name}?`,
+        type: 'success',
+        onConfirm: () => router.patch(route('admin.suppliers.restore', props.supplier.supplier_id))
+    });
 };
 
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
 const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 
 // Fetcher Data Dinamis (Dilengkapi Pagination)
-const fetchTabContent = async (tabName, page = 1) => {
+const fetchTabContent = async (tabName, page = 1, perPage = 10) => {
     isLoadingTab.value = true;
     try {
         const response = await axios.get(route('admin.suppliers.tab-content', props.supplier.supplier_id), {
-            params: { tab: tabName, page: page }
+            params: { tab: tabName, page: page, per_page: perPage }
         });
         tabData.value[tabName] = response.data;
     } catch (error) {
@@ -107,7 +134,7 @@ watch(activeTab, (newTab) => {
 
 // Helper Paginasi AJAX
 const onPageChange = (event) => {
-    fetchTabContent(activeTab.value, event.page + 1);
+    fetchTabContent(activeTab.value, event.page + 1, event.rows);
 };
 
 const tabOptions = computed(() => [
@@ -283,6 +310,20 @@ const tabOptions = computed(() => [
             @success="() => window.location.reload()"
         />
 
+        <!-- BottomSheet Modal Konfirmasi Aksi (Desktop Modal / Mobile Bottom Sheet) -->
+        <BottomSheet :show="showConfirmModal" :header="confirmTitle" maxWidth="28rem" @close="showConfirmModal = false">
+            <div class="space-y-4 pt-1">
+                <p class="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">{{ confirmMessage }}</p>
+                <div class="flex items-center justify-end gap-3 pt-3 border-t border-gray-100 dark:border-gray-800">
+                    <SecondaryButton label="Batal" @click="showConfirmModal = false" class="!text-xs" />
+                    <PrimaryButton 
+                        :label="confirmTitle.includes('Nonaktifkan') ? 'Ya, Lanjutkan' : 'Ya, Pulihkan'" 
+                        @click="handleConfirm" 
+                        :class="confirmActionType === 'danger' ? '!bg-red-600 hover:!bg-red-700 !border-red-600' : ''"
+                        class="!text-xs" 
+                    />
+                </div>
+            </div>
+        </BottomSheet>
     </AuthenticatedLayout>
 </template>
-

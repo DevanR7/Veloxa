@@ -8,10 +8,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use App\Models\User;
 use App\Models\ChartOfAccount;
 use App\Traits\LogsActivity;
+use App\Traits\HasDocumentNumbering;
 
 class LoanPayment extends Model
 {
-    use HasFactory, LogsActivity;
+    use HasFactory, LogsActivity, HasDocumentNumbering;
     protected $primaryKey = 'payment_id';
 
     protected $fillable = [
@@ -51,5 +52,26 @@ class LoanPayment extends Model
     public function cashBankAccount(): BelongsTo
     {
         return $this->belongsTo(ChartOfAccount::class, 'cash_bank_account_id', 'account_id');
+    }
+
+    public static function generateNumber($date = null, $branchId = null): string
+    {
+        $d = $date ? \Carbon\Carbon::parse($date) : now();
+        $user = \Illuminate\Support\Facades\Auth::user();
+        
+        if (!$branchId && $user && $user->branch_id) {
+            $branchId = $user->branch_id;
+        }
+
+        $prefix = strtoupper(\App\Models\Setting::getValue('prefix_lpay', 'LPAY'));
+
+        return self::generateStandardNumber(
+            $d,
+            $prefix,
+            'loan_payments',
+            'payment_number',
+            'loan_payments',
+            $branchId
+        );
     }
 }

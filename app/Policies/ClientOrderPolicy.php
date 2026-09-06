@@ -10,17 +10,17 @@ class ClientOrderPolicy
 
     public function viewAny(User $user): bool
     {
-        return $user->can('view-client-orders');
+        return $user->can('view-sales-orders');
     }
 
     public function view(User $user, ClientOrder $order): bool
     {
-        return $user->can('view-client-orders') || ($user->employee && $user->employee->id === $order->salesperson_employee_id);
+        return $user->can('view-sales-orders') || ($user->employee && $user->employee->id === $order->employee_id_sales);
     }
 
     public function create(User $user): bool
     {
-        return $user->can('create-client-orders');
+        return $user->can('create-sales-orders');
     }
 
     public function update(User $user, ClientOrder $order): bool
@@ -29,7 +29,7 @@ class ClientOrderPolicy
             return false;
         }
 
-        return $user->can('edit-client-orders') || ($user->employee && $user->employee->id === $order->salesperson_employee_id);
+        return $user->can('edit-sales-orders') || ($user->employee && $user->employee->id === $order->employee_id_sales);
     }
 
     public function delete(User $user, ClientOrder $order): bool
@@ -38,6 +38,6 @@ class ClientOrderPolicy
             return false;
         }
         
-        return $user->can('delete-client-orders');
+        return $user->can('delete-sales-orders');
     }
 }

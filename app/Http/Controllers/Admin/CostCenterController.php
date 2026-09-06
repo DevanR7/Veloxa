@@ -35,7 +35,7 @@ class CostCenterController extends Controller implements HasMiddleware
             });
         }
 
-        $costCenters = $query->orderBy('code', 'asc')->paginate(10)->appends($request->query());
+        $costCenters = $query->orderBy('code', 'asc')->paginate(request('per_page', 10))->appends($request->query());
 
         return Inertia::render('CostCenters/Index', [
             'costCenters' => $costCenters,

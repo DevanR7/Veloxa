@@ -7,16 +7,17 @@ import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
 import CardWrapper from '@/Components/Card/CardWrapper.vue';
+import CardSection from '@/Components/Card/CardSection.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import DateInput from '@/Components/Form/DateInput.vue';
 import SelectInput from '@/Components/Form/SelectInput.vue';
-import TextareaInput from '@/Components/Form/TextareaInput.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
 import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
 import ResponsiveTable from '@/Components/UI/ResponsiveTable.vue';
+import Badge from '@/Components/Badge.vue';
 
 import InputNumber from 'primevue/inputnumber';
-import { Save, Truck, Plus, Trash2, MapPin, ArrowRightLeft, Calendar, FileText, Package, AlertCircle, ArrowRight, ArrowDown } from 'lucide-vue-next';
+import { Truck, Plus, Trash2, ArrowRightLeft, FileText, Package, AlertCircle } from 'lucide-vue-next';
 
 const props = defineProps({
     transfer: Object,
@@ -67,7 +68,6 @@ watch(() => form.origin_branch_id, (newVal) => {
             preserveState: true,
             preserveScroll: true,
             onSuccess: () => {
-                // Update available stock di form.items setelah products baru ter-load
                 form.items.forEach((item, index) => {
                     if (item.product_id) onProductSelect(index);
                 });
@@ -94,13 +94,12 @@ const onProductSelect = (index) => {
 };
 
 const handleOriginChange = () => {
-    // Kosongkan rincian barang ketika gudang asal diubah karena stok ketersediaan juga berbeda
     form.items = [{ product_id: null, quantity: 1, available_stock: 0, unit: '' }];
     toast.add({
         severity: 'info',
         summary: 'Gudang Asal Diubah',
         detail: 'Rincian barang telah dikosongkan untuk menyesuaikan ketersediaan stok.',
-        life: 5000
+        life: 4000
     });
 };
 
@@ -109,8 +108,8 @@ const submit = () => {
         toast.add({
             severity: 'warn',
             summary: 'Data Belum Lengkap',
-            detail: 'Mohon pilih komoditas barang.',
-            life: 5000
+            detail: 'Mohon pilih komoditas barang pada setiap baris.',
+            life: 4000
         });
         return;
     }
@@ -118,13 +117,12 @@ const submit = () => {
         toast.add({
             severity: 'error',
             summary: 'Rute Tidak Valid',
-            detail: 'Gudang asal dan tujuan tidak boleh sama.',
-            life: 5000
+            detail: 'Gudang asal dan gudang tujuan tidak boleh sama.',
+            life: 4000
         });
         return;
     }
 
-    // Validasi stok di frontend (Meskipun di backend dilindungi lagi)
     const outOfStock = form.items.find(i => i.quantity > i.available_stock);
     if (outOfStock) {
         toast.add({
@@ -155,73 +153,127 @@ const submit = () => {
     <Head :title="`Edit Mutasi: ${transfer.transfer_number}`" />
 
     <AuthenticatedLayout>
-        <PageHeader :title="`Edit Draf Mutasi: ${transfer.transfer_number}`" subtitle="Perbarui rencana mutasi stok Anda sebelum dikirim.">
+        <PageHeader 
+            title="Edit Draf Mutasi" 
+            :subtitle="`Perbarui rencana mutasi stok #${transfer.transfer_number} sebelum dikirim.`"
+        >
             <BackButton :href="route('admin.stock-transfers.index')" />
         </PageHeader>
 
-        <form @submit.prevent="submit" class="pb-20 max-w-5xl mx-auto space-y-4">
-            <!-- HEADER DOKUMEN -->
-            <CardWrapper class="p-3">
-                <div class="flex items-center gap-2 mb-3 pb-2 border-b border-gray-100 dark:border-gray-800">
-                    <FileText :size="16" class="text-gray-500 dark:text-gray-400" />
-                    <h3 class="text-xs font-bold text-gray-800 dark:text-gray-200">Header Dokumen Mutasi</h3>
-                </div>
-                
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
-                    <div class="md:col-span-1">
-                        <DateInput v-model="form.transfer_date" label="Tgl. Berangkat *" required :errorMessage="form.errors.transfer_date" />
+        <form @submit.prevent="submit" class="pb-20 w-full space-y-6">
+            
+            <!-- HEADER DOKUMEN MUTASI CARD -->
+            <CardWrapper>
+                <CardSection title="Header Dokumen Mutasi" :icon="FileText">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-5">
+                        <div class="md:col-span-1">
+                            <DateInput 
+                                v-model="form.transfer_date" 
+                                label="Tanggal Berangkat *" 
+                                required 
+                                :errorMessage="form.errors.transfer_date" 
+                            />
+                        </div>
+                        <div class="md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <SelectInput 
+                                v-model="form.origin_branch_id" 
+                                label="Gudang Asal (Pengirim) *" 
+                                :options="originBranchOptions" 
+                                @update:modelValue="handleOriginChange" 
+                                required 
+                                :disabled="!isGlobalUser" 
+                                :errorMessage="form.errors.origin_branch_id" 
+                            />
+                            <SelectInput 
+                                v-model="form.destination_branch_id" 
+                                label="Gudang Tujuan (Penerima) *" 
+                                :options="destinationBranchOptions" 
+                                required 
+                                filter 
+                                :errorMessage="form.errors.destination_branch_id" 
+                            />
+                        </div>
+                        <div class="md:col-span-4 pt-1">
+                            <TextInput 
+                                v-model="form.notes" 
+                                label="Keterangan / Nama Supir Pengirim" 
+                                placeholder="Contoh: Dikirim via Pickup L300 Nopol B 1234 CD, Pengirim Bp. Agus..." 
+                                :errorMessage="form.errors.notes" 
+                            />
+                        </div>
                     </div>
-                    <div class="md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <SelectInput v-model="form.origin_branch_id" label="Gudang Asal (Pengirim) *" :options="originBranchOptions" @update:modelValue="handleOriginChange" required :disabled="!isGlobalUser" :errorMessage="form.errors.origin_branch_id" />
-                        <SelectInput v-model="form.destination_branch_id" label="Gudang Tujuan (Penerima) *" :options="destinationBranchOptions" required filter :errorMessage="form.errors.destination_branch_id" />
-                    </div>
-                    <div class="md:col-span-4 mt-1">
-                        <TextInput v-model="form.notes" label="Keterangan / Nama Supir Pengirim" placeholder="Cth: Dikirim via Pickup L300 Nopol B 1234 CD..." :errorMessage="form.errors.notes" />
-                    </div>
-                </div>
+                </CardSection>
             </CardWrapper>
 
-            <!-- MUATAN BARANG -->
-            <CardWrapper class="p-0 border border-gray-200 dark:border-gray-700 overflow-hidden">
-                <div class="p-3 border-b border-gray-200 dark:border-gray-700 bg-gray-100/80 dark:bg-gray-800/80 flex justify-between items-center">
+            <!-- RINCIAN BARANG LINES CARD -->
+            <CardWrapper>
+                <div class="p-4 border-b border-gray-150 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex justify-between items-center">
                     <div class="flex items-center gap-2">
-                        <Package :size="16" class="text-indigo-600 dark:text-indigo-400" />
-                        <h3 class="text-xs font-bold text-gray-800 dark:text-gray-200">Rincian Barang (Lines)</h3>
+                        <Package :size="18" class="text-sky-500" />
+                        <h3 class="font-bold text-gray-800 dark:text-gray-200 text-sm">Rincian Komoditas Barang (Lines)</h3>
                     </div>
-                    <PrimaryButton type="button" @click="addRow" :icon="Plus" label="Tambah Baris" class="!py-1 !px-2 text-[10px]" />
+                    <PrimaryButton 
+                        type="button" 
+                        @click="addRow" 
+                        :icon="Plus" 
+                        label="Tambah Baris Barang" 
+                        class="!py-1.5 !px-3 text-xs" 
+                    />
                 </div>
-                
+
                 <ResponsiveTable :items="form.items">
                     <!-- VIEW DESKTOP -->
                     <template #desktop>
                         <table class="w-full text-left text-xs border-collapse">
-                            <thead class="text-[10px] uppercase text-gray-700 bg-gray-50 dark:bg-gray-800/50 dark:text-gray-300 border-b border-gray-200 dark:border-gray-700">
+                            <thead class="text-[11px] uppercase font-bold text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-800/60 border-b border-gray-200 dark:border-gray-700">
                                 <tr>
-                                    <th class="p-2 border-r dark:border-gray-700 w-10 text-center font-semibold">#</th>
-                                    <th class="p-2 border-r dark:border-gray-700 font-semibold">Kode & Nama Produk</th>
-                                    <th class="p-2 border-r dark:border-gray-700 w-36 text-center font-semibold">Stok Gudang</th>
-                                    <th class="p-2 border-r dark:border-gray-700 w-36 text-center font-semibold">Qty Mutasi</th>
-                                    <th class="p-2 w-12 text-center font-semibold">Aksi</th>
+                                    <th class="p-3 border-r dark:border-gray-700 w-12 text-center">#</th>
+                                    <th class="p-3 border-r dark:border-gray-700">Kode & Nama Produk</th>
+                                    <th class="p-3 border-r dark:border-gray-700 w-44 text-center">Stok Gudang Asal</th>
+                                    <th class="p-3 border-r dark:border-gray-700 w-44 text-center">Kuantitas Mutasi *</th>
+                                    <th class="p-3 w-14 text-center">Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                            <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
                                 <tr v-for="(item, index) in form.items" :key="index" class="hover:bg-gray-50/50 dark:hover:bg-gray-800/30">
-                                    <td class="p-2 border-r dark:border-gray-700 text-center text-xs text-gray-500 font-medium">{{ index + 1 }}</td>
-                                    <td class="p-1 border-r dark:border-gray-700 bg-white dark:bg-gray-900/50">
-                                        <SelectInput v-model="item.product_id" :options="productOptions" @update:modelValue="onProductSelect(index)" filter required placeholder="Pilih Produk..." class="w-full text-xs" />
+                                    <td class="p-3 border-r dark:border-gray-800 text-center font-mono text-gray-500 font-medium">{{ index + 1 }}</td>
+                                    <td class="p-2 border-r dark:border-gray-800 bg-white dark:bg-gray-900">
+                                        <SelectInput 
+                                            v-model="item.product_id" 
+                                            :options="productOptions" 
+                                            @update:modelValue="onProductSelect(index)" 
+                                            filter 
+                                            required 
+                                            placeholder="Pilih Produk / Barang..." 
+                                            class="w-full text-xs" 
+                                        />
                                     </td>
-                                    <td class="p-2 border-r dark:border-gray-700 text-center bg-gray-50/30 dark:bg-gray-900/20">
-                                        <span v-if="item.product_id" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded" :class="item.available_stock > 0 ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400' : 'bg-red-50 text-red-600 dark:bg-red-900/20 dark:text-red-400'">
+                                    <td class="p-3 border-r dark:border-gray-800 text-center bg-gray-50/40 dark:bg-gray-900/40">
+                                        <span v-if="item.product_id" class="text-xs font-mono font-bold px-2 py-0.5 rounded inline-block" :class="item.available_stock > 0 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800' : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800'">
                                             {{ item.available_stock }} {{ item.unit }}
                                         </span>
-                                        <span v-else class="text-[10px] text-gray-400">-</span>
+                                        <span v-else class="text-xs text-gray-400 font-mono">—</span>
                                     </td>
-                                    <td class="p-1 border-r dark:border-gray-700 bg-white dark:bg-gray-900/50">
-                                        <InputNumber v-model="item.quantity" :min="0.01" :max="item.available_stock" fluid required :disabled="!item.product_id" :pt="{ pcInputText: { root: { class: '!text-center !font-bold !text-indigo-600 !py-1 !text-xs' } } }" />
+                                    <td class="p-2 border-r dark:border-gray-800 bg-white dark:bg-gray-900">
+                                        <InputNumber 
+                                            v-model="item.quantity" 
+                                            :min="0.01" 
+                                            :max="item.available_stock" 
+                                            fluid 
+                                            required 
+                                            :disabled="!item.product_id" 
+                                            :pt="{ pcInputText: { root: { class: '!text-center !font-bold !text-sky-700 dark:!text-sky-400 !py-1.5 !text-xs !font-mono' } } }" 
+                                        />
                                     </td>
-                                    <td class="p-1 text-center bg-white dark:bg-gray-900/50">
-                                        <button type="button" @click="removeRow(index)" :disabled="form.items.length <= 1" class="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 rounded disabled:opacity-30 transition-colors mx-auto block">
-                                            <Trash2 :size="12"/>
+                                    <td class="p-2 text-center bg-white dark:bg-gray-900">
+                                        <button 
+                                            type="button" 
+                                            @click="removeRow(index)" 
+                                            :disabled="form.items.length <= 1" 
+                                            class="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-md disabled:opacity-30 transition-colors mx-auto block"
+                                            title="Hapus Baris"
+                                        >
+                                            <Trash2 :size="16"/>
                                         </button>
                                     </td>
                                 </tr>
@@ -231,25 +283,25 @@ const submit = () => {
 
                     <!-- VIEW MOBILE -->
                     <template #mobile="{ item, index }">
-                        <div class="p-3 space-y-3 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+                        <div class="p-4 space-y-3 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
                             <div class="flex items-center justify-between">
-                                <span class="text-xs font-bold text-gray-600 dark:text-gray-400">Baris #{{ index + 1 }}</span>
-                                <button type="button" @click="removeRow(index)" :disabled="form.items.length <= 1" class="p-1 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 rounded disabled:opacity-30 transition-colors">
-                                    <Trash2 :size="14"/>
+                                <span class="text-xs font-bold text-gray-700 dark:text-gray-300">Baris Barang #{{ index + 1 }}</span>
+                                <button type="button" @click="removeRow(index)" :disabled="form.items.length <= 1" class="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded disabled:opacity-30 transition-colors">
+                                    <Trash2 :size="16"/>
                                 </button>
                             </div>
                             <SelectInput v-model="item.product_id" :options="productOptions" @update:modelValue="onProductSelect(index)" filter required label="Produk / Komoditas *" placeholder="Pilih Produk..." class="w-full text-xs" />
                             <div class="grid grid-cols-2 gap-3 items-end">
                                 <div>
-                                    <span class="text-[10px] text-gray-400 font-bold uppercase tracking-wider block mb-1">Stok Gudang</span>
-                                    <span v-if="item.product_id" class="text-xs font-mono font-bold px-2 py-1 rounded inline-block" :class="item.available_stock > 0 ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400' : 'bg-red-50 text-red-600 dark:bg-red-900/20 dark:text-red-400'">
+                                    <span class="text-[10px] text-gray-500 font-bold uppercase tracking-wider block mb-1">Stok Gudang Asal</span>
+                                    <span v-if="item.product_id" class="text-xs font-mono font-bold px-2 py-1 rounded inline-block" :class="item.available_stock > 0 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'">
                                         {{ item.available_stock }} {{ item.unit }}
                                     </span>
-                                    <span v-else class="text-xs text-gray-400">-</span>
+                                    <span v-else class="text-xs text-gray-400 font-mono">—</span>
                                 </div>
                                 <div>
-                                    <label class="text-[10px] text-gray-400 font-bold uppercase tracking-wider block mb-1">Qty Mutasi *</label>
-                                    <InputNumber v-model="item.quantity" :min="0.01" :max="item.available_stock" fluid required :disabled="!item.product_id" :pt="{ pcInputText: { root: { class: '!text-center !font-bold !text-indigo-600 !py-1 !text-xs' } } }" />
+                                    <label class="text-[10px] text-gray-500 font-bold uppercase tracking-wider block mb-1">Qty Mutasi *</label>
+                                    <InputNumber v-model="item.quantity" :min="0.01" :max="item.available_stock" fluid required :disabled="!item.product_id" :pt="{ pcInputText: { root: { class: '!text-center !font-bold !text-sky-700 dark:!text-sky-400 !py-1 !text-xs !font-mono' } } }" />
                                 </div>
                             </div>
                         </div>

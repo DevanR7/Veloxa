@@ -79,7 +79,7 @@ class UserController extends Controller implements HasMiddleware
             }
         }
 
-        $users = $query->paginate(10)->withQueryString(); 
+        $users = $query->paginate(request('per_page', 10))->withQueryString(); 
         // Format Roles & Branches untuk dropdown PrimeVue
         $roles = Role::orderBy('name')->get(['name as value', 'name as label']);
         

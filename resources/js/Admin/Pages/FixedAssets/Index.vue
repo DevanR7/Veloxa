@@ -56,9 +56,14 @@ const deleteAsset = (id, name) => {
 
     <AuthenticatedLayout>
         <PageHeader title="Aset Tetap (Fixed Assets)" subtitle="Manajemen pembelian, nilai buku, dan penyusutan aset inventaris perusahaan.">
-            <Link :href="route('admin.fixed-assets.create')">
-                <PrimaryButton :icon="Plus" label="Beli / Catat Aset Baru" />
-            </Link>
+            <div class="flex items-center gap-3">
+                <Link :href="route('admin.fixed-assets.depreciation.review')">
+                    <PrimaryButton :icon="Calculator" label="Review Penyusutan Aset" class="!bg-indigo-600 hover:!bg-indigo-700 focus:!ring-indigo-500" />
+                </Link>
+                <Link :href="route('admin.fixed-assets.create')">
+                    <PrimaryButton :icon="Plus" label="Beli / Catat Aset Baru" />
+                </Link>
+            </div>
         </PageHeader>
 
         <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
@@ -184,7 +189,7 @@ const deleteAsset = (id, name) => {
                     </div>
                 </template>
             </ResponsiveTable>
-            <DataTablePaginator :totalRecords="fixedAssets.total" :rows="fixedAssets.per_page" :first="(fixedAssets.current_page - 1) * fixedAssets.per_page" @page="(e) => router.get(route('admin.fixed-assets.index', { page: e.page + 1, ...route().params }), {}, { preserveState: true, preserveScroll: true })" />
+            <DataTablePaginator :totalRecords="fixedAssets.total" :rows="fixedAssets.per_page" :first="(fixedAssets.current_page - 1) * fixedAssets.per_page" @page="(e) => router.get(route('admin.fixed-assets.index', { ...route().params, page: e.page + 1, per_page: e.rows }), {}, { preserveState: true, preserveScroll: true })" />
         </div>
     </AuthenticatedLayout>
 </template>

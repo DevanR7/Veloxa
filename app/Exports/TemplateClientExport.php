@@ -2,19 +2,17 @@
 
 namespace App\Exports;
 
-use Maatwebsite\Excel\Concerns\WithHeadings;
-use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithMultipleSheets;
+use App\Exports\Sheets\ClientDataSheet;
+use App\Exports\Sheets\BranchInfoSheet;
 
-class TemplateClientExport implements WithHeadings, ShouldAutoSize
+class TemplateClientExport implements WithMultipleSheets
 {
-    public function headings(): array
+    public function sheets(): array
     {
         return [
-            'client_name',
-            'email',
-            'phone_number',
-            'person_in_charge',
-            'address',
+            new ClientDataSheet(),
+            new BranchInfoSheet(),
         ];
     }
 }

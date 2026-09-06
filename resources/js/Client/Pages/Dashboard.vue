@@ -223,11 +223,23 @@ const topProductsOption = computed(() => ({
                     </p>
 
                     <!-- Alert pill inside hero if overdue -->
-                    <div v-if="overdueCount > 0" class="pt-2 flex flex-wrap gap-2">
-                        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-red-500/20 border border-red-400/30 text-xs font-semibold text-red-200 backdrop-blur-sm">
+                    <div class="pt-2 flex flex-wrap items-center gap-2">
+                        <div v-if="client?.branch" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-white/10 border border-white/15 text-xs font-medium text-sky-100">
+                            <span>🏢 Cabang: <strong>{{ client.branch.name }}</strong></span>
+                        </div>
+                        <div v-else class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-amber-500/20 border border-amber-400/40 text-xs font-semibold text-amber-200">
+                            <AlertTriangle class="w-3.5 h-3.5 text-amber-300" />
+                            <span>Cabang Belum Di-set (Hubungi Admin)</span>
+                        </div>
+
+                        <div v-if="client?.salesperson" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-white/10 border border-white/15 text-xs font-medium text-sky-100">
+                            <span>👤 PIC Sales: <strong>{{ client.salesperson.first_name }} {{ client.salesperson.last_name }}</strong></span>
+                        </div>
+
+                        <div v-if="overdueCount > 0" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-red-500/20 border border-red-400/30 text-xs font-semibold text-red-200 backdrop-blur-sm">
                             <AlertCircle class="w-4 h-4 text-red-400" />
                             <span>{{ overdueCount }} Tagihan Overdue ({{ formatCurrency(overdueAmount) }})</span>
-                            <Link v-if="route().has('client.invoices.bulkPay.create')" :href="route('client.invoices.bulkPay.create')" class="ml-1 underline hover:text-white font-bold">Bayar Sekarang &rarr;</Link>
+                            <Link v-if="route().has('client.invoices.index')" :href="route('client.invoices.index')" class="ml-1 underline hover:text-white font-bold">Bayar Sekarang &rarr;</Link>
                         </div>
                     </div>
                 </div>
@@ -266,8 +278,8 @@ const topProductsOption = computed(() => ({
                 </Link>
 
                 <Link 
-                    v-if="route().has('client.invoices.bulkPay.create')" 
-                    :href="route('client.invoices.bulkPay.create')"
+                    v-if="route().has('client.invoices.index')" 
+                    :href="route('client.invoices.index')"
                     class="flex items-center gap-3 p-3 rounded-md bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-sm transition-all shadow-md shadow-emerald-950/40 group"
                 >
                     <div class="p-2 rounded-md bg-white/20 group-hover:scale-105 transition-transform">

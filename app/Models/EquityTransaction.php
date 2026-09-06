@@ -66,23 +66,24 @@ class EquityTransaction extends Model
         return $this->morphOne(\App\Models\DocumentCancellationLog::class, 'document');
     }
 
-    public static function generateNumber($date = null): string
+    public static function generateNumber($date = null, $branchId = null): string
     {
-        $dateObj = $date ? \Carbon\Carbon::parse($date) : now();
-        $year = $dateObj->format('Y');
-        $month = $dateObj->format('m');
-        $user = auth()->user();
-        $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
-        $branchId = $user ? $user->branch_id : null;
+        $d = $date ? \Carbon\Carbon::parse($date) : now();
+        $user = \Illuminate\Support\Facades\Auth::user();
+        
+        if (!$branchId && $user && $user->branch_id) {
+            $branchId = $user->branch_id;
+        }
 
-        $prefix = "EQ";
-        return self::generateGaplessNumber(
-            $dateObj, $prefix, 'equity_transactions', 'transaction_number',
-            function($sequence) use ($prefix, $branchCode, $year, $month) {
-                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
-                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
-            },
-            $branchId, 'EQ'
+        $prefix = strtoupper(\App\Models\Setting::getValue('prefix_eq', 'EQ'));
+
+        return self::generateStandardNumber(
+            $d,
+            $prefix,
+            'equity_transactions',
+            'transaction_number',
+            'equity_transactions',
+            $branchId
         );
     }
 }

@@ -21,7 +21,7 @@ class Expense extends Model
         'expense_date', 'category', 'description', 'amount',
         'employee_id', 'approved_by', 'approved_at', // Tambahan Jejak Audit
         'chart_of_account_id', 'cash_bank_account_id',
-        'cost_center_id', 'attachment_path'
+        'cost_center_id', 'project_id', 'attachment_path'
     ];
 
     protected $casts = [
@@ -39,29 +39,31 @@ class Expense extends Model
     public function cashBankAccount(): BelongsTo { return $this->belongsTo(ChartOfAccount::class, 'cash_bank_account_id', 'account_id'); }
     public function branch(): BelongsTo { return $this->belongsTo(Branch::class, 'branch_id'); }
     public function costCenter(): BelongsTo { return $this->belongsTo(CostCenter::class, 'cost_center_id', 'id'); }
+    public function project(): BelongsTo { return $this->belongsTo(Project::class, 'project_id', 'project_id'); }
 
     public function cancellationLog()
     {
         return $this->morphOne(\App\Models\DocumentCancellationLog::class, 'document');
     }
 
-    public static function generateNumber($date = null): string
+    public static function generateNumber($date = null, $branchId = null): string
     {
-        $date = $date ? \Carbon\Carbon::parse($date) : now();
-        $year = $date->format('Y');
-        $month = $date->format('m');
-        $user = auth()->user();
-        $branchCode = ($user && $user->branch) ? strtoupper($user->branch->code) : 'HQ';
-        $branchId = $user ? $user->branch_id : null;
+        $d = $date ? \Carbon\Carbon::parse($date) : now();
+        $user = \Illuminate\Support\Facades\Auth::user();
+        
+        if (!$branchId && $user && $user->branch_id) {
+            $branchId = $user->branch_id;
+        }
 
-        $prefix = "EXP";
-        return self::generateGaplessNumber(
-            $date, $prefix, 'expenses', 'expense_number',
-            function($sequence) use ($prefix, $branchCode, $year, $month) {
-                $sequencePadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
-                return "{$prefix}/{$branchCode}/{$year}/{$month}/{$sequencePadded}";
-            },
-            $branchId, 'EXP'
+        $prefix = strtoupper(\App\Models\Setting::getValue('prefix_exp', 'EXP'));
+
+        return self::generateStandardNumber(
+            $d,
+            $prefix,
+            'expenses',
+            'expense_number',
+            'expenses',
+            $branchId
         );
     }
 }

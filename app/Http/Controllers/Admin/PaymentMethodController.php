@@ -37,7 +37,7 @@ class PaymentMethodController extends Controller implements HasMiddleware
             $query->where('name', 'like', '%' . $request->search . '%');
         }
 
-        $paymentMethods = $query->orderBy('name')->paginate(15)->withQueryString();
+        $paymentMethods = $query->orderBy('name')->paginate(request('per_page', 15))->withQueryString();
 
         return Inertia::render('PaymentMethods/Index', [
             'paymentMethods' => $paymentMethods,
@@ -55,7 +55,7 @@ class PaymentMethodController extends Controller implements HasMiddleware
         $validated = $request->validate([
             'name' => 'required|string|max:255|unique:payment_methods,name',
             'type' => 'required|in:direct,pending,gateway',
-            'gateway_provider' => 'nullable|string|in:midtrans,xendit,stripe',
+            'gateway_provider' => 'nullable|string|in:midtrans',
             'client_input_config' => 'nullable|in:none,proof_only,reference_only,proof_and_reference',
             'client_status_default' => 'nullable|in:completed,pending_verification',
             'internal_input_config' => 'nullable|in:none,proof_only,reference_only,proof_and_reference',
@@ -101,7 +101,7 @@ class PaymentMethodController extends Controller implements HasMiddleware
                 Rule::unique('payment_methods', 'name')->ignore($paymentMethod->payment_method_id, 'payment_method_id')
             ],
             'type' => 'required|in:direct,pending,gateway',
-            'gateway_provider' => 'nullable|string|in:midtrans,xendit,stripe',
+            'gateway_provider' => 'nullable|string|in:midtrans',
             'client_input_config' => 'nullable|in:none,proof_only,reference_only,proof_and_reference',
             'client_status_default' => 'nullable|in:completed,pending_verification',
             'internal_input_config' => 'nullable|in:none,proof_only,reference_only,proof_and_reference',

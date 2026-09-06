@@ -17,6 +17,7 @@ return new class extends Migration
             $table->string('status', 30)->default('draft'); // Diubah defaultnya ke draft
             
             $table->date('expense_date');
+            $table->unsignedBigInteger('project_id')->nullable();
             $table->string('category')->nullable(); 
             $table->text('description');
             $table->decimal('amount', 20, 2);

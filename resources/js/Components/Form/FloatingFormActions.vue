@@ -1,42 +1,80 @@
 <script setup>
-import { Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import { Link, router } from '@inertiajs/vue3';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import { Save, X, Cloud } from 'lucide-vue-next';
 
 const props = defineProps({
-    isProcessing: {
-        type: Boolean,
-        default: false
-    },
-    saveLabel: {
-        type: String,
-        default: 'Simpan Data'
-    },
-    cancelLabel: {
-        type: String,
-        default: 'Batal'
-    },
-    cancelHref: {
-        type: String,
-        default: null
-    },
-    cancelType: {
-        type: String,
-        default: 'link' // 'link' or 'button'
-    },
+    // Support all loading/processing prop variants
+    isProcessing: { type: Boolean, default: false },
+    processing: { type: Boolean, default: false },
+    isLoading: { type: Boolean, default: false },
+    loading: { type: Boolean, default: false },
+    disabled: { type: Boolean, default: false },
+
+    // Support all save/submit label variants
+    saveLabel: { type: String, default: null },
+    submitLabel: { type: String, default: null },
+    submitText: { type: String, default: null },
+    saveText: { type: String, default: null },
+    label: { type: String, default: null },
+
+    // Support icon customization
+    saveIcon: { type: [String, Object, Function], default: null },
+    submitIcon: { type: [String, Object, Function], default: null },
+    icon: { type: [String, Object, Function], default: null },
+
+    // Cancel customization
+    cancelLabel: { type: String, default: 'Batal' },
+    cancelText: { type: String, default: null },
+    cancelIcon: { type: [String, Object, Function], default: null },
+    cancelHref: { type: String, default: null },
+    cancelUrl: { type: String, default: null },
+    backUrl: { type: String, default: null },
+    cancelType: { type: String, default: 'link' }, // 'link' or 'button'
+
     // Draft integration props
-    lastSaved: {
-        type: String,
-        default: ''
-    },
-    hasDraftLoaded: {
-        type: Boolean,
-        default: false
-    }
+    lastSaved: { type: String, default: '' },
+    hasDraftLoaded: { type: Boolean, default: false }
 });
 
-defineEmits(['cancel', 'clearDraft']);
+const emit = defineEmits(['cancel', 'clearDraft', 'submit']);
+
+const computedIsProcessing = computed(() => {
+    return Boolean(props.isProcessing || props.processing || props.isLoading || props.loading);
+});
+
+const computedIsDisabled = computed(() => {
+    return Boolean(props.disabled || computedIsProcessing.value);
+});
+
+const computedSaveLabel = computed(() => {
+    return props.saveLabel || props.submitLabel || props.submitText || props.saveText || props.label || 'Simpan Data';
+});
+
+const computedSaveIcon = computed(() => {
+    return props.saveIcon || props.submitIcon || props.icon || Save;
+});
+
+const computedCancelLabel = computed(() => {
+    return props.cancelText || props.cancelLabel || 'Batal';
+});
+
+const computedCancelIcon = computed(() => {
+    return props.cancelIcon || X;
+});
+
+const computedCancelHref = computed(() => {
+    return props.cancelHref || props.cancelUrl || props.backUrl || null;
+});
+
+const handleCancel = () => {
+    emit('cancel');
+    if (computedCancelHref.value) {
+        router.visit(computedCancelHref.value);
+    }
+};
 </script>
 
 <template>
@@ -61,36 +99,31 @@ defineEmits(['cancel', 'clearDraft']);
 
         <!-- Right Side: Action Buttons -->
         <div class="flex flex-col-reverse sm:flex-row items-center gap-3 w-full sm:w-auto justify-end">
+            <slot name="left"></slot>
             <slot name="prefix"></slot>
 
-            <!-- Cancel Link -->
-            <Link 
-                v-if="cancelType === 'link' && cancelHref" 
-                :href="cancelHref" 
-                class="w-full sm:w-auto"
-            >
-                <SecondaryButton :label="cancelLabel" :icon="X" class="w-full justify-center" />
-            </Link>
-
-            <!-- Cancel Button (Emits Event) -->
-            <SecondaryButton 
-                v-else-if="cancelType === 'button' || !cancelHref" 
-                @click="$emit('cancel')" 
-                :label="cancelLabel" 
-                :icon="X" 
-                class="w-full sm:w-auto justify-center" 
-            />
-            
-            <!-- Save Button -->
-            <PrimaryButton 
-                type="submit" 
-                :class="{ 'opacity-70 cursor-not-allowed': isProcessing }" 
-                :disabled="isProcessing" 
-                :isLoading="isProcessing" 
-                :label="saveLabel" 
-                :icon="Save" 
-                class="w-full sm:w-auto justify-center" 
-            />
+            <template v-if="!$slots.right">
+                <!-- Cancel Button -->
+                <SecondaryButton 
+                    type="button"
+                    @click="handleCancel" 
+                    :label="computedCancelLabel" 
+                    :icon="computedCancelIcon" 
+                    class="w-full sm:w-auto justify-center" 
+                />
+                
+                <!-- Save Button with integrated Loading Spinner -->
+                <PrimaryButton 
+                    type="submit" 
+                    :class="{ 'opacity-70 cursor-not-allowed': computedIsDisabled }" 
+                    :disabled="computedIsDisabled" 
+                    :isLoading="computedIsProcessing" 
+                    :label="computedSaveLabel" 
+                    :icon="computedSaveIcon" 
+                    class="w-full sm:w-auto justify-center min-w-[140px]" 
+                />
+            </template>
+            <slot name="right"></slot>
         </div>
     </div>
 </template>

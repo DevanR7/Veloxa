@@ -25,7 +25,7 @@ class InvoicePolicy
     {
         if ($user instanceof User) {
             if ($user->hasRole(['sales', 'sales_executive', 'branch_sales'])) {
-                return $invoice->salesperson_employee_id === $user->employee?->id;
+                return $invoice->employee_id_sales === $user->employee?->id;
             }
             return $user->can('view-invoices');
         }
@@ -55,5 +55,27 @@ class InvoicePolicy
     public function cancel(User $user, Invoice $invoice): bool
     {
         return $user->can('cancel-invoices');
+    }
+
+    public function requestApproval(User $user, Invoice $invoice): bool
+    {
+        return $user->can('request-approval-invoices') 
+            || $user->can('post-invoices') 
+            || $user->can('create-invoices') 
+            || $user->can('edit-invoices');
+    }
+
+    public function confirm(User $user, Invoice $invoice): bool
+    {
+        return $user->can('post-invoices');
+    }
+
+    public function cancelApproval(User $user, Invoice $invoice): bool
+    {
+        return $user->can('cancel-approval-invoices') 
+            || $user->can('request-approval-invoices') 
+            || $user->can('post-invoices')
+            || $user->can('create-invoices')
+            || $user->can('edit-invoices');
     }
 }

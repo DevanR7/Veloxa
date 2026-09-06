@@ -197,7 +197,7 @@ const deleteDepartment = (id) => {
                 :totalRecords="departments.total"
                 :rows="departments.per_page"
                 :first="(departments.current_page - 1) * departments.per_page"
-                @page="(e) => router.get(route('admin.departments.index'), { page: e.page + 1, search: search.value }, { preserveState: true })"
+                @page="(e) => router.get(route('admin.departments.index'), { search: search.value, page: e.page + 1, per_page: e.rows }, { preserveState: true })"
             />
         </CardWrapper>
 

@@ -44,7 +44,7 @@ class BranchController extends Controller implements HasMiddleware
         }
 
         // Urutkan HQ di atas, lalu abjad
-        $branches = $query->orderByDesc('is_hq')->orderBy('name')->paginate(15)->withQueryString();
+        $branches = $query->orderByDesc('is_hq')->orderBy('name')->paginate(request('per_page', 15))->withQueryString();
 
         return Inertia::render('Branches/Index', [
             'branches' => $branches,

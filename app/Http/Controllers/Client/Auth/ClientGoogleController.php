@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Client\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\Client;
+use App\Models\ClientUser;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -20,41 +21,28 @@ class ClientGoogleController extends Controller
 {
     /**
      * Mengarahkan (redirect) user ke halaman login Google.
-     * Ini adalah langkah pertama dari alur OAuth untuk portal klien.
-     *
-     * @param \Illuminate\Http\Request $request
-     * @return \Illuminate\Http\RedirectResponse
      */
     public function redirectToGoogle(Request $request): RedirectResponse
     {
         try {
-            // Bersihkan sesi lama untuk mencegah error CSRF / invalid state
             session()->forget('state');
             session()->forget('code_verifier');
 
-            // Ambil konfigurasi Google khusus untuk 'client' (dari config/services.php)
             $config = config('services.google_client');
-
-            // Buat provider Socialite secara manual dengan config kustom
             $google = Socialite::buildProvider(\Laravel\Socialite\Two\GoogleProvider::class, $config);
 
-            // Opsi: Jika ada parameter 'prompt=select_account', paksa Google untuk
-            // menampilkan pilihan akun (berguna untuk ganti akun).
             if ($request->get('prompt') === 'select_account') {
                 $google->with(['prompt' => 'select_account']);
             }
 
-            // Arahkan user ke halaman autentikasi Google
             return $google->redirect();
 
         } catch (Exception $e) {
-            // Catat error jika proses redirect gagal
             Log::error('Google redirect error (client)', [
                 'message' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
 
-            // Kembalikan ke halaman login dengan pesan error
             return redirect()->route('client.login')->with('error', 'Gagal menghubungkan ke Google. Silakan coba lagi.');
         }
     }
@@ -62,77 +50,94 @@ class ClientGoogleController extends Controller
     /**
      * Menangani data (callback) yang dikirimkan oleh Google setelah user
      * berhasil login di sana.
-     *
-     * @return \Illuminate\Http\RedirectResponse
      */
     public function handleGoogleCallback(): RedirectResponse
     {
         try {
-            // Gunakan konfigurasi client Google khusus (harus sama dengan di redirectToGoogle)
             $config = config('services.google_client');
             $google = Socialite::buildProvider(\Laravel\Socialite\Two\GoogleProvider::class, $config);
-
-            // Ambil data user dari Google
             $googleUser = $google->user();
 
-            // --- 1. Cari atau Buat Client ---
+            // --- 1. Cari atau Buat ClientUser ---
+            $clientUser = ClientUser::where('email', $googleUser->getEmail())->first();
 
-            // Cari client berdasarkan email, TERMASUK yang sudah di soft-delete
-            $client = Client::where('email', $googleUser->getEmail())
-                            ->withTrashed() // <-- Mencari di data yang 'deleted_at' != null
-                            ->first();
+            if (!$clientUser) {
+                // User baru: buat ClientUser + Client entity
+                $clientUser = ClientUser::create([
+                    'name' => $googleUser->getName(),
+                    'email' => $googleUser->getEmail(),
+                    'google_id' => $googleUser->getId(),
+                    'password' => bcrypt(Str::random(12)),
+                    'is_locked' => false,
+                ]);
 
-            // Jika client tidak ditemukan (user baru), buat client baru
-            if (!$client) {
+                // Buat entitas perusahaan baru (default belum approved)
                 $client = Client::create([
                     'client_name' => $googleUser->getName(),
                     'email' => $googleUser->getEmail(),
-                    'google_id' => $googleUser->getId(),
-                    'password' => bcrypt(Str::random(12)), // Buat password acak
-                    'is_approved' => false, // Akun baru harus menunggu persetujuan
+                    'is_approved' => false,
                 ]);
-            }
 
-            // --- 2. Validasi Status Client ---
-
-            // Cek 1: Apakah akun di-soft-delete (dinonaktifkan)?
-            // Pengecekan ini harus *sebelum* cek 'is_approved'.
-            if ($client->trashed()) {
-                // Jika akunnya dihapus, beri pesan error spesifik
-                return redirect()->route('client.login')
-                    ->with('error', 'Akun Anda telah dinonaktifkan atau dihapus. Silakan hubungi admin.');
-            }
-
-            // Cek 2: Apakah akun sudah disetujui (approved)?
-            if (!$client->is_approved) {
-                
-                // Beri pesan berbeda jika ini adalah user yang baru saja dibuat
-                if ($client->wasRecentlyCreated) {
-                     return redirect()->route('client.login')
-                         ->with('error', 'Akun Anda berhasil dibuat dan sedang menunggu persetujuan admin.');
+                // Hubungkan via pivot
+                $clientUser->clients()->attach($client->client_id, ['is_default' => true]);
+            } else {
+                // Update google_id jika belum ada
+                if (!$clientUser->google_id) {
+                    $clientUser->update(['google_id' => $googleUser->getId()]);
                 }
-                
-                // Pesan untuk user lama yang login lagi tapi masih belum di-approve
-                return redirect()->route('client.login')
-                    ->with('error', 'Akun Anda sedang dalam proses verifikasi admin.');
             }
 
-            // --- 3. Login Berhasil ---
+            // --- 2. Validasi Status ClientUser ---
+            if ($clientUser->is_locked) {
+                return redirect()->route('client.login')
+                    ->with('error', 'Akun Anda telah dikunci. Silakan hubungi admin.');
+            }
 
-            // Jika lolos semua cek (aktif dan disetujui), login-kan client
-            Auth::guard('client')->login($client, true); // 'true' untuk "remember me"
-            
-            // Arahkan ke halaman yang dituju atau ke dashboard client
-            return redirect()->intended(route('client.dashboard'));
+            // --- 3. Ambil daftar perusahaan ---
+            $clients = $clientUser->clients()->get();
+
+            if ($clients->isEmpty()) {
+                return redirect()->route('client.login')
+                    ->with('error', 'Akun Anda belum terhubung ke perusahaan manapun. Silakan hubungi admin.');
+            }
+
+            // Cek apakah akun baru (dan belum di-approve perusahaannya)
+            if ($clientUser->wasRecentlyCreated) {
+                return redirect()->route('client.login')
+                    ->with('error', 'Akun Anda berhasil dibuat dan sedang menunggu persetujuan admin.');
+            }
+
+            // --- 4. Login ClientUser ---
+            Auth::guard('client')->login($clientUser, true);
+
+            // Auto-select jika hanya 1 perusahaan
+            if ($clients->count() === 1) {
+                $activeClient = $clients->first();
+                if (!$activeClient->is_active) {
+                    Auth::guard('client')->logout();
+                    return redirect()->route('client.login')
+                        ->with('error', 'Perusahaan Anda sudah tidak aktif.');
+                }
+                if (!$activeClient->is_approved) {
+                    Auth::guard('client')->logout();
+                    return redirect()->route('client.login')
+                        ->with('error', 'Akun Anda sedang dalam proses verifikasi admin.');
+                }
+                session(['active_client_id' => $activeClient->client_id]);
+                return redirect()->intended(route('client.dashboard'))
+                    ->with('success', "Selamat datang kembali, {$clientUser->name}!");
+            }
+
+            // Jika punya >1 perusahaan, redirect ke halaman pilih
+            return redirect()->route('client.select-company')
+                ->with('success', "Halo {$clientUser->name}, silakan pilih perusahaan Anda.");
 
         } catch (Exception $e) {
-            // Catat error jika proses callback gagal (misal: state tidak valid)
             Log::error('Google login error (client)', [
                 'message' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
 
-            // Kembalikan ke login dengan pesan error umum
             return redirect()->route('client.login')
                 ->with('error', 'Terjadi kesalahan saat login menggunakan Google. Silakan coba lagi.');
         }

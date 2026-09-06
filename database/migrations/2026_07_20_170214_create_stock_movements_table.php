@@ -36,6 +36,9 @@ return new class extends Migration
             $table->index(['product_id', 'branch_id']);
             $table->index('reference_type');
             $table->index('movement_date');
+            $table->index(['product_id', 'branch_id', 'movement_date', 'id'], 'sm_prod_branch_date_id_idx');
+            $table->index(['product_id', 'movement_date', 'id'], 'sm_prod_date_id_idx');
+            $table->index(['branch_id', 'movement_date'], 'sm_branch_date_idx');
         });
     }
 

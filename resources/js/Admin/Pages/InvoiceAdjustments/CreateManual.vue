@@ -1,4 +1,5 @@
 <script setup>
+import { ref, computed } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
@@ -33,7 +34,7 @@ const typeOptions = [
     { label: 'Debit Note (+) | Tambah Piutang / Tagihan Klien', value: 'debit_note' }
 ];
 
-const currencyOptions = computed(() => props.currencies.map(c => ({ label: `${c.code} - ${c.name}`, value: c.code })));
+const currencyOptions = computed(() => props.currencies?.map(c => ({ label: `${c.code} - ${c.name}`, value: c.code })) || []);
 
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
 
@@ -94,28 +95,10 @@ const submit = () => {
                                     required 
                                 />
 
-                                <div class="grid grid-cols-2 gap-4">
-                                    <SelectInput 
-                                        label="Mata Uang *" 
-                                        v-model="form.currency_code" 
-                                        :options="currencyOptions" 
-                                        :errorMessage="form.errors.currency_code" 
-                                        required 
-                                    />
-                                    <CurrencyInput 
-                                        :label="`Nominal Koreksi (${form.currency_code}) *`" 
-                                        v-model="form.amount" 
-                                        :errorMessage="form.errors.amount" 
-                                        required 
-                                    />
-                                </div>
-
-                                <TextInput 
-                                    type="number" 
-                                    step="0.000001" 
-                                    label="Kurs Mata Uang *" 
-                                    v-model="form.exchange_rate" 
-                                    :errorMessage="form.errors.exchange_rate" 
+                                <CurrencyInput 
+                                    label="Nominal Koreksi (IDR) *" 
+                                    v-model="form.amount" 
+                                    :errorMessage="form.errors.amount" 
                                     required 
                                 />
 

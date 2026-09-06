@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import Modal from '@/Components/UI/Modal.vue';
+import BottomSheet from '@/Components/UI/BottomSheet.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import { History, FileText, PackageSearch, X, Calculator } from 'lucide-vue-next';
 
@@ -22,7 +22,7 @@ const hasItemDiffs = computed(() => diffSummary.value?.items?.length > 0);
 </script>
 
 <template>
-    <Modal :show="show" maxWidth="50rem" :header="'Detail Perubahan (Audit)'" @close="emit('close')">
+    <BottomSheet :show="show" maxWidth="50rem" :header="'Detail Perubahan (Audit)'" @close="emit('close')">
         <div v-if="adjustment" class="p-2 space-y-6">
             
             <!-- Info General -->
@@ -102,6 +102,6 @@ const hasItemDiffs = computed(() => diffSummary.value?.items?.length > 0);
                 <SecondaryButton @click="emit('close')" :icon="X" label="Tutup Detail" />
             </div>
         </template>
-    </Modal>
+    </BottomSheet>
 </template>
 

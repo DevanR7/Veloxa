@@ -12,11 +12,14 @@ return new class extends Migration {
             $table->string('username', 50)->unique();
             $table->string('full_name', 100); 
             $table->string('email', 255)->unique();
+            $table->string('locale', 10)->default('id');
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password', 255)->nullable();
             $table->boolean('is_approved')->default(false);
             $table->boolean('is_locked')->default(false);
             $table->string('avatar_path')->nullable();
+            $table->timestamp('last_login_at')->nullable();
+            $table->string('last_login_ip', 45)->nullable();
             $table->rememberToken();
             $table->timestamps();
             $table->softDeletes(); 

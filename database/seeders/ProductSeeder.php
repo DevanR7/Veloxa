@@ -360,18 +360,21 @@ class ProductSeeder extends Seeder
                 ]
             );
 
-            \App\Models\ProductStock::updateOrCreate(
-                [
-                    'product_id' => $product->product_id ?? $product->id,
-                    'branch_id' => $hqBranch->id,
-                ],
-                [
-                    'stock_quantity' => 10,
-                    'purchase_price' => $p['buy'],
-                    'selling_price'  => $p['sell'],
-                    'average_cost'   => $p['buy'],
-                ]
-            );
+            $allBranches = \App\Models\Branch::all();
+            foreach ($allBranches as $branchItem) {
+                \App\Models\ProductStock::updateOrCreate(
+                    [
+                        'product_id' => $product->product_id ?? $product->id,
+                        'branch_id' => $branchItem->id,
+                    ],
+                    [
+                        'stock_quantity' => 50,
+                        'purchase_price' => $p['buy'],
+                        'selling_price'  => $p['sell'],
+                        'average_cost'   => $p['buy'],
+                    ]
+                );
+            }
         }
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
+use App\Models\Client;
 use App\Models\Invoice;
 use App\Models\BulkInvoicePayment;
 use App\Models\ClientLedger;
@@ -36,7 +37,8 @@ class ClientPaymentController extends Controller
      */
     public function payMidtrans(Request $request, Invoice $invoice)
     {
-        $client = Auth::guard('client')->user();
+        $client = Client::findOrFail(session('active_client_id'));
+        $clientUser = Auth::guard('client')->user();
 
         if ($invoice->client_id !== $client->client_id) {
             return response()->json(['status' => 'error', 'message' => 'Unauthorized Access'], 403);
@@ -55,7 +57,7 @@ class ClientPaymentController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Invoice sudah lunas.']);
         }
 
-        $useCredit = $request->boolean('use_credit');
+        $useCredit = $request->boolean('use_credit') && $client->allow_deposit_usage;
 
         // TENTUKAN JUMLAH YANG INGIN DIBAYAR (Ambil dari custom jika ada)
         $amountToProcess = $sisaTagihan;
@@ -130,7 +132,8 @@ class ClientPaymentController extends Controller
      */
     public function payBulkMidtrans(Request $request)
     {
-        $client = Auth::guard('client')->user();
+        $client = Client::findOrFail(session('active_client_id'));
+        $clientUser = Auth::guard('client')->user();
         
         $request->validate([
             'invoice_ids' => 'required|array|min:1',
@@ -164,7 +167,7 @@ class ClientPaymentController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Semua invoice yang dipilih sudah lunas.']);
         }
 
-        $useCredit = $request->boolean('use_credit');
+        $useCredit = $request->boolean('use_credit') && $client->allow_deposit_usage;
         $saldoDeposit = $client->balance;
 
         // TENTUKAN JUMLAH YANG INGIN DIBAYAR
@@ -255,7 +258,7 @@ class ClientPaymentController extends Controller
      */
     public function cancelManualPayment(Payment $payment): RedirectResponse
     {
-        $client = Auth::guard('client')->user();
+        $client = Client::findOrFail(session('active_client_id'));
 
         if ($payment->invoice->client_id !== $client->client_id) {
             return back()->with('error', 'Akses ditolak.');
@@ -294,7 +297,7 @@ class ClientPaymentController extends Controller
      */
     public function resetToken(Invoice $invoice): RedirectResponse
     {
-        $client = Auth::guard('client')->user();
+        $client = Client::findOrFail(session('active_client_id'));
 
         if ($invoice->client_id !== $client->client_id) {
             return back()->with('error', 'Akses ditolak.');
@@ -313,7 +316,7 @@ class ClientPaymentController extends Controller
      */
     public function bulkIndex(Request $request): Response
     {
-        $client = Auth::guard('client')->user();
+        $client = Client::findOrFail(session('active_client_id'));
         
         $query = BulkInvoicePayment::where('client_id', $client->client_id)
             ->with(['paymentMethod'])
@@ -337,7 +340,7 @@ class ClientPaymentController extends Controller
     public function bulkShow(BulkInvoicePayment $bulkPayment): Response
     {
         // Proteksi: Pastikan ini benar-benar milik klien yang sedang login
-        if ($bulkPayment->client_id !== Auth::guard('client')->id()) {
+        if ($bulkPayment->client_id !== session('active_client_id')) {
             abort(403, 'Akses Ditolak');
         }
 

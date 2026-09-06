@@ -24,6 +24,7 @@ class FixedAsset extends Model
         'asset_name',
         'description',
         'purchase_date',
+        'placed_in_service_date',
         'purchase_cost',
         'status',
         'disposal_date',
@@ -44,6 +45,7 @@ class FixedAsset extends Model
 
     protected $casts = [
         'purchase_date' => 'date',
+        'placed_in_service_date' => 'date',
         'purchase_cost' => 'float',
         'salvage_value' => 'float',
         'current_book_value' => 'float', 
@@ -96,5 +98,26 @@ class FixedAsset extends Model
     public function depreciations(): HasMany
     {
         return $this->hasMany(Depreciation::class, 'fixed_asset_id', 'asset_id');
+    }
+
+    public static function generateNumber($date = null, $branchId = null): string
+    {
+        $d = $date ? \Carbon\Carbon::parse($date) : now();
+        $user = \Illuminate\Support\Facades\Auth::user();
+        
+        if (!$branchId && $user && $user->branch_id) {
+            $branchId = $user->branch_id;
+        }
+
+        $prefix = strtoupper(\App\Models\Setting::getValue('prefix_fa', 'FA'));
+
+        return self::generateStandardNumber(
+            $d,
+            $prefix,
+            'fixed_assets',
+            'asset_number',
+            'fixed_assets',
+            $branchId
+        );
     }
 }

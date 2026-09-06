@@ -89,11 +89,9 @@ const selectedMonthLabel = computed(() => MONTHS.find(m => m.value == selectedMo
 <template>
     <Head title="Anggaran (Budgets)" />
     <AuthenticatedLayout>
-        <template #header>
-            <PageHeader title="Anggaran (Budgets)" subtitle="Rencanakan dan kendalikan pengeluaran per periode." :icon="LineChart" />
-        </template>
+        <PageHeader title="Anggaran (Budgets)" subtitle="Rencanakan dan kendalikan pengeluaran per periode." />
 
-        <div class="p-6 max-w-6xl mx-auto space-y-6">
+        <div class="space-y-6">
 
             <!-- Filter Bar -->
             <CardWrapper>

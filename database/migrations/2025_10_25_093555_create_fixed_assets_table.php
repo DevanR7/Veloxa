@@ -14,6 +14,7 @@ return new class extends Migration
             $table->string('asset_name');
             $table->text('description')->nullable();
             $table->date('purchase_date');
+            $table->date('placed_in_service_date')->nullable();
             $table->decimal('purchase_cost', 20, 2);
             $table->boolean('is_migrated')->default(false)->comment('Penanda aset hasil migrasi dari sistem lama');
             $table->decimal('accumulated_depreciation_at_migration', 15, 2)->default(0)->comment('Total akumulasi penyusutan di sistem lama');

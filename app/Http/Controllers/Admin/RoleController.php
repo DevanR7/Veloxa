@@ -29,7 +29,7 @@ class RoleController extends Controller implements HasMiddleware
     public function index(Request $request): Response
     {
         // Ambil role beserta jumlah permission-nya untuk ditampilkan di tabel
-        $roles = Role::with('permissions')->paginate(10)->withQueryString();
+        $roles = Role::with('permissions')->paginate(request('per_page', 10))->withQueryString();
         
         return Inertia::render('Roles/Index', [
             'roles' => $roles

@@ -164,7 +164,7 @@ const forceDestroy = (id) => {
                 </template>
             </ResponsiveTable>
 
-            <DataTablePaginator :totalRecords="reconciliations.total" :rows="reconciliations.per_page" :first="(reconciliations.current_page - 1) * reconciliations.per_page" @page="(e) => router.get(route('admin.bank-reconciliations.index', { page: e.page + 1, ...route().params }), {}, { preserveState: true, preserveScroll: true })" />
+            <DataTablePaginator :totalRecords="reconciliations.total" :rows="reconciliations.per_page" :first="(reconciliations.current_page - 1) * reconciliations.per_page" @page="(e) => router.get(route('admin.bank-reconciliations.index', { ...route().params, page: e.page + 1, per_page: e.rows }), {}, { preserveState: true, preserveScroll: true })" />
         </div>
     </AuthenticatedLayout>
 </template>

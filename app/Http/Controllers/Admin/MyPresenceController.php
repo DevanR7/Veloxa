@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use App\Models\PresenceSession;
 use App\Models\PresenceLog;
+use App\Models\MyPresence;
+use App\Models\Branch;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 
@@ -15,7 +17,7 @@ class MyPresenceController extends Controller
 {
     public function index(Request $request)
     {
-        Gate::authorize('view-my-presences');
+        Gate::authorize('viewAny', MyPresence::class);
 
         $user = Auth::user();
         $employee = $user->employee;
@@ -41,26 +43,40 @@ class MyPresenceController extends Controller
 
         // Get active sessions for today
         $today = Carbon::today()->toDateString();
-        $activeSessions = PresenceSession::where('date', $today)
-            ->where(function ($q) use ($employee) {
-                $q->where('branch_id', $employee->branch_id)
+
+        // Administrator / Global User (tanpa cabang khusus) dapat melihat seluruh sesi di semua cabang
+        $isGlobalUser = $user->isGlobal() || (is_null($user->branch_id) && is_null($employee->branch_id));
+
+        $activeSessionsQuery = PresenceSession::withoutGlobalScope('branch')->where('date', $today);
+
+        if (!$isGlobalUser) {
+            $userBranchId = $employee->branch_id ?? $user->branch_id;
+            $activeSessionsQuery->where(function ($q) use ($userBranchId) {
+                $q->where('branch_id', $userBranchId)
                   ->orWhereNull('branch_id');
-            })
-            ->get();
+            });
+        }
+
+        $activeSessions = $activeSessionsQuery->get();
 
         // Attach user's status for each active session
-        $sessionsData = $activeSessions->map(function ($session) use ($employee) {
+        $now = Carbon::now();
+        $sessionsData = $activeSessions->map(function ($session) use ($employee, $now) {
             $log = PresenceLog::where('presence_session_id', $session->id)
                 ->where('employee_id', $employee->id)
                 ->where('status', '!=', 'cancelled')
                 ->first();
+
+            $endTime = Carbon::parse($session->date . ' ' . $session->end_time);
+            $isClosed = $session->status === 'closed' || ($session->is_auto_close && $now->greaterThan($endTime));
 
             return [
                 'id' => $session->id,
                 'name' => $session->name,
                 'start_time' => $session->start_time,
                 'end_time' => $session->end_time,
-                'status' => $session->status,
+                'is_auto_close' => (bool) $session->is_auto_close,
+                'status' => $isClosed ? 'closed' : $session->status,
                 'has_attended' => $log ? true : false,
                 'log_status' => $log ? $log->status : null,
             ];
@@ -76,15 +92,29 @@ class MyPresenceController extends Controller
 
     public function store(Request $request)
     {
-        Gate::authorize('create-my-presences');
+        Gate::authorize('create', MyPresence::class);
 
         $request->validate([
             'presence_session_id' => 'required|exists:presence_sessions,id',
             'notes' => 'nullable|string|max:500',
         ]);
 
-        $session = PresenceSession::findOrFail($request->presence_session_id);
+        $user = Auth::user();
+        $employee = $user->employee;
+        if (!$employee) {
+            return redirect()->back()->with('error', 'Akun login Anda belum terhubung dengan data Karyawan.');
+        }
+
+        $session = PresenceSession::withoutGlobalScope('branch')->findOrFail($request->presence_session_id);
         
+        $isGlobalUser = $user->isGlobal() || (is_null($user->branch_id) && is_null($employee->branch_id));
+        if (!$isGlobalUser && !is_null($session->branch_id)) {
+            $userBranchId = $employee->branch_id ?? $user->branch_id;
+            if ($session->branch_id != $userBranchId) {
+                return redirect()->back()->with('error', 'Anda tidak memiliki akses presensi pada cabang sesi ini.');
+            }
+        }
+
         if ($session->status === 'closed') {
             return redirect()->back()->with('error', 'Sesi presensi sudah ditutup.');
         }
@@ -106,12 +136,6 @@ class MyPresenceController extends Controller
         }
 
         // Check if user already attended
-        $user = Auth::user();
-        $employee = $user->employee;
-        if (!$employee) {
-            return redirect()->back()->with('error', 'Akun login Anda belum terhubung dengan data Karyawan.');
-        }
-
         $exists = PresenceLog::where('presence_session_id', $session->id)
             ->where('employee_id', $employee->id)
             ->where('status', '!=', 'cancelled')

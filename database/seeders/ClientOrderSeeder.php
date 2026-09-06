@@ -48,7 +48,8 @@ class ClientOrderSeeder extends Seeder
                 $order = ClientOrder::create([
                     'client_id' => $client->client_id,
                     'order_number' => $orderNumber,
-                    'salesperson_employee_id' => $sales->id,
+                    'employee_id_sales' => $sales->id,
+                    'branch_id' => $sales->branch_id,
                     'invoice_id' => null,
                     'order_date' => $orderDate,
                     'total_amount' => 0, // Will be updated later
