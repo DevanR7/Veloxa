@@ -180,7 +180,7 @@ class ReimbursementController extends Controller implements HasMiddleware
 
         if ($request->hasFile('attachments')) {
             foreach ($request->file('attachments') as $file) {
-                $path = $file->store('reimbursements', 'public');
+                $path = $file->store('reimbursements', \App\Support\PrivateStorage::DISK);
                 $reimbursement->attachments()->create([
                     'file_path' => $path,
                     'file_name' => $file->getClientOriginalName(),
@@ -271,7 +271,7 @@ class ReimbursementController extends Controller implements HasMiddleware
         if (!empty($validated['deleted_attachment_ids'])) {
             $attachmentsToDelete = $reimbursement->attachments()->whereIn('attachment_id', $validated['deleted_attachment_ids'])->get();
             foreach ($attachmentsToDelete as $att) {
-                Storage::disk('public')->delete($att->file_path);
+                \App\Support\PrivateStorage::delete($att->file_path);
                 $att->delete();
             }
         }
@@ -279,7 +279,7 @@ class ReimbursementController extends Controller implements HasMiddleware
         // Add new attachments
         if ($request->hasFile('attachments')) {
             foreach ($request->file('attachments') as $file) {
-                $path = $file->store('reimbursements', 'public');
+                $path = $file->store('reimbursements', \App\Support\PrivateStorage::DISK);
                 $reimbursement->attachments()->create([
                     'file_path' => $path,
                     'file_name' => $file->getClientOriginalName(),
@@ -302,7 +302,7 @@ class ReimbursementController extends Controller implements HasMiddleware
         }
 
         foreach ($reimbursement->attachments as $att) {
-            Storage::disk('public')->delete($att->file_path);
+            \App\Support\PrivateStorage::delete($att->file_path);
             $att->delete();
         }
 

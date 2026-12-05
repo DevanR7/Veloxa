@@ -46,6 +46,11 @@ Route::middleware('auth')->group(function () {
 
 Route::post('/locale', [\App\Http\Controllers\LocaleController::class, 'switch'])->name('locale.switch');
 
+// Route Terotorisasi untuk Dokumen Sensitif (Private Storage)
+Route::get('/private-files/{path}', [\App\Http\Controllers\PrivateFileController::class, 'show'])
+    ->where('path', '.*')
+    ->name('private-files.show');
+
 if (app()->isLocal()) {
     // Route Preview Khusus Pengujian Tampilan Error Blade (Hanya aktif di environment local)
     Route::get('/error-preview/{code}', function ($code) {

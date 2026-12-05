@@ -185,9 +185,9 @@ class ChatController extends Controller
 
         $file = $request->file('file');
         $filename = time() . '_' . preg_replace('/[^a-zA-Z0-9._-]/', '', $file->getClientOriginalName());
-        $path = $file->storeAs('chat_attachments', $filename, 'public');
+        $path = $file->storeAs('chat_attachments', $filename, \App\Support\PrivateStorage::DISK);
 
-        $url = asset('storage/' . $path);
+        $url = \App\Support\PrivateStorage::url($path);
         $mime = $file->getMimeType();
         $type = str_starts_with($mime, 'image/') ? 'image' : 'file';
 

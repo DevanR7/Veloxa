@@ -144,14 +144,14 @@ const isImageProof = computed(() => {
                 <h5 class="text-xs font-bold text-gray-400 uppercase tracking-widest border-b border-gray-150 dark:border-gray-800 pb-2">Bukti Pembayaran</h5>
                 <div class="flex flex-col gap-2">
                     <div v-if="isImageProof" class="relative group rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-950 h-32 flex items-center justify-center">
-                        <img :src="'/storage/' + payment.proof_of_payment_path" class="object-cover w-full h-full" alt="Bukti Transfer" />
+                        <img :src="'/private-files/' + payment.proof_of_payment_path" class="object-cover w-full h-full" alt="Bukti Transfer" />
                         <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                            <a :href="'/storage/' + payment.proof_of_payment_path" target="_blank" class="p-2 bg-white text-gray-900 rounded-lg shadow font-semibold text-xs flex items-center gap-1.5">
+                            <a :href="'/private-files/' + payment.proof_of_payment_path" target="_blank" class="p-2 bg-white text-gray-900 rounded-lg shadow font-semibold text-xs flex items-center gap-1.5">
                                 <ExternalLink :size="14" /> Buka Tab Baru
                             </a>
                         </div>
                     </div>
-                    <a v-else :href="'/storage/' + payment.proof_of_payment_path" target="_blank" class="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-750 border border-gray-200 dark:border-gray-700 rounded-lg transition-colors text-sm text-gray-800 dark:text-gray-200">
+                    <a v-else :href="'/private-files/' + payment.proof_of_payment_path" target="_blank" class="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-750 border border-gray-200 dark:border-gray-700 rounded-lg transition-colors text-sm text-gray-800 dark:text-gray-200">
                         <div class="flex items-center gap-2">
                             <FileText :size="18" class="text-red-500" />
                             <span class="font-medium text-xs truncate max-w-[16rem]">Dokumen Bukti Transaksi</span>

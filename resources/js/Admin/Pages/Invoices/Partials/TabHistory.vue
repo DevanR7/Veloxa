@@ -166,7 +166,7 @@ const cancelSnapSession = () => {
                     <button @click="openPaymentDetail(item)" class="flex-1 sm:flex-none p-2 text-emerald-600 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 dark:bg-emerald-900/30 dark:border-emerald-800 dark:hover:bg-emerald-900/50 transition-colors" title="Lihat Detail Pembayaran">
                         <Eye :size="16" class="mx-auto" />
                     </button>
-                    <a v-if="item.proof_of_payment_path" :href="'/storage/' + item.proof_of_payment_path" target="_blank" class="flex-1 sm:flex-none text-center p-2 text-blue-600 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 dark:bg-blue-900/30 dark:border-blue-800 dark:hover:bg-blue-900/50 transition-colors" title="Lihat Bukti Transfer">
+                    <a v-if="item.proof_of_payment_path" :href="'/private-files/' + item.proof_of_payment_path" target="_blank" class="flex-1 sm:flex-none text-center p-2 text-blue-600 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 dark:bg-blue-900/30 dark:border-blue-800 dark:hover:bg-blue-900/50 transition-colors" title="Lihat Bukti Transfer">
                         <FileText :size="16" class="mx-auto" />
                     </a>
                     <button @click="deletePayment(item.payment_id)" class="flex-1 sm:flex-none p-2 text-red-600 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 dark:bg-red-900/30 dark:border-red-800 dark:hover:bg-red-900/50 transition-colors" title="Batalkan/Hapus Pembayaran">

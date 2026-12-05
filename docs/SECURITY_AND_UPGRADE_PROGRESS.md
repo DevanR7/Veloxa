@@ -7,18 +7,19 @@ Aturan pemeliharaan: **setiap item yang sudah selesai diperbaiki wajib dihapus d
 
 ## P0 — Prioritas Kritis & Tinggi (Keamanan & Kebocoran Data)
 
-- [ ] **Pindahkan dokumen sensitif keluar dari disk `public` (`public/storage/`)**: Migrasikan file privat (`contracts`, `payment_proofs`, `reimbursements`, `expenses`, `chat_attachments`, `employees/photos`) ke disk `local` (`storage/app/private`) dan sajikan lewat route controller terotorisasi; ubah default `config/filesystems.php` dari `'public'` ke `'local'`. *(Membutuhkan migrasi terencana karena terdapat ~69 referensi tampilan di `resources/js` serta file fisik eksisting di `storage/app/public/`.)*
+*(Semua temuan P0 telah selesai diperbaiki.)*
 
 ---
 
 ## P1 — Prioritas Menengah (Hardening & Kebocoran Info)
 
 - [ ] **Audit & sanitasi pesan `$e->getMessage()` ke client**: Ganti controller yang masih mengembalikan `$e->getMessage()` mentah ke flash message / JSON dengan pesan ramah pengguna sambil menyimpan detail penuh ke `Log::error()`.
-- [ ] **Pastikan konfigurasi `.env` Production aman**:
-  - `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_ENCRYPT=true`, `SESSION_SECURE_COOKIE=true`, `LOG_LEVEL=warning`/`error`.
+- [ ] **Pastikan konfigurasi `.env` & langkah deploy Production aman**:
+  - `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_ENCRYPT=true`, `SESSION_SECURE_COOKIE=true`, `LOG_LEVEL=warning`/`error`, `FILESYSTEM_DISK=local`.
   - Wajib isi `BACKUP_ARCHIVE_PASSWORD` di `.env` production agar arsip zip backup (yang mencakup `base_path()` / `.env`) terenkripsi.
   - Wajib isi `KIRIMINAJA_WEBHOOK_SECRET` di `.env` production (webhook KiriminAja kini fail-closed bila secret kosong).
   - Isi `TRUSTED_PROXIES` di `.env` production dengan IP reverse proxy / Cloudflare (kosongkan jika tidak memakai proxy).
+  - Jalankan `php artisan storage:migrate-private --dry-run` lalu `php artisan storage:migrate-private` sekali di server production untuk memindahkan file privat lama dari `storage/app/public/` ke `storage/app/private/`.
 
 ---
 

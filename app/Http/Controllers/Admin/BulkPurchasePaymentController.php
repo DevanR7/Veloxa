@@ -161,7 +161,7 @@ class BulkPurchasePaymentController extends Controller implements HasMiddleware
             }
 
             $proofPath = $request->hasFile('proof_of_payment')
-                ? $request->file('proof_of_payment')->store('payment_proofs', 'public')
+                ? $request->file('proof_of_payment')->store('payment_proofs', \App\Support\PrivateStorage::DISK)
                 : null;
 
             $newStatus = 'completed';
@@ -452,9 +452,7 @@ class BulkPurchasePaymentController extends Controller implements HasMiddleware
             'companyBankAccount'
         ]);
 
-        $bulkPayment->proof_of_payment_url = $bulkPayment->proof_of_payment_path 
-            ? asset('storage/' . $bulkPayment->proof_of_payment_path) 
-            : null;
+        $bulkPayment->proof_of_payment_url = \App\Support\PrivateStorage::url($bulkPayment->proof_of_payment_path);
 
         return response()->json($bulkPayment);
     }

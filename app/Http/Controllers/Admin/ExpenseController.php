@@ -124,7 +124,7 @@ class ExpenseController extends Controller implements HasMiddleware
         try {
             $attachmentPath = null;
             if ($request->hasFile('attachment')) {
-                $attachmentPath = $request->file('attachment')->store('expenses', 'public');
+                $attachmentPath = $request->file('attachment')->store('expenses', \App\Support\PrivateStorage::DISK);
             }
 
             // Cek Bypass Jurnal
@@ -300,8 +300,8 @@ class ExpenseController extends Controller implements HasMiddleware
         DB::beginTransaction();
         try {
             if ($request->hasFile('attachment')) {
-                if ($expense->attachment_path) Storage::disk('public')->delete($expense->attachment_path);
-                $expense->attachment_path = $request->file('attachment')->store('expenses', 'public');
+                if ($expense->attachment_path) \App\Support\PrivateStorage::delete($expense->attachment_path);
+                $expense->attachment_path = $request->file('attachment')->store('expenses', \App\Support\PrivateStorage::DISK);
             }
 
             $newStatus = $expense->status === 'pending_approval' ? 'draft' : $expense->status;
@@ -374,7 +374,7 @@ class ExpenseController extends Controller implements HasMiddleware
 
         DB::beginTransaction();
         try {
-            if ($expense->attachment_path) Storage::disk('public')->delete($expense->attachment_path);
+            if ($expense->attachment_path) \App\Support\PrivateStorage::delete($expense->attachment_path);
             
             Expense::forceDestroyDocument($expense, 'expense_number');
             

@@ -319,12 +319,12 @@ const removeExistingDocument = (index) => {
             <div class="w-full flex justify-center bg-gray-100 dark:bg-gray-900 rounded-md overflow-hidden border border-gray-200 dark:border-gray-800" style="min-height: 60vh;">
                 <iframe 
                     v-if="activeDocumentPreview?.endsWith('.pdf')" 
-                    :src="`/storage/${activeDocumentPreview}`" 
+                    :src="`/private-files/${activeDocumentPreview}`" 
                     class="w-full h-[70vh] border-0"
                 ></iframe>
                 <img 
                     v-else-if="activeDocumentPreview"
-                    :src="`/storage/${activeDocumentPreview}`" 
+                    :src="`/private-files/${activeDocumentPreview}`" 
                     class="max-w-full max-h-[70vh] object-contain"
                 />
                 <div v-else class="flex items-center justify-center h-[60vh] text-gray-400">
@@ -335,7 +335,7 @@ const removeExistingDocument = (index) => {
             <template #footer>
                 <div class="flex justify-end gap-3 w-full mt-4">
                     <SecondaryButton label="Tutup" @click="showDocumentModal = false" />
-                    <a v-if="activeDocumentPreview" :href="`/storage/${activeDocumentPreview}`" download class="inline-flex items-center gap-2 px-4 py-2 bg-skybrand-600 border border-transparent rounded-md font-semibold text-xs text-white tracking-widest hover:bg-skybrand-700">
+                    <a v-if="activeDocumentPreview" :href="`/private-files/${activeDocumentPreview}`" download class="inline-flex items-center gap-2 px-4 py-2 bg-skybrand-600 border border-transparent rounded-md font-semibold text-xs text-white tracking-widest hover:bg-skybrand-700">
                         <Download class="w-4 h-4" /> Unduh File
                     </a>
                 </div>

@@ -76,14 +76,14 @@ const submitReject = () => {
 const submitCancel = () => cancelForm.delete(route('admin.expenses.cancel', props.expense.expense_id), { preserveScroll: true, onSuccess: () => showCancelModal.value = false });
 const forceDestroy = () => confirm.require({ message: 'Hapus data pengeluaran ini secara permanen?', header: 'Hapus Permanen', icon: 'pi pi-trash', acceptClass: 'p-button-danger', accept: () => router.delete(route('admin.expenses.forceDelete', props.expense.expense_id)) });
 const printDocument = () => window.open(route('admin.expenses.pdf', props.expense.expense_id), '_blank');
-const downloadAttachment = () => window.open(`/storage/${props.expense.attachment_path}`, '_blank');
+const downloadAttachment = () => window.open(`/private-files/${props.expense.attachment_path}`, '_blank');
 
 const canApprove = computed(() => {
     const user = usePage().props.auth.user;
     return user?.isGlobal || user?.permissions?.includes('edit-expenses');
 });
 
-const attachmentUrl = computed(() => props.expense.attachment_path ? `/storage/${props.expense.attachment_path}` : null);
+const attachmentUrl = computed(() => props.expense.attachment_path ? `/private-files/${props.expense.attachment_path}` : null);
 const isImageAttachment = computed(() => props.expense.attachment_path ? !!props.expense.attachment_path.match(/\.(jpeg|jpg|png|webp)$/i) : false);
 
 const actionMenuItems = computed(() => {

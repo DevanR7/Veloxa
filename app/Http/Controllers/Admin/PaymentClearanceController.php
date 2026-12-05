@@ -96,7 +96,7 @@ class PaymentClearanceController extends Controller implements HasMiddleware
                 'company_bank_account' => $item->companyBankAccount 
                     ? ($item->companyBankAccount->bank_name . ' - ' . $item->companyBankAccount->account_number . ' (' . $item->companyBankAccount->account_name . ')') 
                     : 'N/A',
-                'proof_of_payment_url' => $item->proof_of_payment_path ? asset('storage/' . $item->proof_of_payment_path) : null,
+                'proof_of_payment_url' => \App\Support\PrivateStorage::url($item->proof_of_payment_path),
                 'reference_number' => $item->reference_number,
                 'notes' => $item->notes,
                 'status' => $item->status,
@@ -118,7 +118,7 @@ class PaymentClearanceController extends Controller implements HasMiddleware
                 'company_bank_account' => $item->companyBankAccount 
                     ? ($item->companyBankAccount->bank_name . ' - ' . $item->companyBankAccount->account_number . ' (' . $item->companyBankAccount->account_name . ')') 
                     : 'N/A',
-                'proof_of_payment_url' => $item->proof_of_payment_path ? asset('storage/' . $item->proof_of_payment_path) : null,
+                'proof_of_payment_url' => \App\Support\PrivateStorage::url($item->proof_of_payment_path),
                 'reference_number' => $item->reference_number,
                 'notes' => $item->notes,
                 'status' => $item->status,
@@ -140,7 +140,7 @@ class PaymentClearanceController extends Controller implements HasMiddleware
                 'company_bank_account' => $item->companyBankAccount 
                     ? ($item->companyBankAccount->bank_name . ' - ' . $item->companyBankAccount->account_number . ' (' . $item->companyBankAccount->account_name . ')') 
                     : 'N/A',
-                'proof_of_payment_url' => $item->proof_of_payment_path ? asset('storage/' . $item->proof_of_payment_path) : null,
+                'proof_of_payment_url' => \App\Support\PrivateStorage::url($item->proof_of_payment_path),
                 'reference_number' => $item->reference_number,
                 'notes' => $item->notes,
                 'status' => $item->status,

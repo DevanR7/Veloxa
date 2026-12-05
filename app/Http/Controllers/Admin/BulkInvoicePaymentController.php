@@ -220,7 +220,7 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
             $newPaymentStatus = ($paymentMethod && $paymentMethod->internal_status_default === 'pending_verification') ? 'pending_verification' : 'completed';
 
             $proofPath = $request->hasFile('proof_of_payment')
-                ? $request->file('proof_of_payment')->store('payment_proofs', 'public')
+                ? $request->file('proof_of_payment')->store('payment_proofs', \App\Support\PrivateStorage::DISK)
                 : null;
 
             $bulkPayment = BulkInvoicePayment::create([
@@ -879,9 +879,7 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
             'companyBankAccount'
         ]);
 
-        $bulkInvoicePayment->proof_of_payment_url = $bulkInvoicePayment->proof_of_payment_path 
-            ? asset('storage/' . $bulkInvoicePayment->proof_of_payment_path) 
-            : null;
+        $bulkInvoicePayment->proof_of_payment_url = \App\Support\PrivateStorage::url($bulkInvoicePayment->proof_of_payment_path);
 
         // If the bulk payment is pending verification/pending and doesn't have actual payment records saved yet,
         // we simulate the allocation to show the selected invoices and their allocated amounts in the details popup.

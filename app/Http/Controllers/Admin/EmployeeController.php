@@ -184,7 +184,7 @@ class EmployeeController extends Controller implements HasMiddleware
 
             $photoPath = null;
             if ($request->hasFile('photo')) {
-                $photoPath = $request->file('photo')->store('employees/photos', 'public');
+                $photoPath = $request->file('photo')->store('employees/photos', \App\Support\PrivateStorage::DISK);
             }
 
             // Remove non-DB fields
@@ -288,10 +288,8 @@ class EmployeeController extends Controller implements HasMiddleware
             // department_id, job_title_id, employment_status are no longer updated via this form.
             if ($request->hasFile('photo')) {
                 // Delete old photo
-                if ($employee->photo_path && Storage::disk('public')->exists($employee->photo_path)) {
-                    Storage::disk('public')->delete($employee->photo_path);
-                }
-                $validated['photo_path'] = $request->file('photo')->store('employees/photos', 'public');
+                \App\Support\PrivateStorage::delete($employee->photo_path);
+                $validated['photo_path'] = $request->file('photo')->store('employees/photos', \App\Support\PrivateStorage::DISK);
             }
             unset($validated['photo']);
 

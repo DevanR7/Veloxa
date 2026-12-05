@@ -43,7 +43,7 @@ const form = useForm({
 
 // Mengecek URL Attachment Lama (jika ada)
 const hasOldAttachment = computed(() => !!props.expense.attachment_path);
-const oldAttachmentUrl = computed(() => hasOldAttachment.value ? `/storage/${props.expense.attachment_path}` : null);
+const oldAttachmentUrl = computed(() => hasOldAttachment.value ? `/private-files/${props.expense.attachment_path}` : null);
 const isOldAttachmentPdf = computed(() => hasOldAttachment.value && props.expense.attachment_path.toLowerCase().endsWith('.pdf'));
 
 const submit = () => {

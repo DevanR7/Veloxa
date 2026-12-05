@@ -162,7 +162,7 @@ class InvoiceController extends Controller
         DB::beginTransaction();
         try {
             $path = $request->hasFile('proof_of_payment')
-                ? $request->file('proof_of_payment')->store('payment_proofs', 'public')
+                ? $request->file('proof_of_payment')->store('payment_proofs', \App\Support\PrivateStorage::DISK)
                 : null;
             
             $status = $paymentMethod ? $paymentMethod->client_status_default : 'pending_verification';
@@ -255,7 +255,7 @@ class InvoiceController extends Controller
         DB::beginTransaction();
         try {
             $path = $request->hasFile('proof_of_payment')
-                ? $request->file('proof_of_payment')->store('payment_proofs', 'public')
+                ? $request->file('proof_of_payment')->store('payment_proofs', \App\Support\PrivateStorage::DISK)
                 : null;
 
             $invoices = Invoice::whereIn('invoice_id', $validated['invoice_ids'])
