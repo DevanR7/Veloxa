@@ -19,7 +19,6 @@ Aturan pemeliharaan: **setiap item yang sudah selesai diperbaiki wajib dihapus d
   - Wajib isi `BACKUP_ARCHIVE_PASSWORD` di `.env` production agar arsip zip backup (yang mencakup `base_path()` / `.env`) terenkripsi.
   - Wajib isi `KIRIMINAJA_WEBHOOK_SECRET` di `.env` production (webhook KiriminAja kini fail-closed bila secret kosong).
   - Isi `TRUSTED_PROXIES` di `.env` production dengan IP reverse proxy / Cloudflare (kosongkan jika tidak memakai proxy).
-- [ ] **Jalankan full `tests/Feature/*` terhadap database `tds_testing`**: `phpunit.xml` sudah dikunci ke `DB_DATABASE=tds_testing`; buat database `tds_testing` pada MySQL lokal (berikan hak akses user `tds`), lalu jalankan `php artisan test` untuk verifikasi penuh seluruh 27 Feature test pada Laravel 13.
 
 ---
 
@@ -30,3 +29,6 @@ Aturan pemeliharaan: **setiap item yang sudah selesai diperbaiki wajib dihapus d
   - Evaluasi migrasi `tecnickcom/tcpdf` v6 -> TCPDF v7 / `tecnickcom/tc-lib-pdf`.
   - Evaluasi pengganti `html5-qrcode` (unmaintained) ke library aktif (`vue-qrcode-reader` / `zxing`).
 - [ ] **Integrasikan `composer audit` & `npm audit` di CI/CD**.
+- [ ] **Perapihan Test Suite (Pre-existing)**:
+  - Hindari `TRUNCATE TABLE` di `DatabaseSeeder::truncateTables()` saat `app()->runningUnitTests()` agar transaksi `RefreshDatabase` tidak rusak (`SAVEPOINT trans2 does not exist` di `ExpenseIntegrationTest`) dan kecepatan test turun dari ~44s menjadi ~2s per test.
+  - Lengkapi fixture `Product::factory()` di `InvoiceIntegrationTest` & `PurchaseOrderIntegrationTest`, hapus `dd()` di test lama (`ExpenseIntegrationTest`, `InternalTransferIntegrationTest`, `ManualJournalIntegrationTest`), serta sesuaikan atau hapus test boilerplate Breeze `tests/Feature/Auth/*`.
