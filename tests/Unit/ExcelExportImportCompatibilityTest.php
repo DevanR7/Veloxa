@@ -4,6 +4,7 @@ use App\Exports\Sheets\BranchInfoSheet;
 use App\Exports\Sheets\ClientDataSheet;
 use App\Exports\StockCardExport;
 use App\Exports\StockOpnameWorksheetExport;
+use App\Exports\TemplateClientExport;
 use App\Exports\TemplateProductExport;
 use App\Imports\ClientImport;
 use App\Imports\ProductImport;
@@ -107,7 +108,8 @@ it('enforces Laravel-Excel v4 strict return type signatures on exports and impor
         ->and((string) $clientImportModel)->toBe('?' . \Illuminate\Database\Eloquent\Model::class)
         ->and((string) $productImportModel)->toBe('?' . \Illuminate\Database\Eloquent\Model::class)
         ->and(in_array(\Maatwebsite\Excel\Concerns\FromArray::class, class_implements(TemplateProductExport::class), true))->toBeTrue()
-        ->and(in_array(\Maatwebsite\Excel\Concerns\FromArray::class, class_implements(ClientDataSheet::class), true))->toBeTrue();
+        ->and(in_array(\Maatwebsite\Excel\Concerns\FromArray::class, class_implements(ClientDataSheet::class), true))->toBeTrue()
+        ->and(in_array(\Maatwebsite\Excel\Concerns\Export::class, class_implements(TemplateClientExport::class), true))->toBeTrue();
 });
 
 it('returns null from ClientImport and ProductImport when required name column is empty', function () {
