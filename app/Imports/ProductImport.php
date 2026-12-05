@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\Brand; // <-- TAMBAHAN: Import Model Brand
 use App\Models\ProductStock;
 use App\Models\Branch;
+use Illuminate\Database\Eloquent\Model;
 use Maatwebsite\Excel\Concerns\ToModel;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Illuminate\Support\Str;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\Auth;
 
 class ProductImport implements ToModel, WithHeadingRow
 {
-    public function model(array $row)
+    public function model(array $row): ?Model
     {
         $productName = isset($row['product_name']) ? trim($row['product_name']) : '';
 

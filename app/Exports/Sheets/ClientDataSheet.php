@@ -2,12 +2,17 @@
 
 namespace App\Exports\Sheets;
 
+use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithTitle;
 
-class ClientDataSheet implements WithHeadings, ShouldAutoSize, WithTitle
+class ClientDataSheet implements FromArray, WithHeadings, ShouldAutoSize, WithTitle
 {
+    public function array(): array
+    {
+        return [];
+    }
     public function headings(): array
     {
         return [
