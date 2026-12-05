@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Route;
 
 use Inertia\Inertia;
 
-$adminDomain = env('ADMIN_DOMAIN');
-$clientDomain = env('CLIENT_DOMAIN');
+$adminDomain = config('app.admin_domain');
+$clientDomain = config('app.client_domain');
 
 if ($adminDomain) {
     Route::domain($adminDomain)->group(function () {
