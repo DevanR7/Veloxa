@@ -58,6 +58,8 @@ return [
 
     'client_domain' => env('CLIENT_DOMAIN'),
 
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
     'allow_registration' => env('ALLOW_ADMIN_REGISTRATION', false),
 
     /*

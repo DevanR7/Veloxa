@@ -55,9 +55,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\HandleInertiaRequests::class,
         ]);
 
-        // --- TAMBAHKAN BARIS INI UNTUK NGROK / REVERSE PROXY ---
-        $middleware->trustProxies(at: '*');
-        // --------------------------------------------------------
+        // Trusted Proxies dikonfigurasi via AppServiceProvider::boot() dari config('app.trusted_proxies')
 
         // A. Alias Middleware (Pengganti $middlewareAliases di Kernel.php lama)
         $middleware->alias([

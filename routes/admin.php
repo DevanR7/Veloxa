@@ -119,14 +119,16 @@ Route::get('/', function () {
     return auth()->check() ? redirect()->route('admin.dashboard') : redirect()->route('admin.login');
 });
 
-Route::get('/playground', function () {
-        return Inertia::render('Playground');
-    })->name('playground');
-
 // =============================================================================
 // 2. PROTECTED ROUTES (Require Login & Verified Email)
 // =============================================================================
 Route::middleware(['auth'])->group(function () {
+
+    if (app()->isLocal()) {
+        Route::get('/playground', function () {
+            return Inertia::render('Playground');
+        })->name('playground');
+    }
 
     
 

@@ -70,12 +70,13 @@ class BackupController extends Controller implements HasMiddleware
     public function download(Request $request)
     {
         $request->validate([
-            'file_name' => 'required|string'
+            'file_name' => ['required', 'string', 'regex:/^[A-Za-z0-9._-]+\.zip$/'],
         ]);
 
+        $safeFileName = basename($request->string('file_name')->toString());
         $disk = Storage::disk(config('backup.backup.destination.disks')[0] ?? 'local');
-        $backupName = config('backup.backup.name', env('APP_NAME', 'laravel'));
-        $file = $backupName . '/' . $request->file_name;
+        $backupName = config('backup.backup.name', config('app.name', 'laravel'));
+        $file = $backupName . '/' . $safeFileName;
 
         if ($disk->exists($file)) {
             return $disk->download($file);
@@ -87,12 +88,13 @@ class BackupController extends Controller implements HasMiddleware
     public function delete(Request $request)
     {
         $request->validate([
-            'file_name' => 'required|string'
+            'file_name' => ['required', 'string', 'regex:/^[A-Za-z0-9._-]+\.zip$/'],
         ]);
 
+        $safeFileName = basename($request->string('file_name')->toString());
         $disk = Storage::disk(config('backup.backup.destination.disks')[0] ?? 'local');
-        $backupName = config('backup.backup.name', env('APP_NAME', 'laravel'));
-        $file = $backupName . '/' . $request->file_name;
+        $backupName = config('backup.backup.name', config('app.name', 'laravel'));
+        $file = $backupName . '/' . $safeFileName;
 
         if ($disk->exists($file)) {
             $disk->delete($file);

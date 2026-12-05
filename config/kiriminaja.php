@@ -2,6 +2,7 @@
 
 return [
     'api_token' => env('KIRIMINAJA_API_TOKEN'),
+    'webhook_secret' => env('KIRIMINAJA_WEBHOOK_SECRET'),
     'pin' => env('KIRIMINAJA_PIN'),
     'mode' => env('KIRIMINAJA_MODE', 'sandbox'),
     'base_url' => env(

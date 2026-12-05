@@ -48,7 +48,7 @@ class MidtransController extends Controller
         $input = $notification->order_id . $notification->status_code . $notification->gross_amount . config('midtrans.server_key');
         $signature = openssl_digest($input, 'sha512');
 
-        if ($signature !== $notification->signature_key) {
+        if (!is_string($notification->signature_key) || !hash_equals($signature, $notification->signature_key)) {
             Log::warning("Invalid Signature for Order ID: " . $notification->order_id);
             return response()->json(['message' => 'Invalid Signature'], 403);
         }
@@ -146,7 +146,7 @@ class MidtransController extends Controller
                 ], 404);
             }
             Log::error("Midtrans Sync Error Invoice #{$invoice->invoice_id}: " . $e->getMessage());
-            return response()->json(['status' => 'error', 'message' => 'Gagal menghubungi Midtrans: ' . $e->getMessage()], 500);
+            return response()->json(['status' => 'error', 'message' => 'Gagal menghubungi Midtrans. Silakan coba lagi atau periksa log server.'], 500);
         }
     }
 
@@ -236,7 +236,7 @@ class MidtransController extends Controller
                 ], 404);
             }
             Log::error("Midtrans Sync Bulk Error #{$bulkInvoicePayment->bulk_invoice_payment_id}: " . $e->getMessage());
-            return response()->json(['status' => 'error', 'message' => 'Gagal menghubungi Midtrans: ' . $e->getMessage()], 500);
+            return response()->json(['status' => 'error', 'message' => 'Gagal menghubungi Midtrans. Silakan coba lagi atau periksa log server.'], 500);
         }
     }
 
