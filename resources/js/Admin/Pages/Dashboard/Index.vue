@@ -16,7 +16,7 @@ import InventorySection from './Partials/InventorySection.vue';
 
 import Popover from 'primevue/popover';
 import { 
-    LayoutDashboard, DollarSign, ShoppingCart, Truck, Package, FileText, SlidersHorizontal, RotateCcw, ChevronDown
+    LayoutDashboard, DollarSign, ShoppingCart, Truck, Package, FileText, SlidersHorizontal, RotateCcw, ChevronDown, Clock
 } from 'lucide-vue-next';
 import Button from 'primevue/button';
 
@@ -232,14 +232,14 @@ const totalPendingCount = computed(() => {
             <!-- ============================================================
                  COMMAND CENTER HEADER CARD
             ============================================================ -->
-            <div class="bg-white dark:bg-zinc-900 rounded-lg shadow-sm border border-gray-150 dark:border-zinc-800 p-4 md:p-5">
+            <div class="bg-white dark:bg-gray-900 rounded-md shadow-sm border border-gray-150 dark:border-gray-800 p-4 md:p-5">
 
                 <!-- Top: Branding + Filter Action Menu -->
                 <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
 
                     <!-- Left: Identity -->
                     <div class="flex items-center gap-3 shrink-0">
-                        <div class="w-10 h-10 rounded-lg bg-slate-900 dark:bg-zinc-800 text-white flex items-center justify-center shrink-0 border border-slate-700 dark:border-zinc-700 shadow-sm">
+                        <div class="w-10 h-10 rounded-md bg-slate-900 dark:bg-gray-800 text-white flex items-center justify-center shrink-0 border border-slate-700 dark:border-gray-700 shadow-sm">
                             <LayoutDashboard :size="20" />
                         </div>
                         <div>
@@ -249,11 +249,11 @@ const totalPendingCount = computed(() => {
                                     Periode: {{ alertsData.systemAlerts.active_period }}
                                 </span>
                             </div>
-                            <p class="text-[11px] font-medium text-slate-400 dark:text-zinc-500 leading-none mt-1.5 flex flex-wrap items-center gap-1.5">
+                            <p class="text-[11px] font-medium text-slate-400 dark:text-gray-500 leading-none mt-1.5 flex flex-wrap items-center gap-1.5">
                                 <span>{{ user.full_name }} &middot; {{ branches.find(b => b.id == user.branch_id)?.name || 'Pusat' }}</span>
-                                <span v-if="alertsData?.timestamp" class="text-slate-350 dark:text-zinc-700 hidden sm:inline">|</span>
-                                <span v-if="alertsData?.timestamp" class="text-slate-450 dark:text-zinc-400 flex items-center gap-0.5">
-                                    ⏱️ Terakhir diperbarui: {{ alertsData.timestamp }}
+                                <span v-if="alertsData?.timestamp" class="text-slate-350 dark:text-gray-700 hidden sm:inline">|</span>
+                                <span v-if="alertsData?.timestamp" class="text-slate-450 dark:text-gray-400 flex items-center gap-1">
+                                    <Clock :size="12" class="text-slate-400 dark:text-gray-400 shrink-0" /> Terakhir diperbarui: {{ alertsData.timestamp }}
                                 </span>
                             </p>
                         </div>
@@ -263,10 +263,10 @@ const totalPendingCount = computed(() => {
                     <div class="flex items-center flex-wrap gap-2 justify-start sm:justify-end shrink-0">
                         
                         <!-- Active Filter Summary Chips -->
-                        <div class="hidden md:inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400 bg-slate-100 dark:bg-zinc-800/70 px-2.5 py-1.5 rounded-lg border border-slate-200/80 dark:border-zinc-700/80 shrink-0">
+                        <div class="hidden md:inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-gray-400 bg-slate-100 dark:bg-gray-800/70 px-2.5 py-1.5 rounded-md border border-slate-200/80 dark:border-gray-700/80 shrink-0">
                             <SlidersHorizontal :size="12" class="text-slate-400 shrink-0" />
                             <span>Filter:</span>
-                            <span class="font-bold text-slate-800 dark:text-zinc-200">
+                            <span class="font-bold text-slate-800 dark:text-gray-200">
                                 {{ currentPeriodLabel }}
                                 <template v-if="isAdmin && filters.filter_branch_id"> &middot; {{ currentBranchLabel }}</template>
                                 <template v-if="isAdmin && filters.filter_user_id"> &middot; {{ currentUserLabel }}</template>
@@ -280,9 +280,9 @@ const totalPendingCount = computed(() => {
                                 @click="toggleFilterPopover"
                                 aria-haspopup="true"
                                 aria-controls="filter_popover"
-                                class="h-9 px-3.5 inline-flex items-center gap-2 rounded-lg border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700/60 transition-all shadow-2xs focus:outline-none shrink-0 cursor-pointer"
+                                class="h-9 px-3.5 inline-flex items-center gap-2 rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-slate-700 dark:text-gray-200 hover:bg-slate-50 dark:hover:bg-gray-700/60 transition-all shadow-2xs focus:outline-none shrink-0 cursor-pointer"
                             >
-                                <SlidersHorizontal :size="14" class="text-slate-500 dark:text-zinc-400 shrink-0" />
+                                <SlidersHorizontal :size="14" class="text-slate-500 dark:text-gray-400 shrink-0" />
                                 <span class="text-xs font-bold whitespace-nowrap">Filter Data</span>
                                 <span v-if="activeFilterCount > 0" class="px-1.5 py-0.2 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[10px] font-black shrink-0">
                                     {{ activeFilterCount }}
@@ -291,12 +291,12 @@ const totalPendingCount = computed(() => {
                             </button>
 
                             <!-- Filter Popover Panel -->
-                            <Popover ref="filterPopover" id="filter_popover" class="w-80 sm:w-96 shadow-xl rounded-xl border border-gray-200 dark:border-zinc-800 p-0 overflow-hidden">
+                            <Popover ref="filterPopover" id="filter_popover" class="w-80 sm:w-96 shadow-xl rounded-md border border-gray-200 dark:border-gray-800 p-0 overflow-hidden">
                                 <div class="p-4 space-y-4">
                                     <!-- Popover Header -->
-                                    <div class="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-zinc-800">
+                                    <div class="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-800">
                                         <div class="flex items-center gap-2">
-                                            <SlidersHorizontal :size="16" class="text-slate-700 dark:text-zinc-300" />
+                                            <SlidersHorizontal :size="16" class="text-slate-700 dark:text-gray-300" />
                                             <h4 class="font-bold text-sm text-slate-900 dark:text-white">Filter Dashboard</h4>
                                         </div>
                                         <button
@@ -312,12 +312,12 @@ const totalPendingCount = computed(() => {
                                     <!-- Filter Inputs Stack -->
                                     <div class="space-y-3">
                                         <div v-if="isAdmin && branches.length > 0">
-                                            <label class="block text-[11px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wider mb-1">
+                                            <label class="block text-[11px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-wider mb-1">
                                                 Cabang
                                             </label>
                                             <SelectInput
                                                 v-model="filters.filter_branch_id"
-                                                :options="[{ label: '🌍 Semua Cabang (HQ)', value: '' }, ...branchOptions]"
+                                                :options="[{ label: 'Semua Cabang (HQ)', value: '' }, ...branchOptions]"
                                                 :filter="false"
                                                 :showClear="false"
                                                 placeholder="Semua Cabang (HQ)"
@@ -326,12 +326,12 @@ const totalPendingCount = computed(() => {
                                         </div>
 
                                         <div v-if="isAdmin">
-                                            <label class="block text-[11px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wider mb-1">
+                                            <label class="block text-[11px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-wider mb-1">
                                                 Karyawan
                                             </label>
                                             <SelectInput
                                                 v-model="filters.filter_user_id"
-                                                :options="[{ label: '👥 Semua Karyawan', value: '' }, ...userOptions]"
+                                                :options="[{ label: 'Semua Karyawan', value: '' }, ...userOptions]"
                                                 :showClear="false"
                                                 placeholder="Semua Karyawan"
                                                 @change="onFilterChange"
@@ -339,7 +339,7 @@ const totalPendingCount = computed(() => {
                                         </div>
 
                                         <div>
-                                            <label class="block text-[11px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wider mb-1">
+                                            <label class="block text-[11px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-wider mb-1">
                                                 Periode Waktu
                                             </label>
                                             <SelectInput
@@ -354,11 +354,11 @@ const totalPendingCount = computed(() => {
                                     </div>
 
                                     <!-- Popover Footer -->
-                                    <div class="pt-3 border-t border-gray-100 dark:border-zinc-800 flex justify-end">
+                                    <div class="pt-3 border-t border-gray-100 dark:border-gray-800 flex justify-end">
                                         <button
                                             type="button"
                                             @click="filterPopover.hide()"
-                                            class="px-4 py-2 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-lg text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-100 transition-colors shadow-2xs"
+                                            class="px-4 py-2 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-md text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-100 transition-colors shadow-2xs"
                                         >
                                             Tutup
                                         </button>
@@ -370,7 +370,7 @@ const totalPendingCount = computed(() => {
                 </div>
 
                 <!-- Tab Navigation -->
-                <div class="mt-4 pt-4 border-t border-gray-100 dark:border-zinc-800" v-if="tabOptions.length > 0">
+                <div class="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800" v-if="tabOptions.length > 0">
                     <TabSwitcher v-model="activeTab" :options="tabOptions" />
                 </div>
             </div>
@@ -395,18 +395,18 @@ const totalPendingCount = computed(() => {
             <!-- ============================================================
                  MAIN TAB CONTENT
             ============================================================ -->
-            <div class="bg-white dark:bg-zinc-900 rounded-lg shadow-sm border border-gray-150 dark:border-zinc-800 p-5 md:p-6" v-if="tabOptions.length > 0">
+            <div class="bg-white dark:bg-gray-900 rounded-md shadow-sm border border-gray-150 dark:border-gray-800 p-5 md:p-6" v-if="tabOptions.length > 0">
 
                 <!-- Skeleton Loader -->
                 <div v-if="!isLoaded" class="space-y-5 animate-pulse">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div class="h-28 bg-gray-100 dark:bg-zinc-800 rounded-lg"></div>
-                        <div class="h-28 bg-gray-100 dark:bg-zinc-800 rounded-lg"></div>
+                        <div class="h-28 bg-gray-100 dark:bg-gray-800 rounded-md"></div>
+                        <div class="h-28 bg-gray-100 dark:bg-gray-800 rounded-md"></div>
                     </div>
                     <div class="grid grid-cols-2 xl:grid-cols-4 gap-4">
-                        <div v-for="i in 4" :key="i" class="h-28 bg-gray-100 dark:bg-zinc-800 rounded-lg"></div>
+                        <div v-for="i in 4" :key="i" class="h-28 bg-gray-100 dark:bg-gray-800 rounded-md"></div>
                     </div>
-                    <div class="h-[360px] bg-gray-100 dark:bg-zinc-800 rounded-lg"></div>
+                    <div class="h-[360px] bg-gray-100 dark:bg-gray-800 rounded-md"></div>
                 </div>
 
                 <!-- Real Content -->

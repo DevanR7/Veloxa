@@ -10,9 +10,11 @@ import TextareaInput from '@/Components/Form/TextareaInput.vue';
 import CurrencyInput from '@/Components/Form/CurrencyInput.vue';
 import CheckboxInput from '@/Components/Form/CheckboxInput.vue';
 import SelectInput from '@/Components/Form/SelectInput.vue';
+import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
-import * as Lucide from 'lucide-vue-next';
-import { Store, Building, Activity, ShieldCheck, User, Phone, Mail, CreditCard } from 'lucide-vue-next';
+import AddressRegionSelector from '@/Components/Form/AddressRegionSelector.vue';
+import Badge from '@/Components/Badge.vue';
+import { Store, Building, ShieldCheck, User, Phone, Mail, CreditCard, Trash2, Plus, Lock, PowerOff, Power } from 'lucide-vue-next';
 
 const props = defineProps({
     client: {
@@ -29,8 +31,13 @@ const form = useForm({
     nik: props.client.nik || '',
     npwp: props.client.npwp || '',
     person_in_charge: props.client.person_in_charge || '',
-    phone_numbers: (props.client.phone_numbers && props.client.phone_numbers.length > 0) ? props.client.phone_numbers : [''],
+    phone_numbers: (props.client.phone_numbers && props.client.phone_numbers.length > 0) ? [...props.client.phone_numbers] : [''],
     address: props.client.address || '',
+    province_name: props.client.province_name || '',
+    city_name: props.client.city_name || '',
+    district_name: props.client.district_name || '',
+    subdistrict_id: props.client.subdistrict_id || null,
+    postal_code: props.client.postal_code || '',
     has_credit_limit: props.client.has_credit_limit || false,
     credit_limit: props.client.credit_limit || 0,
     branch_id: props.client.branch_id || null,
@@ -59,64 +66,154 @@ const getInitials = (name) => {
     <Head :title="`Edit Klien: ${client.client_name}`" />
 
     <AuthenticatedLayout>
-        <PageHeader title="Pembaruan Profil Klien" subtitle="Sesuaikan informasi profil, kredensial portal, atau limit piutang klien.">
+        <PageHeader title="Pembaruan Profil Klien" subtitle="Sesuaikan informasi profil, penanggung jawab, limit kredit, dan preferensi portal.">
             <BackButton :href="route('admin.clients.index')" />
         </PageHeader>
 
-        <!-- Banner Info Klien -->
-        <div class="bg-gradient-to-r from-gray-800 to-gray-900 rounded-lg p-5 mb-6 text-white shadow-md flex flex-col sm:flex-row justify-between items-center gap-4">
+        <!-- Banner Info Klien (Modern Classic Card) -->
+        <div class="bg-white dark:bg-gray-900 rounded-md p-5 mb-6 border border-gray-200/90 dark:border-gray-800 shadow-2xs flex flex-col sm:flex-row justify-between items-center gap-4">
             <div class="flex items-center gap-4 w-full">
-                <div v-if="!client.avatar_url" class="w-14 h-14 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center font-black text-lg select-none border border-white/10 shrink-0">
+                <div v-if="!client.avatar_url" class="w-13 h-13 rounded-md bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center font-bold text-lg select-none shadow-2xs shrink-0">
                     {{ getInitials(client.client_name) }}
                 </div>
-                <img v-else :src="client.avatar_url" class="w-14 h-14 rounded-lg border border-white/20 object-cover shrink-0" @error="client.avatar_url = null" />
+                <img v-else :src="client.avatar_url" class="w-13 h-13 rounded-md border border-gray-200 dark:border-gray-700 object-cover shrink-0" @error="client.avatar_url = null" />
                 <div>
-                    <h3 class="text-xl font-black tracking-tight">{{ client.client_name }}</h3>
-                    <p class="text-sm text-gray-300 mt-0.5">{{ client.email || 'Email tidak diatur' }}</p>
+                    <h3 class="text-lg font-bold text-gray-900 dark:text-white">{{ client.client_name }}</h3>
+                    <p class="text-xs text-gray-500 font-mono mt-0.5">{{ client.email || 'Email tidak diatur' }}</p>
                 </div>
             </div>
-            <div class="shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold uppercase tracking-wider" :class="client.is_approved ? (client.is_locked ? 'bg-red-500/20 border-red-500/30 text-red-300' : 'bg-green-500/20 border-green-500/30 text-green-300') : 'bg-amber-500/20 border-amber-500/30 text-amber-300'">
-                <ShieldCheck v-if="client.is_approved && !client.is_locked" :size="14" />
-                <Activity v-else :size="14" />
-                Status: {{ !client.is_approved ? 'Unapproved' : (client.is_locked ? 'Dibekukan' : 'Aktif') }}
+            <div class="shrink-0 flex items-center gap-2">
+                <Badge v-if="!client.is_approved" variant="warning">Akses Menunggu Approval</Badge>
+                <Badge v-else-if="client.is_locked" variant="danger"><Lock :size="11" class="inline mr-1"/> Akses Dibekukan</Badge>
+                <Badge v-else variant="info"><ShieldCheck :size="11" class="inline mr-1"/> Akses Portal Aktif</Badge>
+
+                <Badge v-if="!client.is_active" variant="secondary"><PowerOff :size="11" class="inline mr-1"/> Nonaktif</Badge>
+                <Badge v-else variant="success"><Power :size="11" class="inline mr-1"/> Klien Aktif</Badge>
             </div>
         </div>
 
         <form @submit.prevent="submit" class="pb-12 space-y-6">
             <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
                 
+                <!-- Section 1: Profil Bisnis & Kontak -->
                 <CardWrapper>
                     <CardSection title="Profil Bisnis & Kontak" :icon="Store">
                         <div class="space-y-4">
-                            <TextInput label="Nama Entitas / Perusahaan *" v-model="form.client_name" :leftIcon="Store" :errorMessage="form.errors.client_name" placeholder="Contoh: PT. Maju Jaya" required />
-                            <div class="grid grid-cols-2 gap-4">
-                                <TextInput label="Penanggung Jawab (PIC)" v-model="form.person_in_charge" :leftIcon="User" :errorMessage="form.errors.person_in_charge" placeholder="Contoh: Budi Santoso" />
-                                <TextInput type="email" label="Alamat Email Klien" v-model="form.email" :leftIcon="Mail" :errorMessage="form.errors.email" placeholder="contoh@perusahaan.com (Opsional)" />
+                            <TextInput 
+                                label="Nama Entitas / Perusahaan *" 
+                                v-model="form.client_name" 
+                                :leftIcon="Store" 
+                                :errorMessage="form.errors.client_name" 
+                                placeholder="Contoh: PT. Maju Jaya" 
+                                required 
+                            />
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <TextInput 
+                                    label="Penanggung Jawab (PIC)" 
+                                    v-model="form.person_in_charge" 
+                                    :leftIcon="User" 
+                                    :errorMessage="form.errors.person_in_charge" 
+                                    placeholder="Contoh: Budi Santoso" 
+                                />
+                                <TextInput 
+                                    type="email" 
+                                    label="Alamat Email Klien" 
+                                    v-model="form.email" 
+                                    :leftIcon="Mail" 
+                                    :errorMessage="form.errors.email" 
+                                    placeholder="contoh@perusahaan.com (Opsional)" 
+                                />
                             </div>
-                            <div class="grid grid-cols-2 gap-4">
-                                <TextInput label="NIK Kependudukan (Opsional)" v-model="form.nik" :leftIcon="CreditCard" :errorMessage="form.errors.nik" placeholder="16 Digit NIK" />
-                                <TextInput label="NPWP Perusahaan/Pajak (Opsional)" v-model="form.npwp" :leftIcon="CreditCard" :errorMessage="form.errors.npwp" placeholder="15/16 Digit NPWP" />
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <TextInput 
+                                    label="NIK Kependudukan (Opsional)" 
+                                    v-model="form.nik" 
+                                    :leftIcon="CreditCard" 
+                                    :errorMessage="form.errors.nik" 
+                                    placeholder="16 Digit NIK" 
+                                />
+                                <TextInput 
+                                    label="NPWP Perusahaan/Pajak (Opsional)" 
+                                    v-model="form.npwp" 
+                                    :leftIcon="CreditCard" 
+                                    :errorMessage="form.errors.npwp" 
+                                    placeholder="15/16 Digit NPWP" 
+                                />
                             </div>
-                            <TextareaInput label="Alamat Fisik / Penagihan" v-model="form.address" :rows="3" :errorMessage="form.errors.address" placeholder="Contoh: Jl. Sudirman No. 123, Jakarta" />
+
+                            <!-- Input Multi Nomor Handphone (Bugfix: dikembalikan) -->
+                            <div class="space-y-2">
+                                <label class="text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider block">
+                                    Nomor Handphone / WhatsApp
+                                </label>
+                                <div v-for="(phone, index) in form.phone_numbers" :key="index" class="flex gap-2 items-center">
+                                    <TextInput 
+                                        v-model="form.phone_numbers[index]" 
+                                        :leftIcon="Phone" 
+                                        :errorMessage="form.errors['phone_numbers.' + index]" 
+                                        placeholder="Contoh: 08123456789" 
+                                        class="flex-1" 
+                                    />
+                                    <button 
+                                        v-if="form.phone_numbers.length > 1" 
+                                        type="button"
+                                        @click.prevent="removePhone(index)" 
+                                        class="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors border border-transparent shrink-0 h-[40px] flex items-center justify-center"
+                                        title="Hapus Nomor"
+                                    >
+                                        <Trash2 :size="16" />
+                                    </button>
+                                </div>
+                                <div class="pt-1">
+                                    <SecondaryButton 
+                                        :icon="Plus" 
+                                        label="Tambah Nomor Telepon Lain" 
+                                        @click="addPhone" 
+                                        type="button"
+                                        class="!text-xs !py-1.5" 
+                                    />
+                                </div>
+                            </div>
+
+                            <TextareaInput 
+                                label="Alamat Fisik / Penagihan" 
+                                v-model="form.address" 
+                                :rows="2" 
+                                :errorMessage="form.errors.address" 
+                                placeholder="Contoh: Jl. Sudirman No. 123, Komplek Ruko Blok A" 
+                            />
                             
-                            <div class="grid grid-cols-2 gap-4 mt-4">
+                            <div class="pt-2 border-t border-gray-150 dark:border-gray-800">
+                                <AddressRegionSelector 
+                                    v-model:provinceName="form.province_name"
+                                    v-model:cityName="form.city_name"
+                                    v-model:districtName="form.district_name"
+                                    v-model:subdistrictId="form.subdistrict_id"
+                                    v-model:postalCode="form.postal_code"
+                                    :errors="form.errors"
+                                />
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                                 <SelectInput 
                                     label="Cabang (Branch) *" 
                                     v-model="form.branch_id" 
                                     :options="props.branches" 
                                     optionLabel="name" 
-                                    optionValue="id"
-                                    :errorMessage="form.errors.branch_id"
+                                    optionValue="id" 
+                                    :errorMessage="form.errors.branch_id" 
                                     placeholder="Pilih Cabang Penanggung Jawab" 
-                                    required
+                                    required 
                                 />
                                 <SelectInput 
                                     label="Staf Sales / PIC Lapangan" 
                                     v-model="form.employee_id_sales" 
                                     :options="props.employees" 
                                     optionLabel="name" 
-                                    optionValue="id"
-                                    :errorMessage="form.errors.employee_id_sales"
+                                    optionValue="id" 
+                                    :errorMessage="form.errors.employee_id_sales" 
                                     placeholder="Pilih Staf Sales (Opsional)" 
                                 />
                             </div>
@@ -124,23 +221,15 @@ const getInitials = (name) => {
                     </CardSection>
                 </CardWrapper>
 
+                <!-- Section 2: Status & Pengaturan Finansial -->
                 <div class="space-y-6">
                     <CardWrapper>
-                        <CardSection title="Kontak Email Perusahaan" :icon="Mail">
-                            <div class="space-y-4">
-                                <TextInput type="email" label="Alamat Email Utama" v-model="form.email" :leftIcon="Mail" :errorMessage="form.errors.email" placeholder="contoh@perusahaan.com (Opsional)" />
-                                <p class="text-[10px] text-gray-500">Email perusahaan untuk keperluan korespondensi (bukan email login portal).</p>
-                            </div>
-                        </CardSection>
-                    </CardWrapper>
-
-                    <CardWrapper>
-                        <CardSection title="Status Klien" :icon="Activity">
+                        <CardSection title="Status Keaktifan Klien" :icon="ShieldCheck">
                             <div class="space-y-4">
                                 <CheckboxInput
                                     v-model="form.is_active"
                                     label="Klien Aktif"
-                                    description="Jika dinonaktifkan, klien ini tidak akan muncul di daftar pilihan pembuatan transaksi baru."
+                                    description="Jika dinonaktifkan, klien ini tidak akan muncul di daftar pilihan pembuatan transaksi baru (PO, SO, Invoice)."
                                 />
                             </div>
                         </CardSection>
@@ -180,4 +269,3 @@ const getInitials = (name) => {
         </form>
     </AuthenticatedLayout>
 </template>
-

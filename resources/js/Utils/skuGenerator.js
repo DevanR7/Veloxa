@@ -1,6 +1,6 @@
 /**
  * Engine Generasi Kode SKU Industri & Pintar (Advanced Industrial SKU Engine)
- * Veloxa ERP System
+ * Trois Dinamika Sentosa ERP System
  */
 
 // Kamus Singkatan Istilah Industri & Retail Umum (Indonesian & English)

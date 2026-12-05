@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Requests\Admin;
+namespace App\Http\Requests\Admin\Setting;
 
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -22,6 +22,12 @@ class UpdateSettingRequest extends FormRequest
             'company_phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9\+\-\s]+$/'], 
             'company_npwp' => ['nullable', 'string', 'max:30', 'regex:/^[0-9\.\-\/]+$/'],
             'company_email' => 'nullable|email|max:255',
+            
+            // Aset Visual & Branding Perusahaan
+            'company_logo_icon' => 'nullable|image|mimes:jpeg,png,jpg,webp,svg|max:5120',
+            'company_logo_full' => 'nullable|image|mimes:jpeg,png,jpg,webp,svg|max:5120',
+            'remove_company_logo_icon' => 'nullable|boolean',
+            'remove_company_logo_full' => 'nullable|boolean',
             
             // Sistem & Dokumen
             'system_version' => 'nullable|string|max:20',
@@ -81,6 +87,9 @@ class UpdateSettingRequest extends FormRequest
             'acct_default_other_income' => 'nullable|exists:chart_of_accounts,account_id',
             'acct_default_asset_disposal_gain_loss' => 'nullable|exists:chart_of_accounts,account_id',
             'acct_default_forex_gain_loss' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_salary_expense' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_salary_payable' => 'nullable|exists:chart_of_accounts,account_id',
+            'acct_default_reimbursement_payable' => 'nullable|exists:chart_of_accounts,account_id',
         ];
     }
 

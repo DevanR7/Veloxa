@@ -19,5 +19,5 @@ class StockTransferPolicy
     public function revert(User $user, StockTransfer $model): bool { return $user->can('revert-stock-transfers'); }
     public function cancel(User $user, StockTransfer $model): bool { return $user->can('cancel-stock-transfers'); }
     public function process(User $user, StockTransfer $model): bool { return $user->can('process-stock-transfers'); }
-    public function reorganize(User $user, StockTransfer $model): bool { return $user->can('reorganize-stock-transfers'); }
+    public function reorganize(User $user, ?StockTransfer $model = null): bool { return $user->can('reorganize-stock-transfers'); }
 }

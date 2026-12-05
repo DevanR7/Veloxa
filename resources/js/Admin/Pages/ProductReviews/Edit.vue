@@ -39,6 +39,7 @@ const form = useForm({
     rating: props.review.rating,
     comment: props.review.comment || '',
     image: null,
+    delete_image: false,
     is_visible: Boolean(props.review.is_visible),
 });
 
@@ -48,6 +49,7 @@ const isNewImageSelected = ref(false);
 const onImageSelect = (file) => {
     if (file) {
         form.image = file;
+        form.delete_image = false;
         isNewImageSelected.value = true;
         const reader = new FileReader();
         reader.onload = (e) => {
@@ -63,6 +65,7 @@ const removeImage = () => {
     form.image = null;
     imagePreview.value = null;
     isNewImageSelected.value = false;
+    form.delete_image = true;
 };
 
 const submit = () => {
@@ -185,51 +188,51 @@ const formatDate = (dateStr) => {
                                     </div>
 
                                     <!-- Foto Lampiran Ulasan -->
-                                    <div class="space-y-3 pt-4 border-t border-gray-150 dark:border-gray-800">
-                                        <div class="flex items-center justify-between">
-                                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                                Foto Lampiran Produk
-                                            </label>
-                                            <span class="text-xs text-gray-400">Maks. 5MB (JPG, PNG, WEBP)</span>
-                                        </div>
+                                    <div class="space-y-3 pt-4 border-t border-gray-200/90 dark:border-gray-800">
+                                         <div class="flex items-center justify-between">
+                                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                 Foto Lampiran Produk
+                                             </label>
+                                             <span class="text-xs text-gray-400">Maks. 5MB (JPG, PNG, WEBP)</span>
+                                         </div>
 
-                                        <div class="flex flex-col sm:flex-row items-start gap-4">
-                                            <!-- Pratinjau Thumbnail -->
-                                            <div 
-                                                v-if="imagePreview" 
-                                                class="relative w-28 h-28 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden shrink-0 group shadow-sm"
-                                            >
-                                                <img :src="imagePreview" alt="Pratinjau" class="w-full h-full object-cover" />
-                                                <div class="absolute inset-0 bg-slate-900/60 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                                    <button 
-                                                        type="button" 
-                                                        @click="removeImage" 
-                                                        class="p-1.5 bg-red-600 hover:bg-red-700 text-white rounded-full transition-colors"
-                                                        title="Hapus foto"
-                                                    >
-                                                        <X :size="14" />
-                                                    </button>
-                                                </div>
-                                            </div>
-                                            
-                                            <!-- File Input Component -->
-                                            <div class="flex-1 w-full">
-                                                <FileInput 
-                                                    v-model="form.image"
-                                                    accept="image/jpeg,image/png,image/webp"
-                                                    :errorMessage="form.errors.image"
-                                                    chooseLabel="Ganti Foto Ulasan"
-                                                    placeholder="Pilih file gambar baru jika ingin mengganti..."
-                                                    @update:modelValue="onImageSelect"
-                                                />
-                                                <p v-if="review.image_path && !isNewImageSelected" class="text-[11px] text-gray-400 mt-1">
-                                                    *Foto saat ini tersimpan di server. Pilih berkas baru hanya jika ingin menggantinya.
-                                                </p>
-                                            </div>
-                                        </div>
-                                    </div>
+                                         <div class="flex flex-col sm:flex-row items-start gap-4">
+                                             <!-- Pratinjau Thumbnail -->
+                                             <div 
+                                                 v-if="imagePreview" 
+                                                 class="relative w-28 h-28 rounded-md border border-gray-200 dark:border-gray-700 overflow-hidden shrink-0 group shadow-sm"
+                                             >
+                                                 <img :src="imagePreview" alt="Pratinjau" class="w-full h-full object-cover" />
+                                                 <div class="absolute inset-0 bg-slate-900/60 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                                     <button 
+                                                         type="button" 
+                                                         @click="removeImage" 
+                                                         class="p-1.5 bg-red-600 hover:bg-red-700 text-white rounded-full transition-colors"
+                                                         title="Hapus foto"
+                                                     >
+                                                         <X :size="14" />
+                                                     </button>
+                                                 </div>
+                                             </div>
+                                             
+                                             <!-- File Input Component -->
+                                             <div class="flex-1 w-full">
+                                                 <FileInput 
+                                                     v-model="form.image"
+                                                     accept="image/jpeg,image/png,image/webp"
+                                                     :errorMessage="form.errors.image"
+                                                     chooseLabel="Ganti Foto Ulasan"
+                                                     placeholder="Pilih file gambar baru jika ingin mengganti..."
+                                                     @update:modelValue="onImageSelect"
+                                                 />
+                                                 <p v-if="review.image_path && !isNewImageSelected" class="text-[11px] text-gray-400 mt-1">
+                                                     *Foto saat ini tersimpan di server. Pilih berkas baru hanya jika ingin menggantinya.
+                                                 </p>
+                                             </div>
+                                         </div>
+                                     </div>
 
-                                </div>
+                                 </div>
                             </CardSection>
                         </CardWrapper>
                     </div>
@@ -240,7 +243,7 @@ const formatDate = (dateStr) => {
                         <!-- CARD STATUS VISIBILITAS -->
                         <CardWrapper>
                             <CardSection title="Pengaturan Publikasi" :icon="Settings">
-                                <div class="p-4 bg-slate-50/80 dark:bg-slate-900/50 rounded-lg border border-slate-200 dark:border-slate-800 space-y-4">
+                                <div class="p-4 bg-slate-50/80 dark:bg-slate-900/50 rounded-md border border-slate-200 dark:border-slate-800 space-y-4">
                                     <div class="flex items-center justify-between">
                                         <span class="text-xs font-bold text-gray-500 uppercase tracking-wider">Status Visibilitas</span>
                                         <Badge v-if="form.is_visible" variant="success">Ditampilkan</Badge>
@@ -262,13 +265,13 @@ const formatDate = (dateStr) => {
                         </CardWrapper>
 
                         <!-- RIWAYAT DOKUMEN (METADATA CARD) -->
-                        <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm space-y-2.5">
+                        <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/90 dark:border-gray-800 shadow-2xs space-y-2.5">
                             <div class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-gray-500">
                                 <History :size="14" />
                                 <span>Informasi Catatan</span>
                             </div>
                             <div class="text-xs space-y-1.5 text-gray-600 dark:text-gray-400">
-                                <div class="flex justify-between py-1 border-b border-gray-100 dark:border-gray-800">
+                                <div class="flex justify-between py-1 border-b border-gray-200/90 dark:border-gray-800">
                                     <span>Dibuat pada:</span>
                                     <span class="font-mono font-medium text-gray-800 dark:text-gray-200">{{ formatDate(review.created_at) }}</span>
                                 </div>
@@ -280,7 +283,7 @@ const formatDate = (dateStr) => {
                         </div>
 
                         <!-- PANDUAN MODERASI ULASAN (HELP CARD) -->
-                        <div class="p-5 bg-sky-50/80 dark:bg-sky-950/30 rounded-lg border border-sky-200/70 dark:border-sky-900/40 space-y-3">
+                        <div class="p-5 bg-sky-50/80 dark:bg-sky-950/30 rounded-md border border-sky-200/70 dark:border-sky-900/40 space-y-3">
                             <div class="flex items-center gap-2 text-sky-800 dark:text-sky-300">
                                 <HelpCircle :size="18" class="shrink-0 text-sky-600 dark:text-sky-400" />
                                 <h4 class="text-xs font-bold uppercase tracking-wider">Panduan Moderasi ERP</h4>

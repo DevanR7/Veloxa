@@ -11,6 +11,7 @@ import { useToast } from 'primevue/usetoast';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import BottomSheet from '@/Components/UI/BottomSheet.vue';
 import SignaturePadModal from '@/Components/Form/SignaturePadModal.vue';
+import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
 import { 
     Save, ExternalLink, FileText, Sparkles, 
     Columns3, Stamp, Palette, Trash2, AlertCircle 
@@ -65,16 +66,16 @@ const initFooterConfig = (cfg) => {
 
     if (!config.signatures || !Array.isArray(config.signatures)) {
         config.signatures = [
-            { title: 'Petugas Gudang,', subtitle: '(Petugas Lapangan)', has_stamp: false, stamp_offset_x: 0, stamp_offset_y: -10, stamp_size: 28, signature_image: null, signature_width: 38, signature_height: null, signature_offset_x: 0, signature_offset_y: 0 },
-            { title: 'Supervisor / Auditor,', subtitle: '(Verifikator)', has_stamp: false, stamp_offset_x: 0, stamp_offset_y: -10, stamp_size: 28, signature_image: null, signature_width: 38, signature_height: null, signature_offset_x: 0, signature_offset_y: 0 },
-            { title: 'Kepala Bagian / Pimpinan,', subtitle: '(Penanggung Jawab)', has_stamp: true, stamp_offset_x: 0, stamp_offset_y: -10, stamp_size: 28, signature_image: null, signature_width: 38, signature_height: null, signature_offset_x: 0, signature_offset_y: 0 },
+            { title: 'Petugas Gudang,', subtitle: '(Petugas Lapangan)', has_stamp: false, stamp_offset_x: 0, stamp_offset_y: -10, stamp_size: null, signature_image: null, signature_width: 38, signature_height: null, signature_offset_x: 0, signature_offset_y: 0 },
+            { title: 'Supervisor / Auditor,', subtitle: '(Verifikator)', has_stamp: false, stamp_offset_x: 0, stamp_offset_y: -10, stamp_size: null, signature_image: null, signature_width: 38, signature_height: null, signature_offset_x: 0, signature_offset_y: 0 },
+            { title: 'Kepala Bagian / Pimpinan,', subtitle: '(Penanggung Jawab)', has_stamp: true, stamp_offset_x: 0, stamp_offset_y: -10, stamp_size: null, signature_image: null, signature_width: 38, signature_height: null, signature_offset_x: 0, signature_offset_y: 0 },
         ];
     } else {
         config.signatures.forEach(sig => {
             if (sig.has_stamp === undefined) sig.has_stamp = false;
             if (sig.stamp_offset_x === undefined) sig.stamp_offset_x = 0;
             if (sig.stamp_offset_y === undefined) sig.stamp_offset_y = -10;
-            if (sig.stamp_size === undefined) sig.stamp_size = 28;
+            if (sig.stamp_size === undefined) sig.stamp_size = null;
             if (sig.signature_image === undefined) sig.signature_image = null;
             if (sig.signature_width === undefined) sig.signature_width = 38;
             if (sig.signature_height === undefined) sig.signature_height = null;
@@ -127,13 +128,13 @@ const isUploadingStamp = ref(false);
 const uploadingSigIdx = ref(null);
 const stampInputRef = ref(null);
 
-// Error tracking for stamp image loading (fallback to dashed guide if fails)
+// Error tracking for stamp image loading
 const stampImgError = ref(false);
 watch(() => form.footer_config?.company_stamp?.image_path, () => {
     stampImgError.value = false;
 });
 
-// Normalized stamp preview opacity (ensures 0.1 - 1.0)
+// Normalized stamp preview opacity (0.1 - 1.0)
 const stampPreviewOpacity = computed(() => {
     let op = Number(form.footer_config?.company_stamp?.opacity);
     if (isNaN(op) || op <= 0) return 0.85;
@@ -145,7 +146,6 @@ const stampPreviewOpacity = computed(() => {
 const showSignaturePad = ref(false);
 const activeSigPadIdx = ref(null);
 
-// Safe triggers for stamp file input
 const triggerStampUpload = () => {
     if (stampInputRef.value) {
         stampInputRef.value.click();
@@ -213,7 +213,6 @@ const handleManualSignatureSave = async ({ blob }) => {
     }
 };
 
-// Resolve preview asset url
 const getAssetUrl = (path) => {
     if (!path) return null;
     if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('/')) {
@@ -250,14 +249,14 @@ const handleStampUpload = async (event) => {
             toast.add({
                 severity: 'success',
                 summary: 'Cap Terunggah',
-                detail: 'Berkas cap stempel perusahaan berhasil diperbarui.',
+                detail: 'Berkas cap perusahaan berhasil diunggah.',
                 life: 3000
             });
         } else {
             toast.add({
                 severity: 'error',
-                summary: 'Gagal Unggah',
-                detail: data.message || 'Gagal mengunggah berkas cap perusahaan.',
+                summary: 'Gagal Mengunggah',
+                detail: data.message || 'Gagal mengunggah berkas cap.',
                 life: 4000
             });
         }
@@ -279,13 +278,12 @@ const removeStamp = () => {
     form.footer_config.company_stamp.image_path = null;
     toast.add({
         severity: 'info',
-        summary: 'Cap Dilepas',
-        detail: 'Berkas cap resmi perusahaan telah dilepas.',
-        life: 3000
+        summary: 'Cap Dihapus',
+        detail: 'Gambar cap perusahaan telah dilepas.',
+        life: 2500
     });
 };
 
-// Upload signature scan image per signature
 const handleSignatureUpload = async (event, sIdx) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -314,13 +312,13 @@ const handleSignatureUpload = async (event, sIdx) => {
             toast.add({
                 severity: 'success',
                 summary: 'Tanda Tangan Terunggah',
-                detail: 'Berkas scan tanda tangan berhasil diperbarui.',
+                detail: 'Berkas tanda tangan berhasil diunggah.',
                 life: 3000
             });
         } else {
             toast.add({
                 severity: 'error',
-                summary: 'Gagal Unggah',
+                summary: 'Gagal Mengunggah',
                 detail: data.message || 'Gagal mengunggah gambar tanda tangan.',
                 life: 4000
             });
@@ -343,13 +341,12 @@ const removeSignatureImage = (sIdx) => {
     form.footer_config.signatures[sIdx].signature_image = null;
     toast.add({
         severity: 'info',
-        summary: 'Tanda Tangan Dilepas',
-        detail: 'Gambar tanda tangan telah dilepas dari kolom.',
-        life: 3000
+        summary: 'Gambar TTD Dihapus',
+        detail: 'Gambar tanda tangan telah dilepas.',
+        life: 2500
     });
 };
 
-// Add a signature block
 const addSignature = () => {
     if (!form.footer_config.signatures) {
         form.footer_config.signatures = [];
@@ -357,9 +354,9 @@ const addSignature = () => {
     if (form.footer_config.signatures.length >= 4) {
         toast.add({
             severity: 'warn',
-            summary: 'Batas Kolom Tanda Tangan',
-            detail: 'Maksimal 4 kolom penanda tangan diperbolehkan per dokumen.',
-            life: 3500
+            summary: 'Batas Kolom',
+            detail: 'Maksimal 4 kolom penanda tangan.',
+            life: 3000
         });
         return;
     }
@@ -369,7 +366,7 @@ const addSignature = () => {
         has_stamp: false,
         stamp_offset_x: 0,
         stamp_offset_y: -10,
-        stamp_size: 28,
+        stamp_size: null,
         signature_image: null,
         signature_width: 38,
         signature_height: null,
@@ -419,16 +416,14 @@ const executeRemoveSignature = () => {
     });
 };
 
-// Submit form
+// Submit form (Update PUT)
 const submit = () => {
     form.put(route('admin.print-templates.update', props.template.id));
 };
 
 // Open live preview in new tab using a temporary hidden form POST
 const openLivePreview = () => {
-    const previewUrl = props.template?.id 
-        ? route('admin.print-templates.preview', props.template.id)
-        : route('admin.print-templates.preview');
+    const previewUrl = route('admin.print-templates.preview', { id: props.template.id });
 
     const hiddenForm = document.createElement('form');
     hiddenForm.method = 'POST';
@@ -476,7 +471,7 @@ const tabs = [
 </script>
 
 <template>
-    <Head :title="`Ubah Tata Letak: ${form.name}`" />
+    <Head :title="`Ubah Format: ${template.name}`" />
 
     <AuthenticatedLayout>
         <!-- PAGE HEADER -->
@@ -497,18 +492,18 @@ const tabs = [
             </div>
         </PageHeader>
 
-        <!-- FORM CONTAINER: Wrapped in CardWrapper (design.md) -->
+        <!-- FORM CONTAINER -->
         <CardWrapper class="overflow-hidden">
             <!-- TAB SWITCHER HEADER -->
-            <div class="p-4 border-b border-gray-150 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 rounded-t-lg">
+            <div class="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
                 <TabSwitcher 
                     v-model="activeTab" 
                     :options="tabs" 
                 />
             </div>
 
-            <!-- TAB CONTENT PANELS (novalidate to avoid browser focusing hidden inputs) -->
-            <form @submit.prevent="submit" novalidate class="p-5 sm:p-6">
+            <!-- TAB CONTENT PANELS -->
+            <form @submit.prevent="submit" novalidate class="p-5 sm:p-6 space-y-6">
                 <!-- TAB 1: KERTAS & MARGIN -->
                 <TabPaperMargins 
                     v-show="activeTab === 'kertas'" 
@@ -555,32 +550,24 @@ const tabs = [
                     :form="form" 
                 />
 
-                <!-- FOOTER ACTIONS -->
-                <div class="mt-8 pt-4 border-t border-gray-150 dark:border-gray-800 flex flex-col sm:flex-row items-center justify-between gap-3">
-                    <div class="flex items-center gap-2">
+                <!-- DOCKED FLOATING FORM ACTIONS -->
+                <FloatingFormActions
+                    :cancelHref="route('admin.print-templates.index', { module: form.module })"
+                    saveLabel="Simpan Konfigurasi"
+                    :isLoading="form.processing"
+                    :disabled="form.processing"
+                >
+                    <template #prefix>
                         <button
                             type="button"
                             @click="openLivePreview"
-                            class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 shadow-xs hover:bg-gray-50 transition-colors"
+                            class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 shadow-2xs hover:bg-slate-50 dark:hover:bg-slate-700/60 transition-colors cursor-pointer"
                         >
                             <ExternalLink :size="13" class="text-sky-600 dark:text-sky-400" />
-                            Live Preview PDF
+                            <span>Live Preview PDF</span>
                         </button>
-                    </div>
-
-                    <div class="flex items-center gap-2.5">
-                        <Link :href="route('admin.print-templates.index', { module: form.module })">
-                            <SecondaryButton label="Batal" />
-                        </Link>
-                        <PrimaryButton 
-                            v-if="$can('edit-print-templates')"
-                            :icon="Save" 
-                            label="Simpan Konfigurasi" 
-                            type="submit" 
-                            :isLoading="form.processing" 
-                        />
-                    </div>
-                </div>
+                    </template>
+                </FloatingFormActions>
             </form>
         </CardWrapper>
 
@@ -593,7 +580,7 @@ const tabs = [
             @change="handleStampUpload" 
         />
 
-        <!-- MODAL DIGITAL SIGNATURE PAD (GORES LANGSUNG) -->
+        <!-- MODAL DIGITAL SIGNATURE PAD -->
         <SignaturePadModal
             :show="showSignaturePad"
             title="Goreskan Tanda Tangan Manual"
@@ -616,13 +603,13 @@ const tabs = [
                         <Trash2 :size="20" />
                     </div>
                     <div>
-                        <h4 class="text-sm font-bold text-gray-900 dark:text-white">Hapus Kolom Penanda Tangan?</h4>
-                        <p class="text-xs text-gray-500">Kolom ini akan dilepas dari tata letak dokumen fisik</p>
+                        <h4 class="text-sm font-bold text-slate-900 dark:text-white">Hapus Kolom Penanda Tangan?</h4>
+                        <p class="text-xs text-slate-500">Kolom ini akan dilepas dari tata letak dokumen fisik</p>
                     </div>
                 </div>
 
                 <!-- Middle Risk Description -->
-                <div class="p-3.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/50 rounded-lg text-xs text-red-800 dark:text-red-300 leading-relaxed space-y-1">
+                <div class="p-3.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/50 rounded-md text-xs text-red-800 dark:text-red-300 leading-relaxed space-y-1">
                     <p class="font-bold flex items-center gap-1.5">
                         <AlertCircle :size="14" class="shrink-0" />
                         Konfirmasi Penghapusan:
@@ -633,7 +620,7 @@ const tabs = [
                 </div>
 
                 <!-- Bottom Actions -->
-                <div class="flex justify-end gap-3 pt-2 border-t border-gray-150 dark:border-gray-800">
+                <div class="flex justify-end gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
                     <SecondaryButton label="Batal" @click="showDeleteSignerModal = false" />
                     <PrimaryButton 
                         label="Ya, Hapus Kolom" 

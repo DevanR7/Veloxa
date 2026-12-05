@@ -28,12 +28,31 @@ class PresenceSessionController extends Controller
             $query->where('branch_id', $request->branch_id);
         }
 
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
         $sessions = $query->orderBy('date', 'desc')->orderBy('start_time', 'desc')->paginate(request('per_page', 10))->withQueryString();
         $branches = $user->isGlobal() ? \App\Models\Branch::orderBy('name')->get() : [];
 
+        // Count queries for status tabs
+        $countQuery = PresenceSession::query();
+        if ($user->isGlobal() && $request->filled('branch_id')) {
+            $countQuery->where('branch_id', $request->branch_id);
+        }
+        if ($request->filled('search')) {
+            $countQuery->where('name', 'like', '%' . $request->search . '%');
+        }
+        $counts = [
+            'all' => (clone $countQuery)->count(),
+            'open' => (clone $countQuery)->where('status', 'open')->count(),
+            'closed' => (clone $countQuery)->where('status', 'closed')->count(),
+        ];
+
         return Inertia::render('PresenceSessions/Index', [
             'sessions' => $sessions,
-            'filters' => $request->only('search', 'branch_id'),
+            'counts' => $counts,
+            'filters' => $request->only('search', 'branch_id', 'status'),
             'branches' => $branches,
         ]);
     }

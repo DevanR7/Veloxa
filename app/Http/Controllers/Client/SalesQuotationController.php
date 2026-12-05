@@ -356,7 +356,7 @@ class SalesQuotationController extends Controller
 
         // Continuous form 9.5" x 5.5" (241.3mm x 139.7mm)
         $pdf = new QuotationPDF('L', 'mm', [139.7, 241.3], true, 'UTF-8', false);
-        $pdf->SetCreator('Veloxa ERP');
+        $pdf->SetCreator('Trois Dinamika Sentosa ERP');
         $pdf->SetAuthor($quotation->creator->name ?? 'System');
         $pdf->SetTitle('Sales Quotation - ' . $quotation->quotation_number);
         $pdf->SetSubject('Sales Quotation');

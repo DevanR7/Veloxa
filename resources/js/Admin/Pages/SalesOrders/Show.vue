@@ -26,13 +26,16 @@ const props = defineProps({
 
 const { hasPermission } = usePermissions();
 const showCancelModal = ref(false);
+const isSubmitting = ref(false);
 
 const cancelForm = useForm({
     cancel_reason: ''
 });
 
 const submitCancel = () => {
+    if (cancelForm.processing) return;
     cancelForm.post(route('admin.sales-orders.cancel', props.order.order_id), {
+        preserveScroll: true,
         onSuccess: () => {
             showCancelModal.value = false;
         }
@@ -40,19 +43,39 @@ const submitCancel = () => {
 };
 
 const submitOrder = () => {
-    router.post(route('admin.sales-orders.submit', props.order.order_id));
+    if (isSubmitting.value) return;
+    isSubmitting.value = true;
+    router.post(route('admin.sales-orders.submit', props.order.order_id), {}, {
+        preserveScroll: true,
+        onFinish: () => { isSubmitting.value = false; }
+    });
 };
 
 const revertDraft = () => {
-    router.post(route('admin.sales-orders.revert-draft', props.order.order_id));
+    if (isSubmitting.value) return;
+    isSubmitting.value = true;
+    router.post(route('admin.sales-orders.revert-draft', props.order.order_id), {}, {
+        preserveScroll: true,
+        onFinish: () => { isSubmitting.value = false; }
+    });
 };
 
 const approveOrder = () => {
-    router.post(route('admin.sales-orders.approve', props.order.order_id));
+    if (isSubmitting.value) return;
+    isSubmitting.value = true;
+    router.post(route('admin.sales-orders.approve', props.order.order_id), {}, {
+        preserveScroll: true,
+        onFinish: () => { isSubmitting.value = false; }
+    });
 };
 
 const unapproveOrder = () => {
-    router.post(route('admin.sales-orders.unapprove', props.order.order_id));
+    if (isSubmitting.value) return;
+    isSubmitting.value = true;
+    router.post(route('admin.sales-orders.unapprove', props.order.order_id), {}, {
+        preserveScroll: true,
+        onFinish: () => { isSubmitting.value = false; }
+    });
 };
 
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
@@ -275,20 +298,24 @@ const actionMenuItems = computed(() => {
                             @click="submitOrder"
                             :icon="Send"
                             label="Ajukan Pesanan ke Kantor"
-                            class="w-full sm:w-auto justify-center"
+                            :loading="isSubmitting"
+                            :disabled="isSubmitting"
+                            class="w-full sm:w-auto justify-center shadow-2xs"
                         />
                         <SecondaryButton 
                             @click="router.visit(route('admin.sales-orders.edit', order.order_id))"
                             :icon="Edit"
                             label="Ubah Data"
-                            class="w-full sm:w-auto justify-center"
+                            :disabled="isSubmitting"
+                            class="w-full sm:w-auto justify-center shadow-2xs"
                         />
                         <DangerButton 
                             @click="showCancelModal = true"
                             :icon="Ban"
                             label="Batalkan"
                             variant="outline"
-                            class="w-full sm:w-auto justify-center"
+                            :disabled="isSubmitting"
+                            class="w-full sm:w-auto justify-center shadow-2xs"
                         />
                     </template>
 
@@ -299,20 +326,25 @@ const actionMenuItems = computed(() => {
                             @click="approveOrder"
                             :icon="CheckCircle2"
                             label="Setujui Pesanan (ACC)"
-                            class="!bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600 shadow-sm text-white w-full sm:w-auto justify-center"
+                            :loading="isSubmitting"
+                            :disabled="isSubmitting"
+                            class="!bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600 shadow-2xs text-white w-full sm:w-auto justify-center"
                         />
                         <SecondaryButton 
                             @click="revertDraft"
                             :icon="Undo2"
                             label="Tarik ke Draf"
-                            class="w-full sm:w-auto justify-center"
+                            :loading="isSubmitting"
+                            :disabled="isSubmitting"
+                            class="w-full sm:w-auto justify-center shadow-2xs"
                         />
                         <DangerButton 
                             @click="showCancelModal = true"
                             :icon="Ban"
                             label="Batalkan"
                             variant="outline"
-                            class="w-full sm:w-auto justify-center"
+                            :disabled="isSubmitting"
+                            class="w-full sm:w-auto justify-center shadow-2xs"
                         />
                     </template>
 
@@ -323,20 +355,25 @@ const actionMenuItems = computed(() => {
                             @click="approveOrder"
                             :icon="ShieldCheck"
                             label="Setujui (Manajer)"
-                            class="!bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600 shadow-sm text-white w-full sm:w-auto justify-center"
+                            :loading="isSubmitting"
+                            :disabled="isSubmitting"
+                            class="!bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600 shadow-2xs text-white w-full sm:w-auto justify-center"
                         />
                         <SecondaryButton 
                             @click="revertDraft"
                             :icon="Undo2"
                             label="Tarik ke Draf"
-                            class="w-full sm:w-auto justify-center"
+                            :loading="isSubmitting"
+                            :disabled="isSubmitting"
+                            class="w-full sm:w-auto justify-center shadow-2xs"
                         />
                         <DangerButton 
                             @click="showCancelModal = true"
                             :icon="Ban"
                             label="Batalkan"
                             variant="outline"
-                            class="w-full sm:w-auto justify-center"
+                            :disabled="isSubmitting"
+                            class="w-full sm:w-auto justify-center shadow-2xs"
                         />
                     </template>
 
@@ -347,14 +384,17 @@ const actionMenuItems = computed(() => {
                             @click="unapproveOrder"
                             :icon="Undo2"
                             label="Batalkan Persetujuan (Unapprove)"
-                            class="w-full sm:w-auto justify-center"
+                            :loading="isSubmitting"
+                            :disabled="isSubmitting"
+                            class="w-full sm:w-auto justify-center shadow-2xs"
                         />
                         <DangerButton 
                             @click="showCancelModal = true"
                             :icon="Ban"
                             label="Batalkan Order"
                             variant="outline"
-                            class="w-full sm:w-auto justify-center"
+                            :disabled="isSubmitting"
+                            class="w-full sm:w-auto justify-center shadow-2xs"
                         />
                     </template>
                 </div>
@@ -434,10 +474,10 @@ const actionMenuItems = computed(() => {
                 
                 <div class="mt-6 pt-4 border-t border-blue-100 dark:border-gray-800 space-y-2">
                     <!-- Tombol Ajukan Order (Push ke Kantor) -->
-                    <PrimaryButton v-if="order.status === 'draft'" :icon="Send" label="Ajukan Order (Kirim ke Kantor)" @click="submitOrder" class="!bg-indigo-600 hover:!bg-indigo-700 !border-indigo-600 !text-white shadow-md w-full justify-center text-sm font-bold py-2.5" />
+                    <PrimaryButton v-if="order.status === 'draft'" :icon="Send" label="Ajukan Order (Kirim ke Kantor)" @click="submitOrder" :loading="isSubmitting" :disabled="isSubmitting" class="!bg-indigo-600 hover:!bg-indigo-700 !border-indigo-600 !text-white shadow-2xs w-full justify-center text-sm font-bold py-2.5" />
 
                     <!-- Tombol Setujui Order (Hanya untuk Atasan/Admin) -->
-                    <PrimaryButton v-if="['pending', 'pending_review'].includes(order.status) && hasPermission('approve-sales-orders')" :icon="CheckCircle2" label="Setujui Order" @click="approveOrder" class="!bg-blue-600 hover:!bg-blue-700 !border-blue-600 !text-white shadow-md w-full justify-center text-sm font-bold py-2.5" />
+                    <PrimaryButton v-if="['pending', 'pending_review'].includes(order.status) && hasPermission('approve-sales-orders')" :icon="CheckCircle2" label="Setujui Order" @click="approveOrder" :loading="isSubmitting" :disabled="isSubmitting" class="!bg-blue-600 hover:!bg-blue-700 !border-blue-600 !text-white shadow-2xs w-full justify-center text-sm font-bold py-2.5" />
 
                     <!-- Tombol Utama Terbitkan Invoice di Area Akumulasi Tagihan (Hanya untuk Finance/Kasir) -->
                     <Link v-if="order.status === 'approved' && hasPermission('create-invoices')" :href="route('admin.invoices.createFromOrder', order.order_id)" class="block w-full">
@@ -524,7 +564,7 @@ const actionMenuItems = computed(() => {
                 </ResponsiveTable>
 
                 <!-- Footer Tabel: Catatan (Kiri) & Ringkasan Biaya (Kanan) -->
-                <div class="mt-8 flex flex-col md:flex-row justify-between items-start gap-8 bg-gray-50/50 dark:bg-gray-900/20 p-6 rounded-xl border border-gray-200 dark:border-gray-800">
+                <div class="mt-8 flex flex-col md:flex-row justify-between items-start gap-8 bg-gray-50/50 dark:bg-gray-900/20 p-6 rounded-md border border-gray-200 dark:border-gray-800">
                     <!-- Kiri: Catatan Penjualan & Internal Audit Log -->
                     <div class="flex-1 w-full space-y-4">
                         <div>
@@ -543,52 +583,50 @@ const actionMenuItems = computed(() => {
                         <div v-if="systemAuditLogs.length > 0">
                             <div class="flex items-center justify-between mb-2">
                                 <span class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                                    <ShieldCheck :size="14" class="text-slate-500" /> Log Audit & Catatan Internal Sistem
-                                </span>
-                                <span class="text-[10px] font-bold text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">
-                                    Internal System (Tidak dicetak di PDF)
+                                    <ShieldCheck :size="14" class="text-indigo-500" /> Riwayat Sistem & Log Aktivitas Internal
                                 </span>
                             </div>
-                            <div class="p-3 bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-lg space-y-1.5 text-xs font-mono text-slate-700 dark:text-slate-300 shadow-sm">
-                                <div v-for="(log, lIdx) in systemAuditLogs" :key="lIdx" class="flex items-start gap-2">
-                                    <span class="text-slate-400 select-none">•</span>
-                                    <span>{{ log }}</span>
+                            <div class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                                <div v-for="(log, idx) in systemAuditLogs" :key="idx" class="p-2.5 bg-white dark:bg-gray-800/40 border border-slate-200 dark:border-gray-700 rounded-lg text-xs text-slate-600 dark:text-slate-300 flex items-start gap-2 shadow-2xs">
+                                    <div class="w-1.5 h-1.5 rounded-full bg-indigo-500 mt-1.5 shrink-0"></div>
+                                    <span class="leading-relaxed">{{ log }}</span>
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Kanan: Ringkasan Biaya -->
-                    <div class="w-full md:w-1/3 min-w-[300px]">
-                        <div class="flex items-center gap-2 mb-4 text-gray-800 dark:text-gray-200">
-                            <Receipt class="w-5 h-5 text-emerald-500" />
-                            <h3 class="font-bold">Ringkasan Biaya</h3>
+                    <!-- Kanan: Rincian Angka Finansial & Kalkulasi -->
+                    <div class="w-full md:w-96 shrink-0 bg-white dark:bg-gray-900/40 p-5 rounded-lg border border-gray-200 dark:border-gray-800 space-y-3 text-sm">
+                        <div class="flex justify-between items-center text-gray-600 dark:text-gray-400">
+                            <span>Subtotal Item</span>
+                            <span class="font-mono font-bold text-gray-900 dark:text-white">{{ formatCurrency(order.subtotal) }}</span>
                         </div>
-                        <div class="space-y-3">
-                            <div class="flex justify-between items-center text-sm font-medium text-gray-600 dark:text-gray-400">
-                                <span>Subtotal Item</span>
-                                <span class="font-mono">{{ formatCurrency(order.subtotal) }}</span>
-                            </div>
-                            
-                            <div v-if="order.discount_amount > 0" class="flex justify-between items-center text-sm">
-                                <span class="text-gray-500">Diskon Global ({{ parseFloat(order.discount_percentage) }}%)</span>
-                                <span class="font-mono text-red-500">- {{ formatCurrency(order.discount_amount) }}</span>
-                            </div>
 
-                            <div v-if="order.apply_disc_fee && order.disc_fee_amount > 0" class="flex justify-between items-center text-sm">
-                                <span class="text-gray-500">Potongan Khusus ({{ parseFloat(order.disc_fee_percent) }}%)</span>
-                                <span class="font-mono text-red-500">- {{ formatCurrency(order.disc_fee_amount) }}</span>
-                            </div>
+                        <div v-if="order.discount_amount > 0" class="flex justify-between items-center text-xs text-indigo-600 dark:text-indigo-400 py-1 border-t border-gray-100 dark:border-gray-800">
+                            <span>Diskon Dokumen {{ order.discount_percentage > 0 ? `(${order.discount_percentage}%)` : '' }}</span>
+                            <span class="font-mono font-bold">- {{ formatCurrency(order.discount_amount) }}</span>
+                        </div>
 
-                            <div v-if="order.apply_rounding_discount && order.rounding_discount_amount > 0" class="flex justify-between items-center text-sm">
-                                <span class="text-gray-500">Pembulatan Harga</span>
-                                <span class="font-mono text-red-500">- {{ formatCurrency(order.rounding_discount_amount) }}</span>
-                            </div>
+                        <div v-if="order.apply_disc_fee && order.disc_fee_amount > 0" class="flex justify-between items-center text-xs text-indigo-600 dark:text-indigo-400 py-1 border-t border-gray-100 dark:border-gray-800">
+                            <span>Potongan Khusus / Fee</span>
+                            <span class="font-mono font-bold">- {{ formatCurrency(order.disc_fee_amount) }}</span>
+                        </div>
 
-                            <div class="pt-4 border-t border-gray-200 dark:border-gray-700 flex justify-between items-center">
-                                <span class="font-bold text-gray-800 dark:text-gray-200">TOTAL KESELURUHAN</span>
-                                <span class="text-xl font-black font-mono text-emerald-600 dark:text-emerald-400">{{ formatCurrency(order.total_amount) }}</span>
-                            </div>
+                        <div v-if="order.apply_rounding_discount && order.rounding_discount_amount" class="flex justify-between items-center text-xs text-orange-600 dark:text-orange-400 py-1 border-t border-gray-100 dark:border-gray-800">
+                            <span>Pembulatan</span>
+                            <span class="font-mono font-bold">- {{ formatCurrency(order.rounding_discount_amount) }}</span>
+                        </div>
+
+                        <div v-if="order.ppn > 0" class="flex justify-between items-center text-xs text-gray-600 dark:text-gray-400 py-1 border-t border-gray-100 dark:border-gray-800">
+                            <span>Pajak (PPN 12%)</span>
+                            <span class="font-mono font-bold">{{ formatCurrency(order.ppn) }}</span>
+                        </div>
+
+                        <div class="pt-3 border-t-2 border-gray-200 dark:border-gray-700 flex justify-between items-center">
+                            <span class="font-black text-gray-900 dark:text-white">TOTAL AKHIR</span>
+                            <span class="text-xl font-black font-mono text-blue-600 dark:text-blue-400">
+                                {{ formatCurrency(order.total_amount) }}
+                            </span>
                         </div>
                     </div>
                 </div>
@@ -700,12 +738,12 @@ const actionMenuItems = computed(() => {
         <Modal :show="showCancelModal" header="Konfirmasi Pembatalan Order (Void)" maxWidth="md" @close="showCancelModal = false">
             <form @submit.prevent="submitCancel" class="space-y-4 pt-2">
                 <p class="text-sm text-gray-600 dark:text-gray-400">
-                    Membatalkan (Void) pesanan ini akan membuatnya tidak dapat diproses lebih lanjut. Mohon isi alasan pembatalan di bawah ini.
+                    Membatalkan (Void) pesanan ini akan membuatnya tidak dapat diproses lebih lanjut dan nomor urut akan dibebaskan kembali (*gapless numbering*). Mohon isi alasan pembatalan di bawah ini.
                 </p>
                 <TextareaInput v-model="cancelForm.cancel_reason" label="Alasan Pembatalan *" placeholder="Alasan pembatalan (wajib diisi)..." rows="3" required />
                 <div class="flex justify-end gap-3 pt-3">
-                    <SecondaryButton type="button" label="Batal" @click="showCancelModal = false" />
-                    <PrimaryButton type="submit" :icon="Ban" label="Ya, Batalkan SO" class="!bg-red-600 hover:!bg-red-700 !text-white shadow-md" :disabled="cancelForm.processing" />
+                    <SecondaryButton type="button" label="Batal" @click="showCancelModal = false" :disabled="cancelForm.processing" />
+                    <PrimaryButton type="submit" :icon="Ban" label="Ya, Batalkan SO (Void)" class="!bg-red-600 hover:!bg-red-700 !text-white shadow-2xs" :loading="cancelForm.processing" :disabled="cancelForm.processing || !cancelForm.cancel_reason.trim()" />
                 </div>
             </form>
         </Modal>

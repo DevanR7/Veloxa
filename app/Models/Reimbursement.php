@@ -9,12 +9,25 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use App\Traits\HasDocumentNumbering;
+use App\Traits\LogsActivity;
 
 class Reimbursement extends Model
 {
-    use HasFactory, SoftDeletes, HasDocumentNumbering;
+    use HasFactory, SoftDeletes, HasDocumentNumbering, LogsActivity;
 
     protected $primaryKey = 'reimbursement_id';
+
+    protected static function booted()
+    {
+        static::creating(function ($model) {
+            if (empty($model->reimbursement_number)) {
+                $model->reimbursement_number = static::generateDraftNumber();
+            }
+            if (empty($model->status)) {
+                $model->status = 'draft';
+            }
+        });
+    }
 
     protected $fillable = [
         'reimbursement_number', 'employee_id', 'date', 'description', 'amount',
@@ -51,6 +64,16 @@ class Reimbursement extends Model
     public function approvals(): MorphMany
     {
         return $this->morphMany(Approval::class, 'approvable')->orderBy('level');
+    }
+
+    public function getBranchIdAttribute(): ?int
+    {
+        return $this->employee?->branch_id ?? (\Illuminate\Support\Facades\Auth::user()?->branch_id ?? null);
+    }
+
+    public static function generateDraftNumber(): string
+    {
+        return 'DRAFT-REIM-' . now()->timestamp . '-' . mt_rand(1000, 9999);
     }
 
     public static function generateNumber($date = null, $branchId = null): string

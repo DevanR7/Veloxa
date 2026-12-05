@@ -303,6 +303,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(\App\Models\Budget::class, \App\Policies\BudgetPolicy::class);
         Gate::policy(\App\Models\CostCenter::class, \App\Policies\CostCenterPolicy::class);
         Gate::policy(\App\Models\RecurringJournal::class, \App\Policies\RecurringJournalPolicy::class);
+        Gate::policy(\App\Models\Lead::class, \App\Policies\LeadPolicy::class);
+        Gate::policy(\App\Models\Project::class, \App\Policies\ProjectPolicy::class);
+        Gate::policy(\App\Models\ProjectMaterialUsage::class, \App\Policies\ProjectMaterialUsagePolicy::class);
         // Gate::policy(\App\Models\Currency::class, \App\Policies\CurrencyPolicy::class);
 
         // Superadmin Bypass 

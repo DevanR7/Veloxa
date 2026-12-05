@@ -126,16 +126,16 @@ const submit = () => form.put(route('admin.categories.update', props.category.ca
                                     </SelectInput>
 
                                     <!-- Live Preview Badge Ikon -->
-                                    <div class="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-md border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                                    <div class="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-md border border-slate-200/90 dark:border-slate-800 flex items-center justify-between shadow-2xs">
                                         <span class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Preview Ikon</span>
-                                        <div class="w-10 h-10 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-900/40 flex items-center justify-center shrink-0 shadow-sm">
-                                            <component :is="currentIconComponent" :size="22" />
+                                        <div class="w-10 h-10 rounded-md bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-900/40 flex items-center justify-center shrink-0 shadow-2xs">
+                                            <component :is="currentIconComponent" :size="20" />
                                         </div>
                                     </div>
                                 </div>
 
                                 <!-- Status Keaktifan Switch Card -->
-                                <div class="p-4 bg-slate-50/80 dark:bg-slate-900/50 rounded-lg border border-slate-200 dark:border-slate-800 space-y-3">
+                                <div class="p-4 bg-slate-50/80 dark:bg-slate-900/50 rounded-md border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-3">
                                     <div class="flex items-center justify-between">
                                         <h5 class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest">Status Keaktifan</h5>
                                         <Badge v-if="form.is_active" variant="success">Kategori Aktif</Badge>
@@ -164,7 +164,7 @@ const submit = () => form.put(route('admin.categories.update', props.category.ca
                     </CardWrapper>
 
                     <!-- PANDUAN PENGELOLAAN KATEGORI (HELP CARD) -->
-                    <div class="p-5 bg-sky-50/80 dark:bg-sky-950/30 rounded-lg border border-sky-200/70 dark:border-sky-900/40 space-y-3">
+                    <div class="p-5 bg-sky-50/80 dark:bg-sky-950/30 rounded-md border border-sky-200/80 dark:border-sky-900/40 shadow-2xs space-y-3">
                         <div class="flex items-center gap-2 text-sky-800 dark:text-sky-300">
                             <HelpCircle :size="18" class="shrink-0 text-sky-600 dark:text-sky-400" />
                             <h4 class="text-xs font-bold uppercase tracking-wider">Tips Pengelompokan Kategori</h4>

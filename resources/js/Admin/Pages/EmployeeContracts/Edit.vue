@@ -8,12 +8,13 @@ import CardSection from '@/Components/Card/CardSection.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
+import CurrencyInput from '@/Components/Form/CurrencyInput.vue';
 import DateInput from '@/Components/Form/DateInput.vue';
 import TextareaInput from '@/Components/Form/TextareaInput.vue';
 import SelectInput from '@/Components/Form/SelectInput.vue';
 import FileInput from '@/Components/Form/FileInput.vue';
 import Modal from '@/Components/UI/Modal.vue';
-import { Download, Save, ArrowLeft, Eye, Trash2, AlertTriangle, Lock, User, Calendar, FileText } from 'lucide-vue-next';
+import { Download, ArrowLeft, Eye, Trash2, Lock, User, Calendar, FileText } from 'lucide-vue-next';
 import Tag from 'primevue/tag';
 import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
 import { usePermissions } from '@/Admin/Composables/usePermissions';
@@ -28,7 +29,10 @@ const props = defineProps({
 const { hasPermission } = usePermissions();
 
 const employeeOptions = computed(() =>
-    (props.employees ?? []).map(e => ({ label: `${e.first_name} ${e.last_name || ''}`.trim(), value: e.id }))
+    (props.employees ?? []).map(e => ({ 
+        label: `${e.first_name} ${e.last_name || ''} (${e.employee_code || '-'})`.trim(), 
+        value: e.id 
+    }))
 );
 
 const departmentOptions = computed(() =>
@@ -40,11 +44,11 @@ const jobTitleOptions = computed(() =>
 );
 
 const typeOptions = [
-    { label: 'PKWT (Kontrak)', value: 'pkwt' },
-    { label: 'PKWTT (Tetap)', value: 'pkwtt' },
+    { label: 'PKWT (Kontrak Waktu Tertentu)', value: 'pkwt' },
+    { label: 'PKWTT (Pegawai Tetap)', value: 'pkwtt' },
     { label: 'Magang (Internship)', value: 'internship' },
-    { label: 'Harian (Daily)', value: 'daily' },
-    { label: 'Freelance', value: 'freelance' }
+    { label: 'Harian Lepas (Daily)', value: 'daily' },
+    { label: 'Freelance / Mitra', value: 'freelance' }
 ];
 
 const getStatusSeverity = (status) => {
@@ -104,24 +108,22 @@ const isLocked = computed(() => {
 
 const canEdit = computed(() => !isLocked.value);
 
-const formatLocal = (date, includeTime = false) => {
+const formatLocalDate = (date) => {
     if (!date) return null;
     const d = new Date(date);
     if (isNaN(d.getTime())) return null;
     const pad = (n) => (n < 10 ? '0' + n : n);
-    const datePart = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-    if (!includeTime) return datePart;
-    return `${datePart} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
 const submit = () => {
     if (isLocked.value) return;
     form.transform((data) => {
         const payload = { ...data };
-        if (payload.start_date) payload.start_date = formatLocal(payload.start_date, true);
-        if (payload.effective_date) payload.effective_date = formatLocal(payload.effective_date, true);
-        if (payload.end_date) payload.end_date = formatLocal(payload.end_date, true);
-        if (payload.probation_end_date) payload.probation_end_date = formatLocal(payload.probation_end_date, true);
+        if (payload.start_date) payload.start_date = formatLocalDate(payload.start_date);
+        if (payload.effective_date) payload.effective_date = formatLocalDate(payload.effective_date);
+        if (payload.end_date) payload.end_date = formatLocalDate(payload.end_date);
+        if (payload.probation_end_date) payload.probation_end_date = formatLocalDate(payload.probation_end_date);
         return payload;
     }).post(route('admin.employee-contracts.update', props.contract.contract_id), {
         preserveScroll: true
@@ -144,20 +146,20 @@ const removeExistingDocument = (index) => {
 <template>
     <Head title="Edit Kontrak Kerja" />
     <AuthenticatedLayout>
-        <PageHeader title="Edit Kontrak Kerja" subtitle="Perbarui data perjanjian kerja karyawan.">
+        <PageHeader :title="`Edit Kontrak: ${contract.contract_number}`" subtitle="Perbarui data perjanjian kerja karyawan atau amandemen kontrak.">
             <Link :href="route('admin.employee-contracts.index')">
                 <SecondaryButton label="Kembali" :icon="ArrowLeft" />
             </Link>
         </PageHeader>
 
-        <div v-if="isLocked" class="max-w-6xl mx-auto mb-6 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/50 rounded-xl p-4 flex items-start gap-3">
-            <div class="p-2 bg-amber-100 dark:bg-amber-800/50 rounded-lg shrink-0">
+        <div v-if="isLocked" class="max-w-6xl mx-auto mb-6 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/50 rounded-md p-4 flex items-start gap-3">
+            <div class="p-2 bg-amber-100 dark:bg-amber-800/50 rounded-md shrink-0">
                 <Lock class="w-5 h-5 text-amber-600 dark:text-amber-400" />
             </div>
             <div>
-                <h3 class="text-sm font-semibold text-amber-800 dark:text-amber-400 mb-1">Formulir Dikunci</h3>
+                <h3 class="text-sm font-semibold text-amber-800 dark:text-amber-400 mb-1">Formulir Terkunci</h3>
                 <p class="text-xs text-amber-700 dark:text-amber-500/80">
-                    Kontrak ini tidak dapat diedit secara bebas karena statusnya sudah <strong>{{ props.contract.status }}</strong>.
+                    Kontrak ini tidak dapat diedit secara langsung karena statusnya sudah <strong>{{ getStatusLabel(props.contract.status) }}</strong>. Jika perlu perubahan pada masa berlaku atau kompensasi, buatlah <strong>Addendum</strong> atau kembalikan ke <strong>Draft</strong> melalui halaman Detail.
                 </p>
             </div>
         </div>
@@ -194,11 +196,10 @@ const removeExistingDocument = (index) => {
                             :errorMessage="form.errors.job_title_id"
                             :disabled="!canEdit"
                         />
-                        <TextInput
+                        <CurrencyInput
                             v-model="form.basic_salary"
                             label="Gaji Pokok (Opsional)"
-                            type="number"
-                            placeholder="Contoh: 5000000"
+                            placeholder="Rp 0"
                             :errorMessage="form.errors.basic_salary"
                             :disabled="!canEdit"
                         />
@@ -220,12 +221,11 @@ const removeExistingDocument = (index) => {
 
             <!-- Section 2: Masa Berlaku -->
             <CardWrapper>
-                <CardSection title="Masa Berlaku" :icon="Calendar">
+                <CardSection title="Masa Berlaku Perjanjian" :icon="Calendar">
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <DateInput
                             v-model="form.start_date"
                             label="Periode Mulai *"
-                            :showTime="true"
                             dateFormat="yy-mm-dd"
                             :errorMessage="form.errors.start_date"
                             required
@@ -233,7 +233,6 @@ const removeExistingDocument = (index) => {
                         <DateInput
                             v-model="form.end_date"
                             label="Periode Selesai"
-                            :showTime="true"
                             dateFormat="yy-mm-dd"
                             :disabled="form.contract_type === 'pkwtt' || !canEdit"
                             :errorMessage="form.errors.end_date"
@@ -242,7 +241,6 @@ const removeExistingDocument = (index) => {
                         <DateInput
                             v-model="form.effective_date"
                             label="Tanggal Efektif Berlaku"
-                            :showTime="true"
                             dateFormat="yy-mm-dd"
                             :errorMessage="form.errors.effective_date"
                         />
@@ -250,7 +248,6 @@ const removeExistingDocument = (index) => {
                             v-if="form.contract_type === 'pkwtt'"
                             v-model="form.probation_end_date"
                             label="Batas Masa Percobaan"
-                            :showTime="true"
                             dateFormat="yy-mm-dd"
                             :errorMessage="form.errors.probation_end_date"
                             :disabled="!canEdit"
@@ -319,7 +316,7 @@ const removeExistingDocument = (index) => {
 
         <!-- Document Preview Modal -->
         <Modal :show="showDocumentModal" header="Pratinjau Dokumen Kontrak" maxWidth="3xl" @close="showDocumentModal = false">
-            <div class="w-full flex justify-center bg-gray-100 dark:bg-gray-900 rounded-lg overflow-hidden border border-gray-200 dark:border-gray-800" style="min-height: 60vh;">
+            <div class="w-full flex justify-center bg-gray-100 dark:bg-gray-900 rounded-md overflow-hidden border border-gray-200 dark:border-gray-800" style="min-height: 60vh;">
                 <iframe 
                     v-if="activeDocumentPreview?.endsWith('.pdf')" 
                     :src="`/storage/${activeDocumentPreview}`" 

@@ -12,4 +12,6 @@ class CategoryPolicy
     public function create(User $user): bool { return $user->can('create-categories'); }
     public function update(User $user, Category $category): bool { return $user->can('edit-categories'); }
     public function delete(User $user, Category $category): bool { return $user->can('delete-categories'); }
+    public function restore(User $user, Category $category): bool { return $user->can('delete-categories'); }
+    public function forceDelete(User $user, Category $category): bool { return $user->can('delete-categories'); }
 }

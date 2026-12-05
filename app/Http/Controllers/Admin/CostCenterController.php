@@ -19,13 +19,18 @@ class CostCenterController extends Controller implements HasMiddleware
             new Middleware('can:view-cost-centers', only: ['index']),
             new Middleware('can:create-cost-centers', only: ['create', 'store']),
             new Middleware('can:edit-cost-centers', only: ['edit', 'update']),
-            new Middleware('can:delete-cost-centers', only: ['destroy']),
+            new Middleware('can:delete-cost-centers', only: ['destroy', 'restore', 'forceDelete']),
         ];
     }
 
     public function index(Request $request): Response
     {
+        $status = $request->query('status', 'active');
         $query = CostCenter::query();
+
+        if ($status === 'trash') {
+            $query->onlyTrashed();
+        }
 
         if ($request->filled('search')) {
             $search = $request->search;
@@ -35,11 +40,30 @@ class CostCenterController extends Controller implements HasMiddleware
             });
         }
 
-        $costCenters = $query->orderBy('code', 'asc')->paginate(request('per_page', 10))->appends($request->query());
+        $costCenters = $query->orderBy('code', 'asc')
+            ->paginate($request->query('per_page', 10))
+            ->withQueryString()
+            ->through(function ($cc) {
+                $activityCount = $cc->getActivityHistoryCount();
+                return [
+                    'id' => $cc->id,
+                    'code' => $cc->code,
+                    'name' => $cc->name,
+                    'description' => $cc->description,
+                    'is_active' => (bool) $cc->is_active,
+                    'deleted_at' => $cc->deleted_at?->format('d/m/Y H:i'),
+                    'activity_count' => $activityCount,
+                    'can_force_delete' => $activityCount === 0,
+                    'created_at' => $cc->created_at?->format('d/m/Y H:i'),
+                ];
+            });
 
         return Inertia::render('CostCenters/Index', [
             'costCenters' => $costCenters,
-            'filters' => $request->only('search')
+            'filters' => [
+                'search' => $request->query('search', ''),
+                'status' => $status,
+            ]
         ]);
     }
 
@@ -89,13 +113,42 @@ class CostCenterController extends Controller implements HasMiddleware
 
     public function destroy(CostCenter $costCenter): RedirectResponse
     {
-        // Proteksi ERP: Cek apakah Cost Center sudah pernah digunakan di transaksi pengeluaran kas
-        if ($costCenter->expenses()->exists()) {
-            return back()->with('error', 'Gagal Hapus: Pusat Biaya ini tidak bisa dihapus karena sudah memiliki riwayat transaksi pengeluaran biaya.');
-        }
-
+        $code = $costCenter->code;
+        $name = $costCenter->name;
         $costCenter->delete();
 
-        return redirect()->route('admin.cost-centers.index')->with('success', 'Pusat Biaya berhasil dihapus dari sistem.');
+        return redirect()->route('admin.cost-centers.index')->with('success', "Pusat Biaya [{$code}] {$name} berhasil dipindahkan ke Arsip.");
+    }
+
+    public function restore(int $id): RedirectResponse
+    {
+        $costCenter = CostCenter::onlyTrashed()->findOrFail($id);
+        $code = $costCenter->code;
+        $name = $costCenter->name;
+        $costCenter->restore();
+
+        return redirect()->route('admin.cost-centers.index', ['status' => 'trash'])->with('success', "Pusat Biaya [{$code}] {$name} berhasil dipulihkan.");
+    }
+
+    public function forceDelete(int $id): RedirectResponse
+    {
+        $costCenter = CostCenter::withTrashed()->findOrFail($id);
+
+        // Aturan: Wajib diarsipkan terlebih dahulu
+        if (!$costCenter->trashed()) {
+            return back()->with('error', 'Gagal Hapus Permanen: Pusat Biaya harus diarsipkan terlebih dahulu sebelum dapat dihapus permanen.');
+        }
+
+        // Proteksi ERP: Cek riwayat transaksi pengeluaran kas dan alokasi anggaran
+        if (!$costCenter->canBeForceDeleted()) {
+            $count = $costCenter->getActivityHistoryCount();
+            return back()->with('error', "Gagal Hapus Permanen: Pusat Biaya [{$costCenter->code}] {$costCenter->name} memiliki riwayat transaksi operasional ({$count} data). Demi integritas buku besar dan audit ERP, entitas ini hanya boleh diarsipkan.");
+        }
+
+        $code = $costCenter->code;
+        $name = $costCenter->name;
+        $costCenter->forceDelete();
+
+        return redirect()->route('admin.cost-centers.index', ['status' => 'trash'])->with('success', "Pusat Biaya [{$code}] {$name} berhasil dihapus permanen dari sistem.");
     }
 }

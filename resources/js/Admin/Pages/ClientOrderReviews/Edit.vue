@@ -142,6 +142,7 @@ const totalUnitsQty = computed(() => {
 
 // Submit form
 const submit = () => {
+    if (form.processing) return;
     form.put(route('admin.client-order-reviews.update', props.order.order_id), {
         preserveScroll: true
     });
@@ -186,7 +187,7 @@ const submit = () => {
                     <CardSection>
                         <div class="space-y-5">
                             <!-- Product Selector Tool -->
-                            <div class="p-4 bg-gray-50 dark:bg-gray-800/40 rounded-lg border border-gray-200 dark:border-gray-700/60">
+                            <div class="p-4 bg-gray-50 dark:bg-gray-800/40 rounded-md border border-gray-200 dark:border-gray-700/60 shadow-2xs">
                                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
                                     
                                     <div class="sm:col-span-7">
@@ -229,7 +230,7 @@ const submit = () => {
                             </div>
 
                             <!-- Responsive Table & DataTable -->
-                            <div class="overflow-hidden border border-gray-200 dark:border-gray-800 rounded-lg">
+                            <div class="overflow-hidden border border-gray-200 dark:border-gray-800 rounded-md shadow-2xs">
                                 <ResponsiveTable :items="form.products">
                                     <!-- Desktop View: PrimeVue DataTable -->
                                     <template #desktop>

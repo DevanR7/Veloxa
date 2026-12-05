@@ -26,14 +26,35 @@ class CompanyGalleryController extends Controller implements HasMiddleware
     }
 
     /**
-     * Menampilkan halaman galeri beserta form upload.
+     * Menampilkan halaman galeri beserta form upload dan filter status.
      */
     public function index(Request $request): Response
     {
-        $galleries = CompanyGallery::latest()->paginate(request('per_page', 12))->appends($request->query());
-        
+        $status = $request->query('status', 'all');
+
+        $query = CompanyGallery::query()->latest();
+
+        if ($status === 'active') {
+            $query->where('is_active', true);
+        } elseif ($status === 'inactive') {
+            $query->where('is_active', false);
+        }
+
+        $galleries = $query->paginate((int) $request->query('per_page', 12))->appends($request->query());
+
+        $counts = [
+            'total' => CompanyGallery::count(),
+            'active' => CompanyGallery::where('is_active', true)->count(),
+            'inactive' => CompanyGallery::where('is_active', false)->count(),
+        ];
+
         return Inertia::render('CompanyGalleries/Index', [
-            'galleries' => $galleries
+            'galleries' => $galleries,
+            'filters' => [
+                'status' => $status,
+                'per_page' => (int) $request->query('per_page', 12),
+            ],
+            'counts' => $counts,
         ]);
     }
 
@@ -54,7 +75,13 @@ class CompanyGalleryController extends Controller implements HasMiddleware
                 $filename = 'gallery/' . uniqid() . '.' . $image->getClientOriginalExtension();
                 
                 // Opsional: Perkecil resolusi agar server tidak penuh (Maksimal dimensi 1200px)
-                $img = Image::read($image); // Di Intervention v3 gunakan read() bukan decode()
+                if (method_exists(Image::getFacadeRoot(), 'decode')) {
+                    $img = Image::decode($image);
+                } elseif (method_exists(Image::getFacadeRoot(), 'read')) {
+                    $img = Image::read($image);
+                } else {
+                    $img = Image::make($image);
+                }
                 $img->scaleDown(1200, 1200); 
                 
                 Storage::disk('public')->put($filename, (string) $img->encode());

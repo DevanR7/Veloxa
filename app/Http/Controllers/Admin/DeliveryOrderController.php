@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 
+use App\Http\Requests\Admin\DeliveryOrder\StoreDeliveryOrderRequest;
+use App\Http\Requests\Admin\DeliveryOrder\UpdateDeliveryOrderRequest;
 use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderItem;
 use App\Models\Invoice;
 use App\Models\Client;
 use App\Models\Product;
+use App\Models\ShippingProvider;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
@@ -102,32 +105,21 @@ class DeliveryOrderController extends Controller implements HasMiddleware
             ->orderBy('invoice_id', 'desc')
             ->get();
 
+        $shippingProviders = ShippingProvider::where('is_active', true)->get();
+
         return Inertia::render('DeliveryOrders/Create', [
             'invoice' => $invoice,
             'isDirect' => $isDirect,
             'clients' => $clients,
             'products' => $products,
             'availableInvoices' => $availableInvoices,
+            'shippingProviders' => $shippingProviders,
         ]);
     }
 
-    public function store(Request $request)
+    public function store(StoreDeliveryOrderRequest $request)
     {
-        $validated = $request->validate([
-            'client_id' => 'required|exists:clients,client_id',
-            'invoice_id' => 'nullable|exists:invoices,invoice_id',
-            'delivery_date' => 'required|date',
-            'driver_name' => 'nullable|string|max:150',
-            'license_plate' => 'nullable|string|max:50',
-            'notes' => 'nullable|string',
-            'cuts_stock' => 'boolean',
-            'action' => 'required|string|in:draft,submit',
-            'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,product_id',
-            'items.*.quantity' => 'required|numeric|min:0.01',
-            'items.*.unit_name' => 'nullable|string',
-            'items.*.remarks' => 'nullable|string',
-        ]);
+        $validated = $request->validated();
 
         if (!empty($validated['invoice_id'])) {
             $linkedInvoice = Invoice::with('items.product.unit')->find($validated['invoice_id']);
@@ -167,6 +159,11 @@ class DeliveryOrderController extends Controller implements HasMiddleware
                 'delivery_date' => $validated['delivery_date'],
                 'driver_name' => $validated['driver_name'] ?? null,
                 'license_plate' => $validated['license_plate'] ?? null,
+                'shipping_provider_id' => $validated['shipping_provider_id'] ?? null,
+                'courier_code' => $validated['courier_code'] ?? null,
+                'courier_service' => $validated['courier_service'] ?? null,
+                'tracking_number' => $validated['tracking_number'] ?? null,
+                'shipping_cost' => $validated['shipping_cost'] ?? 0,
                 'status' => $status,
                 'cuts_stock' => $validated['cuts_stock'] ?? true,
                 'notes' => $validated['notes'] ?? null,
@@ -200,9 +197,12 @@ class DeliveryOrderController extends Controller implements HasMiddleware
 
     public function show($id)
     {
-        $deliveryOrder = DeliveryOrder::with(['client', 'invoice', 'items.product', 'creator'])->findOrFail($id);
+        $deliveryOrder = DeliveryOrder::with(['client', 'invoice', 'items.product', 'creator', 'shippingProvider', 'branch'])->findOrFail($id);
+        $shippingProviders = ShippingProvider::where('is_active', true)->get();
+
         return Inertia::render('DeliveryOrders/Show', [
             'deliveryOrder' => $deliveryOrder,
+            'shippingProviders' => $shippingProviders,
         ]);
     }
 
@@ -241,15 +241,18 @@ class DeliveryOrderController extends Controller implements HasMiddleware
             ->orderBy('invoice_id', 'desc')
             ->get();
 
+        $shippingProviders = ShippingProvider::where('is_active', true)->get();
+
         return Inertia::render('DeliveryOrders/Edit', [
             'deliveryOrder' => $deliveryOrder,
             'clients' => $clients,
             'products' => $products,
             'availableInvoices' => $availableInvoices,
+            'shippingProviders' => $shippingProviders,
         ]);
     }
 
-    public function update(Request $request, $id)
+    public function update(UpdateDeliveryOrderRequest $request, $id)
     {
         $deliveryOrder = DeliveryOrder::findOrFail($id);
 
@@ -257,20 +260,7 @@ class DeliveryOrderController extends Controller implements HasMiddleware
             return back()->with('error', 'Hanya Surat Jalan berstatus Draft yang dapat diedit.');
         }
 
-        $validated = $request->validate([
-            'client_id' => 'required|exists:clients,client_id',
-            'delivery_date' => 'required|date',
-            'driver_name' => 'nullable|string|max:150',
-            'license_plate' => 'nullable|string|max:50',
-            'notes' => 'nullable|string',
-            'cuts_stock' => 'boolean',
-            'action' => 'required|string|in:draft,submit',
-            'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,product_id',
-            'items.*.quantity' => 'required|numeric|min:0.01',
-            'items.*.unit_name' => 'nullable|string',
-            'items.*.remarks' => 'nullable|string',
-        ]);
+        $validated = $request->validated();
 
         $targetInvoiceId = $deliveryOrder->invoice_id;
         if ($targetInvoiceId) {
@@ -310,6 +300,11 @@ class DeliveryOrderController extends Controller implements HasMiddleware
                 'delivery_date' => $validated['delivery_date'],
                 'driver_name' => $validated['driver_name'] ?? null,
                 'license_plate' => $validated['license_plate'] ?? null,
+                'shipping_provider_id' => $validated['shipping_provider_id'] ?? null,
+                'courier_code' => $validated['courier_code'] ?? null,
+                'courier_service' => $validated['courier_service'] ?? null,
+                'tracking_number' => $validated['tracking_number'] ?? null,
+                'shipping_cost' => $validated['shipping_cost'] ?? 0,
                 'status' => $status,
                 'cuts_stock' => $validated['cuts_stock'] ?? true,
                 'notes' => $validated['notes'] ?? null,

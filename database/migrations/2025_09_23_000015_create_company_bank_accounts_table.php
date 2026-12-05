@@ -23,6 +23,7 @@ return new class extends Migration
             $table->boolean('show_in_purchase_order')->default(true);
             $table->boolean('show_in_pdf')->default(true);
             $table->boolean('show_in_client_portal')->default(true);
+            $table->boolean('show_in_web')->default(true);
             $table->softDeletes();
             $table->timestamps();
         });

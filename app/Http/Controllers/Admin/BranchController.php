@@ -73,6 +73,12 @@ class BranchController extends Controller implements HasMiddleware
             'inventory_source_branch_id' => 'nullable|exists:branches,id',
             'address' => 'nullable|string',
             'phone' => 'nullable|string|max:20',
+            'province_name' => 'nullable|string|max:100',
+            'city_name' => 'nullable|string|max:100',
+            'district_name' => 'nullable|string|max:100',
+            'subdistrict_id' => 'nullable|integer',
+            'postal_code' => 'nullable|string|max:10',
+            'contact_person' => 'nullable|string|max:100',
         ]);
 
         $validated['is_hq'] = $request->boolean('is_hq');
@@ -118,6 +124,12 @@ class BranchController extends Controller implements HasMiddleware
             ],
             'address' => 'nullable|string',
             'phone' => 'nullable|string|max:20',
+            'province_name' => 'nullable|string|max:100',
+            'city_name' => 'nullable|string|max:100',
+            'district_name' => 'nullable|string|max:100',
+            'subdistrict_id' => 'nullable|integer',
+            'postal_code' => 'nullable|string|max:10',
+            'contact_person' => 'nullable|string|max:100',
         ]);
 
         $validated['is_hq'] = $request->boolean('is_hq');
@@ -169,8 +181,14 @@ class BranchController extends Controller implements HasMiddleware
     public function forceDelete($id): RedirectResponse
     {
         $branch = Branch::onlyTrashed()->findOrFail($id);
-        $branch->forceDelete();
 
-        return redirect()->route('admin.branches.index', ['status' => 'trash'])->with('success', 'Cabang dihapus permanen.');
+        try {
+            $branch->forceDelete();
+            return redirect()->route('admin.branches.index', ['status' => 'trash'])->with('success', 'Cabang dihapus permanen.');
+        } catch (\Illuminate\Database\QueryException $e) {
+            return back()->with('error', 'Gagal: Cabang ini terikat dengan riwayat transaksi atau dokumen masa lalu. Data tidak dapat dihapus permanen demi keutuhan jejak audit.');
+        } catch (\Exception $e) {
+            return back()->with('error', 'Gagal menghapus cabang permanen: ' . $e->getMessage());
+        }
     }
 }

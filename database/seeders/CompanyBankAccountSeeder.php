@@ -38,6 +38,9 @@ class CompanyBankAccountSeeder extends Seeder
                 'is_active' => true,
                 'show_in_purchase_order' => false,
                 'show_in_invoice' => false,
+                'show_in_pdf' => false,
+                'show_in_client_portal' => false,
+                'show_in_web' => false,
             ],
         ];
 

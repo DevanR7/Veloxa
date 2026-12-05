@@ -10,6 +10,8 @@ use App\Models\Product;
 use App\Models\ClientOrder;
 use App\Models\ClientOrderItem;
 use Illuminate\Http\Request;
+use App\Http\Requests\Admin\SalesQuotation\StoreSalesQuotationRequest;
+use App\Http\Requests\Admin\SalesQuotation\UpdateSalesQuotationRequest;
 use Illuminate\Support\Facades\DB;
 use TCPDF;
 
@@ -23,7 +25,7 @@ class QuotationPDF extends TCPDF {
         $this->SetAlpha(0.2);
         $this->StartTransform();
         $this->Rotate(25, 45, 75);
-        $this->Text(45, 75, 'VELOXA - ASLI');
+        $this->Text(45, 75, 'TDS - ASLI');
         $this->StopTransform();
         $this->SetAlpha(1);
         $this->SetAutoPageBreak($auto_page_break, $bMargin);
@@ -112,26 +114,40 @@ class SalesQuotationController extends Controller implements HasMiddleware
 
         $quotations = $query->paginate(request('per_page', 20))->appends($request->query());
 
+        $statsRaw = SalesQuotation::selectRaw("
+            COUNT(*) as total_all,
+            SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) as total_draft,
+            SUM(CASE WHEN status = 'pending_internal_approval' THEN 1 ELSE 0 END) as total_pending_internal,
+            SUM(CASE WHEN status = 'approved_internal' THEN 1 ELSE 0 END) as total_approved_internal,
+            SUM(CASE WHEN status = 'sent' THEN 1 ELSE 0 END) as total_sent,
+            SUM(CASE WHEN status = 'revision_requested' THEN 1 ELSE 0 END) as total_revision_requested,
+            SUM(CASE WHEN status = 'accepted' THEN 1 ELSE 0 END) as total_accepted,
+            SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as total_rejected,
+            SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) as total_cancelled,
+            COALESCE(SUM(total_amount), 0) as total_amount,
+            COALESCE(SUM(CASE WHEN status = 'accepted' THEN total_amount ELSE 0 END), 0) as accepted_amount
+        ")->first();
+
         $metrics = [
-            'totalQuotations' => SalesQuotation::count(),
-            'draftQuotations' => SalesQuotation::where('status', 'draft')->count(),
-            'sentQuotations' => SalesQuotation::where('status', 'sent')->count(),
-            'revisionQuotations' => SalesQuotation::where('status', 'revision_requested')->count(),
-            'acceptedQuotations' => SalesQuotation::where('status', 'accepted')->count(),
-            'totalAmount' => (float) SalesQuotation::sum('total_amount'),
-            'acceptedAmount' => (float) SalesQuotation::where('status', 'accepted')->sum('total_amount'),
+            'totalQuotations' => (int) ($statsRaw->total_all ?? 0),
+            'draftQuotations' => (int) ($statsRaw->total_draft ?? 0),
+            'sentQuotations' => (int) ($statsRaw->total_sent ?? 0),
+            'revisionQuotations' => (int) ($statsRaw->total_revision_requested ?? 0),
+            'acceptedQuotations' => (int) ($statsRaw->total_accepted ?? 0),
+            'totalAmount' => (float) ($statsRaw->total_amount ?? 0),
+            'acceptedAmount' => (float) ($statsRaw->accepted_amount ?? 0),
         ];
 
         $counts = [
-            'all' => SalesQuotation::count(),
-            'draft' => SalesQuotation::where('status', 'draft')->count(),
-            'pending_internal' => SalesQuotation::where('status', 'pending_internal_approval')->count(),
-            'approved_internal' => SalesQuotation::where('status', 'approved_internal')->count(),
-            'sent' => SalesQuotation::where('status', 'sent')->count(),
-            'revision_requested' => SalesQuotation::where('status', 'revision_requested')->count(),
-            'accepted' => SalesQuotation::where('status', 'accepted')->count(),
-            'rejected' => SalesQuotation::where('status', 'rejected')->count(),
-            'cancelled' => SalesQuotation::where('status', 'cancelled')->count(),
+            'all' => (int) ($statsRaw->total_all ?? 0),
+            'draft' => (int) ($statsRaw->total_draft ?? 0),
+            'pending_internal' => (int) ($statsRaw->total_pending_internal ?? 0),
+            'approved_internal' => (int) ($statsRaw->total_approved_internal ?? 0),
+            'sent' => (int) ($statsRaw->total_sent ?? 0),
+            'revision_requested' => (int) ($statsRaw->total_revision_requested ?? 0),
+            'accepted' => (int) ($statsRaw->total_accepted ?? 0),
+            'rejected' => (int) ($statsRaw->total_rejected ?? 0),
+            'cancelled' => (int) ($statsRaw->total_cancelled ?? 0),
         ];
 
         $clients = Client::select('client_id', 'client_name')->where('is_active', true)->orderBy('client_name')->get();
@@ -181,38 +197,9 @@ class SalesQuotationController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreSalesQuotationRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'client_id' => 'required|exists:clients,client_id',
-            'quotation_date' => 'required|date',
-            'valid_until' => 'nullable|date|after_or_equal:quotation_date',
-            'notes' => 'nullable|string',
-            'terms_conditions' => 'nullable|string',
-            'subtotal' => 'nullable|numeric|min:0',
-            'discount_percentage' => 'nullable|numeric|min:0|max:100',
-            'discount_amount' => 'nullable|numeric|min:0',
-            'apply_disc_fee' => 'nullable|boolean',
-            'disc_fee_percent' => 'nullable|numeric|min:0|max:100',
-            'disc_fee_amount' => 'nullable|numeric|min:0',
-            'apply_rounding_discount' => 'nullable|boolean',
-            'rounding_discount_amount' => 'nullable|numeric',
-            'use_custom_dpp_factor' => 'nullable|boolean',
-            'custom_dpp_factor' => 'nullable|numeric',
-            'taxable_amount' => 'nullable|numeric|min:0',
-            'dpp' => 'nullable|numeric|min:0',
-            'ppn' => 'nullable|numeric|min:0',
-            'total_amount' => 'nullable|numeric|min:0',
-            'items' => 'required|array|min:1',
-            'items.*.product_id' => 'nullable|exists:products,product_id',
-            'items.*.description' => 'nullable|string|max:255',
-            'items.*.quantity' => 'required|numeric|min:0.01',
-            'items.*.selling_price' => 'required|numeric|min:0',
-            'items.*.discounts' => 'nullable|array',
-            'items.*.discounts.*.type' => 'nullable|string',
-            'items.*.discounts.*.value' => 'nullable|numeric',
-            'items.*.subtotal' => 'required|numeric',
-        ]);
+        $validated = $request->validated();
 
         try {
             DB::beginTransaction();
@@ -317,42 +304,13 @@ class SalesQuotationController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function update(Request $request, SalesQuotation $sales_quotation): RedirectResponse
+    public function update(UpdateSalesQuotationRequest $request, SalesQuotation $sales_quotation): RedirectResponse
     {
         if (!in_array($sales_quotation->status, ['draft', 'revision_requested', 'rejected'])) {
             return back()->with('error', 'Hanya penawaran berstatus Draf, Permintaan Revisi, atau Ditolak yang dapat diupdate.');
         }
 
-        $validated = $request->validate([
-            'client_id' => 'required|exists:clients,client_id',
-            'quotation_date' => 'required|date',
-            'valid_until' => 'nullable|date|after_or_equal:quotation_date',
-            'notes' => 'nullable|string',
-            'terms_conditions' => 'nullable|string',
-            'subtotal' => 'nullable|numeric|min:0',
-            'discount_percentage' => 'nullable|numeric|min:0|max:100',
-            'discount_amount' => 'nullable|numeric|min:0',
-            'apply_disc_fee' => 'nullable|boolean',
-            'disc_fee_percent' => 'nullable|numeric|min:0|max:100',
-            'disc_fee_amount' => 'nullable|numeric|min:0',
-            'apply_rounding_discount' => 'nullable|boolean',
-            'rounding_discount_amount' => 'nullable|numeric',
-            'use_custom_dpp_factor' => 'nullable|boolean',
-            'custom_dpp_factor' => 'nullable|numeric',
-            'taxable_amount' => 'nullable|numeric|min:0',
-            'dpp' => 'nullable|numeric|min:0',
-            'ppn' => 'nullable|numeric|min:0',
-            'total_amount' => 'nullable|numeric|min:0',
-            'items' => 'required|array|min:1',
-            'items.*.product_id' => 'nullable|exists:products,product_id',
-            'items.*.description' => 'nullable|string|max:255',
-            'items.*.quantity' => 'required|numeric|min:0.01',
-            'items.*.selling_price' => 'required|numeric|min:0',
-            'items.*.discounts' => 'nullable|array',
-            'items.*.discounts.*.type' => 'nullable|string',
-            'items.*.discounts.*.value' => 'nullable|numeric',
-            'items.*.subtotal' => 'required|numeric',
-        ]);
+        $validated = $request->validated();
 
         try {
             DB::beginTransaction();
@@ -810,8 +768,8 @@ class SalesQuotationController extends Controller implements HasMiddleware
 
         // Continuous form 9.5" x 5.5" (241.3mm x 139.7mm)
         $pdf = new QuotationPDF('L', 'mm', [139.7, 241.3], true, 'UTF-8', false);
-        $pdf->SetCreator('Veloxa ERP');
-        $pdf->SetAuthor('Sistem ERP Veloxa');
+        $pdf->SetCreator('Trois Dinamika Sentosa ERP');
+        $pdf->SetAuthor('Sistem ERP Trois Dinamika Sentosa');
         $pdf->SetTitle('Sales Quotation - ' . $quotation->quotation_number);
         $pdf->SetMargins(8, 6, 8);
         $pdf->setPrintHeader(true);
@@ -837,8 +795,8 @@ class SalesQuotationController extends Controller implements HasMiddleware
             $html = view('admin.sales-quotations.print', compact('quotation'))->render();
 
             $pdf = new QuotationPDF('L', 'mm', [139.7, 241.3], true, 'UTF-8', false);
-            $pdf->SetCreator('Veloxa ERP');
-            $pdf->SetAuthor('Sistem ERP Veloxa');
+            $pdf->SetCreator('Trois Dinamika Sentosa ERP');
+            $pdf->SetAuthor('Sistem ERP Trois Dinamika Sentosa');
             $pdf->SetTitle('Sales Quotation - ' . $quotation->quotation_number);
             $pdf->SetMargins(8, 6, 8);
             $pdf->setPrintHeader(true);

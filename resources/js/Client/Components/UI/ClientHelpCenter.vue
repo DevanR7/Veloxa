@@ -4,7 +4,8 @@ import { Link } from '@inertiajs/vue3';
 import { 
     X, BookOpen, Search, LayoutDashboard, ShoppingCart, 
     Receipt, CreditCard, UserCog, Building, ChevronLeft,
-    FileText, RefreshCw, ClipboardList, Layers, MessageSquare
+    FileText, RefreshCw, ClipboardList, Layers, MessageSquare,
+    FileEdit, History
 } from 'lucide-vue-next';
 
 // IMPORT INDIVIDUAL MODULAR HELP COMPONENTS
@@ -17,17 +18,23 @@ import ClientInvoicesHelp from './ClientHelpPartials/ClientInvoicesHelp.vue';
 import ClientBulkPaymentHelp from './ClientHelpPartials/ClientBulkPaymentHelp.vue';
 import ClientProfileHelp from './ClientHelpPartials/ClientProfileHelp.vue';
 import ClientCompanySwitcherHelp from './ClientHelpPartials/ClientCompanySwitcherHelp.vue';
+import ClientSalesQuotationsHelp from './ClientHelpPartials/ClientSalesQuotationsHelp.vue';
+import ClientChatHelp from './ClientHelpPartials/ClientChatHelp.vue';
+import ClientActivityLogsHelp from './ClientHelpPartials/ClientActivityLogsHelp.vue';
 
 const helpComponents = {
     dashboard: ClientDashboardHelp,
+    chat: ClientChatHelp,
     client_orders: ClientOrdersHelp,
     client_order_detail: ClientOrderDetailHelp,
     client_order_change: ClientOrderChangeRequestHelp,
     sales_orders: ClientSalesOrdersHelp,
+    sales_quotations: ClientSalesQuotationsHelp,
     invoices: ClientInvoicesHelp,
     bulk_payments: ClientBulkPaymentHelp,
     profile: ClientProfileHelp,
-    company_switcher: ClientCompanySwitcherHelp
+    company_switcher: ClientCompanySwitcherHelp,
+    activity_logs: ClientActivityLogsHelp
 };
 
 const isOpen = ref(false);
@@ -46,11 +53,29 @@ const modules = [
         bg: 'bg-blue-100 dark:bg-blue-900/30'
     },
     {
+        key: 'chat',
+        title: 'Pusat Pesan & Bantuan Langsung (Chat)',
+        category: 'Utama',
+        icon: MessageSquare,
+        routes: ['client.chat.*'],
+        color: 'text-blue-600 dark:text-blue-400',
+        bg: 'bg-blue-100 dark:bg-blue-900/30'
+    },
+    {
+        key: 'sales_quotations',
+        title: 'Penawaran Harga Resmi (Sales Quotation)',
+        category: 'Pesanan',
+        icon: FileEdit,
+        routes: ['client.sales-quotations.*'],
+        color: 'text-violet-600 dark:text-violet-400',
+        bg: 'bg-violet-100 dark:bg-violet-900/30'
+    },
+    {
         key: 'client_orders',
         title: 'Pesanan Online (E-Procurement)',
         category: 'Pesanan',
         icon: ShoppingCart,
-        routes: ['client.client-orders.index', 'client.client-orders.create'],
+        routes: ['client.client-orders.index', 'client.client-orders.create', 'client.client-orders.trashed'],
         color: 'text-blue-600 dark:text-blue-400',
         bg: 'bg-blue-100 dark:bg-blue-900/30'
     },
@@ -113,9 +138,18 @@ const modules = [
         title: 'Pindah Perusahaan (Multi-Tenant)',
         category: 'Akun',
         icon: Building,
-        routes: ['client.select-company'],
+        routes: ['client.select-company', 'client.switch-company'],
         color: 'text-teal-600 dark:text-teal-400',
         bg: 'bg-teal-100 dark:bg-teal-900/30'
+    },
+    {
+        key: 'activity_logs',
+        title: 'Jejak Rekam Aktivitas (Audit Logs)',
+        category: 'Akun',
+        icon: History,
+        routes: ['client.activity-logs.*'],
+        color: 'text-amber-600 dark:text-amber-400',
+        bg: 'bg-amber-100 dark:bg-amber-900/30'
     }
 ];
 

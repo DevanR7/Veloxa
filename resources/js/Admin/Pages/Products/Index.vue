@@ -18,6 +18,8 @@ import Column from 'primevue/column';
 import BottomSheet from '@/Components/UI/BottomSheet.vue';
 import ImageLightboxModal from '@/Components/UI/ImageLightboxModal.vue';
 import Badge from '@/Components/Badge.vue';
+import FolderTabCounter from '@/Components/UI/FolderTabCounter.vue';
+import Collapsible from '@/Components/UI/Collapsible.vue';
 
 import { 
     Package, 
@@ -229,8 +231,17 @@ const executeToggleStatus = () => {
             </Link>
         </PageHeader>
 
-        <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
-            <div class="bg-gray-50/50 dark:bg-gray-800/30 rounded-t-lg">
+        <!-- Jendolan Folder Tab: Indikator Data (Melandai di Kiri, Rata Kanan) -->
+        <FolderTabCounter 
+            v-if="products"
+            :current="products.data?.length || 0" 
+            :total="products.total || 0" 
+            label="Produk" 
+        />
+
+        <!-- Container Utama Modern Classic ERP -->
+        <div class="bg-white dark:bg-gray-900 rounded-b-md rounded-tl-md rounded-tr-none border border-gray-200/90 dark:border-gray-800 shadow-xs relative">
+            <div class="bg-gray-50/50 dark:bg-gray-800/30 rounded-tl-md">
                 <!-- Baris Atas: TabSwitcher (Filter Status) & Tombol Filter Lanjutan -->
                 <div class="p-4 flex justify-between items-center flex-wrap gap-3">
                     <TabSwitcher v-model="status" :options="tabOptions" />
@@ -279,62 +290,64 @@ const executeToggleStatus = () => {
                 </div>
 
                 <!-- Panel Filter Lanjutan (Collapsible Panel) -->
-                <div v-if="showAdvancedFilters" class="p-4 bg-blue-50/40 dark:bg-gray-800/60 border-t border-gray-200 dark:border-gray-800 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-                    <div>
-                        <SelectInput 
-                            v-model="categoryId" 
-                            :options="categories" 
-                            optionLabel="label" 
-                            optionValue="value" 
-                            placeholder="Semua Kategori"
-                            label="Kategori"
-                        />
-                    </div>
+                <Collapsible :open="showAdvancedFilters">
+                    <div class="p-4 bg-blue-50/40 dark:bg-gray-800/60 border-t border-gray-200 dark:border-gray-800 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+                        <div>
+                            <SelectInput 
+                                v-model="categoryId" 
+                                :options="categories" 
+                                optionLabel="label" 
+                                optionValue="value" 
+                                placeholder="Semua Kategori"
+                                label="Kategori"
+                            />
+                        </div>
 
-                    <div>
-                        <SelectInput 
-                            v-model="brandId" 
-                            :options="brands" 
-                            optionLabel="label" 
-                            optionValue="value" 
-                            placeholder="Semua Merek"
-                            label="Merek / Brand"
-                        />
-                    </div>
+                        <div>
+                            <SelectInput 
+                                v-model="brandId" 
+                                :options="brands" 
+                                optionLabel="label" 
+                                optionValue="value" 
+                                placeholder="Semua Merek"
+                                label="Merek / Brand"
+                            />
+                        </div>
 
-                    <div>
-                        <SelectInput 
-                            v-model="unitId" 
-                            :options="units" 
-                            optionLabel="label" 
-                            optionValue="value" 
-                            placeholder="Semua Satuan"
-                            label="Satuan (Unit)"
-                        />
-                    </div>
+                        <div>
+                            <SelectInput 
+                                v-model="unitId" 
+                                :options="units" 
+                                optionLabel="label" 
+                                optionValue="value" 
+                                placeholder="Semua Satuan"
+                                label="Satuan (Unit)"
+                            />
+                        </div>
 
-                    <div>
-                        <SelectInput 
-                            v-model="supplierId" 
-                            :options="suppliers" 
-                            optionLabel="label" 
-                            optionValue="value" 
-                            placeholder="Semua Pemasok"
-                            label="Pemasok Utama"
-                        />
-                    </div>
+                        <div>
+                            <SelectInput 
+                                v-model="supplierId" 
+                                :options="suppliers" 
+                                optionLabel="label" 
+                                optionValue="value" 
+                                placeholder="Semua Pemasok"
+                                label="Pemasok Utama"
+                            />
+                        </div>
 
-                    <div>
-                        <SelectInput 
-                            v-model="stockStatus" 
-                            :options="stockStatusOptions" 
-                            optionLabel="label" 
-                            optionValue="value" 
-                            placeholder="Status Stok"
-                            label="Filter Stok"
-                        />
+                        <div>
+                            <SelectInput 
+                                v-model="stockStatus" 
+                                :options="stockStatusOptions" 
+                                optionLabel="label" 
+                                optionValue="value" 
+                                placeholder="Status Stok"
+                                label="Filter Stok"
+                            />
+                        </div>
                     </div>
-                </div>
+                </Collapsible>
             </div>
 
             <ResponsiveTable :items="products.data">
@@ -346,7 +359,7 @@ const executeToggleStatus = () => {
                                 <div class="flex items-center gap-3">
                                     <div 
                                         @click="openProductImagePreview(data)"
-                                        class="w-12 h-12 rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex shrink-0 items-center justify-center overflow-hidden transition-all group"
+                                        class="w-12 h-12 rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex shrink-0 items-center justify-center overflow-hidden transition-all group"
                                         :class="data.image_path || (data.images && data.images.length > 0) ? 'cursor-pointer hover:border-sky-500 hover:ring-2 hover:ring-sky-500/30' : ''"
                                         :title="data.image_path ? 'Klik untuk memperbesar gambar' : ''"
                                     >
@@ -434,7 +447,7 @@ const executeToggleStatus = () => {
                             <div class="flex items-center gap-3">
                                 <div 
                                     @click="openProductImagePreview(data)"
-                                    class="w-12 h-12 rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex shrink-0 items-center justify-center overflow-hidden transition-all"
+                                    class="w-12 h-12 rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex shrink-0 items-center justify-center overflow-hidden transition-all"
                                     :class="data.image_path || (data.images && data.images.length > 0) ? 'cursor-pointer active:scale-95' : ''"
                                 >
                                     <img v-if="data.image_path" :src="'/storage/' + data.image_path" class="w-full h-full object-cover" />
@@ -448,7 +461,7 @@ const executeToggleStatus = () => {
                             <Badge v-if="data.is_active" variant="success">Aktif</Badge>
                             <Badge v-else variant="danger">Nonaktif</Badge>
                         </div>
-                        <div class="flex flex-wrap gap-2 text-[10px] bg-gray-50 dark:bg-gray-800/50 p-2 rounded-lg border border-gray-100 dark:border-gray-800 justify-between items-center">
+                        <div class="flex flex-wrap gap-2 text-[10px] bg-gray-50 dark:bg-gray-800/50 p-2 rounded-md border border-gray-100 dark:border-gray-800 justify-between items-center">
                             <div class="flex flex-col gap-1">
                                 <span class="bg-blue-50 text-blue-600 px-2 py-0.5 rounded border border-blue-200 w-fit flex items-center gap-1 dark:bg-blue-900/30"><Tag :size="10"/> {{ data.category?.name || 'Tanpa Kategori' }}</span>
                                 <span class="bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded border border-indigo-200 w-fit flex items-center gap-1 dark:bg-indigo-900/30"><MapPin :size="10"/> {{ data.brand?.name || 'No Brand' }}</span>

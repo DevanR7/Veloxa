@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\DB;
 use App\Models\PurchaseOrder;
 use App\Models\StockTransfer;
 use App\Models\StockOpname;
+use App\Models\Reimbursement;
+use App\Models\Payroll;
 
 class ReorganizeDocumentSequence extends Command
 {
@@ -15,14 +17,14 @@ class ReorganizeDocumentSequence extends Command
      *
      * @var string
      */
-    protected $signature = 'veloxa:reorganize-sequence {module} {year_month} {branch_id?}';
+    protected $signature = 'tds:reorganize-sequence {module} {year_month} {branch_id?}';
 
     /**
      * The console command description.
      *
      * @var string
      */
-    protected $description = 'DANGEROUS: Reorganize document sequence to fill gaps (Rescue tool). Modules: po, stf, sop, invoice, do, etc. Year-Month format: YYYYMM (e.g., 202608)';
+    protected $description = 'DANGEROUS: Reorganize document sequence to fill gaps (Rescue tool). Modules: po, stf, sop, reim, pay, invoice, do, etc. Year-Month format: YYYYMM (e.g., 202608)';
 
     /**
      * Execute the console command.
@@ -49,6 +51,10 @@ class ReorganizeDocumentSequence extends Command
                 $this->reorganizeSTF($ym, $branchId);
             } elseif ($module === 'sop') {
                 $this->reorganizeSOP($ym, $branchId);
+            } elseif ($module === 'reim') {
+                $this->reorganizeReim($ym, $branchId);
+            } elseif ($module === 'pay') {
+                $this->reorganizePay($ym, $branchId);
             } else {
                 $this->error("Module '{$module}' is not supported yet for reorganization.");
                 DB::rollBack();
@@ -234,6 +240,135 @@ class ReorganizeDocumentSequence extends Command
         }
 
         $groupName = 'stock_opnames';
+        $counterQuery = DB::table('invoice_counters')
+            ->where('ym', $ym)
+            ->where('counter_group', $groupName);
+
+        if ($branchId) {
+            $counterQuery->where('branch_id', $branchId);
+        }
+
+        $counterQuery->update(['last_sequence' => $sequence - 1]);
+        $this->info("Counter reset to " . ($sequence - 1));
+    }
+
+    private function reorganizeReim($ym, $branchId)
+    {
+        $year = substr($ym, 0, 4);
+        $month = substr($ym, 4, 2);
+
+        $query = Reimbursement::whereYear('date', $year)
+            ->whereMonth('date', $month)
+            ->where('reimbursement_number', 'NOT LIKE', 'DRAFT-%')
+            ->where('reimbursement_number', 'NOT LIKE', '%-VOID%')
+            ->where('reimbursement_number', 'NOT LIKE', '%-CANC%')
+            ->orderBy('created_at', 'asc');
+
+        if ($branchId) {
+            $query->whereHas('employee', fn($q) => $q->where('branch_id', $branchId));
+        }
+
+        $reimbursements = $query->get();
+
+        $this->info("Found " . $reimbursements->count() . " active Reimbursements to reorganize.");
+
+        $sequence = 1;
+        foreach ($reimbursements as $reim) {
+            $oldNumber = $reim->reimbursement_number;
+            
+            $seqPadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+            $searchString = "/{$year}/{$month}/";
+            
+            if (strpos($oldNumber, $searchString) !== false) {
+                $parts = explode($searchString, $oldNumber);
+                $base = $parts[0]; 
+                $suffixParts = explode('/', $parts[1]);
+                $suffix = isset($suffixParts[1]) ? '/' . $suffixParts[1] : '';
+                
+                $newNumber = $base . $searchString . $seqPadded . $suffix;
+                
+                if ($oldNumber !== $newNumber) {
+                    $this->line("Shifting: {$oldNumber} -> {$newNumber}");
+                    DB::table('reimbursements')->where('reimbursement_id', $reim->reimbursement_id)->update(['reimbursement_number' => $newNumber]);
+
+                    // Sync related General Ledger descriptions
+                    DB::table('general_ledgers')
+                        ->where('reference_type', Reimbursement::class)
+                        ->where('reference_id', $reim->reimbursement_id)
+                        ->update([
+                            'description' => DB::raw("REPLACE(description, '{$oldNumber}', '{$newNumber}')")
+                        ]);
+                }
+            }
+            
+            $sequence++;
+        }
+
+        $groupName = 'reimbursements';
+        $counterQuery = DB::table('invoice_counters')
+            ->where('ym', $ym)
+            ->where('counter_group', $groupName);
+
+        if ($branchId) {
+            $counterQuery->where('branch_id', $branchId);
+        }
+
+        $counterQuery->update(['last_sequence' => $sequence - 1]);
+        $this->info("Counter reset to " . ($sequence - 1));
+    }
+
+    private function reorganizePay($ym, $branchId)
+    {
+        $year = substr($ym, 0, 4);
+        $month = substr($ym, 4, 2);
+
+        $query = Payroll::whereYear('start_date', $year)
+            ->whereMonth('start_date', $month)
+            ->where('payroll_number', 'NOT LIKE', 'DRAFT-%')
+            ->where('payroll_number', 'NOT LIKE', '%-VOID%')
+            ->where('payroll_number', 'NOT LIKE', '%-CANC%')
+            ->orderBy('created_at', 'asc');
+
+        if ($branchId) {
+            $query->whereHas('employee', fn($q) => $q->where('branch_id', $branchId));
+        }
+
+        $payrolls = $query->get();
+
+        $this->info("Found " . $payrolls->count() . " active Payrolls to reorganize.");
+
+        $sequence = 1;
+        foreach ($payrolls as $payroll) {
+            $oldNumber = $payroll->payroll_number;
+            $seqPadded = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+            $searchString = "/{$year}/{$month}/";
+
+            if (strpos($oldNumber, $searchString) !== false) {
+                $parts = explode($searchString, $oldNumber);
+                $base = $parts[0];
+                $suffixParts = explode('/', $parts[1]);
+                $suffix = isset($suffixParts[1]) ? '/' . $suffixParts[1] : '';
+
+                $newNumber = $base . $searchString . $seqPadded . $suffix;
+
+                if ($oldNumber !== $newNumber) {
+                    $this->line("Shifting: {$oldNumber} -> {$newNumber}");
+                    DB::table('payrolls')->where('payroll_id', $payroll->payroll_id)->update(['payroll_number' => $newNumber]);
+
+                    // Sync related General Ledger descriptions
+                    DB::table('general_ledgers')
+                        ->where('reference_type', Payroll::class)
+                        ->where('reference_id', $payroll->payroll_id)
+                        ->update([
+                            'description' => DB::raw("REPLACE(description, '{$oldNumber}', '{$newNumber}')")
+                        ]);
+                }
+            }
+
+            $sequence++;
+        }
+
+        $groupName = 'payrolls';
         $counterQuery = DB::table('invoice_counters')
             ->where('ym', $ym)
             ->where('counter_group', $groupName);

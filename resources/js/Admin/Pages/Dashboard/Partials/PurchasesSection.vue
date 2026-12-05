@@ -91,7 +91,7 @@ const getPaymentStatusClass = (status) => {
         unpaid: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/20 dark:text-red-400 dark:border-red-900/30',
         partially_paid: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/20 dark:text-amber-400 dark:border-amber-900/30',
     };
-    return map[status] || 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700';
+    return map[status] || 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-700';
 };
 
 const getPaymentStatusLabel = (status) => {
@@ -107,45 +107,45 @@ const getPaymentStatusLabel = (status) => {
              ROW 1: PO Stat Cards
         ================================================================ -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-4">
-            <div class="bg-indigo-50/60 dark:bg-indigo-950/10 border border-indigo-200 dark:border-indigo-900/30 rounded-lg p-5 flex items-center gap-4">
-                <div class="w-11 h-11 rounded-lg bg-indigo-500/10 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+            <div class="bg-indigo-50/60 dark:bg-indigo-950/10 border border-indigo-200 dark:border-indigo-900/30 rounded-md p-5 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-md bg-indigo-500/10 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
                     <Store :size="22" />
                 </div>
                 <div>
-                    <p class="text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-widest">Total Pembelian (PO)</p>
+                    <p class="text-[10px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Total Pembelian (PO)</p>
                     <p class="text-2xl font-black text-slate-900 dark:text-white font-mono mt-0.5">{{ stats.purchase_breakdown?.total_po || 0 }}</p>
                     <p class="text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold mt-0.5">{{ formatCurrency(stats.purchase_breakdown?.total_po_value || 0) }}</p>
                 </div>
             </div>
 
-            <div class="bg-green-50/60 dark:bg-green-950/10 border border-green-200 dark:border-green-900/30 rounded-lg p-5 flex items-center gap-4">
-                <div class="w-11 h-11 rounded-lg bg-green-500/10 dark:bg-green-900/30 text-green-600 dark:text-green-400 flex items-center justify-center shrink-0">
+            <div class="bg-green-50/60 dark:bg-green-950/10 border border-green-200 dark:border-green-900/30 rounded-md p-5 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-md bg-green-500/10 dark:bg-green-900/30 text-green-600 dark:text-green-400 flex items-center justify-center shrink-0">
                     <CheckCircle2 :size="22" />
                 </div>
                 <div>
-                    <p class="text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-widest">PO Lunas</p>
+                    <p class="text-[10px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">PO Lunas</p>
                     <p class="text-2xl font-black text-slate-900 dark:text-white font-mono mt-0.5">{{ stats.purchase_breakdown?.paid || 0 }}</p>
                     <p class="text-[11px] text-green-600 dark:text-green-400 font-semibold mt-0.5">Selesai Dibayar</p>
                 </div>
             </div>
 
-            <div class="bg-orange-50/60 dark:bg-orange-950/10 border border-orange-200 dark:border-orange-900/30 rounded-lg p-5 flex items-center gap-4">
-                <div class="w-11 h-11 rounded-lg bg-orange-500/10 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
+            <div class="bg-orange-50/60 dark:bg-orange-950/10 border border-orange-200 dark:border-orange-900/30 rounded-md p-5 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-md bg-orange-500/10 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
                     <Percent :size="22" />
                 </div>
                 <div>
-                    <p class="text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-widest">Rasio Pelunasan PO</p>
+                    <p class="text-[10px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Rasio Pelunasan PO</p>
                     <p class="text-2xl font-black text-slate-900 dark:text-white font-mono mt-0.5">{{ stats.po_success_rate || 0 }}%</p>
                     <p class="text-[11px] text-orange-600 dark:text-orange-400 font-semibold mt-0.5">Keberhasilan Bayar</p>
                 </div>
             </div>
 
-            <div class="bg-red-50/60 dark:bg-red-950/10 border border-red-200 dark:border-red-900/30 rounded-lg p-5 flex items-center gap-4">
-                <div class="w-11 h-11 rounded-lg bg-red-500/10 dark:bg-red-900/30 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+            <div class="bg-red-50/60 dark:bg-red-950/10 border border-red-200 dark:border-red-900/30 rounded-md p-5 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-md bg-red-500/10 dark:bg-red-900/30 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
                     <BarChart :size="22" />
                 </div>
                 <div>
-                    <p class="text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-widest">Utang (AP)</p>
+                    <p class="text-[10px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Utang (AP)</p>
                     <p class="text-xl font-black text-slate-900 dark:text-white font-mono mt-0.5">{{ formatCurrency((stats.purchase_breakdown?.unpaid_current_nominal || 0) + (stats.purchase_breakdown?.partial_nominal || 0) + (stats.purchase_breakdown?.overdue_nominal || 0)) }}</p>
                     <p class="text-[11px] text-red-600 dark:text-red-400 font-semibold mt-0.5">Total Kewajiban</p>
                 </div>
@@ -157,46 +157,46 @@ const getPaymentStatusLabel = (status) => {
         ================================================================ -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <!-- Status Alokasi PO -->
-            <div class="bg-white dark:bg-zinc-900 border border-gray-150 dark:border-zinc-800 p-5 rounded-lg shadow-sm">
-                <div class="flex items-center gap-2 border-b border-gray-100 dark:border-zinc-800 pb-3 mb-4">
+            <div class="bg-white dark:bg-gray-900 border border-gray-150 dark:border-gray-800 p-5 rounded-md shadow-sm">
+                <div class="flex items-center gap-2 border-b border-gray-100 dark:border-gray-800 pb-3 mb-4">
                     <Store :size="16" class="text-indigo-500 shrink-0" />
                     <h4 class="font-bold text-gray-900 dark:text-white text-sm">Status Alokasi & Nominal PO</h4>
                 </div>
                 <div class="space-y-3">
-                    <div class="flex justify-between items-center text-xs p-3 rounded-lg border border-slate-200 bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800/50">
+                    <div class="flex justify-between items-center text-xs p-3 rounded-md border border-slate-200 bg-slate-50 dark:border-gray-700 dark:bg-gray-800/50">
                         <div class="flex items-center gap-2">
                             <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-                            <span class="text-slate-600 dark:text-zinc-300 font-semibold">Draft PO</span>
+                            <span class="text-slate-600 dark:text-gray-300 font-semibold">Draft PO</span>
                         </div>
                         <div class="text-right">
-                            <p class="font-bold text-slate-700 dark:text-zinc-300 font-mono">{{ formatCurrency(stats.purchase_breakdown?.draft_nominal || 0) }}</p>
+                            <p class="font-bold text-slate-700 dark:text-gray-300 font-mono">{{ formatCurrency(stats.purchase_breakdown?.draft_nominal || 0) }}</p>
                             <p class="text-[10px] text-slate-500 mt-0.5">{{ stats.purchase_breakdown?.draft_count || 0 }} Nota</p>
                         </div>
                     </div>
-                    <div class="flex justify-between items-center text-xs p-3 rounded-lg border border-red-100 bg-red-50/30 dark:border-red-900/20 dark:bg-red-950/10">
+                    <div class="flex justify-between items-center text-xs p-3 rounded-md border border-red-100 bg-red-50/30 dark:border-red-900/20 dark:bg-red-950/10">
                         <div class="flex items-center gap-2">
                             <span class="w-2 h-2 rounded-full bg-red-500"></span>
-                            <span class="text-slate-600 dark:text-zinc-300 font-semibold">Belum Lunas</span>
+                            <span class="text-slate-600 dark:text-gray-300 font-semibold">Belum Lunas</span>
                         </div>
                         <div class="text-right">
                             <p class="font-bold text-red-600 dark:text-red-400 font-mono">{{ formatCurrency(stats.purchase_breakdown?.unpaid_current_nominal || 0) }}</p>
                             <p class="text-[10px] text-slate-500 mt-0.5">{{ stats.purchase_breakdown?.unpaid_current || 0 }} Nota</p>
                         </div>
                     </div>
-                    <div class="flex justify-between items-center text-xs p-3 rounded-lg border border-amber-100 bg-amber-50/30 dark:border-amber-900/20 dark:bg-amber-950/10">
+                    <div class="flex justify-between items-center text-xs p-3 rounded-md border border-amber-100 bg-amber-50/30 dark:border-amber-900/20 dark:bg-amber-950/10">
                         <div class="flex items-center gap-2">
                             <span class="w-2 h-2 rounded-full bg-amber-500"></span>
-                            <span class="text-slate-600 dark:text-zinc-300 font-semibold">Dicicil (Sebagian)</span>
+                            <span class="text-slate-600 dark:text-gray-300 font-semibold">Dicicil (Sebagian)</span>
                         </div>
                         <div class="text-right">
                             <p class="font-bold text-amber-600 dark:text-amber-400 font-mono">{{ formatCurrency(stats.purchase_breakdown?.partial_nominal || 0) }}</p>
                             <p class="text-[10px] text-slate-500 mt-0.5">{{ stats.purchase_breakdown?.partial || 0 }} Nota</p>
                         </div>
                     </div>
-                    <div class="flex justify-between items-center text-xs p-3 rounded-lg border border-green-100 bg-green-50/30 dark:border-green-900/20 dark:bg-green-950/10">
+                    <div class="flex justify-between items-center text-xs p-3 rounded-md border border-green-100 bg-green-50/30 dark:border-green-900/20 dark:bg-green-950/10">
                         <div class="flex items-center gap-2">
                             <span class="w-2 h-2 rounded-full bg-green-500"></span>
-                            <span class="text-slate-600 dark:text-zinc-300 font-semibold">Lunas</span>
+                            <span class="text-slate-600 dark:text-gray-300 font-semibold">Lunas</span>
                         </div>
                         <div class="text-right">
                             <p class="font-bold text-green-600 dark:text-green-400 font-mono">{{ formatCurrency(stats.purchase_breakdown?.paid_nominal || 0) }}</p>
@@ -207,37 +207,37 @@ const getPaymentStatusLabel = (status) => {
             </div>
 
             <!-- Status Jatuh Tempo -->
-            <div class="bg-white dark:bg-zinc-900 border border-gray-150 dark:border-zinc-800 p-5 rounded-lg shadow-sm">
-                <div class="flex items-center gap-2 border-b border-gray-100 dark:border-zinc-800 pb-3 mb-4">
+            <div class="bg-white dark:bg-gray-900 border border-gray-150 dark:border-gray-800 p-5 rounded-md shadow-sm">
+                <div class="flex items-center gap-2 border-b border-gray-100 dark:border-gray-800 pb-3 mb-4">
                     <Clock :size="16" class="text-orange-500 shrink-0" />
                     <h4 class="font-bold text-gray-900 dark:text-white text-sm">Status Kelancaran (Jatuh Tempo)</h4>
                 </div>
                 <div class="space-y-3">
-                    <div class="flex justify-between items-center text-xs p-3 rounded-lg border border-emerald-100 bg-emerald-50/30 dark:border-emerald-900/20 dark:bg-emerald-950/10">
+                    <div class="flex justify-between items-center text-xs p-3 rounded-md border border-emerald-100 bg-emerald-50/30 dark:border-emerald-900/20 dark:bg-emerald-950/10">
                         <div class="flex items-center gap-2">
                             <ShieldCheck :size="16" class="text-emerald-500" />
-                            <span class="text-slate-600 dark:text-zinc-300 font-semibold">Rentang Aman (> 7 Hari)</span>
+                            <span class="text-slate-600 dark:text-gray-300 font-semibold">Rentang Aman (> 7 Hari)</span>
                         </div>
                         <div class="text-right">
                             <p class="font-bold text-emerald-600 dark:text-emerald-400 font-mono">{{ formatCurrency(stats.purchase_breakdown?.safe_due_nominal || 0) }}</p>
                             <p class="text-[10px] text-slate-500 mt-0.5">{{ stats.purchase_breakdown?.safe_due || 0 }} Nota</p>
                         </div>
                     </div>
-                    <div class="flex justify-between items-center text-xs p-3 rounded-lg border border-orange-100 bg-orange-50/30 dark:border-orange-900/20 dark:bg-orange-950/10">
+                    <div class="flex justify-between items-center text-xs p-3 rounded-md border border-orange-100 bg-orange-50/30 dark:border-orange-900/20 dark:bg-orange-950/10">
                         <div class="flex items-center gap-2">
                             <Clock :size="16" class="text-orange-500" />
-                            <span class="text-slate-600 dark:text-zinc-300 font-semibold">Mendekati (1 - 7 Hari)</span>
+                            <span class="text-slate-600 dark:text-gray-300 font-semibold">Mendekati (1 - 7 Hari)</span>
                         </div>
                         <div class="text-right">
                             <p class="font-bold text-orange-600 dark:text-orange-400 font-mono">{{ formatCurrency(stats.purchase_breakdown?.approaching_due_nominal || 0) }}</p>
                             <p class="text-[10px] text-slate-500 mt-0.5">{{ stats.purchase_breakdown?.approaching_due || 0 }} Nota</p>
                         </div>
                     </div>
-                    <div class="flex justify-between items-center text-xs p-3 rounded-lg border border-red-100 bg-red-50/30 dark:border-red-900/20 dark:bg-red-950/10 relative overflow-hidden">
+                    <div class="flex justify-between items-center text-xs p-3 rounded-md border border-red-100 bg-red-50/30 dark:border-red-900/20 dark:bg-red-950/10 relative overflow-hidden">
                         <div class="absolute right-0 top-0 w-8 h-8 bg-red-500/10 rounded-bl-full pointer-events-none"></div>
                         <div class="flex items-center gap-2">
                             <AlertTriangle :size="16" class="text-red-500" />
-                            <span class="text-slate-600 dark:text-zinc-300 font-semibold">Overdue (Lewat Waktu)</span>
+                            <span class="text-slate-600 dark:text-gray-300 font-semibold">Overdue (Lewat Waktu)</span>
                         </div>
                         <div class="text-right z-10 relative">
                             <p class="font-bold text-red-600 dark:text-red-400 font-mono">{{ formatCurrency(stats.purchase_breakdown?.overdue_nominal || 0) }}</p>
@@ -258,6 +258,7 @@ const getPaymentStatusLabel = (status) => {
                 :option="poStatusOption" 
                 height="340px"
 
+                :showDataZoom="false"
             />
             
             <ChartCard 
@@ -266,14 +267,15 @@ const getPaymentStatusLabel = (status) => {
                 :option="apAgingOption" 
                 height="340px"
 
+                :showDataZoom="false"
             />
         </div>
 
         <!-- ================================================================
              ROW 3: Recent Purchases Table — FULL WIDTH
         ================================================================ -->
-        <div class="bg-white dark:bg-zinc-900 border border-gray-150 dark:border-zinc-800 rounded-lg shadow-sm overflow-hidden">
-            <div class="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 dark:border-zinc-800">
+        <div class="bg-white dark:bg-gray-900 border border-gray-150 dark:border-gray-800 rounded-md shadow-sm overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 dark:border-gray-800">
                 <div class="flex items-center gap-2">
                     <span class="w-1.5 h-4 bg-orange-500 rounded-full"></span>
                     <h4 class="font-bold text-gray-900 dark:text-white text-sm">Pesanan Pembelian Terakhir (Purchase Order)</h4>
@@ -283,8 +285,8 @@ const getPaymentStatusLabel = (status) => {
                 </Link>
             </div>
             <div class="overflow-auto max-h-[320px]">
-                <table class="w-full text-xs text-left text-gray-500 dark:text-zinc-400">
-                    <thead class="sticky top-0 z-10 text-[10px] text-gray-600 uppercase bg-gray-50/95 dark:bg-zinc-800/95 backdrop-blur-sm dark:text-zinc-400">
+                <table class="w-full text-xs text-left text-gray-500 dark:text-gray-400">
+                    <thead class="sticky top-0 z-10 text-[10px] text-gray-600 uppercase bg-gray-50/95 dark:bg-gray-800/95 backdrop-blur-sm dark:text-gray-400">
                         <tr>
                             <th class="px-5 py-3">No. PO & Tanggal</th>
                             <th class="px-5 py-3">Supplier & Pemohon</th>
@@ -294,7 +296,7 @@ const getPaymentStatusLabel = (status) => {
                     </thead>
                     <tbody>
                         <tr v-for="po in recentPurchases" :key="po.po_id" 
-                            class="border-b border-gray-100 dark:border-zinc-800 hover:bg-gray-50/50 dark:hover:bg-zinc-800/30 transition-colors">
+                            class="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors">
                             <td class="px-5 py-3">
                                 <Link :href="route('admin.purchase-orders.show', po.po_id)" class="font-bold text-slate-900 dark:text-white hover:underline font-mono text-[11px]">
                                     {{ po.po_number }}
@@ -302,8 +304,8 @@ const getPaymentStatusLabel = (status) => {
                                 <span class="text-[10px] text-gray-400 font-mono mt-0.5 block">{{ formatDate(po.order_date) }}</span>
                             </td>
                             <td class="px-5 py-3">
-                                <span class="font-semibold text-slate-800 dark:text-zinc-200 block">{{ po.supplier?.supplier_name || '-' }}</span>
-                                <span class="text-[10px] text-gray-400 dark:text-zinc-500 block">Pemohon: {{ po.requester?.full_name || '-' }}</span>
+                                <span class="font-semibold text-slate-800 dark:text-gray-200 block">{{ po.supplier?.supplier_name || '-' }}</span>
+                                <span class="text-[10px] text-gray-400 dark:text-gray-500 block">Pemohon: {{ po.requester?.full_name || '-' }}</span>
                             </td>
                             <td class="px-5 py-3 text-right font-bold text-slate-900 dark:text-white font-mono">
                                 {{ formatCurrency(po.grand_total) }}
@@ -315,7 +317,7 @@ const getPaymentStatusLabel = (status) => {
                             </td>
                         </tr>
                         <tr v-if="recentPurchases.length === 0">
-                            <td colspan="4" class="px-5 py-8 text-center text-gray-400 dark:text-zinc-500">Belum ada pesanan pembelian.</td>
+                            <td colspan="4" class="px-5 py-8 text-center text-gray-400 dark:text-gray-500">Belum ada pesanan pembelian.</td>
                         </tr>
                     </tbody>
                 </table>

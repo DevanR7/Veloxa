@@ -37,6 +37,7 @@ class DatabaseSeeder extends Seeder
                 SettingSeeder::class, // Setting butuh COA
                 CompanyBankAccountSeeder::class, // Bank butuh COA
                 PaymentMethodSeeder::class,
+                ShippingProviderSeeder::class,
                 TaxSeeder::class,
                 //UnitSeeder::class,
                 
@@ -97,7 +98,7 @@ class DatabaseSeeder extends Seeder
 
             // Level 1 (Master Data)
             'products', 
-            'categories', 'clients', 'suppliers', 'company_bank_accounts', 'payment_methods',
+            'categories', 'clients', 'suppliers', 'company_bank_accounts', 'payment_methods', 'shipping_providers',
             'taxes', 'units', 'currencies', 'announcements', 'print_templates',
 
             // Level 0 (System Core)

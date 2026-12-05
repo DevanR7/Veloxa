@@ -26,6 +26,10 @@ return new class extends Migration {
             $table->text('notes')->nullable();
             $table->text('system_notes')->nullable();
             $table->json('original_items_snapshot')->nullable();
+            $table->foreignId('shipping_provider_id')->nullable()->constrained('shipping_providers', 'shipping_provider_id')->nullOnDelete();
+            $table->decimal('shipping_cost', 15, 2)->default(0);
+            $table->string('shipping_courier_code', 50)->nullable();
+            $table->string('shipping_courier_service', 50)->nullable();
             
             // Discount & DPP fields
             $table->decimal('subtotal', 15, 2)->default(0);

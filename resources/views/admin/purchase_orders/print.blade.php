@@ -64,8 +64,13 @@
         
         <div class="flex justify-between items-start border-b-2 border-gray-800 pb-5 mb-5">
             <div class="flex flex-col">
-                <img src="/images/TDS-Logo.png" alt="Logo" class="h-12 mb-3 object-contain object-left" onerror="this.style.display='none'">
-                <h1 class="text-sm font-bold text-gray-900 uppercase tracking-wide">PT. Trois Dinamika Sentosa</h1>
+                @php
+                    $companyLogoUrl = !empty($settings['company_logo_full']) && \Illuminate\Support\Facades\Storage::disk('public')->exists($settings['company_logo_full'])
+                        ? asset('storage/' . $settings['company_logo_full'])
+                        : asset('images/TDS-side-text.png');
+                @endphp
+                <img src="{{ $companyLogoUrl }}" alt="Logo" class="h-10 mb-3 object-contain object-left" onerror="this.style.display='none'">
+                <h1 class="text-sm font-bold text-gray-900 uppercase tracking-wide">{{ $settings['company_name'] ?? 'PT. Trois Dinamika Sentosa' }}</h1>
                 <p class="text-[10px] text-gray-600 mt-1 max-w-[250px] leading-relaxed">
                     {{ $settings['company_address'] ?? 'Alamat Perusahaan Belum Diatur' }}<br>
                     T: {{ $settings['company_phone'] ?? '-' }} | E: {{ $settings['company_email'] ?? '-' }}

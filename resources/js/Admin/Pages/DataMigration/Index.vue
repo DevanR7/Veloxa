@@ -13,7 +13,7 @@ import {
     HelpCircle, RefreshCw, XCircle, Lock, Copy, Check
 } from 'lucide-vue-next';
 
-// Mengimpor Komponen Standar Veloxa
+// Mengimpor Komponen Standar TDS
 import PageHeader from '@/Components/UI/PageHeader.vue';
 import CardWrapper from '@/Components/Card/CardWrapper.vue';
 import CardHeader from '@/Components/Card/CardHeader.vue';
@@ -299,7 +299,7 @@ const finishAndReload = () => {
                                     <span class="w-5 h-5 rounded-full bg-slate-900 text-white dark:bg-white dark:text-slate-900 flex items-center justify-center text-[10px] font-black">1</span>
                                     Unduh Format Template Excel
                                 </span>
-                                <Badge variant="info">Format Resmi Veloxa</Badge>
+                                <Badge variant="info">Format Resmi TDS</Badge>
                             </div>
                             <p class="text-xs text-gray-600 dark:text-gray-400">
                                 Pastikan Anda menggunakan file template resmi agar nama header kolom dan struktur data teridentifikasi otomatis oleh mesin sistem.

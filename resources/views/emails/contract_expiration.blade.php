@@ -30,10 +30,10 @@
             </tr>
         </table>
         
-        <p>Silakan login ke sistem HRIS Veloxa untuk meninjau kontrak ini dan mengambil tindakan yang diperlukan (Perpanjangan atau Pemutusan).</p>
+        <p>Silakan login ke sistem HRIS Trois Dinamika Sentosa untuk meninjau kontrak ini dan mengambil tindakan yang diperlukan (Perpanjangan atau Pemutusan).</p>
         
         <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee; font-size: 0.9em; color: #777;">
-            <p>Pesan ini dikirim secara otomatis oleh Sistem HRIS Veloxa. Mohon tidak membalas email ini.</p>
+            <p>Pesan ini dikirim secara otomatis oleh Sistem HRIS Trois Dinamika Sentosa. Mohon tidak membalas email ini.</p>
         </div>
     </div>
 </body>

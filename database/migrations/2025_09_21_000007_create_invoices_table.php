@@ -58,6 +58,11 @@ return new class extends Migration {
             
             $table->enum('status', ['draft','pending_approval','unpaid', 'partially_paid', 'paid', 'overdue', 'cancelled'])->default('draft')->index();
             $table->enum('delivery_status', ['pending', 'processing', 'packing', 'shipping', 'delivered', 'returned'])->default('pending')->index();
+            $table->foreignId('shipping_provider_id')->nullable()->constrained('shipping_providers', 'shipping_provider_id')->nullOnDelete();
+            $table->decimal('shipping_cost', 20, 2)->default(0);
+            $table->string('shipping_courier_code', 50)->nullable();
+            $table->string('shipping_courier_service', 50)->nullable();
+            $table->string('shipping_tracking_number', 100)->nullable();
             $table->string('pending_snap_token')->nullable();
             $table->string('pending_snap_order_id')->nullable();
             $table->timestamp('pending_snap_expires_at')->nullable();

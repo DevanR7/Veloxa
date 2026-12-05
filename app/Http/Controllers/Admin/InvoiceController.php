@@ -1425,7 +1425,7 @@ class InvoiceController extends Controller implements HasMiddleware
         $invoice->load(['client', 'items.product.unit', 'tax', 'salesperson', 'additionalCosts']);
 
         $settings = \App\Models\Setting::getAllSettings();
-        $bankAccounts = \App\Models\CompanyBankAccount::where('is_active', true)->get();
+        $bankAccounts = \App\Models\CompanyBankAccount::where('is_active', true)->where('show_in_pdf', true)->get();
         $defaultTitle = $settings['default_invoice_document_title'] ?? 'INVOICE';
         $documentTitle = $request->query('title', $defaultTitle);
         $paperSize = $request->query('paper_size', 'faktur_half');
@@ -1468,7 +1468,7 @@ class InvoiceController extends Controller implements HasMiddleware
         $invoice->load(['client', 'items.product.unit', 'tax', 'salesperson', 'additionalCosts']);
 
         $settings = \App\Models\Setting::getAllSettings();
-        $bankAccounts = \App\Models\CompanyBankAccount::where('is_active', true)->get();
+        $bankAccounts = \App\Models\CompanyBankAccount::where('is_active', true)->where('show_in_pdf', true)->get();
         $defaultTitle = $settings['default_invoice_document_title'] ?? 'INVOICE';
         $documentTitle = $request->query('title', $defaultTitle);
 
@@ -1579,7 +1579,7 @@ class InvoiceController extends Controller implements HasMiddleware
         }
 
         $settings = \App\Models\Setting::getAllSettings();
-        $bankAccounts = \App\Models\CompanyBankAccount::where('is_active', true)->get();
+        $bankAccounts = \App\Models\CompanyBankAccount::where('is_active', true)->where('show_in_pdf', true)->get();
         
         $pdfService = app(\App\Services\ReportPdfService::class);
         $pdf = $pdfService->generateBulkInvoicePdf($invoices, $settings, $bankAccounts);

@@ -54,6 +54,10 @@ class ClientOrder extends Model
         'notes',          
         'system_notes',
         'original_items_snapshot',
+        'shipping_provider_id',
+        'shipping_cost',
+        'shipping_courier_code',
+        'shipping_courier_service',
     ];
 
     protected $casts = [
@@ -63,6 +67,7 @@ class ClientOrder extends Model
         'original_items_snapshot' => 'array',
         'primary_commission_percentage' => 'float',
         'serving_commission_percentage' => 'float',
+        'shipping_cost' => 'float',
     ];
 
     public function servingSalesperson(): BelongsTo
@@ -207,6 +212,11 @@ class ClientOrder extends Model
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class, 'branch_id');
+    }
+
+    public function shippingProvider(): BelongsTo
+    {
+        return $this->belongsTo(ShippingProvider::class, 'shipping_provider_id');
     }
 
     public function cancellationLog(): \Illuminate\Database\Eloquent\Relations\MorphOne

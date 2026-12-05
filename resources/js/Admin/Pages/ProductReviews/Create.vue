@@ -169,7 +169,7 @@ const clientOptions = computed(() => [
                                     </div>
 
                                     <!-- Foto Lampiran Ulasan -->
-                                    <div class="space-y-3 pt-4 border-t border-gray-150 dark:border-gray-800">
+                                    <div class="space-y-3 pt-4 border-t border-gray-200/90 dark:border-gray-800">
                                         <div class="flex items-center justify-between">
                                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
                                                 Foto Lampiran Produk (Opsional)
@@ -181,7 +181,7 @@ const clientOptions = computed(() => [
                                             <!-- Pratinjau Thumbnail -->
                                             <div 
                                                 v-if="imagePreview" 
-                                                class="relative w-28 h-28 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden shrink-0 group shadow-sm"
+                                                class="relative w-28 h-28 rounded-md border border-gray-200 dark:border-gray-700 overflow-hidden shrink-0 group shadow-sm"
                                             >
                                                 <img :src="imagePreview" alt="Pratinjau" class="w-full h-full object-cover" />
                                                 <div class="absolute inset-0 bg-slate-900/60 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
@@ -221,7 +221,7 @@ const clientOptions = computed(() => [
                         <!-- CARD STATUS VISIBILITAS -->
                         <CardWrapper>
                             <CardSection title="Pengaturan Publikasi" :icon="Settings">
-                                <div class="p-4 bg-slate-50/80 dark:bg-slate-900/50 rounded-lg border border-slate-200 dark:border-slate-800 space-y-4">
+                                <div class="p-4 bg-slate-50/80 dark:bg-slate-900/50 rounded-md border border-slate-200 dark:border-slate-800 space-y-4">
                                     <div class="flex items-center justify-between">
                                         <span class="text-xs font-bold text-gray-500 uppercase tracking-wider">Status Visibilitas</span>
                                         <Badge v-if="form.is_visible" variant="success">Ditampilkan</Badge>
@@ -243,7 +243,7 @@ const clientOptions = computed(() => [
                         </CardWrapper>
 
                         <!-- PANDUAN MODERASI ULASAN (HELP CARD) -->
-                        <div class="p-5 bg-sky-50/80 dark:bg-sky-950/30 rounded-lg border border-sky-200/70 dark:border-sky-900/40 space-y-3">
+                        <div class="p-5 bg-sky-50/80 dark:bg-sky-950/30 rounded-md border border-sky-200/70 dark:border-sky-900/40 space-y-3">
                             <div class="flex items-center gap-2 text-sky-800 dark:text-sky-300">
                                 <HelpCircle :size="18" class="shrink-0 text-sky-600 dark:text-sky-400" />
                                 <h4 class="text-xs font-bold uppercase tracking-wider">Panduan Ulasan ERP</h4>

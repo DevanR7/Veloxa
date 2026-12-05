@@ -107,12 +107,12 @@ const submit = () => {
             </PageHeader>
 
             <!-- SEGMENTED TAB NAVIGATION -->
-            <div class="flex items-center gap-2 overflow-x-auto p-1.5 bg-slate-100 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs sticky top-16 z-10 backdrop-blur-md">
+            <div class="flex items-center gap-2 overflow-x-auto p-1.5 bg-slate-100 dark:bg-slate-900 rounded-md border border-slate-200 dark:border-slate-800 shadow-xs sticky top-16 z-10 backdrop-blur-md">
                 
                 <button 
                     type="button" 
                     @click="activeTab = 'info'" 
-                    class="flex-1 min-w-[140px] px-4 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 select-none"
+                    class="flex-1 min-w-[140px] px-4 py-2 rounded-md text-xs font-bold transition-all flex items-center justify-center gap-2 select-none"
                     :class="activeTab === 'info' ? 'bg-white dark:bg-gray-800 text-sky-600 dark:text-sky-400 shadow-xs border border-slate-200 dark:border-gray-700' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'"
                 >
                     <Package :size="16" />
@@ -125,7 +125,7 @@ const submit = () => {
                 <button 
                     type="button" 
                     @click="activeTab = 'financial'" 
-                    class="flex-1 min-w-[140px] px-4 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 select-none"
+                    class="flex-1 min-w-[140px] px-4 py-2 rounded-md text-xs font-bold transition-all flex items-center justify-center gap-2 select-none"
                     :class="activeTab === 'financial' ? 'bg-white dark:bg-gray-800 text-sky-600 dark:text-sky-400 shadow-xs border border-slate-200 dark:border-gray-700' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'"
                 >
                     <Coins :size="16" />
@@ -138,7 +138,7 @@ const submit = () => {
                 <button 
                     type="button" 
                     @click="activeTab = 'marketplace'" 
-                    class="flex-1 min-w-[140px] px-4 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 select-none"
+                    class="flex-1 min-w-[140px] px-4 py-2 rounded-md text-xs font-bold transition-all flex items-center justify-center gap-2 select-none"
                     :class="activeTab === 'marketplace' ? 'bg-white dark:bg-gray-800 text-sky-600 dark:text-sky-400 shadow-xs border border-slate-200 dark:border-gray-700' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'"
                 >
                     <Globe :size="16" />
@@ -151,7 +151,7 @@ const submit = () => {
                 <button 
                     type="button" 
                     @click="activeTab = 'shipping'" 
-                    class="flex-1 min-w-[140px] px-4 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 select-none"
+                    class="flex-1 min-w-[140px] px-4 py-2 rounded-md text-xs font-bold transition-all flex items-center justify-center gap-2 select-none"
                     :class="activeTab === 'shipping' ? 'bg-white dark:bg-gray-800 text-sky-600 dark:text-sky-400 shadow-xs border border-slate-200 dark:border-gray-700' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'"
                 >
                     <Truck :size="16" />

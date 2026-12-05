@@ -3,10 +3,10 @@ import { LayoutDashboard, TrendingUp, Clock, AlertTriangle, BarChart3, ShoppingB
 </script>
 
 <template>
-    <div class="space-y-6">
+    <div class="space-y-6 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
         <!-- Overview Header -->
         <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800/50 rounded-xl p-4 flex gap-3.5 items-start">
-            <div class="bg-blue-600 rounded-lg p-2 text-white shrink-0 mt-0.5 shadow-sm">
+            <div class="bg-blue-600 rounded-lg p-2.5 text-white shrink-0 mt-0.5 shadow-sm">
                 <LayoutDashboard :size="20" />
             </div>
             <div>
@@ -25,7 +25,7 @@ import { LayoutDashboard, TrendingUp, Clock, AlertTriangle, BarChart3, ShoppingB
 
             <div class="grid grid-cols-1 gap-3 text-xs">
                 <!-- Statistik Kartu Utama -->
-                <div class="bg-white dark:bg-zinc-800 p-3.5 rounded-xl border border-gray-200 dark:border-zinc-700 shadow-sm space-y-2">
+                <div class="bg-white dark:bg-gray-800/60 p-3.5 rounded-xl border border-gray-200/80 dark:border-gray-700/80 shadow-sm space-y-2">
                     <div class="flex items-center gap-2">
                         <TrendingUp :size="16" class="text-emerald-500" />
                         <h6 class="font-bold text-gray-900 dark:text-white">Kartu Ringkasan Keuangan</h6>
@@ -39,7 +39,7 @@ import { LayoutDashboard, TrendingUp, Clock, AlertTriangle, BarChart3, ShoppingB
                 </div>
 
                 <!-- Aging Piutang -->
-                <div class="bg-white dark:bg-zinc-800 p-3.5 rounded-xl border border-gray-200 dark:border-zinc-700 shadow-sm space-y-2">
+                <div class="bg-white dark:bg-gray-800/60 p-3.5 rounded-xl border border-gray-200/80 dark:border-gray-700/80 shadow-sm space-y-2">
                     <div class="flex items-center gap-2">
                         <AlertTriangle :size="16" class="text-amber-500" />
                         <h6 class="font-bold text-gray-900 dark:text-white">Analisis Aging Piutang</h6>
@@ -50,7 +50,7 @@ import { LayoutDashboard, TrendingUp, Clock, AlertTriangle, BarChart3, ShoppingB
                 </div>
 
                 <!-- Trend Pembelian -->
-                <div class="bg-white dark:bg-zinc-800 p-3.5 rounded-xl border border-gray-200 dark:border-zinc-700 shadow-sm space-y-2">
+                <div class="bg-white dark:bg-gray-800/60 p-3.5 rounded-xl border border-gray-200/80 dark:border-gray-700/80 shadow-sm space-y-2">
                     <div class="flex items-center gap-2">
                         <BarChart3 :size="16" class="text-blue-500" />
                         <h6 class="font-bold text-gray-900 dark:text-white">Grafik Trend Pembelian Bulanan</h6>
@@ -61,7 +61,7 @@ import { LayoutDashboard, TrendingUp, Clock, AlertTriangle, BarChart3, ShoppingB
                 </div>
 
                 <!-- Top Produk -->
-                <div class="bg-white dark:bg-zinc-800 p-3.5 rounded-xl border border-gray-200 dark:border-zinc-700 shadow-sm space-y-2">
+                <div class="bg-white dark:bg-gray-800/60 p-3.5 rounded-xl border border-gray-200/80 dark:border-gray-700/80 shadow-sm space-y-2">
                     <div class="flex items-center gap-2">
                         <ShoppingBag :size="16" class="text-purple-500" />
                         <h6 class="font-bold text-gray-900 dark:text-white">Top 10 Produk Terlaris</h6>
@@ -72,7 +72,7 @@ import { LayoutDashboard, TrendingUp, Clock, AlertTriangle, BarChart3, ShoppingB
                 </div>
 
                 <!-- Aktivitas Tertunda -->
-                <div class="bg-white dark:bg-zinc-800 p-3.5 rounded-xl border border-gray-200 dark:border-zinc-700 shadow-sm space-y-2">
+                <div class="bg-white dark:bg-gray-800/60 p-3.5 rounded-xl border border-gray-200/80 dark:border-gray-700/80 shadow-sm space-y-2">
                     <div class="flex items-center gap-2">
                         <Clock :size="16" class="text-orange-500" />
                         <h6 class="font-bold text-gray-900 dark:text-white">Aktivitas Tertunda & Tagihan Mendesak</h6>
@@ -86,13 +86,14 @@ import { LayoutDashboard, TrendingUp, Clock, AlertTriangle, BarChart3, ShoppingB
             </div>
         </div>
 
-        <!-- Filter Tahun -->
-        <div class="bg-amber-50 dark:bg-amber-900/20 p-4 rounded-xl border border-amber-200 dark:border-amber-800/50">
-            <h5 class="font-bold text-amber-800 dark:text-amber-400 flex items-center gap-1.5 mb-1.5 text-xs">
-                <Filter :size="16" /> Filter Periode Tahun
-            </h5>
-            <p class="text-amber-700 dark:text-amber-300 text-xs leading-relaxed">
-                Gunakan dropdown tahun di bagian atas dashboard untuk memfilter data trend pembelian, top produk, dan pembayaran. <strong>Catatan:</strong> Kartu tagihan berjalan dan aging piutang selalu menampilkan data global (tidak difilter tahun) karena bersifat real-time.
+        <!-- Filter Periode Tahun & Peringatan Real-Time -->
+        <div class="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/40 rounded-xl p-3.5 space-y-1 text-xs">
+            <div class="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-300">
+                <AlertTriangle :size="16" class="text-amber-600 dark:text-amber-400 shrink-0" />
+                <span>Filter Periode Tahun & Sifat Data Real-Time</span>
+            </div>
+            <p class="text-amber-700/90 dark:text-amber-400/90 leading-relaxed">
+                Gunakan dropdown tahun di bagian atas dashboard untuk memfilter data trend pembelian, top produk, dan histori pembayaran. Kartu tagihan berjalan dan aging piutang selalu menampilkan data akumulasi berjalan (real-time) yang belum terselesaikan.
             </p>
         </div>
     </div>

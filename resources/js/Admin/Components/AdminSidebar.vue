@@ -31,11 +31,11 @@ const handleLogout = () => router.post(route('admin.logout'));
             <Link :href="route('admin.dashboard')" class="flex items-center justify-start whitespace-nowrap overflow-hidden transition-all duration-300 ease-in-out" :class="isExpanded ? 'opacity-100' : 'opacity-100'">
                 <div class="w-11 h-11 shrink-0 flex items-center justify-center transition-opacity hover:opacity-90">
                     <div class="w-9 h-9 bg-white/10 rounded-lg p-1.5 shadow-sm border border-white/5">
-                        <img src="/images/TDS-favicon.png" alt="TDS" class="w-full h-full object-contain">
+                        <img :src="$page.props.companyBranding?.logo_icon || '/images/TDS-favicon.png'" :alt="$page.props.companyBranding?.name || 'TDS'" class="w-full h-full object-contain">
                     </div>
                 </div>
                 <div class="transition-all duration-300 overflow-hidden flex flex-col items-start" :class="isExpanded ? 'opacity-100 ml-3 w-36' : 'opacity-0 ml-0 w-0'">
-                    <span class="text-[13px] font-semibold text-white leading-none tracking-tight truncate w-full text-left">Trois Dinamika Sentosa</span>
+                    <span class="text-[13px] font-semibold text-white leading-none tracking-tight truncate w-full text-left">{{ $page.props.companyBranding?.name || 'Trois Dinamika Sentosa' }}</span>
                     <span class="text-[9px] uppercase tracking-widest text-slate-400 mt-1.5 font-medium leading-none truncate w-full text-left">Portal Internal</span>
                 </div>
             </Link>

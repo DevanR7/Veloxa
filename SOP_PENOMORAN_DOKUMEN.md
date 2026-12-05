@@ -1,6 +1,6 @@
-# Standar Operasional Prosedur (SOP) & Spesifikasi: Penomoran Dokumen Veloxa ERP
+# Standar Operasional Prosedur (SOP) & Spesifikasi: Penomoran Dokumen Trois Dinamika Sentosa (TDS) ERP
 
-Dokumen ini mengatur standar, logika, dan mekanisme penomoran seluruh dokumen transaksi di dalam Veloxa ERP untuk memastikan tidak ada celah/gap pada nomor dokumen resmi (urutan tidak terputus) yang dapat menyalahi aturan audit dan akuntansi.
+Dokumen ini mengatur standar, logika, dan mekanisme penomoran seluruh dokumen transaksi di dalam Trois Dinamika Sentosa (TDS) ERP untuk memastikan tidak ada celah/gap pada nomor dokumen resmi (urutan tidak terputus) yang dapat menyalahi aturan audit dan akuntansi.
 
 ---
 
@@ -12,7 +12,7 @@ Pada sistem terdahulu, nomor dokumen resmi (contoh: `PO/HQ/2026/08/0001`) langsu
 ---
 
 ## 2. Prinsip Utama: *Late Numbering*
-Untuk mengatasi masalah di atas, Veloxa ERP menerapkan prinsip **Late Numbering**.
+Untuk mengatasi masalah di atas, TDS ERP menerapkan prinsip **Late Numbering**.
 1. **Nomor Sementara (Placeholder):** Selama dokumen berstatus **Draft** (rancangan), sistem akan memberikan nomor sementara yang tidak memiliki kekuatan hukum/akuntansi.
 2. **Penguncian Nomor Resmi:** Nomor urut resmi dari sistem baru akan diterbitkan (*di-generate*) secara otomatis tepat pada detik ketika pengguna menekan tombol **"Ajukan Persetujuan" (Submit for Approval)**, **"Konfirmasi"**, atau **"Posting"**. 
 3. **Database Locking:** Saat men-generate nomor, sistem mengunci tabel penomoran di database selama beberapa milidetik untuk mencegah dua pengguna mendapatkan nomor urut yang sama di waktu yang bersamaan.
@@ -32,6 +32,8 @@ Berikut adalah format awalan (prefix) yang digunakan sistem untuk mengidentifika
 | **Sales** | Delivery Order (DO) | `DRAFT-DO-[timestamp]-[rand]` | Saat diajukan (*Pending Approval* / *Shipped*) |
 | **Sales** | Invoice (Faktur) | `PROFORMA-INV-[timestamp]-[rand]` | Saat disetujui menjadi *Unpaid* (Masuk Jurnal) |
 | **Finance** | Expense (Pengeluaran)| `DRAFT-EXP-[timestamp]-[rand]` | Saat diajukan (*Pending Approval*) |
+| **HR / Finance** | Reimbursement (Klaim)| `DRAFT-REIM-[timestamp]-[rand]` | Saat diajukan (*Pending Approval*) |
+| **HR / Payroll** | Payroll (Slip Gaji) | `DRAFT-PAY-[timestamp]-[rand]`  | Saat disetujui (*Approved*) & Posting Akrual |
 
 > **Catatan Khusus Invoice:** Draft faktur ke klien sengaja dinamakan **PROFORMA-INV** alih-alih DRAFT. Proforma Invoice dapat dicetak dan diberikan ke klien untuk meminta pembayaran di muka, sebelum Faktur Resmi (yang memotong pajak dan masuk jurnal pendapatan) diterbitkan.
 
@@ -71,15 +73,17 @@ Fitur ini **tidak tersedia di User Interface (UI)** dan hanya boleh diakses oleh
 
 **Cara Penggunaan:**
 ```bash
-# Format: php artisan veloxa:reorganize-sequence [nama_modul] [YYYYMM]
+# Format: php artisan tds:reorganize-sequence [nama_modul] [YYYYMM]
 
 # Contoh: Merapatkan nomor Purchase Order bulan Agustus 2026
-php artisan veloxa:reorganize-sequence po 202608
+php artisan tds:reorganize-sequence po 202608
 
 # Modul yang didukung: 
 # po (Purchase Order)
 # stf (Stock Transfer)
 # sop (Stock Opname)
+# reim (Reimbursement)
+# pay (Payroll)
 # (Dapat ditambahkan/diperluas ke modul lain jika diperlukan)
 ```
 

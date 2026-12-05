@@ -418,7 +418,7 @@ const actionMenuItems = computed(() => {
 
         <!-- TAB CONTENT: DETAILS OR DISCREPANCIES (DOCUMENT VOUCHER PRESENTATION) -->
         <div v-if="currentTab === 'details' || currentTab === 'discrepancies'" class="max-w-7xl mx-auto mb-10">
-            <CardWrapper class="relative bg-white dark:bg-gray-900 border border-gray-250 dark:border-gray-700/80 rounded-lg overflow-hidden">
+            <CardWrapper class="relative bg-white dark:bg-gray-900 border border-gray-250 dark:border-gray-700/80 rounded-md shadow-2xs overflow-hidden">
                 
                 <!-- WATERMARK STAMP -->
                 <div v-if="isCompleted" class="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-12 opacity-[0.03] dark:opacity-[0.02] pointer-events-none select-none flex flex-col items-center justify-center mix-blend-multiply dark:mix-blend-lighten">
@@ -461,7 +461,7 @@ const actionMenuItems = computed(() => {
                     </div>
 
                     <!-- METADATA BOX -->
-                    <div class="bg-gray-50 dark:bg-gray-800/80 p-4 rounded-lg border border-gray-200/80 dark:border-gray-700 min-w-[300px]">
+                    <div class="bg-gray-50 dark:bg-gray-800/80 p-4 rounded-md border border-gray-200/80 dark:border-gray-700 shadow-2xs min-w-[300px]">
                         <div class="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
                             <span class="text-gray-400 font-bold uppercase text-[10px] tracking-widest self-center">No. Opname</span>
                             <span class="font-black text-indigo-600 dark:text-indigo-400 font-mono text-sm text-right">{{ stockOpname.opname_number }}</span>
@@ -481,31 +481,31 @@ const actionMenuItems = computed(() => {
                 <!-- KPI STATS SUMMARY (DATA-DENSE 4-COLUMN GRID) -->
                 <div class="p-6 md:p-8 pb-4 grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <!-- 1. Total SKU -->
-                    <div class="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 flex items-center justify-between">
+                    <div class="p-4 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 shadow-2xs flex items-center justify-between">
                         <div>
                             <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Total SKU Diperiksa</p>
                             <h4 class="text-xl font-mono font-black text-slate-900 dark:text-white mt-1">{{ allItems.length }} <span class="text-xs font-sans font-semibold text-slate-400">SKU</span></h4>
                             <p class="text-[11px] text-slate-500 mt-1">Total fisik {{ Number(totalPhysicalQty) }} vs sistem {{ Number(totalSystemQty) }}</p>
                         </div>
-                        <div class="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-500 shrink-0">
+                        <div class="w-10 h-10 rounded-md bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-500 shrink-0">
                             <Package :size="20" />
                         </div>
                     </div>
 
                     <!-- 2. Akurasi / Matched -->
-                    <div class="p-4 rounded-lg bg-emerald-50/80 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/50 flex items-center justify-between">
+                    <div class="p-4 rounded-md bg-emerald-50/80 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/50 shadow-2xs flex items-center justify-between">
                         <div>
                             <p class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest">Kesesuaian (Matched)</p>
                             <h4 class="text-xl font-mono font-black text-emerald-700 dark:text-emerald-300 mt-1">{{ matchedItems.length }} <span class="text-xs font-sans font-semibold text-emerald-600">SKU</span></h4>
                             <p class="text-[11px] text-emerald-600/80 mt-1">{{ accuracyPercentage }}% akurat tepat tanpa selisih</p>
                         </div>
-                        <div class="w-10 h-10 rounded-full bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center text-emerald-600 shrink-0">
+                        <div class="w-10 h-10 rounded-md bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center text-emerald-600 shrink-0">
                             <CheckCircle2 :size="20" />
                         </div>
                     </div>
 
                     <!-- 3. Ketidaksesuaian / Discrepancy -->
-                    <div class="p-4 rounded-lg bg-amber-50/80 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/50 flex items-center justify-between">
+                    <div class="p-4 rounded-md bg-amber-50/80 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/50 shadow-2xs flex items-center justify-between">
                         <div>
                             <p class="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-widest">Ketidaksesuaian</p>
                             <h4 class="text-xl font-mono font-black text-amber-800 dark:text-amber-300 mt-1">{{ discrepancyItems.length }} <span class="text-xs font-sans font-semibold text-amber-600">SKU</span></h4>
@@ -513,14 +513,14 @@ const actionMenuItems = computed(() => {
                                 +{{ surplusQty }} Lebih | -{{ deficitQty }} Kurang
                             </p>
                         </div>
-                        <div class="w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-900/40 flex items-center justify-center text-amber-600 shrink-0">
+                        <div class="w-10 h-10 rounded-md bg-amber-100 dark:bg-amber-900/40 flex items-center justify-center text-amber-600 shrink-0">
                             <AlertTriangle :size="20" />
                         </div>
                     </div>
 
                     <!-- 4. Estimasi Nilai Jurnal -->
                     <div 
-                        class="p-4 rounded-lg border flex items-center justify-between"
+                        class="p-4 rounded-md border shadow-2xs flex items-center justify-between"
                         :class="stockOpname.total_adjustment_value > 0 
                             ? 'bg-emerald-50/90 border-emerald-300 dark:bg-emerald-950/30 dark:border-emerald-800' 
                             : stockOpname.total_adjustment_value < 0 
@@ -556,7 +556,7 @@ const actionMenuItems = computed(() => {
                 <div v-if="parsedNotes.generalNote || parsedNotes.rejectNote || stockOpname.cancellation_log" class="px-6 md:px-8 pb-4 flex flex-col gap-3">
                     
                     <!-- 1. CATATAN UMUM AUDITOR / HASIL HITUNG -->
-                    <div v-if="parsedNotes.generalNote" class="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/80 border-dashed">
+                    <div v-if="parsedNotes.generalNote" class="p-4 rounded-md bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/80 border-dashed shadow-2xs">
                         <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
                             <FileText :size="14" class="text-slate-400" /> Catatan Auditor & Temuan Lapangan
                         </p>
@@ -564,7 +564,7 @@ const actionMenuItems = computed(() => {
                     </div>
 
                     <!-- 2. CATATAN PENOLAKAN (JIKA PERNAH DITOLAK) -->
-                    <div v-if="parsedNotes.rejectNote" class="p-4 rounded-lg bg-rose-50/80 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800/60 border-dashed">
+                    <div v-if="parsedNotes.rejectNote" class="p-4 rounded-md bg-rose-50/80 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800/60 border-dashed shadow-2xs">
                         <div class="flex items-center justify-between gap-2 mb-1.5">
                             <p class="text-[10px] font-bold text-rose-700 dark:text-rose-400 uppercase tracking-widest flex items-center gap-1.5">
                                 <AlertCircle :size="14" class="text-rose-500" /> Alasan Penolakan Pengajuan
@@ -577,7 +577,7 @@ const actionMenuItems = computed(() => {
                     </div>
 
                     <!-- 3. CATATAN PEMBATALAN (VOID) -->
-                    <div v-if="stockOpname.cancellation_log" class="p-4 rounded-lg bg-red-50/80 dark:bg-red-950/20 border border-red-200 dark:border-red-800/60 border-dashed">
+                    <div v-if="stockOpname.cancellation_log" class="p-4 rounded-md bg-red-50/80 dark:bg-red-950/20 border border-red-200 dark:border-red-800/60 border-dashed shadow-2xs">
                         <div class="flex items-center justify-between gap-2 mb-1.5">
                             <p class="text-[10px] font-bold text-red-700 dark:text-red-400 uppercase tracking-widest flex items-center gap-1.5">
                                 <XCircle :size="14" class="text-red-500" /> Dokumen Telah Dibatalkan (Void)
@@ -612,7 +612,7 @@ const actionMenuItems = computed(() => {
 
                 <!-- ITEMS TABLE -->
                 <div class="px-6 md:px-8 pb-8">
-                    <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+                    <div class="bg-white dark:bg-gray-800 rounded-md border border-gray-200 dark:border-gray-700 shadow-2xs overflow-hidden">
                         <table class="w-full text-left text-xs whitespace-nowrap">
                             <thead class="bg-gray-50 dark:bg-gray-900/60 text-[10px] font-black text-gray-500 uppercase tracking-widest border-b border-gray-200 dark:border-gray-700">
                                 <tr>
@@ -712,9 +712,9 @@ const actionMenuItems = computed(() => {
 
         <!-- TAB CONTENT: ACCOUNTING & JOURNAL RECAP -->
         <div v-else-if="currentTab === 'accounting'" class="max-w-7xl mx-auto mb-10 space-y-6">
-            <CardWrapper class="p-6 md:p-8 bg-white dark:bg-gray-900 border border-gray-250 dark:border-gray-700/80 rounded-lg">
+            <CardWrapper class="p-6 md:p-8 bg-white dark:bg-gray-900 border border-gray-250 dark:border-gray-700/80 rounded-md shadow-2xs">
                 <div class="flex items-center gap-3 pb-4 mb-6 border-b border-gray-100 dark:border-gray-800">
-                    <div class="w-10 h-10 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+                    <div class="w-10 h-10 rounded-md bg-indigo-50 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
                         <BookOpen :size="20" />
                     </div>
                     <div>
@@ -725,7 +725,7 @@ const actionMenuItems = computed(() => {
 
                 <!-- HIGHLIGHT BOX -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                    <div class="p-4 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/50">
+                    <div class="p-4 rounded-md bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/50 shadow-2xs">
                         <div class="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold text-xs mb-1">
                             <TrendingUp :size="16" /> Akumulasi Surplus / Selisih Lebih (Gain)
                         </div>
@@ -733,7 +733,7 @@ const actionMenuItems = computed(() => {
                         <p class="text-[11px] text-emerald-700/80 mt-1">Dicatat pada akun Pendapatan Penyesuaian Persediaan (Inventory Gain).</p>
                     </div>
 
-                    <div class="p-4 rounded-lg bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800/50">
+                    <div class="p-4 rounded-md bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800/50 shadow-2xs">
                         <div class="flex items-center gap-2 text-rose-700 dark:text-rose-400 font-bold text-xs mb-1">
                             <TrendingDown :size="16" /> Akumulasi Defisit / Selisih Kurang (Loss)
                         </div>
@@ -743,7 +743,7 @@ const actionMenuItems = computed(() => {
                 </div>
 
                 <!-- JOURNAL TABLE -->
-                <div class="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+                <div class="rounded-md border border-gray-200 dark:border-gray-700 shadow-2xs overflow-hidden">
                     <table class="w-full text-left text-xs whitespace-nowrap">
                         <thead class="bg-gray-50 dark:bg-gray-900/60 text-[10px] font-black text-gray-500 uppercase tracking-widest border-b border-gray-200 dark:border-gray-700">
                             <tr>
@@ -822,10 +822,10 @@ const actionMenuItems = computed(() => {
 
         <!-- TAB CONTENT: AUDIT TRAIL / ACTIVITY HISTORY -->
         <div v-else-if="currentTab === 'history'" class="max-w-7xl mx-auto mb-10">
-            <CardWrapper class="p-6 md:p-8 bg-white dark:bg-gray-900 border border-gray-250 dark:border-gray-700/80 rounded-lg">
+            <CardWrapper class="p-6 md:p-8 bg-white dark:bg-gray-900 border border-gray-250 dark:border-gray-700/80 rounded-md shadow-2xs">
                 <div class="flex items-center justify-between gap-3 pb-4 mb-6 border-b border-gray-100 dark:border-gray-800">
                     <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+                        <div class="w-10 h-10 rounded-md bg-indigo-50 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
                             <History :size="20" />
                         </div>
                         <div>
@@ -862,7 +862,7 @@ const actionMenuItems = computed(() => {
                     </div>
                 </div>
 
-                <div class="p-3.5 bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/50 rounded-lg text-xs text-sky-800 dark:text-sky-300 leading-relaxed space-y-1">
+                <div class="p-3.5 bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/50 rounded-md text-xs text-sky-800 dark:text-sky-300 leading-relaxed space-y-1">
                     <p class="font-bold flex items-center gap-1.5">
                         <AlertCircle :size="14" class="shrink-0" />
                         Informasi Pengajuan:
@@ -907,7 +907,7 @@ const actionMenuItems = computed(() => {
                     </div>
                 </div>
 
-                <div class="p-3.5 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 rounded-lg text-xs text-emerald-800 dark:text-emerald-300 leading-relaxed space-y-1">
+                <div class="p-3.5 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 rounded-md text-xs text-emerald-800 dark:text-emerald-300 leading-relaxed space-y-1">
                     <p class="font-bold flex items-center gap-1.5">
                         <CheckCircle2 :size="14" class="shrink-0" />
                         Dampak Persetujuan:
@@ -996,7 +996,7 @@ const actionMenuItems = computed(() => {
                     </div>
                 </div>
 
-                <div class="p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg text-xs text-amber-800 dark:text-amber-300 leading-relaxed space-y-1">
+                <div class="p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-md text-xs text-amber-800 dark:text-amber-300 leading-relaxed space-y-1">
                     <p class="font-bold flex items-center gap-1.5">
                         <AlertCircle :size="14" class="shrink-0" />
                         Perhatian:
@@ -1041,7 +1041,7 @@ const actionMenuItems = computed(() => {
                     </div>
                 </div>
 
-                <div class="p-3.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/50 rounded-lg text-xs text-red-800 dark:text-red-300 leading-relaxed space-y-1">
+                <div class="p-3.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/50 rounded-md text-xs text-red-800 dark:text-red-300 leading-relaxed space-y-1">
                     <p class="font-bold flex items-center gap-1.5">
                         <AlertCircle :size="14" class="shrink-0" />
                         Konsekuensi Pembatalan:
@@ -1091,7 +1091,7 @@ const actionMenuItems = computed(() => {
                     </div>
                 </div>
 
-                <div class="p-3.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/50 rounded-lg text-xs text-red-800 dark:text-red-300 leading-relaxed">
+                <div class="p-3.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/50 rounded-md text-xs text-red-800 dark:text-red-300 leading-relaxed">
                     <p>
                         Data dokumen Stock Opname <strong>#{{ stockOpname.opname_number }}</strong> beserta seluruh detail itemnya akan dihapus sepenuhnya dari database.
                     </p>

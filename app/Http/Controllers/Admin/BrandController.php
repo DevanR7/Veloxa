@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\Brand\StoreBrandRequest;
+use App\Http\Requests\Admin\Brand\UpdateBrandRequest;
 use App\Models\Brand;
+use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
 use Intervention\Image\Laravel\Facades\Image;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
@@ -22,7 +24,7 @@ class BrandController extends Controller implements HasMiddleware
             new Middleware('can:viewAny,App\Models\Brand', only: ['index']),
             new Middleware('can:create,App\Models\Brand', only: ['create', 'store']),
             new Middleware('can:update,brand', only: ['edit', 'update', 'toggleStatus']),
-            new Middleware('can:delete,brand', only: ['destroy']),
+            new Middleware('can:delete,brand', only: ['destroy', 'restore', 'forceDelete']),
         ];
     }
 
@@ -45,12 +47,21 @@ class BrandController extends Controller implements HasMiddleware
 
         $brands = $query->latest('brand_id')->paginate(request('per_page', 10))->withQueryString();
 
+        $brandStats = Brand::withTrashed()
+            ->selectRaw("
+                COUNT(CASE WHEN deleted_at IS NULL THEN 1 END) as all_count,
+                COUNT(CASE WHEN is_active = 1 AND deleted_at IS NULL THEN 1 END) as active_count,
+                COUNT(CASE WHEN is_active = 0 AND deleted_at IS NULL THEN 1 END) as inactive_count,
+                COUNT(CASE WHEN deleted_at IS NOT NULL THEN 1 END) as trash_count
+            ")
+            ->first();
+
         $counts = [
-            'all' => Brand::count(),
-            'active' => Brand::where('is_active', true)->count(),
-            'inactive' => Brand::where('is_active', false)->count(),
-            'trash' => Brand::onlyTrashed()->count(),
-            'total_products' => \App\Models\Product::whereNotNull('brand_id')->count(),
+            'all' => (int) ($brandStats->all_count ?? 0),
+            'active' => (int) ($brandStats->active_count ?? 0),
+            'inactive' => (int) ($brandStats->inactive_count ?? 0),
+            'trash' => (int) ($brandStats->trash_count ?? 0),
+            'total_products' => Product::whereNotNull('brand_id')->count(),
         ];
 
         return Inertia::render('Brands/Index', [
@@ -65,13 +76,9 @@ class BrandController extends Controller implements HasMiddleware
         return Inertia::render('Brands/Create');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreBrandRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:100|unique:brands,name',
-            'logo' => 'nullable|image|mimes:png,jpg,jpeg,svg,webp|max:5120', 
-            'is_active' => 'nullable|boolean',
-        ]);
+        $validated = $request->validated();
 
         $data = [
             'name' => $validated['name'],
@@ -102,13 +109,9 @@ class BrandController extends Controller implements HasMiddleware
         return Inertia::render('Brands/Edit', compact('brand'));
     }
 
-    public function update(Request $request, Brand $brand): RedirectResponse
+    public function update(UpdateBrandRequest $request, Brand $brand): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:100', Rule::unique('brands')->ignore($brand->brand_id, 'brand_id')],
-            'logo' => 'nullable|image|mimes:png,jpg,jpeg,svg,webp|max:5120',
-            'is_active' => 'nullable|boolean',
-        ]);
+        $validated = $request->validated();
 
         $data = [
             'name' => $validated['name'],
@@ -140,7 +143,7 @@ class BrandController extends Controller implements HasMiddleware
 
     public function destroy(Brand $brand): RedirectResponse
     {
-        if (\App\Models\Product::where('brand_id', $brand->brand_id)->withTrashed()->exists()) {
+        if ($brand->products()->withTrashed()->exists()) {
              return back()->with('error', 'Gagal: Merek ini sedang digunakan oleh Produk aktif atau arsip. Silakan non-aktifkan saja.');
         }
 
@@ -148,21 +151,16 @@ class BrandController extends Controller implements HasMiddleware
         return redirect()->route('admin.brands.index')->with('success', 'Merek dipindahkan ke sampah.');
     }
 
-    public function restore($id): RedirectResponse
+    public function restore(Brand $brand): RedirectResponse
     {
-        $brand = Brand::onlyTrashed()->findOrFail($id);
-        $this->authorize('delete', $brand);
         $brand->restore();
         
         return redirect()->route('admin.brands.index', ['status' => 'trash'])->with('success', 'Merek berhasil dipulihkan.');
     }
 
-    public function forceDelete($id): RedirectResponse
+    public function forceDelete(Brand $brand): RedirectResponse
     {
-        $brand = Brand::onlyTrashed()->findOrFail($id);
-        $this->authorize('delete', $brand);
-        
-        if (\App\Models\Product::where('brand_id', $id)->withTrashed()->exists()) {
+        if ($brand->products()->withTrashed()->exists()) {
              return back()->with('error', 'Gagal: Merek terikat dengan data produk historis. Tidak bisa dihapus permanen.');
         }
 
@@ -183,3 +181,4 @@ class BrandController extends Controller implements HasMiddleware
         return back()->with('success', "Merek \"{$brand->name}\" berhasil {$statusText}.");
     }
 }
+

@@ -25,6 +25,18 @@ const props = defineProps({
     clients: Array,
     products: Array,
     availableInvoices: Array,
+    shippingProviders: Array,
+});
+
+const shippingProviderOptions = computed(() => {
+    const opts = [{ label: '-- Tanpa / Internal Kurir --', value: '' }];
+    (props.shippingProviders || []).forEach(p => {
+        opts.push({
+            label: p.provider_name,
+            value: p.shipping_provider_id
+        });
+    });
+    return opts;
 });
 
 const availableInvoiceOptions = computed(() => {
@@ -40,6 +52,11 @@ const form = useForm({
     delivery_date: props.deliveryOrder.delivery_date,
     driver_name: props.deliveryOrder.driver_name || '',
     license_plate: props.deliveryOrder.license_plate || '',
+    shipping_provider_id: props.deliveryOrder.shipping_provider_id || '',
+    courier_code: props.deliveryOrder.courier_code || '',
+    courier_service: props.deliveryOrder.courier_service || '',
+    tracking_number: props.deliveryOrder.tracking_number || '',
+    shipping_cost: props.deliveryOrder.shipping_cost || 0,
     notes: props.deliveryOrder.notes || '',
     cuts_stock: props.deliveryOrder.cuts_stock !== undefined ? props.deliveryOrder.cuts_stock : true,
     action: 'draft',
@@ -153,6 +170,37 @@ const submit = (actionType) => {
                                     label="Plat Nomor Kendaraan" 
                                     placeholder="Contoh: B 1234 XYZ"
                                     :leftIcon="FileSignature"
+                                />
+                            </div>
+
+                            <SelectInput 
+                                v-model="form.shipping_provider_id" 
+                                label="Metode / Provider Pengiriman" 
+                                :options="shippingProviderOptions" 
+                            />
+
+                            <div v-if="form.shipping_provider_id" class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-slate-100/70 dark:bg-slate-800/80 rounded-lg border border-slate-200 dark:border-slate-700">
+                                <TextInput 
+                                    v-model="form.courier_code" 
+                                    label="Kode Kurir" 
+                                    placeholder="Contoh: jne, jnt, pos"
+                                />
+                                <TextInput 
+                                    v-model="form.courier_service" 
+                                    label="Layanan Kurir" 
+                                    placeholder="Contoh: REG, OKE, YES"
+                                />
+                                <TextInput 
+                                    v-model="form.tracking_number" 
+                                    label="Nomor Resi / AWB" 
+                                    placeholder="Nomor resi pengiriman"
+                                />
+                                <TextInput 
+                                    v-model.number="form.shipping_cost" 
+                                    type="number"
+                                    label="Ongkos Kirim (Rp)" 
+                                    placeholder="0"
+                                    min="0"
                                 />
                             </div>
 

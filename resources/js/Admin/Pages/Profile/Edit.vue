@@ -24,11 +24,11 @@ const isAdmin = computed(() => {
 });
 
 // Tab Switcher Setup
-const activeTab = ref('personal');
+const activeTab = ref('profile');
 
 const tabOptions = computed(() => {
     const options = [
-        { label: 'Informasi Personal', value: 'personal', icon: User },
+        { label: 'Informasi Profil', value: 'profile', icon: User },
         { label: 'Keamanan Sandi', value: 'security', icon: Lock },
     ];
     
@@ -47,11 +47,16 @@ const tabOptions = computed(() => {
     <AuthenticatedLayout>
         <PageHeader title="Pengaturan Profil" subtitle="Kelola informasi pribadi, foto profil, dan keamanan akun Anda." />
 
-        <div class="max-w-5xl mx-auto space-y-8 pb-20">
+        <div class="space-y-6 pb-20">
             
-            <!-- Tab Switcher Navigation -->
-            <div class="flex justify-center md:justify-start">
-                <TabSwitcher v-model="activeTab" :options="tabOptions" />
+            <!-- Toolbar TabSwitcher (Rule 4 & 5: Modern Classic ERP) -->
+            <div class="bg-white dark:bg-gray-900 rounded-md shadow-sm border border-gray-150 dark:border-gray-800 p-4">
+                <div class="flex items-center justify-between flex-wrap gap-3">
+                    <TabSwitcher v-model="activeTab" :options="tabOptions" />
+                    <span class="text-xs text-gray-500 dark:text-gray-400 font-medium hidden sm:inline">
+                        Portal Layanan Mandiri Staf (Self-Service)
+                    </span>
+                </div>
             </div>
 
             <!-- Tab Contents with Smooth Micro-Animations -->

@@ -3,8 +3,9 @@ import { Link } from '@inertiajs/vue3';
 import { 
     AlertTriangle, Lock, Package, BadgeAlert, FileEdit,
     ClipboardList, RefreshCw, Layers, CircleCheckBig,
-    ChevronDown, ChevronUp, BellRing, Timer
+    ChevronDown, BellRing, Timer
 } from 'lucide-vue-next';
+import Collapsible from '@/Components/UI/Collapsible.vue';
 
 const props = defineProps({
     systemAlerts: { type: Object, default: () => ({}) },
@@ -35,7 +36,7 @@ const getDaysRemaining = (endDate) => {
 </script>
 
 <template>
-    <div class="bg-white dark:bg-zinc-900 rounded-lg shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden">
+    <div class="bg-white dark:bg-gray-900 rounded-md shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden">
 
         <!-- ================================================================
              PANEL HEADER — Always Visible (Collapsible Trigger)
@@ -43,10 +44,10 @@ const getDaysRemaining = (endDate) => {
         <button
             @click="toggle"
             type="button"
-            class="w-full flex items-center justify-between px-5 py-3.5 hover:bg-gray-50/60 dark:hover:bg-zinc-800/40 transition-colors"
+            class="w-full flex items-center justify-between px-5 py-3.5 hover:bg-gray-50/60 dark:hover:bg-gray-800/40 transition-colors"
         >
             <div class="flex items-center gap-3">
-                <BellRing :size="16" class="text-slate-500 dark:text-zinc-400 shrink-0" />
+                <BellRing :size="16" class="text-slate-500 dark:text-gray-400 shrink-0" />
                 <span class="font-bold text-gray-900 dark:text-gray-100 text-sm">Menunggu Tindakan</span>
                 <!-- Badge count -->
                 <span v-if="totalPendingCount > 0"
@@ -58,31 +59,26 @@ const getDaysRemaining = (endDate) => {
                 </span>
             </div>
             <div class="flex items-center gap-2">
-                <span class="text-[9px] font-black uppercase tracking-widest bg-gray-100 dark:bg-zinc-800 text-gray-500 dark:text-gray-400 px-2 py-1 rounded hidden sm:block">
+                <span class="text-[9px] font-black uppercase tracking-widest bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 px-2 py-1 rounded hidden sm:block">
                     Action Required
                 </span>
-                <ChevronDown v-if="!isOpen" :size="16" class="text-slate-400 dark:text-zinc-500 shrink-0" />
-                <ChevronUp v-else :size="16" class="text-slate-400 dark:text-zinc-500 shrink-0" />
+                <ChevronDown :size="16" class="text-slate-400 dark:text-gray-500 shrink-0 transition-transform duration-300" :class="{ 'rotate-180': isOpen }" />
             </div>
         </button>
 
         <!-- ================================================================
-             PANEL BODY — Collapsible Content
+             PANEL BODY — Collapsible Content (Rule 11)
         ================================================================ -->
-        <div 
-            class="grid transition-all duration-300 ease-in-out"
-            :class="isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
-        >
-            <div class="overflow-hidden">
-                <div class="border-t border-gray-100 dark:border-zinc-800">
+        <Collapsible :open="isOpen">
+            <div class="border-t border-gray-100 dark:border-gray-800">
 
                 <!-- Empty State -->
                 <div v-if="totalPendingCount === 0" class="flex flex-col items-center justify-center py-10">
                     <div class="w-14 h-14 rounded-full flex items-center justify-center mb-3 bg-green-50 dark:bg-green-900/20 border-2 border-dashed border-green-300 dark:border-green-800">
                         <CircleCheckBig :size="24" class="text-green-500 dark:text-green-400" />
                     </div>
-                    <p class="text-xs font-bold text-gray-600 dark:text-zinc-400">Semua tugas beres!</p>
-                    <p class="text-[11px] text-gray-400 dark:text-zinc-500 mt-0.5">Tidak ada tindakan yang tertunda.</p>
+                    <p class="text-xs font-bold text-gray-600 dark:text-gray-400">Semua tugas beres!</p>
+                    <p class="text-[11px] text-gray-400 dark:text-gray-500 mt-0.5">Tidak ada tindakan yang tertunda.</p>
                 </div>
 
                 <!-- Alert Cards Grid -->
@@ -90,8 +86,8 @@ const getDaysRemaining = (endDate) => {
 
                     <!-- 1. Bank Reconciliation Warning -->
                     <div v-if="canViewFinancials && systemAlerts.needs_recon"
-                        class="p-4 bg-yellow-50/60 dark:bg-yellow-950/10 border border-yellow-200 dark:border-yellow-900/30 rounded-lg flex items-start gap-3 hover:shadow-sm transition-all">
-                        <div class="w-8 h-8 rounded-lg bg-yellow-100 dark:bg-yellow-900/40 text-yellow-600 dark:text-yellow-400 flex items-center justify-center shrink-0">
+                        class="p-4 bg-yellow-50/60 dark:bg-yellow-950/10 border border-yellow-200 dark:border-yellow-900/30 rounded-md flex items-start gap-3 hover:shadow-sm transition-all">
+                        <div class="w-8 h-8 rounded-md bg-yellow-100 dark:bg-yellow-900/40 text-yellow-600 dark:text-yellow-400 flex items-center justify-center shrink-0">
                             <AlertTriangle :size="16" />
                         </div>
                         <div class="flex-1 min-w-0">
@@ -107,8 +103,8 @@ const getDaysRemaining = (endDate) => {
 
                     <!-- 2. Closing Book Warning -->
                     <div v-if="canViewFinancials && systemAlerts.needs_closing"
-                        class="p-4 bg-rose-50/60 dark:bg-rose-950/10 border border-rose-200 dark:border-rose-900/30 rounded-lg flex items-start gap-3 hover:shadow-sm transition-all">
-                        <div class="w-8 h-8 rounded-lg bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                        class="p-4 bg-rose-50/60 dark:bg-rose-950/10 border border-rose-200 dark:border-rose-900/30 rounded-md flex items-start gap-3 hover:shadow-sm transition-all">
+                        <div class="w-8 h-8 rounded-md bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
                             <Lock :size="16" />
                         </div>
                         <div class="flex-1 min-w-0">
@@ -124,8 +120,8 @@ const getDaysRemaining = (endDate) => {
 
                     <!-- 3. Low Stock Alert -->
                     <div v-if="canViewInventory && ((lowStockCount || lowStockProducts.length) > 0)"
-                        class="p-4 bg-red-50/60 dark:bg-red-950/10 border border-red-200 dark:border-red-900/30 rounded-lg flex items-start gap-3 hover:shadow-sm transition-all">
-                        <div class="w-8 h-8 rounded-lg bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                        class="p-4 bg-red-50/60 dark:bg-red-950/10 border border-red-200 dark:border-red-900/30 rounded-md flex items-start gap-3 hover:shadow-sm transition-all">
+                        <div class="w-8 h-8 rounded-md bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
                             <Package :size="16" />
                         </div>
                         <div class="flex-1 min-w-0">
@@ -141,8 +137,8 @@ const getDaysRemaining = (endDate) => {
 
                     <!-- 4. Pending Clearance -->
                     <div v-if="pendingActions.pending_clearance_count > 0"
-                        class="p-4 bg-amber-50/60 dark:bg-amber-950/10 border border-amber-200 dark:border-amber-900/30 rounded-lg flex items-start gap-3 hover:shadow-sm transition-all">
-                        <div class="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                        class="p-4 bg-amber-50/60 dark:bg-amber-950/10 border border-amber-200 dark:border-amber-900/30 rounded-md flex items-start gap-3 hover:shadow-sm transition-all">
+                        <div class="w-8 h-8 rounded-md bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
                             <BadgeAlert :size="16" />
                         </div>
                         <div class="flex-1 min-w-0">
@@ -158,8 +154,8 @@ const getDaysRemaining = (endDate) => {
 
                     <!-- 5. SO Change Requests & Pending Review -->
                     <div v-if="pendingActions.so_change_requests_pending > 0 || pendingActions.so_pending_review_count > 0"
-                        class="p-4 bg-blue-50/60 dark:bg-blue-950/10 border border-blue-200 dark:border-blue-900/30 rounded-lg flex items-start gap-3 hover:shadow-sm transition-all">
-                        <div class="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                        class="p-4 bg-blue-50/60 dark:bg-blue-950/10 border border-blue-200 dark:border-blue-900/30 rounded-md flex items-start gap-3 hover:shadow-sm transition-all">
+                        <div class="w-8 h-8 rounded-md bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                             <RefreshCw :size="16" />
                         </div>
                         <div class="flex-1 min-w-0">
@@ -178,8 +174,8 @@ const getDaysRemaining = (endDate) => {
 
                     <!-- 6. Pending Stock Transfers -->
                     <div v-if="pendingActions.stock_transfers_pending > 0"
-                        class="p-4 bg-purple-50/60 dark:bg-purple-950/10 border border-purple-200 dark:border-purple-900/30 rounded-lg flex items-start gap-3 hover:shadow-sm transition-all">
-                        <div class="w-8 h-8 rounded-lg bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+                        class="p-4 bg-purple-50/60 dark:bg-purple-950/10 border border-purple-200 dark:border-purple-900/30 rounded-md flex items-start gap-3 hover:shadow-sm transition-all">
+                        <div class="w-8 h-8 rounded-md bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
                             <Layers :size="16" />
                         </div>
                         <div class="flex-1 min-w-0">
@@ -195,8 +191,8 @@ const getDaysRemaining = (endDate) => {
 
                     <!-- 7. Draft Stock Opnames -->
                     <div v-if="pendingActions.stock_opnames_draft > 0"
-                        class="p-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg flex items-start gap-3 hover:shadow-sm transition-all">
-                        <div class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
+                        class="p-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-md flex items-start gap-3 hover:shadow-sm transition-all">
+                        <div class="w-8 h-8 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
                             <ClipboardList :size="16" />
                         </div>
                         <div class="flex-1 min-w-0">
@@ -212,23 +208,23 @@ const getDaysRemaining = (endDate) => {
 
                     <!-- 8. Draft Invoices / POs -->
                     <div v-if="pendingActions.invoice_draft > 0 || pendingActions.po_draft > 0"
-                        class="p-4 bg-zinc-50 dark:bg-zinc-800/30 border border-zinc-200 dark:border-zinc-700/80 rounded-lg flex items-start gap-3 hover:shadow-sm transition-all">
-                        <div class="w-8 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 flex items-center justify-center shrink-0">
+                        class="p-4 bg-gray-50 dark:bg-gray-800/40 border border-gray-200 dark:border-gray-700/80 rounded-md flex items-start gap-3 hover:shadow-sm transition-all">
+                        <div class="w-8 h-8 rounded-md bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 flex items-center justify-center shrink-0">
                             <FileEdit :size="16" />
                         </div>
                         <div class="flex-1 min-w-0">
-                            <p class="text-xs font-bold text-zinc-800 dark:text-zinc-300 leading-tight">Draft Transaksi</p>
-                            <p class="text-[11px] text-zinc-600 dark:text-zinc-400 mt-1 leading-normal">
+                            <p class="text-xs font-bold text-gray-800 dark:text-gray-200 leading-tight">Draft Transaksi</p>
+                            <p class="text-[11px] text-gray-600 dark:text-gray-400 mt-1 leading-normal">
                                 <span v-if="pendingActions.invoice_draft > 0"><b>{{ pendingActions.invoice_draft > 99 ? '99+' : pendingActions.invoice_draft }} draft invoice</b></span>
                                 <span v-if="pendingActions.invoice_draft > 0 && pendingActions.po_draft > 0"> & </span>
                                 <span v-if="pendingActions.po_draft > 0"><b>{{ pendingActions.po_draft > 99 ? '99+' : pendingActions.po_draft }} draft PO</b></span>
                                 belum diposting.
                             </p>
                             <div class="flex gap-2 mt-1.5">
-                                <Link v-if="pendingActions.invoice_draft > 0" :href="route('admin.invoices.index', { status: 'draft' })" class="text-[11px] font-bold text-zinc-700 dark:text-zinc-400 hover:underline">
+                                <Link v-if="pendingActions.invoice_draft > 0" :href="route('admin.invoices.index', { status: 'draft' })" class="text-[11px] font-bold text-gray-700 dark:text-gray-400 hover:underline">
                                     Invoice →
                                 </Link>
-                                <Link v-if="pendingActions.po_draft > 0" :href="route('admin.purchase-orders.index', { status: 'draft' })" class="text-[11px] font-bold text-zinc-700 dark:text-zinc-400 hover:underline">
+                                <Link v-if="pendingActions.po_draft > 0" :href="route('admin.purchase-orders.index', { status: 'draft' })" class="text-[11px] font-bold text-gray-700 dark:text-gray-400 hover:underline">
                                     PO →
                                 </Link>
                             </div>
@@ -237,8 +233,8 @@ const getDaysRemaining = (endDate) => {
 
                     <!-- 9. Expiring Employee Contracts (Reminders) -->
                     <div v-if="expiringContracts && expiringContracts.length > 0"
-                        class="p-4 bg-orange-50/60 dark:bg-orange-950/10 border border-orange-200 dark:border-orange-900/30 rounded-lg flex items-start gap-3 hover:shadow-sm transition-all">
-                        <div class="w-8 h-8 rounded-lg bg-orange-100 dark:bg-orange-900/40 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
+                        class="p-4 bg-orange-50/60 dark:bg-orange-950/10 border border-orange-200 dark:border-orange-900/30 rounded-md flex items-start gap-3 hover:shadow-sm transition-all">
+                        <div class="w-8 h-8 rounded-md bg-orange-100 dark:orange-900/40 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
                             <Timer :size="16" />
                         </div>
                         <div class="flex-1 min-w-0">
@@ -262,8 +258,8 @@ const getDaysRemaining = (endDate) => {
 
                     <!-- 10. Credit Exposure Alerts -->
                     <div v-if="canViewFinancials && creditExposureAlerts && creditExposureAlerts.length > 0"
-                        class="p-4 bg-red-50/60 dark:bg-red-950/10 border border-red-200 dark:border-red-900/30 rounded-lg flex items-start gap-3 hover:shadow-sm transition-all">
-                        <div class="w-8 h-8 rounded-lg bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                        class="p-4 bg-red-50/60 dark:bg-red-950/10 border border-red-200 dark:border-red-900/30 rounded-md flex items-start gap-3 hover:shadow-sm transition-all">
+                        <div class="w-8 h-8 rounded-md bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
                             <AlertTriangle :size="16" />
                         </div>
                         <div class="flex-1 min-w-0">
@@ -285,8 +281,7 @@ const getDaysRemaining = (endDate) => {
                     </div>
                 </div>
             </div>
-        </div>
-        </div>
+        </Collapsible>
     </div>
 </template>
 

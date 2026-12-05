@@ -93,6 +93,9 @@ const isRouteActive = (item) => {
         if (routeName.endsWith('.index')) {
             const base = routeName.replace(/\.index$/, '');
             isActive = route().current(base + '.*') || route().current(routeName);
+            if (isActive && base === 'admin.payroll' && route().current('admin.payroll.components.*')) {
+                isActive = false;
+            }
         } else {
             isActive = route().current(routeName + '*');
         }
@@ -360,7 +363,7 @@ const menuGroups = [
                     { label: 'Departemen', icon: Building, route: 'admin.departments.index', permission: 'view-departments' },
                     { isHeader: true, label: 'Kompensasi & Gaji' },
                     { label: 'Reimbursement', icon: Banknote, route: 'admin.reimbursements.index', permission: 'view-reimbursements' },
-                    { label: 'Penggajian (Payroll)', icon: Banknote, route: 'admin.payroll.index', permission: 'view-payroll' },
+                    { label: 'Penggajian (Payroll)', icon: Banknote, route: 'admin.payroll.index', active: ['admin.payroll.index', 'admin.payroll.show'], permission: 'view-payroll' },
                     { label: 'Komponen Gaji', icon: Settings, route: 'admin.payroll.components.index', permission: 'view-payroll' },
                     { isHeader: true, label: 'Manajemen Cuti & Izin' },
                     { label: 'Pengajuan Cuti', icon: CalendarClock, route: 'admin.leaves.requests.index', permission: 'view-leaves' },
@@ -371,7 +374,7 @@ const menuGroups = [
     },
     {
         section: 'Konfigurasi',
-        permission: ['view-settings', 'view-company-gallery', 'view-branches', 'view-units', 'view-taxes', 'view-currencies', 'view-bank-accounts', 'view-payment-methods', 'view-announcements', 'view-users', 'view-roles', 'view-cost-centers'],
+        permission: ['view-settings', 'view-company-gallery', 'view-branches', 'view-units', 'view-taxes', 'view-currencies', 'view-bank-accounts', 'view-payment-methods', 'view-shipping-providers', 'view-announcements', 'view-users', 'view-roles', 'view-cost-centers'],
         items: [
             {
                 label: 'Sistem Admin', icon: Settings, key: 'settings',
@@ -386,6 +389,7 @@ const menuGroups = [
                     { label: 'Pusat Biaya (Cost Center)', icon: Network, route: 'admin.cost-centers.index', permission: 'view-cost-centers' },
                     { label: 'Rekening Bank', icon: Landmark, route: 'admin.company-bank-accounts.index', permission: 'view-bank-accounts' },
                     { label: 'Metode Bayar', icon: CreditCard, route: 'admin.payment-methods.index', permission: 'view-payment-methods' },
+                    { label: 'Metode Pengiriman', icon: Truck, route: 'admin.shipping-providers.index', permission: 'view-shipping-providers' },
                     { isHeader: true, label: 'Akses & Utilitas' },
                     { label: 'Daftar Users', icon: UsersRound, route: 'admin.users.index', permission: 'view-users' },
                     { label: 'Roles & Akses', icon: Shield, route: 'admin.roles.index', permission: 'view-roles' },

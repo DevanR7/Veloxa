@@ -8,6 +8,7 @@ import CheckboxInput from '@/Components/Form/CheckboxInput.vue';
 import BottomSheet from '@/Components/UI/BottomSheet.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
+import PaperPreviewCanvas from './PaperPreviewCanvas.vue';
 import { Info, Plus, Trash2, Layers, Sparkles, FileText, AlertCircle } from 'lucide-vue-next';
 
 const toast = useToast();
@@ -232,139 +233,164 @@ const executeDeleteCustomPaper = async () => {
 </script>
 
 <template>
-    <div class="space-y-5 max-w-3xl">
-        <div class="p-3.5 bg-sky-50 dark:bg-sky-950/20 border border-sky-200 dark:border-sky-800/40 rounded-lg text-xs text-sky-800 dark:text-sky-300 leading-relaxed flex items-start gap-2.5">
-            <Info :size="16" class="shrink-0 mt-0.5 text-sky-600 dark:text-sky-400" />
-            <div>
-                <strong class="font-semibold">Informasi Kertas & Margin:</strong>
-                <p class="mt-0.5">
-                    Mendukung ukuran standar (A4, F4, Continuous Form 9.5" x 11", Continuous Form 9.5" x 11/2", dll) serta ukuran custom bebas. Dokumen PDF akan otomatis menyesuaikan kanvas cetak secara presisi sesuai ukuran milimeter yang dipilih.
+    <div class="space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- SISI KIRI: FORM KONTROL KERTAS & MARGIN (7 Kolom) -->
+        <div class="lg:col-span-7 space-y-5">
+            <div class="p-3.5 bg-sky-50 dark:bg-sky-950/20 border border-sky-200 dark:border-sky-800/40 rounded-md text-xs text-sky-800 dark:text-sky-300 leading-relaxed flex items-start gap-2.5">
+                <Info :size="16" class="shrink-0 mt-0.5 text-sky-600 dark:text-sky-400" />
+                <div>
+                    <strong class="font-semibold">Informasi Kertas & Margin:</strong>
+                    <p class="mt-0.5">
+                        Mendukung ukuran standar (A4, F4, Continuous Form 9.5" x 11", Continuous Form 9.5" x 11/2", dll) serta ukuran custom bebas. Dokumen PDF akan otomatis menyesuaikan kanvas cetak secara presisi sesuai ukuran milimeter yang dipilih.
+                    </p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <TextInput 
+                    v-model="form.name" 
+                    label="Nama Varian Format" 
+                    required
+                    placeholder="Contoh: Format Standar Continuous Form" 
+                    :errorMessage="form.errors.name"
+                />
+
+                <TextInput 
+                    v-model="form.description" 
+                    label="Deskripsi / Catatan Format" 
+                    placeholder="Contoh: Untuk printer dot matrix kasir" 
+                    :errorMessage="form.errors.description"
+                />
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- PAPER SIZE SELECTION WITH CUSTOM BUTTON -->
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            Ukuran Kertas <span class="text-rose-500">*</span>
+                        </label>
+                        <button 
+                            type="button" 
+                            @click="openCustomPaperModal"
+                            class="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 dark:text-sky-400 hover:text-sky-700 hover:underline transition-colors cursor-pointer"
+                        >
+                            <Plus :size="13" />
+                            Kertas Custom Baru
+                        </button>
+                    </div>
+
+                    <SelectInput 
+                        v-model="form.paper_size" 
+                        :options="availableSizes"
+                        optionLabel="label"
+                        optionValue="value"
+                        :showClear="false"
+                    />
+
+                    <!-- CANVAS DIMENSION & CUSTOM BADGE -->
+                    <div class="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-850 p-2.5 rounded-md border border-slate-200 dark:border-slate-700">
+                        <div class="flex items-center gap-2">
+                            <Layers :size="14" class="text-sky-600 dark:text-sky-400 shrink-0" />
+                            <span>Dimensi: <strong class="text-slate-900 dark:text-slate-100 font-mono">{{ canvasDimensions.width }} × {{ canvasDimensions.height }} mm</strong></span>
+                            <span v-if="currentPaperItem?.is_custom" class="px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-[10px] font-bold">Custom</span>
+                        </div>
+
+                        <button 
+                            v-if="currentPaperItem?.is_custom" 
+                            type="button" 
+                            @click="promptDeleteCustomPaper(currentPaperItem)"
+                            :disabled="isDeletingPaper"
+                            class="inline-flex items-center gap-1 text-[11px] text-rose-600 dark:text-rose-400 hover:text-rose-700 hover:underline shrink-0 cursor-pointer"
+                            title="Hapus ukuran custom dari daftar"
+                        >
+                            <Trash2 :size="12" />
+                            Hapus
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ORIENTATION -->
+                <SelectInput 
+                    v-model="form.orientation" 
+                    label="Orientasi Dokumen" 
+                    :options="[
+                        { label: 'Portrait (Tegak)', value: 'P' },
+                        { label: 'Landscape (Melebar)', value: 'L' }
+                    ]"
+                    :showClear="false"
+                />
+            </div>
+
+            <div class="pt-2">
+                <h4 class="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider mb-2.5">
+                    Margin Batas Kertas (Milimeter):
+                </h4>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <TextInput 
+                        v-model.number="form.margins.top"
+                        label="Atas (mm)" 
+                        type="number" 
+                        step="0.5" 
+                        min="0" 
+                        max="50" 
+                    />
+                    <TextInput 
+                        v-model.number="form.margins.bottom"
+                        label="Bawah (mm)" 
+                        type="number" 
+                        step="0.5" 
+                        min="0" 
+                        max="50" 
+                    />
+                    <TextInput 
+                        v-model.number="form.margins.left"
+                        label="Kiri (mm)" 
+                        type="number" 
+                        step="0.5" 
+                        min="0" 
+                        max="50" 
+                    />
+                    <TextInput 
+                        v-model.number="form.margins.right"
+                        label="Kanan (mm)" 
+                        type="number" 
+                        step="0.5" 
+                        min="0" 
+                        max="50" 
+                    />
+                </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-150 dark:border-slate-800">
+                <CheckboxInput 
+                    v-model="form.is_default"
+                    :label="`Jadikan varian ini sebagai Template Bawaan (Default) untuk modul ${moduleInfo?.label || 'ini'}`"
+                />
+            </div>
+        </div>
+
+        <!-- SISI KANAN: SIMULASI KANVAS FISIK REAL-TIME (5 Kolom) -->
+        <div class="lg:col-span-5 space-y-4">
+            <PaperPreviewCanvas 
+                :dimensions="canvasDimensions"
+                :margins="form.margins"
+                :orientation="form.orientation"
+                :paperLabel="currentPaperItem?.label || form.paper_size"
+            />
+
+            <div class="p-3.5 bg-slate-50/80 dark:bg-slate-850 rounded-md border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 space-y-1.5">
+                <span class="font-bold text-slate-800 dark:text-slate-200 block flex items-center gap-1.5">
+                    <Sparkles :size="13" class="text-amber-500" />
+                    Panduan Presisi Cetak:
+                </span>
+                <p class="text-[11px] leading-relaxed">
+                    Setiap perubahan nilai margin atau orientasi akan langsung diperbarui pada kanvas fisik di atas. Margin optimal printer dot matrix continuous form adalah minimal <strong>5 mm</strong> di tiap sisi.
                 </p>
             </div>
         </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <TextInput 
-                v-model="form.name" 
-                label="Nama Varian Format" 
-                required
-                placeholder="Contoh: Format Standar Continuous Form" 
-                :errorMessage="form.errors.name"
-            />
-
-            <TextInput 
-                v-model="form.description" 
-                label="Deskripsi / Catatan Format" 
-                placeholder="Contoh: Untuk printer dot matrix continuous form" 
-                :errorMessage="form.errors.description"
-            />
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <!-- PAPER SIZE SELECTION WITH CUSTOM BUTTON -->
-            <div class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                    <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
-                        Ukuran Kertas <span class="text-red-500">*</span>
-                    </label>
-                    <button 
-                        type="button" 
-                        @click="openCustomPaperModal"
-                        class="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 dark:text-sky-400 hover:text-sky-700 hover:underline transition-colors"
-                    >
-                        <Plus :size="13" />
-                        Kertas Custom Baru
-                    </button>
-                </div>
-
-                <SelectInput 
-                    v-model="form.paper_size" 
-                    :options="availableSizes"
-                    optionLabel="label"
-                    optionValue="value"
-                    :showClear="false"
-                />
-
-                <!-- CANVAS DIMENSION & CUSTOM BADGE -->
-                <div class="flex items-center justify-between text-xs text-gray-600 dark:text-gray-400 bg-gray-50 dark:bg-gray-850 p-2.5 rounded-md border border-gray-200 dark:border-gray-700/70">
-                    <div class="flex items-center gap-2">
-                        <Layers :size="14" class="text-sky-600 dark:text-sky-400 shrink-0" />
-                        <span>Kanvas Fisik: <strong class="text-gray-900 dark:text-gray-100">{{ canvasDimensions.width }} × {{ canvasDimensions.height }} mm</strong> ({{ form.orientation === 'P' ? 'Portrait' : 'Landscape' }})</span>
-                        <span v-if="currentPaperItem?.is_custom" class="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-[10px] font-bold">Custom</span>
-                    </div>
-
-                    <button 
-                        v-if="currentPaperItem?.is_custom" 
-                        type="button" 
-                        @click="promptDeleteCustomPaper(currentPaperItem)"
-                        :disabled="isDeletingPaper"
-                        class="inline-flex items-center gap-1 text-[11px] text-red-600 dark:text-red-400 hover:text-red-700 hover:underline shrink-0"
-                        title="Hapus ukuran custom dari daftar"
-                    >
-                        <Trash2 :size="12" />
-                        Hapus
-                    </button>
-                </div>
-            </div>
-
-            <!-- ORIENTATION -->
-            <SelectInput 
-                v-model="form.orientation" 
-                label="Orientasi Dokumen" 
-                :options="[
-                    { label: 'Portrait (Tegak)', value: 'P' },
-                    { label: 'Landscape (Melebar)', value: 'L' }
-                ]"
-                :showClear="false"
-            />
-        </div>
-
-        <div class="pt-2">
-            <h4 class="text-xs font-bold text-gray-900 dark:text-white uppercase tracking-wider mb-2.5">
-                Margin Batas Kertas (Milimeter):
-            </h4>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <TextInput 
-                    v-model.number="form.margins.top"
-                    label="Margin Atas (mm)" 
-                    type="number" 
-                    step="0.5" 
-                    min="0" 
-                    max="50" 
-                />
-                <TextInput 
-                    v-model.number="form.margins.bottom"
-                    label="Margin Bawah (mm)" 
-                    type="number" 
-                    step="0.5" 
-                    min="0" 
-                    max="50" 
-                />
-                <TextInput 
-                    v-model.number="form.margins.left"
-                    label="Margin Kiri (mm)" 
-                    type="number" 
-                    step="0.5" 
-                    min="0" 
-                    max="50" 
-                />
-                <TextInput 
-                    v-model.number="form.margins.right"
-                    label="Margin Kanan (mm)" 
-                    type="number" 
-                    step="0.5" 
-                    min="0" 
-                    max="50" 
-                />
-            </div>
-        </div>
-
-        <div class="pt-3 border-t border-gray-150 dark:border-gray-800">
-            <CheckboxInput 
-                v-model="form.is_default"
-                :label="`Jadikan varian ini sebagai Template Bawaan (Default) untuk modul ${moduleInfo?.label || 'ini'}`"
-            />
-        </div>
+    </div>
 
         <!-- BOTTOM SHEET: TAMBAH UKURAN KERTAS CUSTOM -->
         <BottomSheet 

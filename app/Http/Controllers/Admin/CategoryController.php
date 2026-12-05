@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\Category\StoreCategoryRequest;
+use App\Http\Requests\Admin\Category\UpdateCategoryRequest;
 use App\Models\Category;
+use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Http\RedirectResponse;
@@ -20,7 +23,7 @@ class CategoryController extends Controller implements HasMiddleware
             new Middleware('can:viewAny,App\Models\Category', only: ['index']),
             new Middleware('can:create,App\Models\Category', only: ['create', 'store']),
             new Middleware('can:update,category', only: ['edit', 'update', 'toggleStatus']),
-            new Middleware('can:delete,category', only: ['destroy']),
+            new Middleware('can:delete,category', only: ['destroy', 'restore', 'forceDelete']),
         ];
     }
     
@@ -43,12 +46,21 @@ class CategoryController extends Controller implements HasMiddleware
 
         $categories = $query->latest()->paginate(request('per_page', 10))->withQueryString();
         
+        $categoryStats = Category::withTrashed()
+            ->selectRaw("
+                COUNT(CASE WHEN deleted_at IS NULL THEN 1 END) as all_count,
+                COUNT(CASE WHEN is_active = 1 AND deleted_at IS NULL THEN 1 END) as active_count,
+                COUNT(CASE WHEN is_active = 0 AND deleted_at IS NULL THEN 1 END) as inactive_count,
+                COUNT(CASE WHEN deleted_at IS NOT NULL THEN 1 END) as trash_count
+            ")
+            ->first();
+
         $counts = [
-            'all' => Category::count(),
-            'active' => Category::where('is_active', true)->count(),
-            'inactive' => Category::where('is_active', false)->count(),
-            'trash' => Category::onlyTrashed()->count(),
-            'total_products' => \App\Models\Product::whereNotNull('category_id')->count(),
+            'all' => (int) ($categoryStats->all_count ?? 0),
+            'active' => (int) ($categoryStats->active_count ?? 0),
+            'inactive' => (int) ($categoryStats->inactive_count ?? 0),
+            'trash' => (int) ($categoryStats->trash_count ?? 0),
+            'total_products' => Product::whereNotNull('category_id')->count(),
         ];
 
         return Inertia::render('Categories/Index', [
@@ -63,14 +75,8 @@ class CategoryController extends Controller implements HasMiddleware
         return Inertia::render('Categories/Create');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreCategoryRequest $request): RedirectResponse
     {
-        $request->validate([
-            'name' => 'required|string|max:255|unique:categories,name',
-            'icon' => 'nullable|string|max:50',
-            'is_active' => 'nullable|boolean',
-        ]);
-
         $data = $request->only(['name', 'description', 'icon']);
         
         $slug = Str::slug($request->name);
@@ -88,14 +94,8 @@ class CategoryController extends Controller implements HasMiddleware
         return Inertia::render('Categories/Edit', compact('category'));
     }
  
-    public function update(Request $request, Category $category): RedirectResponse
+    public function update(UpdateCategoryRequest $request, Category $category): RedirectResponse
     {
-        $request->validate([
-            'name' => 'required|string|max:255|unique:categories,name,' . $category->category_id . ',category_id',
-            'icon' => 'nullable|string|max:50',
-            'is_active' => 'nullable|boolean',
-        ]);
-
         $data = $request->only(['name', 'description', 'icon']);
         
         if ($category->name !== $request->name) {
@@ -112,7 +112,7 @@ class CategoryController extends Controller implements HasMiddleware
 
     public function destroy(Category $category): RedirectResponse
     {
-        if ($category->products()->withTrashed()->count() > 0) {
+        if ($category->products()->withTrashed()->exists()) {
              return back()->with('error', 'Gagal: Kategori ini digunakan oleh Produk (Aktif/Arsip). Silakan ganti kategori produk terkait terlebih dahulu.');
         }
 
@@ -120,21 +120,16 @@ class CategoryController extends Controller implements HasMiddleware
         return redirect()->route('admin.categories.index')->with('success', 'Kategori dipindahkan ke sampah.');
     }
 
-    public function restore($id): RedirectResponse
+    public function restore(Category $category): RedirectResponse
     {
-        $category = Category::onlyTrashed()->findOrFail($id);
-        $this->authorize('delete', $category);
         $category->restore();
 
         return redirect()->route('admin.categories.index', ['status' => 'trash'])->with('success', 'Kategori berhasil dipulihkan.');
     }
 
-    public function forceDelete($id): RedirectResponse
+    public function forceDelete(Category $category): RedirectResponse
     {
-        $category = Category::onlyTrashed()->findOrFail($id);
-        $this->authorize('delete', $category);
-        
-        if ($category->products()->withTrashed()->count() > 0) {
+        if ($category->products()->withTrashed()->exists()) {
              return back()->with('error', 'Gagal: Masih ada produk yang terhubung dengan kategori ini.');
         }
         
@@ -152,3 +147,4 @@ class CategoryController extends Controller implements HasMiddleware
         return back()->with('success', "Kategori \"{$category->name}\" berhasil {$statusText}.");
     }
 }
+

@@ -10,6 +10,7 @@ import BackButton from '@/Components/UI/BackButton.vue';
 import ResponsiveTable from '@/Components/UI/ResponsiveTable.vue';
 import DataTable from '@/Components/UI/DataTable.vue';
 import ActivityTimeline from '@/Components/UI/ActivityTimeline.vue';
+import Collapsible from '@/Components/UI/Collapsible.vue';
 import Column from 'primevue/column';
 import { 
     Package, Calendar, User, FileText, CheckCircle2, 
@@ -636,24 +637,16 @@ const orderSteps = computed(() => {
                                         >
                                             {{ req.status === 'pending' ? 'Menunggu Review' : (req.status === 'approved' ? 'Disetujui' : 'Ditolak') }}
                                         </span>
-                                        <component 
-                                            :is="expandedRequests[req.request_id] ? ChevronUp : ChevronDown" 
-                                            class="w-4 h-4 text-gray-400 transition-transform duration-200"
+                                        <ChevronDown 
+                                            class="w-4 h-4 text-gray-400 transition-transform duration-300"
+                                            :class="{ 'rotate-180': expandedRequests[req.request_id] }"
                                         />
                                     </div>
                                 </button>
 
-                                <!-- Accordion Body Transisi Mulus -->
-                                <transition
-                                    enter-active-class="transition-all duration-300 ease-out overflow-hidden"
-                                    enter-from-class="max-h-0 opacity-0"
-                                    enter-to-class="max-h-[1000px] opacity-100"
-                                    leave-active-class="transition-all duration-200 ease-in overflow-hidden"
-                                    leave-from-class="max-h-[1000px] opacity-100"
-                                    leave-to-class="max-h-0 opacity-0"
-                                >
+                                <!-- Accordion Body Transisi Mulus dengan Collapsible -->
+                                <Collapsible :open="!!expandedRequests[req.request_id]">
                                     <div 
-                                        v-show="expandedRequests[req.request_id]"
                                         class="p-4 border-t border-gray-150 dark:border-gray-800 bg-gray-50/40 dark:bg-gray-900/40 space-y-3 text-xs"
                                     >
                                         <!-- Informasi Pemrosesan Admin -->
@@ -674,33 +667,39 @@ const orderSteps = computed(() => {
 
                                         <!-- Catatan Balasan Admin -->
                                         <div v-if="req.admin_notes" class="space-y-1">
-                                            <span class="font-semibold text-rose-700 dark:text-rose-400 block">Catatan Balasan Admin:</span>
-                                            <p class="text-rose-800 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 p-2.5 rounded border border-rose-200 dark:border-rose-900/50">
+                                            <span class="font-semibold text-gray-700 dark:text-gray-300 block">Balasan Admin:</span>
+                                            <p class="italic text-gray-600 dark:text-gray-400 bg-white dark:bg-gray-800 p-2.5 rounded border border-gray-200 dark:border-gray-700/60">
                                                 "{{ req.admin_notes }}"
                                             </p>
                                         </div>
 
-                                        <!-- Tabel Komparasi Perubahan Item -->
-                                        <div v-if="req.request_type === 'modify' && req.items?.length" class="mt-2 rounded border border-gray-200 dark:border-gray-700/80 overflow-hidden">
-                                            <table class="w-full text-left text-xs">
-                                                <thead class="bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-gray-700">
-                                                    <tr>
-                                                        <th class="py-2 px-3">Produk</th>
-                                                        <th class="py-2 px-3 text-center">Aksi Perubahan</th>
-                                                        <th class="py-2 px-3 text-center">Qty Asli</th>
-                                                        <th class="py-2 px-3 text-center">Qty Diajukan</th>
+                                        <!-- Rincian Item Perubahan (Jika Ada) -->
+                                        <div v-if="req.items && req.items.length > 0" class="mt-3">
+                                            <div class="font-semibold text-gray-700 dark:text-gray-300 mb-2 flex items-center gap-1.5">
+                                                <Package class="w-3.5 h-3.5 text-primary-600" />
+                                                <span>Rincian Perubahan Item Produk:</span>
+                                            </div>
+                                            <table class="w-full text-left border-collapse">
+                                                <thead>
+                                                    <tr class="border-b border-gray-200 dark:border-gray-700 text-gray-400">
+                                                        <th class="py-1.5 px-3 font-semibold">Produk</th>
+                                                        <th class="py-1.5 px-3 font-semibold text-center">Aksi</th>
+                                                        <th class="py-1.5 px-3 font-semibold text-center">Jumlah Semula</th>
+                                                        <th class="py-1.5 px-3 font-semibold text-center">Jumlah Diajukan</th>
                                                     </tr>
                                                 </thead>
-                                                <tbody class="divide-y divide-gray-200 dark:divide-gray-800 bg-white dark:bg-gray-900">
+                                                <tbody class="divide-y divide-gray-150 dark:divide-gray-800">
                                                     <tr v-for="item in req.items" :key="item.item_id">
-                                                        <td class="py-2 px-3 font-medium text-gray-900 dark:text-white">
-                                                            {{ item.product?.product_name || 'Produk' }}
+                                                        <td class="py-2 px-3">
+                                                            <div class="font-medium text-gray-900 dark:text-white">
+                                                                {{ item.order_item?.product_name || ('Produk #' + item.product_id) }}
+                                                            </div>
                                                         </td>
                                                         <td class="py-2 px-3 text-center">
                                                             <span 
                                                                 class="px-2 py-0.5 rounded text-[10px] font-bold uppercase"
                                                                 :class="{
-                                                                    'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300': item.action === 'add',
+                                                                    'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300': item.action === 'add',
                                                                     'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300': item.action === 'remove',
                                                                     'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300': item.action === 'update_qty'
                                                                 }"
@@ -719,7 +718,7 @@ const orderSteps = computed(() => {
                                             </table>
                                         </div>
                                     </div>
-                                </transition>
+                                </Collapsible>
                             </div>
                         </div>
 

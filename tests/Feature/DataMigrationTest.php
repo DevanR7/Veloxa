@@ -51,7 +51,7 @@ it('processes chunked product import via cache buffering', function () {
                 'stock_quantity' => 50,
                 'unit_id' => 'PCS',
                 'category_id' => 'Elektronik',
-                'brand_id' => 'Veloxa',
+                'brand_id' => 'TDS',
                 'is_active' => 'yes',
             ],
             [
@@ -62,7 +62,7 @@ it('processes chunked product import via cache buffering', function () {
                 'stock_quantity' => 25,
                 'unit_id' => 'BOX',
                 'category_id' => 'Aksesoris',
-                'brand_id' => 'Veloxa',
+                'brand_id' => 'TDS',
                 'is_active' => 'yes',
             ]
         ],

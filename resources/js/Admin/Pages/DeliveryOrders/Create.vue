@@ -26,9 +26,21 @@ const props = defineProps({
     clients: Array,
     products: Array,
     availableInvoices: Array,
+    shippingProviders: Array,
 });
 
 const isDirectFromInvoice = computed(() => !!props.invoice && !!props.isDirect);
+
+const shippingProviderOptions = computed(() => {
+    const opts = [{ label: '-- Tanpa / Internal Kurir --', value: '' }];
+    (props.shippingProviders || []).forEach(p => {
+        opts.push({
+            label: p.provider_name,
+            value: p.shipping_provider_id
+        });
+    });
+    return opts;
+});
 
 const availableInvoiceOptions = computed(() => {
     const opts = [
@@ -49,6 +61,11 @@ const form = useForm({
     delivery_date: new Date().toISOString().split('T')[0],
     driver_name: '',
     license_plate: '',
+    shipping_provider_id: props.invoice?.shipping_provider_id || '',
+    courier_code: props.invoice?.shipping_courier_code || '',
+    courier_service: props.invoice?.shipping_courier_service || '',
+    tracking_number: props.invoice?.shipping_tracking_number || '',
+    shipping_cost: props.invoice?.shipping_cost || 0,
     notes: '',
     cuts_stock: props.invoice ? false : true,
     action: 'submit',
@@ -88,6 +105,11 @@ const onInvoiceSelect = (selectedId) => {
         form.invoice_id = inv.invoice_id;
         form.client_id = inv.client_id;
         form.cuts_stock = false;
+        if (inv.shipping_provider_id) form.shipping_provider_id = inv.shipping_provider_id;
+        if (inv.shipping_courier_code) form.courier_code = inv.shipping_courier_code;
+        if (inv.shipping_courier_service) form.courier_service = inv.shipping_courier_service;
+        if (inv.shipping_tracking_number) form.tracking_number = inv.shipping_tracking_number;
+        if (inv.shipping_cost) form.shipping_cost = inv.shipping_cost;
         if (inv.items && inv.items.length > 0) {
             form.items = inv.items.map(item => ({
                 product_id: item.product_id,
@@ -191,6 +213,37 @@ const submit = (actionType) => {
                                     label="Plat Nomor Kendaraan" 
                                     placeholder="Contoh: B 1234 XYZ"
                                     :leftIcon="FileSignature"
+                                />
+                            </div>
+
+                            <SelectInput 
+                                v-model="form.shipping_provider_id" 
+                                label="Metode / Provider Pengiriman" 
+                                :options="shippingProviderOptions" 
+                            />
+
+                            <div v-if="form.shipping_provider_id" class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-slate-100/70 dark:bg-slate-800/80 rounded-lg border border-slate-200 dark:border-slate-700">
+                                <TextInput 
+                                    v-model="form.courier_code" 
+                                    label="Kode Kurir" 
+                                    placeholder="Contoh: jne, jnt, pos"
+                                />
+                                <TextInput 
+                                    v-model="form.courier_service" 
+                                    label="Layanan Kurir" 
+                                    placeholder="Contoh: REG, OKE, YES"
+                                />
+                                <TextInput 
+                                    v-model="form.tracking_number" 
+                                    label="Nomor Resi / AWB" 
+                                    placeholder="Nomor resi pengiriman"
+                                />
+                                <TextInput 
+                                    v-model.number="form.shipping_cost" 
+                                    type="number"
+                                    label="Ongkos Kirim (Rp)" 
+                                    placeholder="0"
+                                    min="0"
                                 />
                             </div>
 

@@ -240,7 +240,7 @@ const submit = () => {
                     <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
                         
                         <!-- Sub-Section 1: Pelanggan & Dokumen -->
-                        <div class="space-y-3.5 bg-gray-50/70 dark:bg-gray-800/40 p-4 rounded-xl border border-gray-200/80 dark:border-gray-700/60 shadow-xs">
+                        <div class="space-y-3.5 bg-gray-50/70 dark:bg-gray-800/40 p-4 rounded-md border border-gray-200/80 dark:border-gray-700/60 shadow-2xs">
                             <div class="flex items-center gap-2 pb-2.5 border-b border-gray-200 dark:border-gray-700">
                                 <User :size="16" class="text-indigo-500 dark:text-indigo-400" />
                                 <h5 class="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Pelanggan & Dokumen</h5>
@@ -262,7 +262,7 @@ const submit = () => {
                         </div>
 
                         <!-- Sub-Section 2: Waktu Penawaran -->
-                        <div class="space-y-3.5 bg-gray-50/70 dark:bg-gray-800/40 p-4 rounded-xl border border-gray-200/80 dark:border-gray-700/60 shadow-xs">
+                        <div class="space-y-3.5 bg-gray-50/70 dark:bg-gray-800/40 p-4 rounded-md border border-gray-200/80 dark:border-gray-700/60 shadow-2xs">
                             <div class="flex items-center gap-2 pb-2.5 border-b border-gray-200 dark:border-gray-700">
                                 <Calendar :size="16" class="text-blue-500 dark:text-blue-400" />
                                 <h5 class="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Masa Berlaku</h5>
@@ -281,7 +281,7 @@ const submit = () => {
                         </div>
 
                         <!-- Sub-Section 3: Syarat & Ketentuan Singkat -->
-                        <div class="space-y-3.5 bg-gray-50/70 dark:bg-gray-800/40 p-4 rounded-xl border border-gray-200/80 dark:border-gray-700/60 shadow-xs">
+                        <div class="space-y-3.5 bg-gray-50/70 dark:bg-gray-800/40 p-4 rounded-md border border-gray-200/80 dark:border-gray-700/60 shadow-2xs">
                             <div class="flex items-center gap-2 pb-2.5 border-b border-gray-200 dark:border-gray-700">
                                 <FileSignature :size="16" class="text-emerald-500 dark:text-emerald-400" />
                                 <h5 class="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Ketentuan Penawaran</h5>

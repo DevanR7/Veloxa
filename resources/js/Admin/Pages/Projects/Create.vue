@@ -1,11 +1,57 @@
 <script setup>
-import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
+import { computed } from 'vue';
 import { Head, useForm, Link } from '@inertiajs/vue3';
 
+import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
+import PageHeader from '@/Components/UI/PageHeader.vue';
+import CardWrapper from '@/Components/Card/CardWrapper.vue';
+import CardHeader from '@/Components/Card/CardHeader.vue';
+import TextInput from '@/Components/Form/TextInput.vue';
+import SelectInput from '@/Components/Form/SelectInput.vue';
+import DateInput from '@/Components/Form/DateInput.vue';
+import CurrencyInput from '@/Components/Form/CurrencyInput.vue';
+import TextareaInput from '@/Components/Form/TextareaInput.vue';
+import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
+import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
+
+import { 
+    Briefcase, 
+    ArrowLeft, 
+    Save, 
+    Calendar, 
+    Coins, 
+    UserCheck, 
+    Building2,
+    FileText
+} from 'lucide-vue-next';
+
 const props = defineProps({
-    clients: Array,
-    managers: Array,
+    clients: { type: Array, default: () => [] },
+    managers: { type: Array, default: () => [] },
 });
+
+const clientOptions = computed(() => [
+    { label: '-- Pilih Klien --', value: '' },
+    ...props.clients.map(c => ({
+        label: c.client_name,
+        value: c.client_id
+    }))
+]);
+
+const managerOptions = computed(() => [
+    { label: '-- Tidak Ada PIC --', value: '' },
+    ...props.managers.map(m => ({
+        label: `${m.first_name} ${m.last_name || ''}`.trim(),
+        value: m.id
+    }))
+]);
+
+const statusOptions = [
+    { label: 'Draf (SOP Draft Numbering)', value: 'draft' },
+    { label: 'Aktif (Langsung Terbit Nomor Resmi)', value: 'active' },
+    { label: 'Ditunda', value: 'on_hold' },
+    { label: 'Selesai', value: 'completed' },
+];
 
 const form = useForm({
     name: '',
@@ -20,86 +66,140 @@ const form = useForm({
 });
 
 const submit = () => {
+    if (form.processing) return;
     form.post(route('admin.projects.store'));
 };
 </script>
 
 <template>
-    <Head title="Tambah Proyek" />
+    <Head title="Tambah Proyek Baru" />
+
     <AuthenticatedLayout>
-        <template #header>
-            <div class="flex items-center gap-4">
-                <Link :href="route('admin.projects.index')" class="text-gray-500 hover:text-gray-700">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
+        <PageHeader 
+            title="Tambah Proyek Baru" 
+            subtitle="Daftarkan proyek kerja baru, tetapkan anggaran biaya estimasi, target pendapatan, dan PIC pelaksana."
+        >
+            <Link :href="route('admin.projects.index')">
+                <SecondaryButton :icon="ArrowLeft" label="Kembali ke Daftar" />
+            </Link>
+        </PageHeader>
+
+        <form @submit.prevent="submit" class="max-w-4xl mx-auto space-y-6">
+            <!-- KARTU INFORMASI DASAR -->
+            <CardWrapper>
+                <CardHeader 
+                    title="Informasi Dasar Proyek" 
+                    description="Identitas proyek, klien pemesan, dan manajer proyek penanggung jawab."
+                    :icon="Briefcase"
+                />
+                
+                <div class="p-6 space-y-4">
+                    <!-- Nama Proyek -->
+                    <TextInput 
+                        v-model="form.name" 
+                        label="Nama Proyek" 
+                        placeholder="Contoh: Instalasi HVAC Gedung Menara Sentosa" 
+                        :errorMessage="form.errors.name" 
+                        required 
+                    />
+
+                    <!-- Klien & PIC Manager -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <SelectInput 
+                            v-model="form.client_id" 
+                            label="Klien Pemesan" 
+                            :options="clientOptions" 
+                            :errorMessage="form.errors.client_id" 
+                            required 
+                        />
+
+                        <SelectInput 
+                            v-model="form.manager_id" 
+                            label="Manajer Proyek / PIC" 
+                            :options="managerOptions" 
+                            :errorMessage="form.errors.manager_id" 
+                        />
+                    </div>
+
+                    <!-- Tanggal Pelaksanaan -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <DateInput 
+                            v-model="form.start_date" 
+                            label="Tanggal Mulai" 
+                            :errorMessage="form.errors.start_date" 
+                            required 
+                        />
+
+                        <DateInput 
+                            v-model="form.end_date" 
+                            label="Estimasi Tanggal Selesai" 
+                            :errorMessage="form.errors.end_date" 
+                        />
+                    </div>
+
+                    <!-- Status Awal Proyek -->
+                    <div>
+                        <SelectInput 
+                            v-model="form.status" 
+                            label="Status Proyek" 
+                            :options="statusOptions" 
+                            :errorMessage="form.errors.status" 
+                            required 
+                        />
+                        <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                            *Jika status 'Draf', nomor dokumen akan menggunakan penomoran sementara draf (SOP Late Numbering) dan nomor resmi baru terbit saat proyek diaktifkan.
+                        </p>
+                    </div>
+                </div>
+            </CardWrapper>
+
+            <!-- KARTU FINANSIAL & BUDGETING -->
+            <CardWrapper>
+                <CardHeader 
+                    title="Anggaran & Target Finansial" 
+                    description="Alokasi pagu anggaran biaya (budget) dan target pendapatan kontrak proyek."
+                    :icon="Coins"
+                />
+
+                <div class="p-6 space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <CurrencyInput 
+                            v-model="form.estimated_budget" 
+                            label="Estimasi Anggaran Biaya (Budget)" 
+                            placeholder="0" 
+                            :errorMessage="form.errors.estimated_budget" 
+                        />
+
+                        <CurrencyInput 
+                            v-model="form.estimated_revenue" 
+                            label="Estimasi Pendapatan (Target Kontrak)" 
+                            placeholder="0" 
+                            :errorMessage="form.errors.estimated_revenue" 
+                        />
+                    </div>
+
+                    <TextareaInput 
+                        v-model="form.description" 
+                        label="Deskripsi & Lingkup Pekerjaan" 
+                        placeholder="Rincian scope of work, spesifikasi teknis, atau catatan penting proyek..." 
+                        :rows="4" 
+                        :errorMessage="form.errors.description" 
+                    />
+                </div>
+            </CardWrapper>
+
+            <!-- ACTION BUTTONS -->
+            <div class="flex items-center justify-end gap-3 pt-2">
+                <Link :href="route('admin.projects.index')">
+                    <SecondaryButton label="Batal" :disabled="form.processing" />
                 </Link>
-                <h2 class="font-semibold text-xl text-gray-800 leading-tight">Buat Proyek Baru</h2>
+                <PrimaryButton 
+                    type="submit" 
+                    :icon="Save" 
+                    :label="form.processing ? 'Menyimpan...' : 'Simpan Proyek'" 
+                    :disabled="form.processing" 
+                />
             </div>
-        </template>
-        <div class="py-6 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="bg-white p-6 shadow sm:rounded-lg">
-                <form @submit.prevent="submit" class="space-y-4">
-                    <div>
-                        <label class="block text-sm font-medium">Nama Proyek *</label>
-                        <input v-model="form.name" type="text" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm" required />
-                        <p v-if="form.errors.name" class="text-red-500 text-xs mt-1">{{ form.errors.name }}</p>
-                    </div>
-                    <div class="grid grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-sm font-medium">Klien *</label>
-                            <select v-model="form.client_id" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm" required>
-                                <option value="">-- Pilih Klien --</option>
-                                <option v-for="c in clients" :value="c.client_id">{{ c.client_name }}</option>
-                            </select>
-                            <p v-if="form.errors.client_id" class="text-red-500 text-xs mt-1">{{ form.errors.client_id }}</p>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium">Manajer Proyek</label>
-                            <select v-model="form.manager_id" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm">
-                                <option value="">-- Tidak Ada --</option>
-                                <option v-for="m in managers" :value="m.id">{{ m.first_name }} {{ m.last_name }}</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="grid grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-sm font-medium">Tanggal Mulai *</label>
-                            <input v-model="form.start_date" type="date" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm" required />
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium">Tanggal Selesai (Estimasi)</label>
-                            <input v-model="form.end_date" type="date" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm" />
-                        </div>
-                    </div>
-                    <div class="grid grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-sm font-medium">Estimasi Budget Biaya</label>
-                            <input v-model="form.estimated_budget" type="number" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm" />
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium">Estimasi Pendapatan</label>
-                            <input v-model="form.estimated_revenue" type="number" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm" />
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium">Status *</label>
-                        <select v-model="form.status" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm" required>
-                            <option value="draft">Draft</option>
-                            <option value="active">Aktif</option>
-                            <option value="on_hold">Ditangguhkan</option>
-                            <option value="completed">Selesai</option>
-                            <option value="cancelled">Dibatalkan</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium">Deskripsi / Lingkup Pekerjaan</label>
-                        <textarea v-model="form.description" rows="3" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm" placeholder="Opsional..."></textarea>
-                    </div>
-                    <div class="pt-4 flex justify-end gap-3">
-                        <Link :href="route('admin.projects.index')" class="px-4 py-2 border border-gray-300 rounded-md text-sm hover:bg-gray-50">Batal</Link>
-                        <button type="submit" :disabled="form.processing" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700">Simpan Proyek</button>
-                    </div>
-                </form>
-            </div>
-        </div>
+        </form>
     </AuthenticatedLayout>
 </template>

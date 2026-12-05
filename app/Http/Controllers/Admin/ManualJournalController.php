@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\ManualJournal\StoreManualJournalRequest;
+use App\Http\Requests\Admin\ManualJournal\UpdateManualJournalRequest;
 use App\Models\ManualJournal;
 use App\Models\ChartOfAccount;
 use App\Services\AccountingService;
@@ -96,22 +98,9 @@ class ManualJournalController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreManualJournalRequest $request): RedirectResponse
     {
-        if ($this->isDateClosed($request->entry_date)) {
-            $year = \Carbon\Carbon::parse($request->entry_date)->year;
-            return back()->with('error', "Gagal: Tahun buku $year sudah ditutup. Tidak bisa menambah transaksi mundur.")->withInput();
-        }
-
-        $validated = $request->validate([
-            'entry_date' => 'required|date',
-            'description' => 'required|string|max:1000',
-            'entries' => 'required|array|min:2',
-            'entries.*.account_id' => 'required|exists:chart_of_accounts,account_id',
-            'entries.*.debit' => 'nullable|numeric|min:0',
-            'entries.*.credit' => 'nullable|numeric|min:0',
-            'entries.*.description' => 'nullable|string|max:255',
-        ]);
+        $validated = $request->validated();
 
         $totalDebit = 0; $totalCredit = 0; $journalEntries = [];
 
@@ -119,20 +108,11 @@ class ManualJournalController extends Controller implements HasMiddleware
             $debit = (float)($entry['debit'] ?? 0);
             $credit = (float)($entry['credit'] ?? 0);
 
-            if ($debit > 0 && $credit > 0) return back()->with('error', 'Satu baris tidak boleh Debit & Kredit.')->withInput();
             if ($debit == 0 && $credit == 0) continue;
             
             $totalDebit += $debit;
             $totalCredit += $credit;
             $journalEntries[] = $entry;
-        }
-
-        if ($totalDebit <= 0) {
-            return back()->with('error', 'Gagal: Total jurnal tidak boleh Rp 0.')->withInput();
-        }
-
-        if (round($totalDebit, 2) != round($totalCredit, 2)) {
-            return back()->with('error', 'Jurnal tidak seimbang!')->withInput();
         }
         
         DB::beginTransaction();
@@ -232,42 +212,22 @@ class ManualJournalController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function update(Request $request, ManualJournal $manualJournal): RedirectResponse
+    public function update(UpdateManualJournalRequest $request, ManualJournal $manualJournal): RedirectResponse
     {
         if ($error = $this->checkTransactionLock($manualJournal->entry_date, $manualJournal->journal_number, $manualJournal->description)) {
             return back()->with('error', $error);
         }
 
-        if ($request->filled('entry_date') && $this->isDateClosed($request->entry_date)) {
-            $year = \Carbon\Carbon::parse($request->entry_date)->year;
-            return back()->with('error', "Gagal Update: Tanggal baru berada di tahun $year yang sudah ditutup.")->withInput();
-        }
-
-        $validated = $request->validate([
-            'entry_date' => 'required|date',
-            'description' => 'required|string|max:1000',
-            'entries' => 'required|array|min:2',
-            'entries.*.account_id' => 'required|exists:chart_of_accounts,account_id',
-            'entries.*.debit' => 'nullable|numeric|min:0',
-            'entries.*.credit' => 'nullable|numeric|min:0',
-            'entries.*.description' => 'nullable|string|max:255',
-        ]);
+        $validated = $request->validated();
         
         $totalDebit = 0; $totalCredit = 0; $journalEntries = [];
         foreach ($validated['entries'] as $entry) {
             $debit = (float)($entry['debit'] ?? 0);
             $credit = (float)($entry['credit'] ?? 0);
-            if ($debit > 0 && $credit > 0) return back()->with('error', 'Error: Satu baris ada Debit & Kredit.')->withInput();
             if ($debit == 0 && $credit == 0) continue;
             $totalDebit += $debit; $totalCredit += $credit;
             $journalEntries[] = $entry;
         }
-
-        if ($totalDebit <= 0) {
-            return back()->with('error', 'Gagal: Total jurnal tidak boleh Rp 0.')->withInput();
-        }
-
-        if (round($totalDebit, 2) != round($totalCredit, 2)) return back()->with('error', 'Jurnal tidak seimbang!')->withInput();
 
         DB::beginTransaction();
         try {

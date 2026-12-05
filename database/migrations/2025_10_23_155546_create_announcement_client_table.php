@@ -17,10 +17,21 @@ return new class extends Migration
                 ->onDelete('cascade');
             $table->primary(['announcement_id', 'client_id']);
         });
+
+        Schema::create('announcement_user', function (Blueprint $table) {
+            $table->foreignId('announcement_id')
+                ->constrained('announcements')
+                ->onDelete('cascade');
+            $table->foreignId('user_id')
+                ->constrained('users', 'user_id')
+                ->onDelete('cascade');
+            $table->primary(['announcement_id', 'user_id']);
+        });
     }
 
     public function down(): void
     {
+        Schema::dropIfExists('announcement_user');
         Schema::dropIfExists('announcement_client');
     }
 };

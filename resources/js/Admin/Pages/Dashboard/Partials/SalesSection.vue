@@ -104,7 +104,7 @@ const getStatusClass = (status) => {
         unpaid: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/20 dark:text-red-400 dark:border-red-900/30',
         rejected: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/20 dark:text-red-400 dark:border-red-900/30',
     };
-    return map[status] || 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700';
+    return map[status] || 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-700';
 };
 
 const getStatusLabel = (status) => {
@@ -124,45 +124,45 @@ const getStatusLabel = (status) => {
              ROW 1: Sales Summary Stat Cards
         ================================================================ -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-4">
-            <div class="bg-blue-50/60 dark:bg-blue-950/10 border border-blue-200 dark:border-blue-900/30 rounded-lg p-5 flex items-center gap-4">
-                <div class="w-11 h-11 rounded-lg bg-blue-500/10 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+            <div class="bg-blue-50/60 dark:bg-blue-950/10 border border-blue-200 dark:border-blue-900/30 rounded-md p-5 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-md bg-blue-500/10 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                     <ShoppingCart :size="22" />
                 </div>
                 <div>
-                    <p class="text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-widest">Total Sales Order</p>
+                    <p class="text-[10px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Total Sales Order</p>
                     <p class="text-2xl font-black text-slate-900 dark:text-white font-mono mt-0.5">{{ stats.so_breakdown.total }}</p>
                     <p class="text-[11px] text-blue-600 dark:text-blue-400 font-semibold mt-0.5" title="Nilai dihitung berdasarkan proporsi persentase komisi Sales Utama dan Sales Melayani">Omset (Disesuaikan Split Komisi): {{ formatCurrency(stats.so_breakdown.total_value) }}</p>
                 </div>
             </div>
 
-            <div class="bg-indigo-50/60 dark:bg-indigo-950/10 border border-indigo-200 dark:border-indigo-900/30 rounded-lg p-5 flex items-center gap-4">
-                <div class="w-11 h-11 rounded-lg bg-indigo-500/10 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+            <div class="bg-indigo-50/60 dark:bg-indigo-950/10 border border-indigo-200 dark:border-indigo-900/30 rounded-md p-5 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-md bg-indigo-500/10 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
                     <Clock :size="22" />
                 </div>
                 <div>
-                    <p class="text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-widest">SO Diproses</p>
+                    <p class="text-[10px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">SO Diproses</p>
                     <p class="text-2xl font-black text-slate-900 dark:text-white font-mono mt-0.5">{{ stats.so_breakdown.processing }}</p>
                     <p class="text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold mt-0.5">Sedang Berjalan</p>
                 </div>
             </div>
 
-            <div class="bg-yellow-50/60 dark:bg-yellow-950/10 border border-yellow-200 dark:border-yellow-900/30 rounded-lg p-5 flex items-center gap-4">
-                <div class="w-11 h-11 rounded-lg bg-yellow-500/10 dark:bg-yellow-900/30 text-yellow-600 dark:text-yellow-400 flex items-center justify-center shrink-0">
+            <div class="bg-yellow-50/60 dark:bg-yellow-950/10 border border-yellow-200 dark:border-yellow-900/30 rounded-md p-5 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-md bg-yellow-500/10 dark:bg-yellow-900/30 text-yellow-600 dark:text-yellow-400 flex items-center justify-center shrink-0">
                     <Check :size="22" />
                 </div>
                 <div>
-                    <p class="text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-widest">SO Disetujui</p>
+                    <p class="text-[10px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">SO Disetujui</p>
                     <p class="text-2xl font-black text-slate-900 dark:text-white font-mono mt-0.5">{{ stats.so_breakdown.approved }}</p>
                     <p class="text-[11px] text-yellow-600 dark:text-yellow-400 font-semibold mt-0.5">Siap Proses</p>
                 </div>
             </div>
 
-            <div class="bg-green-50/60 dark:bg-green-950/10 border border-green-200 dark:border-green-900/30 rounded-lg p-5 flex items-center gap-4">
-                <div class="w-11 h-11 rounded-lg bg-green-500/10 dark:bg-green-900/30 text-green-600 dark:text-green-400 flex items-center justify-center shrink-0">
+            <div class="bg-green-50/60 dark:bg-green-950/10 border border-green-200 dark:border-green-900/30 rounded-md p-5 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-md bg-green-500/10 dark:bg-green-900/30 text-green-600 dark:text-green-400 flex items-center justify-center shrink-0">
                     <CheckCircle :size="22" />
                 </div>
                 <div>
-                    <p class="text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-widest">SO Selesai</p>
+                    <p class="text-[10px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">SO Selesai</p>
                     <p class="text-2xl font-black text-slate-900 dark:text-white font-mono mt-0.5">{{ stats.so_breakdown.completed }}</p>
                     <p class="text-[11px] text-green-600 dark:text-green-400 font-semibold mt-0.5">Dikirim & Diterima</p>
                 </div>
@@ -186,8 +186,8 @@ const getStatusLabel = (status) => {
             </div>
 
             <!-- SO Status Breakdown -->
-            <div class="bg-white dark:bg-zinc-900 border border-gray-150 dark:border-zinc-800 p-5 rounded-lg shadow-sm">
-                <div class="flex items-center gap-2 border-b border-gray-100 dark:border-zinc-800 pb-3 mb-4">
+            <div class="bg-white dark:bg-gray-900 border border-gray-150 dark:border-gray-800 p-5 rounded-md shadow-sm">
+                <div class="flex items-center gap-2 border-b border-gray-100 dark:border-gray-800 pb-3 mb-4">
                     <Users :size="16" class="text-blue-500 shrink-0" />
                     <h4 class="font-bold text-gray-900 dark:text-white text-sm">Status Alokasi Sales Order</h4>
                 </div>
@@ -199,8 +199,8 @@ const getStatusLabel = (status) => {
                         { label: 'SO Selesai', value: stats.so_breakdown.completed, cls: 'bg-green-50 text-green-700 border-green-200 dark:bg-green-950/20 dark:text-green-400 dark:border-green-900/30' },
                         { label: 'SO Dibatalkan', value: stats.so_breakdown.rejected, cls: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/20 dark:text-red-400 dark:border-red-900/30' },
                     ]" :key="item.label"
-                    class="flex justify-between items-center text-xs py-2 border-b border-gray-100 dark:border-zinc-800 last:border-0">
-                        <span class="text-slate-500 dark:text-zinc-400">{{ item.label }}</span>
+                    class="flex justify-between items-center text-xs py-2 border-b border-gray-100 dark:border-gray-800 last:border-0">
+                        <span class="text-slate-500 dark:text-gray-400">{{ item.label }}</span>
                         <span class="font-bold font-mono px-2 py-0.5 rounded border text-[11px]" :class="item.cls">
                             {{ item.value }} Dokumen
                         </span>
@@ -212,8 +212,8 @@ const getStatusLabel = (status) => {
         <!-- ================================================================
              ROW 4: Recent Sales Orders Table — FULL WIDTH
         ================================================================ -->
-        <div class="bg-white dark:bg-zinc-900 border border-gray-150 dark:border-zinc-800 rounded-lg shadow-sm overflow-hidden">
-            <div class="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 dark:border-zinc-800">
+        <div class="bg-white dark:bg-gray-900 border border-gray-150 dark:border-gray-800 rounded-md shadow-sm overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 dark:border-gray-800">
                 <div class="flex items-center gap-2">
                     <span class="w-1.5 h-4 bg-blue-500 rounded-full"></span>
                     <h4 class="font-bold text-gray-900 dark:text-white text-sm">Pesanan Penjualan Terakhir (Sales Order)</h4>
@@ -223,8 +223,8 @@ const getStatusLabel = (status) => {
                 </Link>
             </div>
             <div class="overflow-auto max-h-[320px]">
-                <table class="w-full text-xs text-left text-gray-500 dark:text-zinc-400">
-                    <thead class="sticky top-0 z-10 text-[10px] text-gray-600 uppercase bg-gray-50/95 dark:bg-zinc-800/95 backdrop-blur-sm dark:text-zinc-400">
+                <table class="w-full text-xs text-left text-gray-500 dark:text-gray-400">
+                    <thead class="sticky top-0 z-10 text-[10px] text-gray-600 uppercase bg-gray-50/95 dark:bg-gray-800/95 backdrop-blur-sm dark:text-gray-400">
                         <tr>
                             <th class="px-5 py-3">No. SO & Tanggal</th>
                             <th class="px-5 py-3">Klien & Sales</th>
@@ -234,7 +234,7 @@ const getStatusLabel = (status) => {
                     </thead>
                     <tbody>
                         <tr v-for="so in recentClientOrders" :key="so.order_id" 
-                            class="border-b border-gray-100 dark:border-zinc-800 hover:bg-gray-50/50 dark:hover:bg-zinc-800/30 transition-colors">
+                            class="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors">
                             <td class="px-5 py-3">
                                 <Link :href="route('admin.sales-orders.show', so.order_id)" class="font-bold text-slate-900 dark:text-white hover:underline font-mono text-[11px]">
                                     {{ so.order_number }}
@@ -242,8 +242,8 @@ const getStatusLabel = (status) => {
                                 <span class="text-[10px] text-gray-400 font-mono mt-0.5 block">{{ formatDate(so.order_date) }}</span>
                             </td>
                             <td class="px-5 py-3">
-                                <span class="font-semibold text-slate-800 dark:text-zinc-200 block">{{ so.client?.client_name || '-' }}</span>
-                                <span class="text-[10px] text-gray-400 dark:text-zinc-500 block">Sales: {{ so.salesperson ? `${so.salesperson.first_name} ${so.salesperson.last_name || ''}`.trim() : '-' }}</span>
+                                <span class="font-semibold text-slate-800 dark:text-gray-200 block">{{ so.client?.client_name || '-' }}</span>
+                                <span class="text-[10px] text-gray-400 dark:text-gray-500 block">Sales: {{ so.salesperson ? `${so.salesperson.first_name} ${so.salesperson.last_name || ''}`.trim() : '-' }}</span>
                             </td>
                             <td class="px-5 py-3 text-right font-bold text-slate-900 dark:text-white font-mono">
                                 {{ formatCurrency(so.total_amount) }}
@@ -255,7 +255,7 @@ const getStatusLabel = (status) => {
                             </td>
                         </tr>
                         <tr v-if="!recentClientOrders || recentClientOrders.length === 0">
-                            <td colspan="4" class="px-5 py-8 text-center text-gray-400 dark:text-zinc-500">Belum ada pesanan penjualan.</td>
+                            <td colspan="4" class="px-5 py-8 text-center text-gray-400 dark:text-gray-500">Belum ada pesanan penjualan.</td>
                         </tr>
                     </tbody>
                 </table>

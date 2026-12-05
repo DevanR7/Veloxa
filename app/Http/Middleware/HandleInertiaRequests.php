@@ -6,6 +6,8 @@ use Illuminate\Http\Request;
 use Inertia\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
+use App\Models\Setting;
 use App\Models\Announcement;
 use App\Models\Client;
 
@@ -66,6 +68,35 @@ class HandleInertiaRequests extends Middleware
                     return '1.0.0';
                 }
             }),
+
+            // 1b. Identitas Branding & Logo Perusahaan (Dual-Mode Smart Fallback)
+            'companyBranding' => fn () => Cache::remember('company_branding', 3600, function () {
+                try {
+                    $settings = Setting::getAllSettings();
+                    $hasCustomIcon = !empty($settings['company_logo_icon']) && Storage::disk('public')->exists($settings['company_logo_icon']);
+                    $hasCustomFull = !empty($settings['company_logo_full']) && Storage::disk('public')->exists($settings['company_logo_full']);
+
+                    return [
+                        'name' => $settings['company_name'] ?? 'Trois Dinamika Sentosa',
+                        'logo_icon' => $hasCustomIcon 
+                            ? asset('storage/' . $settings['company_logo_icon']) 
+                            : asset('images/TDS-favicon.png'),
+                        'logo_full' => $hasCustomFull 
+                            ? asset('storage/' . $settings['company_logo_full']) 
+                            : asset('images/TDS-side-text.png'),
+                        'has_custom_icon' => $hasCustomIcon,
+                        'has_custom_full' => $hasCustomFull,
+                    ];
+                } catch (\Exception $e) {
+                    return [
+                        'name' => 'Trois Dinamika Sentosa',
+                        'logo_icon' => asset('images/TDS-favicon.png'),
+                        'logo_full' => asset('images/TDS-side-text.png'),
+                        'has_custom_icon' => false,
+                        'has_custom_full' => false,
+                    ];
+                }
+            }),
             
             // 2. Status Bawaan Laravel (Reset Password dll)
             'status' => $request->session()->get('status'),
@@ -80,7 +111,13 @@ class HandleInertiaRequests extends Middleware
             // 4. Pengumuman Internal/Broadcast untuk Dashboard (Vue)
             'announcements' => fn () => $request->user() 
                 ? Announcement::where('is_active', true)
-                    ->whereIn('type', ['internal', 'broadcast'])
+                    ->where('target_audience', 'staff')
+                    ->where(function ($q) use ($request) {
+                        $q->where('type', 'broadcast')
+                          ->orWhereHas('users', function ($uq) use ($request) {
+                              $uq->where('users.user_id', $request->user()->user_id);
+                          });
+                    })
                     ->latest()
                     ->take(5)
                     ->get(['id', 'title', 'content', 'created_at'])

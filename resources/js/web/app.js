@@ -1,5 +1,5 @@
 /**
- * Veloxa / IndustrialPRO Public Web Script
+ * Trois Dinamika Sentosa / IndustrialPRO Public Web Script
  */
 
 document.addEventListener('DOMContentLoaded', () => {

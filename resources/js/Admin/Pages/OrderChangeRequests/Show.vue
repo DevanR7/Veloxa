@@ -96,6 +96,7 @@ const openConfirmModal = (actionType) => {
 };
 
 const executeConfirm = () => {
+    if (form.processing) return;
     form.action = pendingAction.value;
     form.post(route('admin.order-change-requests.process', props.changeRequest.request_id), {
         onSuccess: () => {
@@ -129,18 +130,18 @@ const executeConfirm = () => {
         <!-- Executive Financial Impact Summary Banner (Grid 3 Stat Boxes) -->
         <div class="mb-6 grid grid-cols-1 md:grid-cols-3 gap-4">
             <!-- Box 1: Total Semula -->
-            <div class="p-4 bg-white dark:bg-gray-900 rounded-xl border border-gray-150 dark:border-gray-800 shadow-xs flex items-start justify-between">
+            <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/80 dark:border-gray-700/60 shadow-2xs flex items-start justify-between">
                 <div class="pr-2">
                     <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1">Total Semula (SO Asli)</span>
                     <h3 class="text-xl font-black font-mono text-gray-900 dark:text-white break-words">{{ formatCurrency(orderComparison.originalTotal) }}</h3>
                 </div>
-                <div class="p-2.5 bg-gray-100 dark:bg-gray-800 rounded-lg text-gray-500 shrink-0">
+                <div class="p-2.5 bg-gray-100 dark:bg-gray-800 rounded-md text-gray-500 shrink-0">
                     <Calculator :size="20" />
                 </div>
             </div>
 
             <!-- Box 2: Total Baru (Estimasi) -->
-            <div class="p-4 rounded-xl border shadow-xs flex items-start justify-between" :class="changeRequest.request_type === 'cancel' ? 'bg-rose-50/50 border-rose-200 dark:bg-rose-950/20 dark:border-rose-900/40' : 'bg-blue-50/50 border-blue-200 dark:bg-blue-950/20 dark:border-blue-900/40'">
+            <div class="p-4 rounded-md border shadow-2xs flex items-start justify-between" :class="changeRequest.request_type === 'cancel' ? 'bg-rose-50/50 border-rose-200 dark:bg-rose-950/20 dark:border-rose-900/40' : 'bg-blue-50/50 border-blue-200 dark:bg-blue-950/20 dark:border-blue-900/40'">
                 <div class="pr-2">
                     <span class="text-[10px] font-bold uppercase tracking-wider block mb-1 break-words" :class="changeRequest.request_type === 'cancel' ? 'text-rose-600 dark:text-rose-400' : 'text-blue-600 dark:text-blue-400'">
                         {{ changeRequest.request_type === 'cancel' ? 'Total Jika Dibatalkan' : 'Total Baru (Diajukan)' }}
@@ -149,13 +150,13 @@ const executeConfirm = () => {
                         {{ formatCurrency(orderComparison.newTotal) }}
                     </h3>
                 </div>
-                <div class="p-2.5 rounded-lg shrink-0" :class="changeRequest.request_type === 'cancel' ? 'bg-rose-100 text-rose-600 dark:bg-rose-900/40' : 'bg-blue-100 text-blue-600 dark:bg-blue-900/40'">
+                <div class="p-2.5 rounded-md shrink-0" :class="changeRequest.request_type === 'cancel' ? 'bg-rose-100 text-rose-600 dark:bg-rose-900/40' : 'bg-blue-100 text-blue-600 dark:bg-blue-900/40'">
                     <component :is="changeRequest.request_type === 'cancel' ? FileWarning : ArrowRightLeft" :size="20" />
                 </div>
             </div>
 
             <!-- Box 3: Selisih Dampak Finansial -->
-            <div class="p-4 bg-white dark:bg-gray-900 rounded-xl border border-gray-150 dark:border-gray-800 shadow-xs flex items-start justify-between">
+            <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/80 dark:border-gray-700/60 shadow-2xs flex items-start justify-between">
                 <div class="pr-2">
                     <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1">Dampak Perubahan Nilai</span>
                     <div class="flex items-baseline gap-2 flex-wrap">
@@ -167,7 +168,7 @@ const executeConfirm = () => {
                         </span>
                     </div>
                 </div>
-                <div class="p-2.5 rounded-lg shrink-0" :class="orderComparison.diff < 0 ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/40' : (orderComparison.diff > 0 ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40' : 'bg-gray-100 text-gray-500')">
+                <div class="p-2.5 rounded-md shrink-0" :class="orderComparison.diff < 0 ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/40' : (orderComparison.diff > 0 ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40' : 'bg-gray-100 text-gray-500')">
                     <TrendingDown v-if="orderComparison.diff < 0" :size="20" />
                     <ArrowUpRight v-else-if="orderComparison.diff > 0" :size="20" />
                     <Calculator v-else :size="20" />
@@ -184,7 +185,7 @@ const executeConfirm = () => {
                     <CardSection :title="changeRequest.request_type === 'cancel' ? 'Permintaan Pembatalan Order Total' : 'Rincian Penyesuaian Komoditas Item'" :icon="changeRequest.request_type === 'cancel' ? FileWarning : ArrowRightLeft">
                         
                         <!-- JIKA CANCEL -->
-                        <div v-if="changeRequest.request_type === 'cancel'" class="p-6 bg-rose-50 dark:bg-rose-950/20 rounded-xl border border-rose-200 dark:border-rose-900/60 flex items-start gap-4">
+                        <div v-if="changeRequest.request_type === 'cancel'" class="p-6 bg-rose-50 dark:bg-rose-950/20 rounded-md border border-rose-200 dark:border-rose-900/60 flex items-start gap-4">
                             <FileWarning :size="36" class="text-rose-500 shrink-0 mt-0.5" />
                             <div class="space-y-2">
                                 <h3 class="text-base font-bold text-rose-900 dark:text-rose-200">Permohonan Pembatalan Menyeluruh</h3>
@@ -254,7 +255,7 @@ const executeConfirm = () => {
                             </div>
 
                             <!-- RINGKASAN SUB-TOTAL -->
-                            <div class="p-4 bg-gray-50/70 dark:bg-gray-800/40 rounded-xl border border-gray-200 dark:border-gray-700 flex justify-between items-center flex-wrap gap-2">
+                            <div class="p-4 bg-gray-50/70 dark:bg-gray-800/40 rounded-md border border-gray-200 dark:border-gray-700 flex justify-between items-center flex-wrap gap-2">
                                 <span class="text-sm font-bold text-gray-600 dark:text-gray-400 flex items-center gap-1.5"><Calculator :size="18"/> Estimasi Subtotal Baru dari Ajuan Klien</span>
                                 <span class="text-xl font-black font-mono text-indigo-600 dark:text-indigo-400">{{ formatCurrency(orderComparison.newTotal) }}</span>
                             </div>
@@ -324,7 +325,7 @@ const executeConfirm = () => {
                 <CardWrapper class="h-fit">
                     <CardSection title="Target Dokumen & Identitas" :icon="FileText">
                         <div class="space-y-4 text-sm">
-                            <div class="p-4 bg-indigo-50/70 dark:bg-indigo-950/30 rounded-xl border border-indigo-150 dark:border-indigo-900/50 space-y-2">
+                            <div class="p-4 bg-indigo-50/70 dark:bg-indigo-950/30 rounded-md border border-indigo-150 dark:border-indigo-900/50 space-y-2">
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="text-xs font-black uppercase tracking-wider text-indigo-500">Target Dokumen SO</span>
                                     <span class="text-[10px] font-black uppercase px-2 py-0.5 rounded border bg-amber-50 text-amber-700 border-amber-200 shrink-0">
@@ -365,7 +366,7 @@ const executeConfirm = () => {
                 <!-- CARD PESAN / ALASAN KLIEN -->
                 <CardWrapper>
                     <CardSection title="Pesan & Alasan Pengajuan Klien" :icon="MessageSquare">
-                        <div class="p-4 bg-amber-50/50 dark:bg-amber-950/20 rounded-xl border border-amber-200/80 dark:border-amber-900/50 relative overflow-hidden">
+                        <div class="p-4 bg-amber-50/50 dark:bg-amber-950/20 rounded-md border border-amber-200/80 dark:border-amber-900/50 relative overflow-hidden">
                             <div class="flex items-center gap-2 mb-3">
                                 <UserCheck :size="18" class="text-amber-600 dark:text-amber-400 shrink-0" />
                                 <span class="text-sm font-bold text-amber-900 dark:text-amber-200">Catatan dari Pelanggan:</span>
@@ -412,7 +413,7 @@ const executeConfirm = () => {
         <BottomSheet :show="showConfirmModal" :header="pendingAction === 'approve' ? 'Konfirmasi Persetujuan Ajuan' : 'Konfirmasi Penolakan Ajuan'" maxWidth="32rem" @close="showConfirmModal = false">
             <div class="p-2 space-y-4">
                 <div class="flex items-start gap-3">
-                    <div class="p-2.5 rounded-xl shrink-0" :class="pendingAction === 'approve' ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 border border-emerald-200' : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 border border-rose-200'">
+                    <div class="p-2.5 rounded-md shrink-0" :class="pendingAction === 'approve' ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 border border-emerald-200' : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 border border-rose-200'">
                         <component :is="pendingAction === 'approve' ? CheckCircle : XCircle" :size="24" />
                     </div>
                     <div class="space-y-1.5">

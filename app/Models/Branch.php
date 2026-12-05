@@ -16,7 +16,13 @@ class Branch extends Model
         'is_hq',
         'inventory_source_branch_id',
         'address',
-        'phone'
+        'phone',
+        'province_name',
+        'city_name',
+        'district_name',
+        'subdistrict_id',
+        'postal_code',
+        'contact_person',
     ];
 
     protected $casts = [

@@ -386,27 +386,27 @@ const handleCashflowClick = async (params) => {
         ================================================================ -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <!-- Saldo Kas & Bank Card -->
-            <div class="bg-slate-50 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-700/80 rounded-lg p-5 flex items-center justify-between">
+            <div class="bg-slate-50 dark:bg-gray-800/50 border border-slate-200 dark:border-gray-700/80 rounded-md p-5 flex items-center justify-between">
                 <div class="text-left">
-                    <p class="text-slate-500 dark:text-zinc-400 text-[11px] font-bold uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
+                    <p class="text-slate-500 dark:text-gray-400 text-[11px] font-bold uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
                         <Wallet :size="13" class="text-slate-400" /> Saldo Kas & Bank Aktif
                     </p>
-                    <h3 class="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-none">
+                    <h3 class="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-none font-mono">
                         {{ formatCurrency(stats.liquidity_balance) }}
                     </h3>
                 </div>
-                <div class="w-14 h-14 bg-white dark:bg-zinc-800 rounded-lg flex items-center justify-center shrink-0 border border-slate-200 dark:border-zinc-700 shadow-sm">
-                    <Landmark :size="26" class="text-slate-700 dark:text-zinc-200" />
+                <div class="w-14 h-14 bg-white dark:bg-gray-800 rounded-md flex items-center justify-center shrink-0 border border-slate-200 dark:border-gray-700 shadow-sm">
+                    <Landmark :size="26" class="text-slate-700 dark:text-gray-200" />
                 </div>
             </div>
 
             <!-- Menunggu Kliring Card -->
-            <div class="bg-amber-50/60 dark:bg-amber-950/10 border border-amber-200 dark:border-amber-900/30 rounded-lg p-5 flex items-center justify-between">
+            <div class="bg-amber-50/60 dark:bg-amber-950/10 border border-amber-200 dark:border-amber-900/30 rounded-md p-5 flex items-center justify-between">
                 <div class="text-left">
                     <p class="text-amber-600 dark:text-amber-500 text-[11px] font-bold uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
                         <ShieldAlert :size="13" /> Menunggu Kliring
                     </p>
-                    <h3 class="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-none">
+                    <h3 class="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-none font-mono">
                         {{ formatCurrency(pendingActions.pending_clearance_amount) }}
                     </h3>
                     <p class="text-[11px] text-amber-600 dark:text-amber-400 font-medium mt-1">
@@ -414,7 +414,7 @@ const handleCashflowClick = async (params) => {
                     </p>
                 </div>
                 <Link :href="route('admin.payment-clearance.index')" 
-                    class="shrink-0 bg-amber-100 dark:bg-amber-900/30 border border-amber-300 dark:border-amber-800/50 text-amber-800 dark:text-amber-400 hover:bg-amber-200 dark:hover:bg-amber-900/50 px-4 py-2.5 rounded-lg text-xs font-bold transition-colors">
+                    class="shrink-0 bg-amber-100 dark:bg-amber-900/30 border border-amber-300 dark:border-amber-800/50 text-amber-800 dark:text-amber-400 hover:bg-amber-200 dark:hover:bg-amber-900/50 px-4 py-2.5 rounded-md text-xs font-bold transition-colors">
                     Tinjau →
                 </Link>
             </div>
@@ -557,45 +557,45 @@ const handleCashflowClick = async (params) => {
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <ChartCard title="Komposisi Pengeluaran" :option="expensePieOption" height="330px" @chart-click="handleExpensePieClick">
                 <template #header-actions>
-                    <span class="text-xs text-gray-500 bg-gray-100 dark:bg-zinc-800 px-2 py-1 rounded">M-T-D</span>
+                    <span class="text-xs text-gray-500 bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded">M-T-D</span>
                 </template>
             </ChartCard>
 
             <!-- Ringkasan Pertumbuhan -->
-            <div class="bg-white dark:bg-zinc-900 rounded-lg border border-gray-100 dark:border-zinc-800 p-5 shadow-sm flex flex-col justify-between">
+            <div class="bg-white dark:bg-gray-900 rounded-md border border-gray-100 dark:border-gray-800 p-5 shadow-sm flex flex-col justify-between">
                 <div>
                     <h3 class="font-bold text-gray-800 dark:text-gray-100 text-sm flex items-center gap-2 mb-4">
                         <span class="w-1.5 h-4 bg-primary-600 rounded-full"></span>
                         Indikator Kinerja & Rasio (KPI)
                     </h3>
                     <div class="space-y-3">
-                        <div class="flex justify-between items-center py-2.5 border-b border-gray-100 dark:border-zinc-800" title="(Aset Lancar / Hutang Lancar) * 100">
-                            <span class="text-xs text-slate-500 dark:text-zinc-400">Current Ratio (Likuiditas)</span>
-                            <span class="text-sm font-bold px-2.5 py-1 rounded-lg"
+                        <div class="flex justify-between items-center py-2.5 border-b border-gray-100 dark:border-gray-800" title="(Aset Lancar / Hutang Lancar) * 100">
+                            <span class="text-xs text-slate-500 dark:text-gray-400">Current Ratio (Likuiditas)</span>
+                            <span class="text-sm font-bold font-mono px-2.5 py-1 rounded-md"
                                 :class="stats.current_ratio >= 150 
                                     ? 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400' 
                                     : (stats.current_ratio >= 100 ? 'bg-amber-50 text-amber-700 dark:bg-amber-900/20 dark:text-amber-400' : 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-400')">
                                 {{ stats.current_ratio }}%
                             </span>
                         </div>
-                        <div class="flex justify-between items-center py-2.5 border-b border-gray-100 dark:border-zinc-800" :title="`DIO: ${stats.dio} + DSO: ${stats.dso} - DPO: ${stats.dpo}`">
-                            <span class="text-xs text-slate-500 dark:text-zinc-400">Cash Conversion Cycle (CCC)</span>
-                            <span class="text-sm font-bold px-2.5 py-1 rounded-lg text-blue-700 bg-blue-50 dark:bg-blue-900/20 dark:text-blue-400 cursor-help">
+                        <div class="flex justify-between items-center py-2.5 border-b border-gray-100 dark:border-gray-800" :title="`DIO: ${stats.dio} + DSO: ${stats.dso} - DPO: ${stats.dpo}`">
+                            <span class="text-xs text-slate-500 dark:text-gray-400">Cash Conversion Cycle (CCC)</span>
+                            <span class="text-sm font-bold font-mono px-2.5 py-1 rounded-md text-blue-700 bg-blue-50 dark:bg-blue-900/20 dark:text-blue-400 cursor-help">
                                 {{ stats.ccc }} Hari
                             </span>
                         </div>
-                        <div class="flex justify-between items-center py-2.5 border-b border-gray-100 dark:border-zinc-800">
-                            <span class="text-xs text-slate-500 dark:text-zinc-400">Pertumbuhan Pendapatan (YoY)</span>
-                            <span class="text-sm font-bold px-2.5 py-1 rounded-lg"
+                        <div class="flex justify-between items-center py-2.5 border-b border-gray-100 dark:border-gray-800">
+                            <span class="text-xs text-slate-500 dark:text-gray-400">Pertumbuhan Pendapatan (YoY)</span>
+                            <span class="text-sm font-bold font-mono px-2.5 py-1 rounded-md"
                                 :class="stats.growth_revenue >= 0 
                                     ? 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400' 
                                     : 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-400'">
                                 {{ stats.growth_revenue >= 0 ? '+' : '' }}{{ stats.growth_revenue }}%
                             </span>
                         </div>
-                        <div class="flex justify-between items-center py-2.5 border-b border-gray-100 dark:border-zinc-800">
-                            <span class="text-xs text-slate-500 dark:text-zinc-400">Pertumbuhan Laba Bersih (YoY)</span>
-                            <span class="text-sm font-bold px-2.5 py-1 rounded-lg"
+                        <div class="flex justify-between items-center py-2.5 border-b border-gray-100 dark:border-gray-800">
+                            <span class="text-xs text-slate-500 dark:text-gray-400">Pertumbuhan Laba Bersih (YoY)</span>
+                            <span class="text-sm font-bold font-mono px-2.5 py-1 rounded-md"
                                 :class="stats.growth_profit >= 0 
                                     ? 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400' 
                                     : 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-400'">
@@ -603,8 +603,8 @@ const handleCashflowClick = async (params) => {
                             </span>
                         </div>
                         <div class="flex justify-between items-center py-2.5">
-                            <span class="text-xs text-slate-500 dark:text-zinc-400">Target Penjualan Bulan Ini</span>
-                            <span class="text-sm font-bold px-2.5 py-1 rounded-lg"
+                            <span class="text-xs text-slate-500 dark:text-gray-400">Target Penjualan Bulan Ini</span>
+                            <span class="text-sm font-bold font-mono px-2.5 py-1 rounded-md"
                                 :class="forecast.target_percentage >= 80
                                     ? 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400'
                                     : forecast.target_percentage >= 50
@@ -615,8 +615,8 @@ const handleCashflowClick = async (params) => {
                         </div>
                     </div>
                 </div>
-                <div class="mt-4 pt-4 border-t border-gray-100 dark:border-zinc-800">
-                    <p class="text-[11px] text-slate-400 dark:text-zinc-500">Dibanding tahun {{ stats.prevYear }}</p>
+                <div class="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
+                    <p class="text-[11px] text-slate-400 dark:text-gray-500">Dibanding tahun {{ stats.prevYear }}</p>
                 </div>
             </div>
         </div>

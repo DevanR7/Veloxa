@@ -10,7 +10,14 @@
     <div style="max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03); border: 1px solid #e2e8f0;">
         
         <div style="background-color: #0f172a; padding: 30px; text-align: center;">
-            <img src="{{ asset('images/TDS-side-text.png') }}" alt="Trois Dinamika Sentosa Logo" style="height: 38px; width: auto; display: inline-block; vertical-align: middle;">
+            @php
+                $emailLogo = \App\Models\Setting::getValue('company_logo_full');
+                $emailLogoUrl = !empty($emailLogo) && \Illuminate\Support\Facades\Storage::disk('public')->exists($emailLogo)
+                    ? asset('storage/' . $emailLogo)
+                    : asset('images/TDS-side-text.png');
+                $companyName = \App\Models\Setting::getValue('company_name', 'Trois Dinamika Sentosa');
+            @endphp
+            <img src="{{ $emailLogoUrl }}" alt="{{ $companyName }}" style="height: 38px; width: auto; display: inline-block; vertical-align: middle;">
         </div>
 
         <div style="padding: 40px 35px;">

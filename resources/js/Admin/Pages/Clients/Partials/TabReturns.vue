@@ -15,34 +15,44 @@ const formatDate = (dateString) => new Date(dateString).toLocaleDateString('id-I
 </script>
 
 <template>
-    <div v-if="data.length === 0" class="text-center py-10 text-gray-400 italic text-sm">Tidak ada riwayat retur penjualan.</div>
-    <div v-else class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg">
+    <div v-if="data.length === 0" class="text-center py-12 text-gray-400 dark:text-gray-500 italic text-sm">
+        Tidak ada riwayat retur penjualan.
+    </div>
+    <div v-else class="overflow-x-auto border border-gray-200/90 dark:border-gray-800 rounded-md">
         <table class="w-full text-left text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
-            <thead class="bg-gray-50 dark:bg-gray-800/50 text-[11px] uppercase tracking-wider text-gray-500">
+            <thead class="bg-gray-50/70 dark:bg-gray-800/50 text-[11px] uppercase tracking-wider text-gray-500 border-b border-gray-200/90 dark:border-gray-800 font-semibold">
                 <tr>
-                    <th class="p-4 border-b dark:border-gray-700">Tanggal Retur</th>
-                    <th class="p-4 border-b dark:border-gray-700">No. Dokumen Retur</th>
-                    <th class="p-4 border-b dark:border-gray-700">Faktur Terkait</th>
-                    <th class="p-4 border-b dark:border-gray-700 text-right">Nilai Retur</th>
-                    <th class="p-4 border-b dark:border-gray-700"></th>
+                    <th class="p-3.5">Tanggal Retur</th>
+                    <th class="p-3.5">No. Dokumen Retur</th>
+                    <th class="p-3.5">Faktur Terkait</th>
+                    <th class="p-3.5 text-right">Nilai Retur</th>
+                    <th class="p-3.5 text-right">Aksi</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
                 <tr v-for="item in data" :key="item.return_id" class="hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors">
-                    <td class="p-4">{{ formatDate(item.return_date) }}</td>
-                    <td class="p-4">
-                        <div class="font-bold font-mono text-blue-600 dark:text-blue-400">{{ item.return_number }}</div>
+                    <td class="p-3.5 font-mono text-xs">{{ formatDate(item.return_date) }}</td>
+                    <td class="p-3.5">
+                        <Link :href="route('admin.invoice-returns.show', item.return_id)" class="font-bold font-mono text-blue-600 dark:text-blue-400 hover:underline">
+                            {{ item.return_number }}
+                        </Link>
                     </td>
-                    <td class="p-4">
-                        <span class="font-mono text-xs text-indigo-600 dark:text-indigo-400">{{ item.invoice?.invoice_number || '-' }}</span>
+                    <td class="p-3.5 font-mono text-xs text-gray-700 dark:text-gray-300">
+                        {{ item.invoice?.invoice_number || '-' }}
                     </td>
-                    <td class="p-4 text-right font-black text-red-600 dark:text-red-400">{{ formatCurrency(item.total_amount) }}</td>
-                    <td class="p-4 text-right">
-                        <Link :href="route('admin.invoice-returns.show', item.return_id)" class="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-2.5 py-1.5 rounded-lg transition-colors dark:bg-indigo-900/30 dark:text-indigo-400">Detail <ArrowRight :size="14"/></Link>
+                    <td class="p-3.5 text-right font-bold font-mono text-rose-600 dark:text-rose-400">
+                        {{ formatCurrency(item.total_amount) }}
+                    </td>
+                    <td class="p-3.5 text-right">
+                        <Link 
+                            :href="route('admin.invoice-returns.show', item.return_id)" 
+                            class="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 bg-blue-50 dark:bg-blue-900/30 dark:text-blue-400 px-2.5 py-1 rounded-md transition-colors border border-blue-200/60 dark:border-blue-800/50"
+                        >
+                            Detail <ArrowRight :size="13"/>
+                        </Link>
                     </td>
                 </tr>
             </tbody>
         </table>
     </div>
 </template>
-

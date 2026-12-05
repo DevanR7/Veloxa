@@ -8,6 +8,9 @@
     if (str_starts_with($cleanPhone, '0')) {
         $cleanPhone = '62' . substr($cleanPhone, 1);
     }
+    $logoUrl = !empty($settings['company_logo_full']) && \Illuminate\Support\Facades\Storage::disk('public')->exists($settings['company_logo_full'])
+        ? asset('storage/' . $settings['company_logo_full'])
+        : asset('images/TDS-side-text.png');
 @endphp
 
 <footer class="bg-slate-900 text-slate-400 border-t border-slate-800 text-sm">
@@ -18,7 +21,7 @@
             <!-- Column 1: Company Profile (2 spans on desktop) -->
             <div class="lg:col-span-2 space-y-4">
                 <div class="flex items-center gap-3">
-                    <img src="{{ asset('images/TDS-side-text.png') }}" alt="{{ $companyName }}" class="h-9 w-auto max-w-[210px] object-contain" loading="lazy">
+                    <img src="{{ $logoUrl }}" alt="{{ $companyName }}" class="h-9 w-auto max-w-[210px] object-contain" loading="lazy">
                 </div>
                 
                 <p class="text-slate-400 text-xs sm:text-sm leading-relaxed pr-4">

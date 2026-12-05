@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\SalesOrder\StoreSalesOrderRequest;
+use App\Http\Requests\Admin\SalesOrder\UpdateSalesOrderRequest;
+use App\Http\Requests\Admin\SalesOrder\CancelSalesOrderRequest;
 use App\Models\Client;
 use App\Models\Product;
 use App\Models\ClientOrder;
@@ -70,61 +73,41 @@ class SalesOrderController extends Controller implements HasMiddleware
             }
         }
 
-        // Kalkulasi jumlah per tab untuk TabSwitcher badge counter
-        $countQuery = function ($statusCondition = null) use ($baseScope, $isAdminOrManager, $isSalesRole, $employeeId) {
-            $q = ClientOrder::query();
-            $baseScope($q);
-            if ($statusCondition === 'active') {
-                $q->whereNotIn('status', ['rejected', 'draft']);
-            } elseif ($statusCondition === 'draft') {
-                $q->where('status', 'draft');
-                if (!$isAdminOrManager && !$isSalesRole) {
-                    $q->where('employee_id_sales', $employeeId);
-                }
-            } elseif ($statusCondition === 'cancelled') {
-                $q->where('status', 'rejected');
-            } elseif ($statusCondition === 'all') {
-                if (!$isAdminOrManager && !$isSalesRole) {
-                    $q->where(function ($sq) use ($employeeId) {
-                        $sq->where('status', '!=', 'draft')
-                          ->orWhere('employee_id_sales', $employeeId);
-                    });
-                }
-            }
-            return $q->count();
-        };
+        // Konsolidasi Kueri Agregasi SQL (Rule 11)
+        $aggQuery = ClientOrder::query();
+        $baseScope($aggQuery);
+        if (!$isAdminOrManager && !$isSalesRole) {
+            $aggQuery->where(function ($sq) use ($employeeId) {
+                $sq->where('status', '!=', 'draft')
+                  ->orWhere('employee_id_sales', $employeeId);
+            });
+        }
+
+        $agg = $aggQuery->selectRaw("
+            COUNT(*) as all_count,
+            COUNT(CASE WHEN status NOT IN ('rejected', 'draft') THEN 1 END) as active_count,
+            COUNT(CASE WHEN status = 'draft' THEN 1 END) as draft_count,
+            COUNT(CASE WHEN status = 'rejected' THEN 1 END) as cancelled_count,
+            COALESCE(SUM(total_amount), 0) as total_amount,
+            COUNT(CASE WHEN status IN ('pending', 'pending_review') THEN 1 END) as pending_count,
+            COUNT(CASE WHEN status IN ('approved', 'invoiced') THEN 1 END) as approved_count,
+            COALESCE(SUM(CASE WHEN status IN ('approved', 'invoiced') THEN total_amount ELSE 0 END), 0) as approved_amount
+        ")->first();
 
         $counts = [
-            'all' => $countQuery('all'),
-            'active' => $countQuery('active'),
-            'draft' => $countQuery('draft'),
-            'cancelled' => $countQuery('cancelled'),
+            'all' => (int) ($agg->all_count ?? 0),
+            'active' => (int) ($agg->active_count ?? 0),
+            'draft' => (int) ($agg->draft_count ?? 0),
+            'cancelled' => (int) ($agg->cancelled_count ?? 0),
         ];
 
-        // Summary Metric Cards (ERP Analytics)
-        $metricScope = function ($q) use ($baseScope, $isAdminOrManager, $isSalesRole, $employeeId) {
-            $baseScope($q);
-            if (!$isAdminOrManager && !$isSalesRole) {
-                $q->where(function ($sq) use ($employeeId) {
-                    $sq->where('status', '!=', 'draft')
-                      ->orWhere('employee_id_sales', $employeeId);
-                });
-            }
-        };
-
-        $baseMetricQuery = function () use ($metricScope) {
-            $q = ClientOrder::query();
-            $metricScope($q);
-            return $q;
-        };
-
         $metrics = [
-            'totalOrders' => $baseMetricQuery()->count(),
-            'totalAmount' => (float) $baseMetricQuery()->sum('total_amount'),
-            'draftOrders' => $baseMetricQuery()->where('status', 'draft')->count(),
-            'pendingOrders' => $baseMetricQuery()->whereIn('status', ['pending', 'pending_review'])->count(),
-            'approvedOrders' => $baseMetricQuery()->whereIn('status', ['approved', 'invoiced'])->count(),
-            'approvedAmount' => (float) $baseMetricQuery()->whereIn('status', ['approved', 'invoiced'])->sum('total_amount'),
+            'totalOrders' => (int) ($agg->all_count ?? 0),
+            'totalAmount' => (float) ($agg->total_amount ?? 0),
+            'draftOrders' => (int) ($agg->draft_count ?? 0),
+            'pendingOrders' => (int) ($agg->pending_count ?? 0),
+            'approvedOrders' => (int) ($agg->approved_count ?? 0),
+            'approvedAmount' => (float) ($agg->approved_amount ?? 0),
         ];
 
         $uniqueDatesQuery = ClientOrder::query();
@@ -262,44 +245,11 @@ class SalesOrderController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreSalesOrderRequest $request): RedirectResponse
     {
-        Gate::authorize('create', ClientOrder::class);
-
         $isDraft = $request->boolean('is_draft');
 
-        $validated = $request->validate([
-            'client_id' => 'required|exists:clients,client_id',
-            'order_date' => 'required|date',
-            'due_date' => 'nullable|date',
-            'sales_id' => 'nullable|exists:employees,id',
-            'serving_employee_id' => 'nullable|exists:employees,id',
-            'primary_commission_percentage' => 'nullable|numeric|min:0|max:100',
-            'serving_commission_percentage' => 'nullable|numeric|min:0|max:100',
-            'notes' => 'nullable|string',
-            'subtotal' => 'nullable|numeric|min:0',
-            'discount_percentage' => 'nullable|numeric|min:0|max:100',
-            'discount_amount' => 'nullable|numeric|min:0',
-            'apply_disc_fee' => 'nullable|boolean',
-            'disc_fee_percent' => 'nullable|numeric|min:0|max:100',
-            'disc_fee_amount' => 'nullable|numeric|min:0',
-            'apply_rounding_discount' => 'nullable|boolean',
-            'rounding_discount_amount' => 'nullable|numeric',
-            'use_custom_dpp_factor' => 'nullable|boolean',
-            'custom_dpp_factor' => 'nullable|numeric',
-            'taxable_amount' => 'nullable|numeric|min:0',
-            'dpp' => 'nullable|numeric|min:0',
-            'ppn' => 'nullable|numeric|min:0',
-            'total_amount' => 'nullable|numeric|min:0',
-            'products' => $isDraft ? 'nullable|array' : 'required|array|min:1', 
-            'products.*.product_id' => 'required_with:products|exists:products,product_id',
-            'products.*.quantity' => 'required_with:products|numeric|min:0.01', 
-            'products.*.selling_price' => 'required_with:products|numeric|min:0',
-            'products.*.discounts' => 'nullable|array',
-            'products.*.discounts.*.type' => 'nullable|string',
-            'products.*.discounts.*.value' => 'nullable|numeric',
-            'products.*.subtotal' => 'required_with:products|numeric',
-        ]);
+        $validated = $request->validated();
 
         try {
             DB::beginTransaction();
@@ -459,7 +409,7 @@ class SalesOrderController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function update(Request $request, ClientOrder $order): RedirectResponse
+    public function update(UpdateSalesOrderRequest $request, ClientOrder $order): RedirectResponse
     {
         Gate::authorize('update', $order);
         
@@ -469,38 +419,7 @@ class SalesOrderController extends Controller implements HasMiddleware
 
         $isDraft = $request->boolean('is_draft');
 
-        $validated = $request->validate([
-            'client_id' => 'required|exists:clients,client_id',
-            'order_date' => 'required|date',
-            'due_date' => 'nullable|date',
-            'sales_id' => 'nullable|exists:employees,id',
-            'serving_employee_id' => 'nullable|exists:employees,id',
-            'primary_commission_percentage' => 'nullable|numeric|min:0|max:100',
-            'serving_commission_percentage' => 'nullable|numeric|min:0|max:100',
-            'notes' => 'nullable|string',
-            'subtotal' => 'nullable|numeric|min:0',
-            'discount_percentage' => 'nullable|numeric|min:0|max:100',
-            'discount_amount' => 'nullable|numeric|min:0',
-            'apply_disc_fee' => 'nullable|boolean',
-            'disc_fee_percent' => 'nullable|numeric|min:0|max:100',
-            'disc_fee_amount' => 'nullable|numeric|min:0',
-            'apply_rounding_discount' => 'nullable|boolean',
-            'rounding_discount_amount' => 'nullable|numeric',
-            'use_custom_dpp_factor' => 'nullable|boolean',
-            'custom_dpp_factor' => 'nullable|numeric',
-            'taxable_amount' => 'nullable|numeric|min:0',
-            'dpp' => 'nullable|numeric|min:0',
-            'ppn' => 'nullable|numeric|min:0',
-            'total_amount' => 'nullable|numeric|min:0',
-            'products' => $isDraft ? 'nullable|array' : 'required|array|min:1', 
-            'products.*.product_id' => 'required_with:products|exists:products,product_id',
-            'products.*.quantity' => 'required_with:products|numeric|min:0.01', 
-            'products.*.selling_price' => 'required_with:products|numeric|min:0',
-            'products.*.discounts' => 'nullable|array',
-            'products.*.discounts.*.type' => 'nullable|string',
-            'products.*.discounts.*.value' => 'nullable|numeric',
-            'products.*.subtotal' => 'required_with:products|numeric',
-        ]);
+        $validated = $request->validated();
 
         try {
             DB::beginTransaction();
@@ -686,7 +605,7 @@ class SalesOrderController extends Controller implements HasMiddleware
         return back()->with('success', "Persetujuan Pesanan Penjualan {$order->order_number} berhasil dibatalkan. Status kembali ke Pending.");
     }
 
-    public function cancel(Request $request, ClientOrder $order): RedirectResponse
+    public function cancel(CancelSalesOrderRequest $request, ClientOrder $order): RedirectResponse
     {
         Gate::authorize('update', $order);
         
@@ -694,14 +613,12 @@ class SalesOrderController extends Controller implements HasMiddleware
             return back()->with('error', 'Hanya pesanan berstatus Draf, Pending, atau Disetujui yang dapat dibatalkan.');
         }
 
-        $request->validate([
-            'cancel_reason' => 'required|string|max:1000'
-        ]);
+        $validated = $request->validated();
 
         try {
             DB::beginTransaction();
 
-            ClientOrder::cancelDocument($order, 'order_number', $request->cancel_reason);
+            ClientOrder::cancelDocument($order, 'order_number', $validated['cancel_reason']);
             $order->update([
                 'status' => 'rejected',
                 'notes'  => $order->notes . "\n[Sistem: Dibatalkan Manual oleh Admin pada " . now()->format('d-m-Y H:i') . "]"
@@ -751,8 +668,8 @@ class SalesOrderController extends Controller implements HasMiddleware
 
         // Continuous form 9.5" x 5.5" (241.3mm x 139.7mm)
         $pdf = new \TCPDF('L', 'mm', [139.7, 241.3], true, 'UTF-8', false);
-        $pdf->SetCreator('Veloxa ERP');
-        $pdf->SetAuthor('Sistem ERP Veloxa');
+        $pdf->SetCreator('Trois Dinamika Sentosa ERP');
+        $pdf->SetAuthor('Sistem ERP Trois Dinamika Sentosa');
         $pdf->SetTitle('Sales Order - ' . $order->order_number);
         $pdf->SetMargins(10, 8, 10);
         $pdf->setPrintHeader(false);

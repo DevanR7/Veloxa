@@ -5,6 +5,9 @@
     if (str_starts_with($cleanPhone, '0')) {
         $cleanPhone = '62' . substr($cleanPhone, 1);
     }
+    $logoUrl = !empty($settings['company_logo_full']) && \Illuminate\Support\Facades\Storage::disk('public')->exists($settings['company_logo_full'])
+        ? asset('storage/' . $settings['company_logo_full'])
+        : asset('images/TDS-side-text.png');
 @endphp
 
 <!-- Top Notification / Info Bar with Relocated CTAs -->
@@ -61,10 +64,10 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex items-center justify-between h-20 gap-6">
             
-            <!-- Brand Logo with TDS-side-text.png -->
+            <!-- Brand Logo with Smart Fallback -->
             <a href="{{ route('home') }}" class="flex items-center group shrink-0" title="{{ $companyName }}">
                 <img 
-                    src="{{ asset('images/TDS-side-text.png') }}" 
+                    src="{{ $logoUrl }}" 
                     alt="{{ $companyName }}" 
                     class="h-8 sm:h-9 w-auto max-w-[210px] object-contain transition-transform duration-200 group-hover:scale-105"
                     loading="eager"

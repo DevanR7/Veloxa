@@ -1,7 +1,6 @@
 <script setup>
 import { Head, useForm, router, Link } from '@inertiajs/vue3';
 import { computed, watch, ref } from 'vue';
-import axios from 'axios';
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
 import CardWrapper from '@/Components/Card/CardWrapper.vue';
@@ -9,12 +8,12 @@ import CardSection from '@/Components/Card/CardSection.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
+import CurrencyInput from '@/Components/Form/CurrencyInput.vue';
 import DateInput from '@/Components/Form/DateInput.vue';
 import TextareaInput from '@/Components/Form/TextareaInput.vue';
 import SelectInput from '@/Components/Form/SelectInput.vue';
 import FileInput from '@/Components/Form/FileInput.vue';
-import { ArrowLeft, Briefcase, Calendar, FileText, Hash, Link as LinkIcon, User } from 'lucide-vue-next';
-import Tag from 'primevue/tag';
+import { ArrowLeft, Calendar, FileText, User } from 'lucide-vue-next';
 import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
 import { useDraft } from '@/Composables/useDraft.js';
 
@@ -25,7 +24,10 @@ const props = defineProps({
 });
 
 const employeeOptions = computed(() =>
-    (props.employees ?? []).map(e => ({ label: `${e.first_name} ${e.last_name || ''}`.trim(), value: e.id }))
+    (props.employees ?? []).map(e => ({ 
+        label: `${e.first_name} ${e.last_name || ''} (${e.employee_code || '-'})`.trim(), 
+        value: e.id 
+    }))
 );
 
 const departmentOptions = computed(() =>
@@ -37,11 +39,11 @@ const jobTitleOptions = computed(() =>
 );
 
 const typeOptions = [
-    { label: 'PKWT (Kontrak)', value: 'pkwt' },
-    { label: 'PKWTT (Tetap)', value: 'pkwtt' },
+    { label: 'PKWT (Kontrak Waktu Tertentu)', value: 'pkwt' },
+    { label: 'PKWTT (Pegawai Tetap)', value: 'pkwtt' },
     { label: 'Magang (Internship)', value: 'internship' },
-    { label: 'Harian (Daily)', value: 'daily' },
-    { label: 'Freelance', value: 'freelance' }
+    { label: 'Harian Lepas (Daily)', value: 'daily' },
+    { label: 'Freelance / Mitra', value: 'freelance' }
 ];
 
 const form = useForm({
@@ -69,14 +71,12 @@ watch(() => form.contract_type, (newVal) => {
     }
 });
 
-const formatLocal = (date, includeTime = false) => {
+const formatLocalDate = (date) => {
     if (!date) return null;
     const d = new Date(date);
     if (isNaN(d.getTime())) return null;
     const pad = (n) => (n < 10 ? '0' + n : n);
-    const datePart = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-    if (!includeTime) return datePart;
-    return `${datePart} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
 const { lastSaved, hasDraftLoaded, clearDraftAndReload, clearDraft } = useDraft('draft_contract_create', form);
@@ -84,10 +84,10 @@ const { lastSaved, hasDraftLoaded, clearDraftAndReload, clearDraft } = useDraft(
 const submit = () => {
     form.transform((data) => {
         let transformed = { ...data };
-        if (data.start_date) transformed.start_date = formatLocal(data.start_date, true);
-        if (data.end_date) transformed.end_date = formatLocal(data.end_date, true);
-        if (data.effective_date) transformed.effective_date = formatLocal(data.effective_date, true);
-        if (data.probation_end_date) transformed.probation_end_date = formatLocal(data.probation_end_date, true);
+        if (data.start_date) transformed.start_date = formatLocalDate(data.start_date);
+        if (data.end_date) transformed.end_date = formatLocalDate(data.end_date);
+        if (data.effective_date) transformed.effective_date = formatLocalDate(data.effective_date);
+        if (data.probation_end_date) transformed.probation_end_date = formatLocalDate(data.probation_end_date);
         return transformed;
     }).post(route('admin.employee-contracts.store'), {
         preserveScroll: true,
@@ -102,14 +102,14 @@ const submit = () => {
     <Head title="Tambah Kontrak Kerja" />
     
     <AuthenticatedLayout>
-        <PageHeader title="Buat Kontrak Karyawan" subtitle="Buat kontrak baru, magang, atau harian untuk karyawan yang sudah terdaftar.">
+        <PageHeader title="Buat Kontrak Karyawan" subtitle="Buat kontrak baru, magang, harian, atau tetap untuk karyawan yang sudah terdaftar.">
             <Link :href="route('admin.employee-contracts.index')">
                 <SecondaryButton label="Kembali" :icon="ArrowLeft" />
             </Link>
         </PageHeader>
 
         <form @submit.prevent="submit" class="pb-12 space-y-6 max-w-6xl mx-auto">
-            <!-- Section 1: Data Karyawan & Kontrak -->
+            <!-- Section 1: Data Karyawan & Jabatan -->
             <CardWrapper>
                 <CardSection title="Data Karyawan & Jabatan" :icon="User">
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -136,12 +136,11 @@ const submit = () => {
                             :errorMessage="form.errors.job_title_id"
                             placeholder="Pilih Jabatan (Opsional)"
                         />
-                        <TextInput
+                        <CurrencyInput
                             label="Gaji Pokok (Opsional)"
-                            type="number"
                             v-model="form.basic_salary"
                             :errorMessage="form.errors.basic_salary"
-                            placeholder="Contoh: 5000000"
+                            placeholder="Rp 0"
                         />
                         <SelectInput
                             v-model="form.contract_type"
@@ -161,12 +160,11 @@ const submit = () => {
 
             <!-- Section 2: Masa Berlaku -->
             <CardWrapper>
-                <CardSection title="Masa Berlaku" :icon="Calendar">
+                <CardSection title="Masa Berlaku Perjanjian" :icon="Calendar">
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <DateInput
                             v-model="form.start_date"
                             label="Periode Mulai *"
-                            :showTime="true"
                             dateFormat="yy-mm-dd"
                             :errorMessage="form.errors.start_date"
                             required
@@ -178,23 +176,20 @@ const submit = () => {
                             :minDate="form.start_date"
                             :disabled="form.contract_type === 'pkwtt'"
                             :required="['pkwt', 'internship', 'freelance', 'daily'].includes(form.contract_type)"
-                            :showTime="true"
                             dateFormat="yy-mm-dd"
                         />
                         <DateInput
                             v-model="form.effective_date"
                             label="Tanggal Efektif Berlaku"
-                            :showTime="true"
                             dateFormat="yy-mm-dd"
                             :errorMessage="form.errors.effective_date"
                         />
                         <DateInput
                             v-if="form.contract_type === 'pkwtt'"
-                            label="Batas Masa Percobaan"
+                            label="Batas Masa Percobaan (Probation)"
                             v-model="form.probation_end_date"
                             :errorMessage="form.errors.probation_end_date"
                             :minDate="form.start_date"
-                            :showTime="true"
                             dateFormat="yy-mm-dd"
                         />
                     </div>
@@ -220,7 +215,7 @@ const submit = () => {
                         <TextareaInput
                             v-model="form.notes"
                             label="Catatan Tambahan"
-                            placeholder="Cth: Kontrak perpanjangan ke-2"
+                            placeholder="Cth: Perjanjian kerja baru periode 2026-2027"
                             :errorMessage="form.errors.notes"
                             rows="4"
                         />

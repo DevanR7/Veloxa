@@ -957,7 +957,7 @@ const printQuotation = () => {
                                 <div class="flex flex-wrap items-center justify-between gap-1.5">
                                     <div class="flex items-center gap-2">
                                         <span class="font-bold text-gray-800 dark:text-gray-200 text-xs">
-                                            {{ log.actor_type === 'client' ? (quotation.client?.client_name || 'Perusahaan Anda') : 'Tim Sales (Veloxa)' }}
+                                            {{ log.actor_type === 'client' ? (quotation.client?.client_name || 'Perusahaan Anda') : 'Tim Sales (TDS)' }}
                                         </span>
                                         <span class="text-[10px] px-2 py-0.5 rounded-full font-bold" :class="getClientLogBadge(log.action).class">
                                             {{ getClientLogBadge(log.action).label }}
@@ -1141,7 +1141,7 @@ const printQuotation = () => {
                                           'text-slate-900 dark:text-white': log.actor_type === 'admin',
                                           'text-indigo-600 dark:text-indigo-400': log.actor_type === 'client'
                                       }">
-                                    {{ log.actor_type === 'client' ? 'Perusahaan Anda' : 'Veloxa (Admin)' }}
+                                    {{ log.actor_type === 'client' ? 'Perusahaan Anda' : 'TDS (Admin)' }}
                                 </span>
                                 <time class="text-[10px] text-slate-500 font-mono mt-1 sm:mt-0">{{ formatDate(log.created_at) }}</time>
                             </div>

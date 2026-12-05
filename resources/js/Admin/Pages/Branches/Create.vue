@@ -9,10 +9,11 @@ import TextInput from '@/Components/Form/TextInput.vue';
 import SelectInput from '@/Components/Form/SelectInput.vue';
 import TextareaInput from '@/Components/Form/TextareaInput.vue';
 import CheckboxInput from '@/Components/Form/CheckboxInput.vue';
-import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
+import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
+import AddressRegionSelector from '@/Components/Form/AddressRegionSelector.vue';
 
-import { Save, Building2, MapPin } from 'lucide-vue-next';
+import { Building2, Hash, Phone, MapPin, Store, AlertCircle, ShieldAlert, User } from 'lucide-vue-next';
 
 const props = defineProps({
     parentBranches: Array
@@ -24,10 +25,16 @@ const form = useForm({
     is_hq: false,
     inventory_source_branch_id: null,
     address: '',
-    phone: ''
+    phone: '',
+    contact_person: '',
+    province_name: '',
+    city_name: '',
+    district_name: '',
+    subdistrict_id: null,
+    postal_code: '',
 });
 
-// Reactivity Logic: Jika dicentang HQ, matikan sumber induk
+// Reactivity Logic: Jika dicentang HQ, otomatis kosongkan sumber induk
 watch(() => form.is_hq, (isHq) => {
     if (isHq) {
         form.inventory_source_branch_id = null;
@@ -43,19 +50,23 @@ const submit = () => {
     <Head title="Tambah Cabang" />
 
     <AuthenticatedLayout>
-        <PageHeader title="Daftarkan Cabang" subtitle="Buka cabang baru dan tentukan sumber stok induknya.">
+        <!-- PAGE HEADER -->
+        <PageHeader title="Tambah Cabang" subtitle="Buka unit cabang operasional baru dan tentukan hierarki sumber stoknya.">
             <BackButton :href="route('admin.branches.index')" />
         </PageHeader>
 
-        <form @submit.prevent="submit" class="w-full">
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <form @submit.prevent="submit" class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start pb-20">
+            <!-- Kolom Kiri: Form Utama (lg:col-span-2) -->
+            <div class="lg:col-span-2 space-y-6">
                 <CardWrapper>
-                    <CardSection title="Informasi Organisasi" :icon="Building2">
-                        <div class="space-y-4">
+                    <CardSection title="Informasi Organisasi & Wilayah" :icon="Building2">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            
                             <TextInput 
                                 label="Nama Cabang" 
                                 v-model="form.name" 
-                                placeholder="Contoh: Cabang Jakarta Pusat" 
+                                :leftIcon="Building2"
+                                placeholder="Contoh: Cabang Surabaya Barat" 
                                 required 
                                 :errorMessage="form.errors.name" 
                             />
@@ -63,62 +74,135 @@ const submit = () => {
                             <TextInput 
                                 label="Kode Cabang (Singkatan)" 
                                 v-model="form.code" 
-                                placeholder="Contoh: JKT-01" 
+                                :leftIcon="Hash"
+                                placeholder="Contoh: SBY-01" 
                                 required 
                                 :errorMessage="form.errors.code" 
+                                helpText="Maks. 10 karakter, digunakan pada penomoran dokumen & faktur."
                             />
 
-                            <div class="p-3 mt-4 rounded-lg border" :class="form.is_hq ? 'bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800' : 'bg-gray-50 border-gray-200 dark:bg-gray-800/50 dark:border-gray-700'">
+                            <TextInput 
+                                label="Nomor Telepon Kantor" 
+                                v-model="form.phone" 
+                                :leftIcon="Phone"
+                                placeholder="Contoh: 031-12345678" 
+                                :errorMessage="form.errors.phone" 
+                            />
+
+                            <TextInput 
+                                label="Penanggung Jawab (PIC / Kontak)" 
+                                v-model="form.contact_person" 
+                                :leftIcon="User"
+                                placeholder="Contoh: Budi Santoso (Kepala Gudang)" 
+                                :errorMessage="form.errors.contact_person" 
+                            />
+
+                            <div v-if="!form.is_hq" class="md:col-span-2">
+                                <SelectInput 
+                                    label="Sumber Stok Induk (Opsional)" 
+                                    v-model="form.inventory_source_branch_id" 
+                                    :options="parentBranches" 
+                                    placeholder="Pilih cabang induk suplai..." 
+                                    :errorMessage="form.errors.inventory_source_branch_id" 
+                                    helpText="Kosongkan jika cabang mengelola stok secara mandiri."
+                                />
+                            </div>
+
+                            <!-- Kotak Opsi Cabang Pusat (HQ) -->
+                            <div 
+                                class="md:col-span-2 p-4 rounded-md border transition-colors duration-150" 
+                                :class="form.is_hq 
+                                    ? 'bg-sky-50/80 border-sky-300 dark:bg-sky-950/40 dark:border-sky-800' 
+                                    : 'bg-slate-50/70 border-slate-200 dark:bg-slate-800/40 dark:border-slate-700'"
+                            >
                                 <CheckboxInput 
                                     label="Jadikan Sebagai Cabang Pusat (HQ)" 
                                     v-model="form.is_hq" 
                                     :errorMessage="form.errors.is_hq" 
                                 />
-                                <p v-if="form.is_hq" class="text-xs text-blue-600 dark:text-blue-400 mt-2 font-medium">
-                                    Peringatan: Jika Anda menyimpan ini, cabang Pusat sebelumnya otomatis akan turun statusnya menjadi cabang biasa.
+                                <div v-if="form.is_hq" class="text-xs text-sky-800 dark:text-sky-300 mt-2 font-medium flex items-start gap-1.5 leading-relaxed pl-6">
+                                    <AlertCircle :size="15" class="shrink-0 text-sky-600 dark:text-sky-400 mt-0.5" />
+                                    <span>Perhatian: Menyimpan pengaturan ini otomatis akan menurunkan status cabang Pusat sebelumnya menjadi cabang reguler.</span>
+                                </div>
+                                <p v-else class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 pl-6">
+                                    Cabang Pusat (HQ) berfungsi sebagai entitas sentral konsolidasi laporan finansial dan gudang induk.
                                 </p>
                             </div>
 
-                            <SelectInput 
-                                v-if="!form.is_hq"
-                                label="Sumber Stok Induk (Opsional)" 
-                                v-model="form.inventory_source_branch_id" 
-                                :options="parentBranches" 
-                                placeholder="Pilih cabang induk pengambilan stok..." 
-                                :errorMessage="form.errors.inventory_source_branch_id" 
-                            />
-                            <p v-if="!form.is_hq" class="text-[11px] text-gray-500">Kosongkan jika cabang ini bisa memproduksi/mengelola stoknya sendiri secara mandiri.</p>
+                            <div class="md:col-span-2">
+                                <TextareaInput 
+                                    label="Alamat Fisik Cabang" 
+                                    v-model="form.address" 
+                                    :rows="2"
+                                    placeholder="Tuliskan nama jalan, nomor bangunan, RT/RW, patokan..." 
+                                    :errorMessage="form.errors.address" 
+                                />
+                            </div>
+
+                            <div class="md:col-span-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                                <AddressRegionSelector 
+                                    v-model:provinceName="form.province_name"
+                                    v-model:cityName="form.city_name"
+                                    v-model:districtName="form.district_name"
+                                    v-model:subdistrictId="form.subdistrict_id"
+                                    v-model:postalCode="form.postal_code"
+                                    :errors="form.errors"
+                                />
+                            </div>
+
                         </div>
                     </CardSection>
+                </CardWrapper>
+            </div>
+
+            <!-- Kolom Kanan: Panduan Kontekstual & Aturan Cabang (lg:col-span-1) -->
+            <div class="lg:col-span-1 space-y-5">
+                <CardWrapper>
+                    <div class="p-5 space-y-3.5">
+                        <div class="flex items-center gap-2 text-sky-600 dark:text-sky-400 font-bold border-b border-slate-200 dark:border-slate-800 pb-3">
+                            <Store :size="18" />
+                            <span class="text-sm">Hierarki & Suplai Stok</span>
+                        </div>
+                        <div class="space-y-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                            <p>
+                                Sistem ERP mengisolasi transaksi fisik dan inventaris per cabang menggunakan pemisahan wilayah kerja operasional.
+                            </p>
+                            <ul class="list-disc pl-4 space-y-2">
+                                <li>
+                                    <strong>Cabang Pusat (HQ):</strong> Hanya ada satu cabang bertindak sebagai HQ pada satu waktu.
+                                </li>
+                                <li>
+                                    <strong>Sumber Stok Induk:</strong> Cabang satelit yang mengambil pasokan dari gudang lain wajib memilih cabang induknya untuk mempermudah alur <em>Stock Transfer</em>.
+                                </li>
+                                <li>
+                                    <strong>Singkatan Kode:</strong> Gunakan kode alfanumerik ringkas (maks 10 karakter) untuk memudahkan identifikasi pada nomor faktur dan surat jalan.
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
                 </CardWrapper>
 
                 <CardWrapper>
-                    <CardSection title="Detail Kontak & Alamat" :icon="MapPin">
-                        <div class="space-y-4">
-                            <TextInput 
-                                label="Nomor Telepon Kantor" 
-                                v-model="form.phone" 
-                                placeholder="Contoh: 021-xxxx" 
-                                :errorMessage="form.errors.phone" 
-                            />
-                            
-                            <TextareaInput 
-                                label="Alamat Fisik Cabang" 
-                                v-model="form.address" 
-                                :rows="4"
-                                placeholder="Tulis alamat lengkap dengan kode pos..." 
-                                :errorMessage="form.errors.address" 
-                            />
+                    <div class="p-5 space-y-3">
+                        <div class="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-bold border-b border-slate-200 dark:border-slate-800 pb-3">
+                            <ShieldAlert :size="18" />
+                            <span class="text-sm">Integritas Audit Trail</span>
                         </div>
-                    </CardSection>
-
-                    <div class="p-6 bg-gray-50 dark:bg-gray-800/50 flex justify-end gap-3 rounded-b-2xl border-t border-gray-100 dark:border-gray-800 h-[88px] mt-auto">
-                        <BackButton label="Batal" :href="route('admin.branches.index')" />
-                        <PrimaryButton type="submit" label="Simpan Cabang" :icon="Save" :isLoading="form.processing" />
+                        <p class="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                            Setelah cabang dibuat dan mulai digunakan dalam transaksi kasir, surat jalan, atau mutasi stok, cabang tersebut <strong>tidak dapat dihapus permanen</strong> dan hanya diizinkan untuk dinonaktifkan (diarsipkan).
+                        </p>
                     </div>
                 </CardWrapper>
             </div>
+
+            <!-- DOCKED FLOATING FORM ACTIONS -->
+            <FloatingFormActions 
+                :cancelHref="route('admin.branches.index')"
+                saveLabel="Simpan Cabang"
+                :isLoading="form.processing"
+                :disabled="form.processing"
+                class="lg:col-span-3 w-full"
+            />
         </form>
     </AuthenticatedLayout>
 </template>
-

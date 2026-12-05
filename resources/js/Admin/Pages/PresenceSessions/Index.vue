@@ -1,13 +1,11 @@
 <script setup>
 import { ref, watch, computed } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { useConfirm } from 'primevue/useconfirm';
 import throttle from 'lodash/throttle';
 import { useForm } from '@inertiajs/vue3';
 
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
-import CardWrapper from '@/Components/Card/CardWrapper.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import DataTable from '@/Components/UI/DataTable.vue';
@@ -16,30 +14,67 @@ import ResponsiveTable from '@/Components/UI/ResponsiveTable.vue';
 import TableActionButton from '@/Components/UI/TableActionButton.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
 import SelectInput from '@/Components/Form/SelectInput.vue';
+import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
+import FolderTabCounter from '@/Components/UI/FolderTabCounter.vue';
 import BottomSheet from '@/Components/UI/BottomSheet.vue';
 import Column from 'primevue/column';
-import { Plus, Edit, Trash2, CalendarClock, Search } from 'lucide-vue-next';
+import { 
+    Plus, 
+    Edit, 
+    Trash2, 
+    CalendarClock, 
+    Search, 
+    CheckCircle2, 
+    XCircle, 
+    FilterX, 
+    AlertTriangle 
+} from 'lucide-vue-next';
 
 const props = defineProps({
     sessions: Object,
+    counts: Object,
     filters: Object,
     branches: Array,
 });
 
 const search = ref(props.filters?.search || '');
 const branchId = ref(props.filters?.branch_id || '');
+const statusFilter = ref(props.filters?.status || null);
+
+const tabOptions = computed(() => [
+    { label: 'Semua Sesi', value: null, count: props.counts?.all ?? 0 },
+    { label: 'Sesi Buka', value: 'open', count: props.counts?.open ?? 0, icon: CheckCircle2, badgeColor: 'bg-emerald-600 text-white' },
+    { label: 'Sesi Tutup', value: 'closed', count: props.counts?.closed ?? 0, icon: XCircle, badgeColor: 'bg-slate-600 text-white' },
+]);
+
+const branchOptions = computed(() => (props.branches ?? []).map(b => ({ label: b.name, value: b.id })));
+
+const clearFilters = () => {
+    search.value = '';
+    branchId.value = '';
+};
 
 watch(search, throttle((val) => {
     router.get(route('admin.presence-sessions.index'), {
-        search: val,
-        branch_id: branchId.value || null,
+        search: val || undefined,
+        branch_id: branchId.value || undefined,
+        status: statusFilter.value || undefined,
     }, { preserveState: true, replace: true });
 }, 300));
 
 watch(branchId, (val) => {
     router.get(route('admin.presence-sessions.index'), {
-        search: search.value,
-        branch_id: val || null,
+        search: search.value || undefined,
+        branch_id: val || undefined,
+        status: statusFilter.value || undefined,
+    }, { preserveState: true });
+});
+
+watch(statusFilter, (val) => {
+    router.get(route('admin.presence-sessions.index'), {
+        search: search.value || undefined,
+        branch_id: branchId.value || undefined,
+        status: val || undefined,
     }, { preserveState: true });
 });
 
@@ -47,12 +82,13 @@ const onPageChange = (event) => {
     router.get(route('admin.presence-sessions.index'), {
         page: event.page + 1,
         per_page: event.rows,
-        search: search.value,
-        branch_id: branchId.value || null,
+        search: search.value || undefined,
+        branch_id: branchId.value || undefined,
+        status: statusFilter.value || undefined,
     }, { preserveState: true, preserveScroll: true });
 };
 
-const paginatorFirst = computed(() => ((props.sessions.current_page - 1) * props.sessions.per_page));
+const paginatorFirst = computed(() => ((props.sessions?.current_page - 1) * props.sessions?.per_page));
 
 const deleteForm = useForm({});
 const showDeleteModal = ref(false);
@@ -85,26 +121,48 @@ const formatDate = (dateStr) => {
             </Link>
         </PageHeader>
 
-        <CardWrapper>
-            <!-- Toolbar -->
-            <div class="p-4 border-b border-gray-150 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-t-2xl">
-                <div class="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                    {{ sessions.total ?? 0 }} sesi ditemukan
+        <!-- Jendolan Folder Tab: Indikator Data (Melandai di Kiri, Rata Kanan) -->
+        <FolderTabCounter
+            v-if="sessions"
+            :current="sessions.data?.length || 0"
+            :total="sessions.total || 0"
+            label="Sesi Presensi"
+        />
+
+        <!-- Container Utama Modern Classic ERP (rounded-b-md rounded-tl-md rounded-tr-none) -->
+        <div class="bg-white dark:bg-gray-900 rounded-b-md rounded-tl-md rounded-tr-none border border-gray-200/90 dark:border-gray-800 shadow-xs relative">
+            <!-- Filter Toolbar (Two-tier layout: TabSwitcher on top, Filters on bottom) -->
+            <div class="p-4 bg-gray-50/50 dark:bg-gray-800/30 rounded-tl-md space-y-3">
+                <!-- Baris 1: Switcher Status Row -->
+                <div class="flex items-center">
+                    <TabSwitcher v-model="statusFilter" :options="tabOptions" />
                 </div>
-                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
-                    <SelectInput
-                        v-if="branches && branches.length > 0"
-                        v-model="branchId"
-                        :options="branches"
-                        optionLabel="name"
-                        optionValue="id"
-                        placeholder="Semua Cabang"
-                        class="!w-full sm:!w-48 text-xs"
-                        showClear
-                        filter
-                    />
-                    <div class="w-full sm:w-80 shrink-0">
-                        <TextInput v-model="search" :leftIcon="Search" placeholder="Cari nama sesi..." />
+                
+                <!-- Divider tipis memisahkan kategori global & filter kondisional -->
+                <div class="border-t border-gray-150 dark:border-gray-800 -mx-4"></div>
+                
+                <!-- Baris 2: Filters Row (Search, Cabang, Reset) -->
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto flex-1">
+                        <div class="w-full sm:w-80">
+                            <TextInput v-model="search" :leftIcon="Search" placeholder="Cari nama sesi..." />
+                        </div>
+                        <div v-if="branches && branches.length > 0" class="w-full sm:w-48">
+                            <SelectInput
+                                v-model="branchId"
+                                :options="branchOptions"
+                                placeholder="Semua Cabang"
+                                showClear
+                                filter
+                            />
+                        </div>
+                        <SecondaryButton
+                            v-if="branchId || search"
+                            @click="clearFilters"
+                            :icon="FilterX"
+                            label="Reset"
+                            class="!px-3 text-xs shrink-0"
+                        />
                     </div>
                 </div>
             </div>
@@ -115,17 +173,17 @@ const formatDate = (dateStr) => {
                     <DataTable :value="sessions.data" dataKey="id" :paginator="false" hoverableRows>
                         <Column field="name" header="Nama Sesi" sortable>
                             <template #body="{ data }">
-                                <div class="flex items-center gap-2.5 font-medium text-gray-950 dark:text-gray-100">
+                                <div class="flex items-center gap-2.5 font-medium text-gray-955 dark:text-gray-100">
                                     <div class="w-7 h-7 rounded bg-indigo-50 dark:bg-indigo-950/20 flex items-center justify-center border border-indigo-100/50 dark:border-indigo-900/30">
                                         <CalendarClock :size="14" class="text-indigo-600 dark:text-indigo-400" />
                                     </div>
-                                    <span>{{ data.name }}</span>
+                                    <span class="font-semibold">{{ data.name }}</span>
                                 </div>
                             </template>
                         </Column>
                         <Column v-if="branches && branches.length > 0" header="Cabang">
                             <template #body="{ data }">
-                                <span class="font-medium text-slate-700 dark:text-slate-300">
+                                <span class="font-medium text-slate-750 dark:text-slate-350 bg-slate-50 dark:bg-slate-900/50 px-2 py-0.5 rounded border border-slate-100 dark:border-slate-800 text-xs whitespace-nowrap">
                                     {{ data.branch?.name ?? 'Global' }}
                                 </span>
                             </template>
@@ -208,26 +266,53 @@ const formatDate = (dateStr) => {
 
             <!-- Paginator -->
             <DataTablePaginator
-                v-if="sessions.total > 0"
+                v-if="sessions && sessions.total > 0"
                 :totalRecords="sessions.total"
                 :rows="sessions.per_page"
                 :first="paginatorFirst"
                 @page="onPageChange"
             />
-        </CardWrapper>
+        </div>
 
-        <!-- Delete Modal -->
-        <BottomSheet :show="showDeleteModal" header="Hapus Sesi Presensi" maxWidth="32rem" @close="showDeleteModal = false">
-            <p class="text-slate-650 dark:text-slate-400 text-sm">
-                Apakah Anda yakin ingin menghapus sesi <strong>"{{ itemToDelete?.name }}"</strong>?
-                Data log presensi yang terkait dengan sesi ini juga akan ikut terhapus.
-            </p>
-            <template #footer>
-                <div class="flex justify-end gap-3 w-full">
-                    <SecondaryButton label="Batal" @click="showDeleteModal = false" />
-                    <PrimaryButton label="Hapus" :isLoading="deleteForm.processing" @click="executeDelete" severity="danger" />
+        <!-- MODAL KONFIRMASI HAPUS PERMANEN (Rule 7: Red Danger Dialog) -->
+        <BottomSheet
+            :show="showDeleteModal"
+            header="Hapus Sesi Presensi"
+            maxWidth="30rem"
+            @close="showDeleteModal = false"
+        >
+            <div class="p-5 space-y-4">
+                <div class="flex items-center gap-3 text-red-600 dark:text-red-400">
+                    <div class="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center shrink-0">
+                        <Trash2 :size="20" />
+                    </div>
+                    <div>
+                        <h4 class="text-sm font-bold text-gray-900 dark:text-white">Hapus Sesi Presensi?</h4>
+                        <p class="text-xs text-gray-500">Tindakan ini permanen dan tidak dapat dibatalkan</p>
+                    </div>
                 </div>
-            </template>
+
+                <div class="p-3.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/50 rounded-md text-xs text-red-800 dark:text-red-300 leading-relaxed space-y-1">
+                    <p class="font-bold flex items-center gap-1.5">
+                        <AlertTriangle :size="14" class="shrink-0" />
+                        Peringatan Berbahaya:
+                    </p>
+                    <p v-if="itemToDelete">
+                        Sesi presensi <strong>"{{ itemToDelete?.name }}"</strong> ({{ formatDate(itemToDelete?.date) }}, {{ itemToDelete?.start_time?.substring(0,5) }}–{{ itemToDelete?.end_time?.substring(0,5) }}) akan dihapus. Seluruh data log kehadiran yang terhubung dengan sesi ini akan ikut terhapus dari sistem.
+                    </p>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-2 border-t border-gray-150 dark:border-gray-800">
+                    <SecondaryButton label="Batal" @click="showDeleteModal = false" :disabled="deleteForm.processing" />
+                    <PrimaryButton
+                        label="Ya, Hapus Sesi"
+                        :icon="Trash2"
+                        severity="danger"
+                        :isLoading="deleteForm.processing"
+                        @click="executeDelete"
+                    />
+                </div>
+            </div>
         </BottomSheet>
     </AuthenticatedLayout>
 </template>

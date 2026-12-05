@@ -1,143 +1,218 @@
 <script setup>
-import { ref } from 'vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { ref, computed } from 'vue';
+import { Head, useForm, router } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
-import { CreditCard, ArrowLeft, Upload, X } from 'lucide-vue-next';
+import BackButton from '@/Components/UI/BackButton.vue';
+import CardWrapper from '@/Components/Card/CardWrapper.vue';
+import CurrencyInput from '@/Components/Form/CurrencyInput.vue';
+import SelectInput from '@/Components/Form/SelectInput.vue';
+import DateInput from '@/Components/Form/DateInput.vue';
+import TextareaInput from '@/Components/Form/TextareaInput.vue';
+import FileDropzone from '@/Components/Form/FileDropzone.vue';
+import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
+import EmployeeReimbursementSidebar from './Partials/EmployeeReimbursementSidebar.vue';
+
+import { 
+    Receipt, 
+    Paperclip, 
+    CalendarDays, 
+    Save
+} from 'lucide-vue-next';
 
 const props = defineProps({
-    employees: Array,
-    expenseAccounts: Array
+    employees: {
+        type: Array,
+        default: () => []
+    },
+    expenseAccounts: {
+        type: Array,
+        default: () => []
+    }
 });
 
 const form = useForm({
     employee_id: '',
-    date: new Date().toISOString().split('T')[0],
+    date: new Date(),
     description: '',
     amount: '',
     expense_account_id: '',
     attachments: []
 });
 
-const fileInput = ref(null);
+const employeeOptions = computed(() => {
+    return props.employees.map(emp => {
+        const dept = emp.department?.name ? ` • ${emp.department.name}` : '';
+        const code = emp.employee_code ? ` [${emp.employee_code}]` : '';
+        return {
+            value: emp.id,
+            label: `${emp.first_name} ${emp.last_name || ''}${code}${dept}`,
+            employee: emp
+        };
+    });
+});
 
-const handleFileUpload = (e) => {
-    const files = e.target.files;
-    for(let i = 0; i < files.length; i++) {
-        form.attachments.push(files[i]);
-    }
-    // reset input so same file can be selected again if removed
-    fileInput.value.value = '';
-};
+const expenseAccountOptions = computed(() => {
+    return props.expenseAccounts.map(acc => ({
+        value: acc.account_id,
+        label: `${acc.account_number} - ${acc.account_name}`
+    }));
+});
 
-const removeAttachment = (index) => {
-    form.attachments.splice(index, 1);
+const selectedEmployee = computed(() => {
+    return props.employees.find(e => e.id === form.employee_id) || null;
+});
+
+const toLocalDate = (dateVal) => {
+    if (!dateVal) return null;
+    const d = new Date(dateVal);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
 const submit = () => {
-    form.post(route('admin.reimbursements.store'));
+    form.transform((data) => ({
+        ...data,
+        date: toLocalDate(data.date),
+    })).post(route('admin.reimbursements.store'));
 };
 </script>
 
 <template>
-    <Head title="Buat Reimbursement" />
+    <Head title="Buat Reimbursement Baru" />
+
     <AuthenticatedLayout>
-        <PageHeader title="Buat Reimbursement" subtitle="Ajukan klaim biaya baru">
-            <template #icon>
-                <CreditCard class="w-6 h-6 text-primary" />
-            </template>
-            <template #actions>
-                <Link :href="route('admin.reimbursements.index')" class="btn btn-light">
-                    <ArrowLeft class="w-4 h-4 mr-2" /> Kembali
-                </Link>
-            </template>
+        <!-- PageHeader Modern Classic ERP: BackButton in default slot, no #actions template -->
+        <PageHeader 
+            title="Buat Reimbursement Baru" 
+            subtitle="Ajukan klaim penggantian biaya operasional dinas pegawai"
+        >
+            <BackButton :href="route('admin.reimbursements.index')" />
         </PageHeader>
 
-        <div class="card mt-6 max-w-3xl mx-auto">
-            <form @submit.prevent="submit" class="p-6 space-y-6">
-                
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                        <label class="form-label">Karyawan (Pengaju) <span class="text-danger">*</span></label>
-                        <select v-model="form.employee_id" class="form-select" required>
-                            <option value="" disabled>Pilih Karyawan...</option>
-                            <option v-for="emp in employees" :key="emp.id" :value="emp.id">
-                                {{ emp.employee_code }} - {{ emp.first_name }} {{ emp.last_name }}
-                            </option>
-                        </select>
-                        <div v-if="form.errors.employee_id" class="text-sm text-danger mt-1">{{ form.errors.employee_id }}</div>
-                    </div>
-
-                    <div>
-                        <label class="form-label">Tanggal Pengajuan <span class="text-danger">*</span></label>
-                        <input type="date" v-model="form.date" class="form-input" required />
-                        <div v-if="form.errors.date" class="text-sm text-danger mt-1">{{ form.errors.date }}</div>
-                    </div>
-                </div>
-
-                <div>
-                    <label class="form-label">Keterangan / Tujuan Klaim <span class="text-danger">*</span></label>
-                    <textarea v-model="form.description" rows="3" class="form-input" required placeholder="Cth: Pembelian tiket pesawat meeting klien A"></textarea>
-                    <div v-if="form.errors.description" class="text-sm text-danger mt-1">{{ form.errors.description }}</div>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                        <label class="form-label">Jumlah Klaim (Rp) <span class="text-danger">*</span></label>
-                        <input type="number" v-model="form.amount" class="form-input" required step="1" min="1" placeholder="0" />
-                        <div v-if="form.errors.amount" class="text-sm text-danger mt-1">{{ form.errors.amount }}</div>
-                    </div>
-
-                    <div>
-                        <label class="form-label">Beban Akun Jurnal (Expense COA) <span class="text-danger">*</span></label>
-                        <select v-model="form.expense_account_id" class="form-select" required>
-                            <option value="" disabled>Pilih Akun Beban...</option>
-                            <option v-for="acc in expenseAccounts" :key="acc.account_id" :value="acc.account_id">
-                                {{ acc.account_number }} - {{ acc.account_name }}
-                            </option>
-                        </select>
-                        <div v-if="form.errors.expense_account_id" class="text-sm text-danger mt-1">{{ form.errors.expense_account_id }}</div>
-                    </div>
-                </div>
-
-                <div>
-                    <label class="form-label">Lampiran Bukti (Struk/Nota)</label>
-                    <div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-slate-300 border-dashed rounded-md hover:bg-slate-50 transition-colors">
-                        <div class="space-y-1 text-center">
-                            <Upload class="mx-auto h-12 w-12 text-slate-400" />
-                            <div class="flex text-sm text-slate-600 justify-center">
-                                <label for="file-upload" class="relative cursor-pointer bg-white rounded-md font-medium text-primary hover:text-primary-dark focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-primary">
-                                    <span>Upload file bukti</span>
-                                    <input id="file-upload" type="file" multiple class="sr-only" ref="fileInput" @change="handleFileUpload" accept="image/*,.pdf">
-                                </label>
-                                <p class="pl-1">atau drag and drop</p>
+        <form @submit.prevent="submit" class="mt-6">
+            <!-- 2-Column Split ERP Layout (Rule 2: Optimal Space) -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Main Form Column (2 Cols Desktop) -->
+                <div class="lg:col-span-2 space-y-6">
+                    <!-- Card 1: Data Pengajuan Biaya -->
+                    <CardWrapper>
+                        <div class="p-5 sm:p-6 border-b border-slate-100 dark:border-slate-800">
+                            <div class="flex items-center gap-2 text-slate-900 dark:text-white font-semibold text-base">
+                                <Receipt class="w-5 h-5 text-sky-600 dark:text-sky-400" />
+                                <span>Rincian Pengajuan Biaya</span>
                             </div>
-                            <p class="text-xs text-slate-500">PNG, JPG, PDF up to 5MB</p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                                Masukkan identitas pegawai, tanggal transaksi riil, pos akun beban, dan jumlah biaya.
+                            </p>
                         </div>
-                    </div>
-                    
-                    <!-- File List -->
-                    <ul v-if="form.attachments.length > 0" class="mt-4 border rounded-md divide-y divide-slate-200">
-                        <li v-for="(file, index) in form.attachments" :key="index" class="pl-3 pr-4 py-3 flex items-center justify-between text-sm">
-                            <div class="w-0 flex-1 flex items-center">
-                                <FileText class="flex-shrink-0 h-5 w-5 text-slate-400" />
-                                <span class="ml-2 flex-1 w-0 truncate">{{ file.name }}</span>
+
+                        <div class="p-5 sm:p-6 space-y-5">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                                <!-- Pegawai Pengaju -->
+                                <div>
+                                    <SelectInput 
+                                        v-model="form.employee_id" 
+                                        :options="employeeOptions"
+                                        label="Pegawai Pengaju"
+                                        placeholder="Pilih Pegawai..."
+                                        :errorMessage="form.errors.employee_id"
+                                        :required="true"
+                                        :filter="true"
+                                    />
+                                </div>
+
+                                <!-- Tanggal Nota / Bukti -->
+                                <div>
+                                    <DateInput 
+                                        v-model="form.date" 
+                                        label="Tanggal Nota / Bukti"
+                                        placeholder="Pilih tanggal nota..."
+                                        :errorMessage="form.errors.date"
+                                        :required="true" 
+                                    />
+                                </div>
+
+                                <!-- Nominal Klaim -->
+                                <div>
+                                    <CurrencyInput 
+                                        v-model="form.amount" 
+                                        label="Jumlah Klaim"
+                                        placeholder="0"
+                                        :errorMessage="form.errors.amount"
+                                        :required="true" 
+                                    />
+                                </div>
+
+                                <!-- Akun Beban (Expense COA) -->
+                                <div>
+                                    <SelectInput 
+                                        v-model="form.expense_account_id" 
+                                        :options="expenseAccountOptions"
+                                        label="Pos Akun Beban Akuntansi (COA)"
+                                        placeholder="Pilih Akun Beban..."
+                                        :errorMessage="form.errors.expense_account_id"
+                                        :required="true"
+                                        :filter="true"
+                                    />
+                                </div>
+
+                                <!-- Keterangan / Keperluan -->
+                                <div class="sm:col-span-2">
+                                    <TextareaInput 
+                                        v-model="form.description" 
+                                        label="Keterangan / Keperluan Pengeluaran"
+                                        placeholder="Jelaskan secara spesifik tujuan pengeluaran operasional (contoh: Pembelian BBM mobil dinas untuk kunjungan proyek di Cabang Semarang, konsumsi rapat kerja mingguan vendor)..."
+                                        :errorMessage="form.errors.description"
+                                        :required="true"
+                                        :rows="3"
+                                    />
+                                </div>
                             </div>
-                            <div class="ml-4 flex-shrink-0">
-                                <button type="button" @click="removeAttachment(index)" class="font-medium text-danger hover:text-red-500">
-                                    <X class="w-4 h-4" />
-                                </button>
+                        </div>
+                    </CardWrapper>
+
+                    <!-- Card 2: Lampiran Bukti Nota / Kuitansi (PrimeVue Dropzone) -->
+                    <CardWrapper>
+                        <div class="p-5 sm:p-6 border-b border-slate-100 dark:border-slate-800">
+                            <div class="flex items-center gap-2 text-slate-900 dark:text-white font-semibold text-base">
+                                <Paperclip class="w-5 h-5 text-sky-600 dark:text-sky-400" />
+                                <span>Bukti Nota / Kuitansi Fisik</span>
                             </div>
-                        </li>
-                    </ul>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                                Unggah foto nota, struk kasir, atau berkas PDF invoice asli sebagai pertanggungjawaban audit.
+                            </p>
+                        </div>
+
+                        <div class="p-5 sm:p-6">
+                            <FileDropzone 
+                                v-model="form.attachments"
+                                label="Unggah Berkas Pendukung"
+                                accept="image/*,application/pdf"
+                                :multiple="true"
+                                :maxFileSize="10485760"
+                                dropzoneTitle="Tarik & letakkan foto struk / kuitansi di sini"
+                                hint="atau klik untuk memilih berkas gambar (JPG, PNG, WEBP) atau dokumen PDF (maks. 10MB per berkas)"
+                                :errorMessage="form.errors.attachments"
+                            />
+                        </div>
+                    </CardWrapper>
                 </div>
 
-                <div class="pt-4 flex justify-end">
-                    <button type="submit" class="btn btn-primary" :disabled="form.processing">
-                        {{ form.processing ? 'Menyimpan...' : 'Simpan Draft' }}
-                    </button>
+                <!-- Right Column (Sidebar Information & SOP Guidelines) -->
+                <div class="lg:col-span-1">
+                    <EmployeeReimbursementSidebar :selectedEmployee="selectedEmployee" />
                 </div>
-            </form>
-        </div>
+            </div>
+
+            <!-- Full-width Sticky Bottom Actions (Rule 8) -->
+            <FloatingFormActions 
+                :isProcessing="form.processing" 
+                :disabled="form.processing"
+                :cancelHref="route('admin.reimbursements.index')"
+                cancelLabel="Batal"
+                saveLabel="Simpan Draf Reimbursement"
+                :saveIcon="Save"
+            />
+        </form>
     </AuthenticatedLayout>
 </template>

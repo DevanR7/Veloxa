@@ -15,6 +15,9 @@ use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Inertia\Inertia;
 use Inertia\Response;
+use App\Http\Requests\Admin\ClientOrderReview\RejectClientOrderRequest;
+use App\Http\Requests\Admin\ClientOrderReview\RequestRevisionClientOrderRequest;
+use App\Http\Requests\Admin\ClientOrderReview\UpdateClientOrderRequest;
 
 class ClientOrderReviewController extends Controller implements HasMiddleware
 {   
@@ -110,12 +113,31 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
                 $item->ym => Carbon::createFromFormat('Y-m', $item->ym)->isoFormat('MMMM YYYY')
             ]);
 
+        $countsAgg = ClientOrder::withoutGlobalScopes()
+            ->whereNull('deleted_at')
+            ->selectRaw("
+                COUNT(CASE WHEN status = 'pending_review' AND order_source = 'client' THEN 1 END) as pending_count,
+                COUNT(CASE WHEN status = 'approved' THEN 1 END) as approved_count,
+                COUNT(CASE WHEN status = 'revision_requested' THEN 1 END) as revision_requested_count,
+                COUNT(CASE WHEN status = 'pending_review' AND order_source = 'sales' THEN 1 END) as credit_limit_block_count,
+                COUNT(CASE WHEN status IN ('invoiced', 'rejected', 'cancelled') AND order_source = 'client' THEN 1 END) as history_count,
+                COUNT(CASE WHEN order_source = 'client' THEN 1 END) as total_client_orders
+            ")
+            ->first();
+
         $counts = [
-            'pending' => ClientOrder::withoutGlobalScopes()->whereNull('deleted_at')->where('status', 'pending_review')->where('order_source', 'client')->count(),
-            'approved' => ClientOrder::withoutGlobalScopes()->whereNull('deleted_at')->where('status', 'approved')->count(),
-            'revision_requested' => ClientOrder::withoutGlobalScopes()->whereNull('deleted_at')->where('status', 'revision_requested')->count(),
-            'credit_limit_block' => ClientOrder::withoutGlobalScopes()->whereNull('deleted_at')->where('status', 'pending_review')->where('order_source', 'sales')->count(),
-            'history' => ClientOrder::withoutGlobalScopes()->whereNull('deleted_at')->whereIn('status', ['invoiced', 'rejected', 'cancelled'])->where('order_source', 'client')->count(),
+            'pending' => (int) ($countsAgg->pending_count ?? 0),
+            'approved' => (int) ($countsAgg->approved_count ?? 0),
+            'revision_requested' => (int) ($countsAgg->revision_requested_count ?? 0),
+            'credit_limit_block' => (int) ($countsAgg->credit_limit_block_count ?? 0),
+            'history' => (int) ($countsAgg->history_count ?? 0),
+        ];
+
+        $metrics = [
+            'total' => (int) ($countsAgg->total_client_orders ?? 0),
+            'pending' => (int) ($countsAgg->pending_count ?? 0),
+            'approved' => (int) ($countsAgg->approved_count ?? 0),
+            'action_needed' => (int) (($countsAgg->revision_requested_count ?? 0) + ($countsAgg->credit_limit_block_count ?? 0)),
         ];
 
         return Inertia::render('ClientOrderReviews/Index', [
@@ -123,6 +145,7 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
             'viewTab' => $viewTab,
             'uniqueDates' => $uniqueDates,
             'counts' => $counts,
+            'metrics' => $metrics,
             'filters' => $request->only(['search', 'date_filter', 'status_filter', 'sort'])
         ]);
     }
@@ -263,7 +286,7 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
         }
     }
 
-    public function reject(Request $request, $id): RedirectResponse
+    public function reject(RejectClientOrderRequest $request, $id): RedirectResponse
     {
         Gate::authorize('reject-client-orders');
         
@@ -273,7 +296,7 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
             return back()->with('error', 'Pesanan ini tidak dapat ditolak.');
         }
 
-        $validated = $request->validate(['rejection_notes' => 'nullable|string|max:500']);
+        $validated = $request->validated();
 
         try {
             DB::beginTransaction();
@@ -338,7 +361,7 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function update(Request $request, $id): RedirectResponse
+    public function update(UpdateClientOrderRequest $request, $id): RedirectResponse
     {
         Gate::authorize('reject-client-orders');
         
@@ -348,23 +371,7 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
             return redirect()->route('admin.client-order-reviews.index')->with('error', 'Pesanan tidak valid untuk diedit.');
         }
 
-        $inputData = $request->all();
-        if (isset($inputData['products']) && is_array($inputData['products'])) {
-            foreach ($inputData['products'] as $key => $item) {
-                if (isset($item['quantity'])) {
-                    $inputData['products'][$key]['quantity'] = str_replace(',', '.', $item['quantity']);
-                }
-            }
-            $request->replace($inputData);
-        }
-
-        $validated = $request->validate([
-            'document_notes' => 'nullable|string|max:1000',
-            'revision_notes' => 'nullable|string|max:1000',
-            'products' => 'required|array|min:1',
-            'products.*.product_id' => 'required|exists:products,product_id',
-            'products.*.quantity' => 'required|numeric|min:0.01',
-        ]);
+        $validated = $request->validated();
 
         $hqBranchId = $order->branch_id;
 
@@ -454,7 +461,7 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
         }
     }
 
-    public function requestRevision(Request $request, $id): RedirectResponse
+    public function requestRevision(RequestRevisionClientOrderRequest $request, $id): RedirectResponse
     {
         Gate::authorize('reject-client-orders');
         
@@ -464,11 +471,7 @@ class ClientOrderReviewController extends Controller implements HasMiddleware
             return back()->with('error', 'Pesanan ini tidak dapat diajukan revisi.');
         }
 
-        $validated = $request->validate([
-            'revision_notes' => 'required|string|max:1000'
-        ], [
-            'revision_notes.required' => 'Catatan instruksi revisi wajib diisi.'
-        ]);
+        $validated = $request->validated();
 
         try {
             DB::beginTransaction();

@@ -57,7 +57,7 @@ class StockOpnamePolicy
         return $user->can('delete-stock-opnames'); 
     }
 
-    public function reorganize(User $user): bool 
+    public function reorganize(User $user, ?StockOpname $model = null): bool 
     { 
         return $user->can('reorganize-stock-opnames'); 
     }

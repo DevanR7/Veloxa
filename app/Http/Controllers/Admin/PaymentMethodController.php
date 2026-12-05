@@ -37,7 +37,13 @@ class PaymentMethodController extends Controller implements HasMiddleware
             $query->where('name', 'like', '%' . $request->search . '%');
         }
 
-        $paymentMethods = $query->orderBy('name')->paginate(request('per_page', 15))->withQueryString();
+        if ($isTrashMode) {
+            $query->latest('deleted_at');
+        } else {
+            $query->orderBy('name', 'asc');
+        }
+
+        $paymentMethods = $query->paginate(request('per_page', 15))->withQueryString();
 
         return Inertia::render('PaymentMethods/Index', [
             'paymentMethods' => $paymentMethods,
@@ -60,11 +66,14 @@ class PaymentMethodController extends Controller implements HasMiddleware
             'client_status_default' => 'nullable|in:completed,pending_verification',
             'internal_input_config' => 'nullable|in:none,proof_only,reference_only,proof_and_reference',
             'internal_status_default' => 'nullable|in:completed,pending_verification',
+            'web_input_config' => 'nullable|in:none,proof_only,reference_only,proof_and_reference',
+            'web_status_default' => 'nullable|in:completed,pending_verification',
         ]);
 
         $validated['is_active'] = $request->boolean('is_active');
         $validated['is_available_for_client'] = $request->boolean('is_available_for_client');
         $validated['is_available_for_admin'] = $request->boolean('is_available_for_admin');
+        $validated['is_available_for_web'] = $request->boolean('is_available_for_web');
 
         if ($validated['type'] !== 'gateway') {
             $validated['gateway_provider'] = null;
@@ -75,6 +84,8 @@ class PaymentMethodController extends Controller implements HasMiddleware
             $validated['client_status_default'] = 'pending_verification'; 
             $validated['internal_input_config'] = 'none';
             $validated['internal_status_default'] = 'pending_verification';
+            $validated['web_input_config'] = 'none';
+            $validated['web_status_default'] = 'pending_verification';
         }
 
         PaymentMethod::create($validated);
@@ -106,11 +117,14 @@ class PaymentMethodController extends Controller implements HasMiddleware
             'client_status_default' => 'nullable|in:completed,pending_verification',
             'internal_input_config' => 'nullable|in:none,proof_only,reference_only,proof_and_reference',
             'internal_status_default' => 'nullable|in:completed,pending_verification',
+            'web_input_config' => 'nullable|in:none,proof_only,reference_only,proof_and_reference',
+            'web_status_default' => 'nullable|in:completed,pending_verification',
         ]);
 
         $validated['is_active'] = $request->boolean('is_active');
         $validated['is_available_for_client'] = $request->boolean('is_available_for_client');
         $validated['is_available_for_admin'] = $request->boolean('is_available_for_admin');
+        $validated['is_available_for_web'] = $request->boolean('is_available_for_web');
 
         if ($validated['type'] !== 'gateway') {
             $validated['gateway_provider'] = null;
@@ -121,6 +135,8 @@ class PaymentMethodController extends Controller implements HasMiddleware
             $validated['client_status_default'] = 'pending_verification'; 
             $validated['internal_input_config'] = 'none';
             $validated['internal_status_default'] = 'pending_verification';
+            $validated['web_input_config'] = 'none';
+            $validated['web_status_default'] = 'pending_verification';
         }
 
         $paymentMethod->update($validated);

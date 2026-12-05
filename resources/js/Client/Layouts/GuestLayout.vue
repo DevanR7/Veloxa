@@ -115,7 +115,7 @@ onMounted(() => {
                         <ApplicationLogo class="w-full h-full object-contain drop-shadow-md opacity-90" />
                     </div>
                     <div class="flex flex-col justify-center">
-                        <span class="text-xl xl:text-2xl font-bold text-white tracking-widest uppercase leading-snug">Trois Dinamika Sentosa</span>
+                        <span class="text-xl xl:text-2xl font-bold text-white tracking-widest uppercase leading-snug">{{ $page.props.companyBranding?.name || 'Trois Dinamika Sentosa' }}</span>
                     </div>
                 </div>
                 
@@ -139,7 +139,7 @@ onMounted(() => {
                 <div class="pt-6 border-t border-white/10 flex justify-between items-end gap-6 relative z-10">
                     <LiveClock />
                     <div class="text-[10px] text-slate-500 font-medium uppercase tracking-wider text-right">
-                        &copy; {{ new Date().getFullYear() }} Trois Dinamika Sentosa. <br> All rights reserved.
+                        &copy; {{ new Date().getFullYear() }} {{ $page.props.companyBranding?.name || 'Trois Dinamika Sentosa' }}. <br> All rights reserved.
                     </div>
                 </div>
             </div>
@@ -164,7 +164,7 @@ onMounted(() => {
                                 <ApplicationLogo class="w-full h-full object-contain drop-shadow-md" />
                             </div>
                             <span class="text-lg sm:text-xl font-bold text-gray-900 dark:text-white tracking-widest uppercase leading-tight">
-                                Trois Dinamika Sentosa
+                                {{ $page.props.companyBranding?.name || 'Trois Dinamika Sentosa' }}
                             </span>
                             
                             <!-- Mobile Floating Badges Pill Bar -->

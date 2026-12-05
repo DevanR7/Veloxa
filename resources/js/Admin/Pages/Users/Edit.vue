@@ -11,10 +11,11 @@ import SelectInput from '@/Components/Form/SelectInput.vue';
 import TextareaInput from '@/Components/Form/TextareaInput.vue';
 import CheckboxInput from '@/Components/Form/CheckboxInput.vue';
 import ImageCropperInput from '@/Components/Form/ImageCropperInput.vue';
-import Password from 'primevue/password';
+import PasswordInput from '@/Components/Form/PasswordInput.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
 import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
+import UserPermissionManager from './Partials/UserPermissionManager.vue';
 import { 
     Save, User, UserCheck, ShieldCheck, MapPin, 
     Mail, Phone, CreditCard, Lock, KeyRound, AlertCircle, X, ExternalLink, UserPlus
@@ -25,7 +26,8 @@ const props = defineProps({
     roles: Array,
     branches: Array,
     userRole: String,
-    permissions: Object,
+    permissionDomains: Array,
+    rolePermissionsMap: Object,
     userHasPermissions: Array,
     availableEmployees: Array
 });
@@ -93,45 +95,6 @@ const form = useForm({
     employee_id: props.user.employee?.id || null,
 });
 
-const formatModuleName = (name) => {
-    if (!name) return '';
-    return name.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
-};
-
-// SELECT ALL LOGIC FOR DIRECT PERMISSIONS
-const allPermissionNames = computed(() => {
-    if (!props.permissions) return [];
-    return Object.values(props.permissions).flatMap(perms => perms.map(p => p.name));
-});
-
-const isAllSelected = computed({
-    get() {
-        return allPermissionNames.value.length > 0 && 
-               allPermissionNames.value.every(name => form.permissions.includes(name));
-    },
-    set(val) {
-        if (val) {
-            form.permissions = [...new Set([...form.permissions, ...allPermissionNames.value])];
-        } else {
-            form.permissions = form.permissions.filter(name => !allPermissionNames.value.includes(name));
-        }
-    }
-});
-
-const isModuleSelected = (perms) => {
-    if (!perms || perms.length === 0) return false;
-    return perms.every(p => form.permissions.includes(p.name));
-};
-
-const toggleModule = (perms, checked) => {
-    const names = perms.map(p => p.name);
-    if (checked) {
-        form.permissions = [...new Set([...form.permissions, ...names])];
-    } else {
-        form.permissions = form.permissions.filter(name => !names.includes(name));
-    }
-};
-
 // Deteksi kecocokan password secara real-time
 const isPasswordMismatch = computed(() => {
     return form.password_confirmation.length > 0 && form.password !== form.password_confirmation;
@@ -176,10 +139,10 @@ const submit = () => {
                                 <ImageCropperInput 
                                     v-model="form.avatar"
                                     label="Ubah Avatar (Opsional)"
+                                    shape="circle"
                                     :currentImageUrl="user.avatar_path ? user.avatar_url : null"
                                     :errorMessage="form.errors.avatar"
                                 />
-                                <p class="text-[10px] text-gray-400 mt-2 text-center">Rekomendasi rasio 1:1, maks 2MB</p>
                             </div>
 
                             <!-- Fields (Right, lg:col-span-9) -->
@@ -212,70 +175,30 @@ const submit = () => {
                                     :errorMessage="form.errors.email" 
                                 />
                                 
-                                <div class="p-3 bg-yellow-50 dark:bg-yellow-900/10 border border-yellow-200 dark:border-yellow-800 rounded-lg md:col-span-2 space-y-4">
-                                    <p class="text-xs text-yellow-700 dark:text-yellow-500 font-medium leading-relaxed">
+                                <div class="p-3.5 bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/60 rounded-md md:col-span-2 space-y-3">
+                                    <p class="text-xs text-amber-700 dark:text-amber-400 font-medium leading-relaxed">
                                         Kosongkan kolom password di bawah jika tidak ingin mengubah password staf ini.
                                     </p>
                                     
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <!-- Input Password Baru -->
-                                        <div class="flex flex-col gap-1.5 w-full">
-                                            <label for="password" class="text-sm font-medium text-gray-700 dark:text-gray-300">
-                                                Password Baru
-                                            </label>
-                                            <div class="relative w-full">
-                                                <span class="absolute left-3 top-1/2 -translate-y-1/2 z-10 flex items-center pointer-events-none">
-                                                    <div class="flex items-center border-r border-gray-200 dark:border-gray-700 pr-2.5 py-0.5">
-                                                        <Lock :size="20" class="text-gray-400 dark:text-gray-500" />
-                                                    </div>
-                                                </span>
-                                                <Password 
-                                                    v-model="form.password" 
-                                                    inputId="password" 
-                                                    :feedback="true" 
-                                                    toggleMask 
-                                                    :invalid="!!form.errors.password" 
-                                                    placeholder="Minimal 8 karakter" 
-                                                    fluid 
-                                                    class="w-full"
-                                                    inputClass="!pl-12 !text-sm" 
-                                                />
-                                            </div>
-                                            <small v-if="form.errors.password" class="text-red-500 flex items-center gap-1 mt-1 font-medium">
-                                                <AlertCircle :size="14" class="shrink-0" /> {{ form.errors.password }}
-                                            </small>
-                                        </div>
+                                        <PasswordInput 
+                                            id="password" 
+                                            v-model="form.password" 
+                                            label="Password Baru" 
+                                            placeholder="Minimal 8 karakter" 
+                                            :errorMessage="form.errors.password" 
+                                        />
 
                                         <!-- Konfirmasi Password -->
-                                        <div class="flex flex-col gap-1.5 w-full">
-                                            <label for="password_confirmation" class="text-sm font-medium text-gray-700 dark:text-gray-300">
-                                                Konfirmasi Password Baru
-                                            </label>
-                                            <div class="relative w-full">
-                                                <span class="absolute left-3 top-1/2 -translate-y-1/2 z-10 flex items-center pointer-events-none">
-                                                    <div class="flex items-center border-r border-gray-200 dark:border-gray-700 pr-2.5 py-0.5">
-                                                        <KeyRound :size="20" class="text-gray-400 dark:text-gray-500" />
-                                                    </div>
-                                                </span>
-                                                <Password 
-                                                    v-model="form.password_confirmation" 
-                                                    inputId="password_confirmation" 
-                                                    :feedback="false" 
-                                                    toggleMask 
-                                                    :invalid="!!form.errors.password_confirmation || isPasswordMismatch" 
-                                                    placeholder="Ketik ulang password" 
-                                                    fluid 
-                                                    class="w-full"
-                                                    inputClass="!pl-12 !text-sm" 
-                                                />
-                                            </div>
-                                            <small v-if="isPasswordMismatch" class="text-red-500 flex items-center gap-1 mt-1 font-medium transition-all">
-                                                <X :size="15" class="shrink-0" /> Password tidak cocok!
-                                            </small>
-                                            <small v-else-if="form.errors.password_confirmation" class="text-red-500 flex items-center gap-1 mt-1 font-medium">
-                                                <AlertCircle :size="14" class="shrink-0" /> {{ form.errors.password_confirmation }}
-                                            </small>
-                                        </div>
+                                        <PasswordInput 
+                                            id="password_confirmation" 
+                                            v-model="form.password_confirmation" 
+                                            label="Konfirmasi Password Baru" 
+                                            placeholder="Ketik ulang password" 
+                                            :showStrengthMeter="false" 
+                                            :errorMessage="isPasswordMismatch ? 'Konfirmasi password tidak cocok.' : form.errors.password_confirmation" 
+                                        />
                                     </div>
                                 </div>
                             </div>
@@ -293,7 +216,7 @@ const submit = () => {
                                 
                                 <!-- Fitur Penguncian Akun Target -->
                                 <div class="md:col-span-2 pt-2">
-                                    <div class="p-3 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 rounded-lg">
+                                    <div class="p-3 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 rounded-md">
                                         <CheckboxInput 
                                             label="Kunci / Tangguhkan Akun Ini" 
                                             v-model="form.is_locked" 
@@ -317,19 +240,19 @@ const submit = () => {
                                     <p class="text-[11px] text-gray-500 mt-2">Jika Anda mengubah profil yang terhubung, data sebelumnya akan dilepas tautannya dari user ini.</p>
                                 </div>
                                 
-                                <div v-if="!user.employee" class="p-4 bg-yellow-50 dark:bg-yellow-900/10 border border-yellow-200 dark:border-yellow-800 rounded-lg space-y-4">
-                                    <p class="text-xs text-yellow-700 dark:text-yellow-500 font-medium leading-relaxed">
+                                <div v-if="!user.employee" class="p-4 bg-amber-50/80 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-md space-y-4">
+                                    <p class="text-xs text-amber-700 dark:text-amber-400 font-medium leading-relaxed">
                                         Akun User ini belum memiliki profil Karyawan (Employee) yang terhubung. Profil Karyawan diperlukan agar user ini dapat dipilih sebagai penanggung jawab transaksi (seperti Sales di Invoice atau PO).
                                     </p>
                                     <div class="flex items-center gap-3">
-                                        <Link :href="route('admin.employees.create')" class="inline-flex items-center gap-1.5 px-4 py-2 bg-yellow-600 hover:bg-yellow-700 text-white text-sm font-medium rounded-lg transition-colors">
+                                        <Link :href="route('admin.employees.create')" class="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium rounded-md transition-colors">
                                             <UserPlus :size="16" />
                                             Buat Profil Karyawan
                                         </Link>
                                     </div>
                                 </div>
-                                <div v-else class="p-4 bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-800 rounded-lg space-y-4">
-                                    <p class="text-xs text-green-700 dark:text-green-500 font-medium leading-relaxed">
+                                <div v-else class="p-4 bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 rounded-md space-y-4">
+                                    <p class="text-xs text-emerald-700 dark:text-emerald-400 font-medium leading-relaxed">
                                         Akun User ini sudah terhubung dengan profil Karyawan.
                                     </p>
                                     <div class="flex flex-col gap-1.5 text-xs text-gray-700 dark:text-gray-300">
@@ -337,7 +260,7 @@ const submit = () => {
                                         <p v-if="user.employee.agent_code"><strong>Kode Sales/Agen:</strong> {{ user.employee.agent_code }}</p>
                                     </div>
                                     <div class="flex items-center gap-3">
-                                        <Link :href="route('admin.employees.edit', user.employee.id)" class="inline-flex items-center gap-1.5 px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg transition-colors">
+                                        <Link :href="route('admin.employees.edit', user.employee.id)" class="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-md transition-colors">
                                             <ExternalLink :size="16" />
                                             Lihat/Edit Profil Karyawan
                                         </Link>
@@ -351,48 +274,13 @@ const submit = () => {
 
             <!-- Tab 2: Hak Akses Khusus Tambahan -->
             <div v-show="activeTab === 'permissions'" class="space-y-6">
-                <CardWrapper>
-                    <CardSection title="Hak Akses Khusus Tambahan (Direct Permissions)" :icon="KeyRound">
-                        <p class="text-xs text-gray-500 mb-6 leading-relaxed">
-                            Gunakan kolom di bawah untuk memberikan hak akses individu tambahan kepada staf ini secara spesifik, di luar hak akses yang didapatkan secara otomatis dari Role Utamanya. Hak akses yang dicentang di sini akan melekat langsung secara eksklusif untuk staf ini.
-                        </p>
-
-                        <!-- Checkbox Select All Global -->
-                        <div class="mb-6 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-800">
-                            <CheckboxInput 
-                                label="Pilih Semua Hak Akses (Semua Modul)" 
-                                v-model="isAllSelected" 
-                            />
-                        </div>
-
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div v-for="(perms, module) in permissions" :key="module" class="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-lg border border-gray-100 dark:border-gray-800/80">
-                                <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-gray-200 dark:border-gray-700 pb-2 mb-3 gap-2">
-                                    <h4 class="font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wider text-xs flex items-center gap-1.5">
-                                        <ShieldCheck :size="14" class="text-gray-400" /> Modul: {{ formatModuleName(module) }}
-                                    </h4>
-                                    <div class="shrink-0">
-                                        <CheckboxInput
-                                            label="Pilih Semua di Modul Ini"
-                                            :modelValue="isModuleSelected(perms)"
-                                            @update:modelValue="(val) => toggleModule(perms, val)"
-                                        />
-                                    </div>
-                                </div>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                    <div v-for="permission in perms" :key="permission.id" class="flex items-center">
-                                        <CheckboxInput 
-                                            :label="permission.name" 
-                                            v-model="form.permissions" 
-                                            :value="permission.name"
-                                            :binary="false" 
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </CardSection>
-                </CardWrapper>
+                <UserPermissionManager 
+                    v-model="form.permissions"
+                    :permissionDomains="permissionDomains"
+                    :rolePermissionsMap="rolePermissionsMap"
+                    :selectedRole="form.role"
+                    :errors="form.errors.permissions"
+                />
             </div>
 
             <!-- Floating Actions Footer -->

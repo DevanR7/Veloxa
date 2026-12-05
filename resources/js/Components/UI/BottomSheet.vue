@@ -3,8 +3,14 @@ import { ref, onMounted, onUnmounted } from 'vue';
 import Dialog from 'primevue/dialog';
 import Drawer from 'primevue/drawer';
 
+import { watch, computed } from 'vue';
+
 const props = defineProps({
     show: {
+        type: Boolean,
+        default: false,
+    },
+    visible: {
         type: Boolean,
         default: false,
     },
@@ -21,14 +27,15 @@ const props = defineProps({
         default: '32rem',
     }
 });
-import { watch, computed } from 'vue';
 
-const emit = defineEmits(['close', 'update:show']);
+const emit = defineEmits(['close', 'update:show', 'update:visible']);
 
+const isVisible = computed(() => Boolean(props.show || props.visible));
 const modalTitle = computed(() => props.header || props.title || '');
 
 const handleClose = () => {
     emit('update:show', false);
+    emit('update:visible', false);
     emit('close');
 };
 
@@ -47,8 +54,8 @@ onUnmounted(() => {
     window.removeEventListener('resize', checkViewport);
 });
 
-// Watch show prop to reset style properties when opening
-watch(() => props.show, (newVal) => {
+// Watch visibility to reset style properties when opening
+watch(isVisible, (newVal) => {
     if (newVal) {
         currentTranslateY.value = 0;
         // Gunakan timeout kecil agar DOM terbuat terlebih dahulu sebelum di-reset
@@ -190,7 +197,7 @@ const onMouseUp = (event) => {
     <!-- Tampilan Mobile (Handphone): Bottom Sheet menggunakan PrimeVue Drawer -->
     <Drawer 
         v-if="isMobile"
-        :visible="show" 
+        :visible="isVisible" 
         position="bottom" 
         @update:visible="(val) => { if (!val) handleClose(); }"
         :pt="{
@@ -231,7 +238,7 @@ const onMouseUp = (event) => {
     <!-- Tampilan Desktop & Tablet: Classic Popup Modal menggunakan PrimeVue Dialog -->
     <Dialog 
         v-else
-        :visible="show" 
+        :visible="isVisible" 
         modal 
         :header="modalTitle" 
         :style="{ width: maxWidth }" 

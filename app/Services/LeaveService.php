@@ -24,30 +24,35 @@ class LeaveService
         }
 
         DB::transaction(function () use ($request) {
-            // Check balances
-            $balance = LeaveBalance::where('employee_id', $request->employee_id)
-                ->where('leave_type_id', $request->leave_type_id)
-                ->where('year', Carbon::parse($request->start_date)->year)
-                ->first();
+            $leaveType = $request->leaveType ?? LeaveType::find($request->leave_type_id);
 
-            if (!$balance) {
-                throw new Exception("Saldo cuti tidak ditemukan untuk tahun ini.");
+            // Check balances only if accrual type is not 'none' (not unlimited)
+            if ($leaveType && $leaveType->accrual_type !== 'none') {
+                $balance = LeaveBalance::where('employee_id', $request->employee_id)
+                    ->where('leave_type_id', $request->leave_type_id)
+                    ->where('year', Carbon::parse($request->start_date)->year)
+                    ->first();
+
+                if (!$balance) {
+                    throw new Exception("Saldo cuti belum teralokasi untuk pegawai ini pada tahun terkait.");
+                }
+
+                if ($balance->remaining_balance < $request->total_days) {
+                    throw new Exception("Saldo cuti tidak mencukupi. Sisa kuota: {$balance->remaining_balance} hari, Diajukan: {$request->total_days} hari.");
+                }
+
+                // Reserve the balance
+                $balance->reserved_balance += $request->total_days;
+                $balance->save();
             }
-
-            if ($balance->remaining_balance < $request->total_days) {
-                throw new Exception("Saldo cuti tidak mencukupi. Sisa: {$balance->remaining_balance} hari, Diajukan: {$request->total_days} hari.");
-            }
-
-            // Reserve the balance
-            $balance->reserved_balance += $request->total_days;
-            $balance->save();
 
             $request->status = 'submitted';
             $request->save();
 
             // Setup workflow (MVP: Manager -> HR)
             $manager = User::whereHas('roles', fn($q) => $q->where('name', 'manager'))->first() 
-                    ?? User::whereHas('roles', fn($q) => $q->where('name', 'admin'))->first();
+                    ?? User::whereHas('roles', fn($q) => $q->where('name', 'like', '%admin%'))->first()
+                    ?? User::first();
             
             $request->approvals()->delete();
 
@@ -99,15 +104,18 @@ class LeaveService
                 $request->save();
 
                 // Move reserved balance to used balance
-                $balance = LeaveBalance::where('employee_id', $request->employee_id)
-                    ->where('leave_type_id', $request->leave_type_id)
-                    ->where('year', Carbon::parse($request->start_date)->year)
-                    ->first();
+                $leaveType = $request->leaveType ?? LeaveType::find($request->leave_type_id);
+                if ($leaveType && $leaveType->accrual_type !== 'none') {
+                    $balance = LeaveBalance::where('employee_id', $request->employee_id)
+                        ->where('leave_type_id', $request->leave_type_id)
+                        ->where('year', Carbon::parse($request->start_date)->year)
+                        ->first();
 
-                if ($balance) {
-                    $balance->reserved_balance -= $request->total_days;
-                    $balance->total_used += $request->total_days;
-                    $balance->save();
+                    if ($balance) {
+                        $balance->reserved_balance = max(0, $balance->reserved_balance - $request->total_days);
+                        $balance->total_used += $request->total_days;
+                        $balance->save();
+                    }
                 }
             }
         });
@@ -137,14 +145,63 @@ class LeaveService
             $request->save();
 
             // Restore reserved balance
-            $balance = LeaveBalance::where('employee_id', $request->employee_id)
-                ->where('leave_type_id', $request->leave_type_id)
-                ->where('year', Carbon::parse($request->start_date)->year)
-                ->first();
+            $leaveType = $request->leaveType ?? LeaveType::find($request->leave_type_id);
+            if ($leaveType && $leaveType->accrual_type !== 'none') {
+                $balance = LeaveBalance::where('employee_id', $request->employee_id)
+                    ->where('leave_type_id', $request->leave_type_id)
+                    ->where('year', Carbon::parse($request->start_date)->year)
+                    ->first();
 
-            if ($balance) {
-                $balance->reserved_balance -= $request->total_days;
-                $balance->save();
+                if ($balance) {
+                    $balance->reserved_balance = max(0, $balance->reserved_balance - $request->total_days);
+                    $balance->save();
+                }
+            }
+        });
+    }
+
+    /**
+     * Cancel leave request (dapat dilakukan pada status draft, submitted, pending_approval, atau approved)
+     */
+    public function cancel(LeaveRequest $request, int $userId, ?string $reason = null)
+    {
+        if (in_array($request->status, ['rejected', 'cancelled'])) {
+            throw new Exception("Pengajuan cuti yang sudah ditolak atau dibatalkan tidak dapat dibatalkan kembali.");
+        }
+
+        DB::transaction(function () use ($request, $userId, $reason) {
+            $prevStatus = $request->status;
+            
+            // Batalkan persetujuan yang masih pending
+            $request->approvals()->where('status', 'pending')->update([
+                'status' => 'rejected',
+                'notes' => 'Pengajuan cuti dibatalkan oleh pemohon/admin.',
+                'action_at' => Carbon::now()
+            ]);
+
+            $request->status = 'cancelled';
+            $request->rejection_reason = $reason ? "Dibatalkan: {$reason}" : 'Dibatalkan oleh pengguna.';
+            $request->save();
+
+            // Kembalikan saldo cuti jika terkait
+            $leaveType = $request->leaveType ?? LeaveType::find($request->leave_type_id);
+            if ($leaveType && $leaveType->accrual_type !== 'none') {
+                $balance = LeaveBalance::where('employee_id', $request->employee_id)
+                    ->where('leave_type_id', $request->leave_type_id)
+                    ->where('year', Carbon::parse($request->start_date)->year)
+                    ->first();
+
+                if ($balance) {
+                    if (in_array($prevStatus, ['submitted', 'pending_approval'])) {
+                        // Kembalikan reserved balance
+                        $balance->reserved_balance = max(0, $balance->reserved_balance - $request->total_days);
+                        $balance->save();
+                    } elseif ($prevStatus === 'approved') {
+                        // Kembalikan saldo yang sudah dipakai
+                        $balance->total_used = max(0, $balance->total_used - $request->total_days);
+                        $balance->save();
+                    }
+                }
             }
         });
     }
@@ -156,7 +213,7 @@ class LeaveService
     {
         $currentYear = Carbon::now()->year;
         $leaveTypes = LeaveType::where('is_active', true)->where('accrual_type', 'monthly_accrual')->get();
-        $employees = Employee::where('is_active', true)->get();
+        $employees = Employee::where('status', 'active')->get();
 
         foreach ($employees as $employee) {
             // Check eligibility (e.g. past probation). Simplified for MVP.

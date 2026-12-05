@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use App\Http\Requests\Admin\ProductionOrder\StoreProductionOrderRequest;
+use App\Http\Requests\Admin\ProductionOrder\UpdateProductionOrderRequest;
 use App\Models\ProductionOrder;
 use App\Models\ProductionOrderItem;
 use App\Models\BillOfMaterial;
@@ -41,15 +43,26 @@ class ProductionOrderController extends Controller
         
         $orders = $query->orderBy('created_at', 'desc')->paginate(request('per_page', 10))->withQueryString();
 
+        $countsRaw = ProductionOrder::selectRaw("
+            COUNT(*) as `all`,
+            SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) as `draft`,
+            SUM(CASE WHEN status = 'waiting_approval' THEN 1 ELSE 0 END) as `waiting_approval`,
+            SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as `approved`,
+            SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) as `in_progress`,
+            SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as `completed`,
+            SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as `rejected`,
+            SUM(CASE WHEN status IN ('cancelled', 'void') THEN 1 ELSE 0 END) as `cancelled`
+        ")->first();
+
         $counts = [
-            'all' => ProductionOrder::count(),
-            'draft' => ProductionOrder::where('status', 'draft')->count(),
-            'waiting_approval' => ProductionOrder::where('status', 'waiting_approval')->count(),
-            'approved' => ProductionOrder::where('status', 'approved')->count(),
-            'in_progress' => ProductionOrder::where('status', 'in_progress')->count(),
-            'completed' => ProductionOrder::where('status', 'completed')->count(),
-            'rejected' => ProductionOrder::where('status', 'rejected')->count(),
-            'cancelled' => ProductionOrder::whereIn('status', ['cancelled', 'void'])->count(),
+            'all' => (int) ($countsRaw->all ?? 0),
+            'draft' => (int) ($countsRaw->draft ?? 0),
+            'waiting_approval' => (int) ($countsRaw->waiting_approval ?? 0),
+            'approved' => (int) ($countsRaw->approved ?? 0),
+            'in_progress' => (int) ($countsRaw->in_progress ?? 0),
+            'completed' => (int) ($countsRaw->completed ?? 0),
+            'rejected' => (int) ($countsRaw->rejected ?? 0),
+            'cancelled' => (int) ($countsRaw->cancelled ?? 0),
         ];
         
         return Inertia::render('ProductionOrders/Index', [
@@ -80,23 +93,9 @@ class ProductionOrderController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(StoreProductionOrderRequest $request)
     {
-        Gate::authorize('create-production-orders');
-        $validated = $request->validate([
-            'po_number' => 'nullable|string|unique:production_orders,po_number',
-            'branch_id' => 'nullable|exists:branches,id',
-            'bill_of_material_id' => 'nullable|exists:bill_of_materials,id',
-            'product_id' => 'required|exists:products,product_id',
-            'quantity' => 'required|numeric|min:0.0001',
-            'start_date' => 'nullable|date',
-            'completion_date' => 'nullable|date',
-            'notes' => 'nullable|string',
-            'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,product_id',
-            'items.*.planned_quantity' => 'required|numeric|min:0.0001',
-            'items.*.unit_id' => 'required|exists:units,unit_id',
-        ]);
+        $validated = $request->validated();
 
         $poNumber = !empty($validated['po_number'])
             ? $validated['po_number']
@@ -167,29 +166,15 @@ class ProductionOrderController extends Controller
         ]);
     }
 
-    public function update(Request $request, $id)
+    public function update(UpdateProductionOrderRequest $request, $id)
     {
-        Gate::authorize('edit-production-orders');
         $order = ProductionOrder::findOrFail($id);
         
         if ($order->status !== 'draft') {
             return redirect()->route('admin.production-orders.show', $id)->with('error', 'Only draft orders can be edited.');
         }
 
-        $validated = $request->validate([
-            'po_number' => 'required|string|unique:production_orders,po_number,' . $id,
-            'branch_id' => 'nullable|exists:branches,id',
-            'bill_of_material_id' => 'nullable|exists:bill_of_materials,id',
-            'product_id' => 'required|exists:products,product_id',
-            'quantity' => 'required|numeric|min:0.01',
-            'start_date' => 'nullable|date',
-            'completion_date' => 'nullable|date',
-            'notes' => 'nullable|string',
-            'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,product_id',
-            'items.*.planned_quantity' => 'required|numeric|min:0.01',
-            'items.*.unit_id' => 'required|exists:units,unit_id',
-        ]);
+        $validated = $request->validated();
 
         DB::beginTransaction();
         try {

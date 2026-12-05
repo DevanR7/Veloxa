@@ -23,16 +23,15 @@ class EmployeeContractController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('can:view-employee-contracts', only: ['index', 'show']),
-            new Middleware('can:create-employee-contracts', only: ['create', 'store']),
-            new Middleware('can:edit-employee-contracts', only: ['edit', 'update']),
-            new Middleware('can:delete-employee-contracts', only: ['destroy']),
+            new Middleware('can:create-employee-contracts', only: ['create', 'store', 'renew', 'createAddendum', 'generateNumber']),
+            new Middleware('can:edit-employee-contracts', only: ['edit', 'update', 'submit', 'approve', 'reject', 'revertToDraft']),
+            new Middleware('can:delete-employee-contracts', only: ['destroy', 'restore', 'forceDestroy']),
         ];
     }
 
     public function index(Request $request): Response
     {
-        Gate::authorize('view-employee-contracts');
-
+        $now = Carbon::now();
         $query = EmployeeContract::with('employee');
 
         if ($request->filled('search')) {
@@ -49,20 +48,25 @@ class EmployeeContractController extends Controller implements HasMiddleware
         if ($request->filled('status') && $request->status !== 'all') {
             if ($request->status === 'trashed') {
                 $query->onlyTrashed();
+            } elseif ($request->status === 'expiring') {
+                $query->where('status', 'active')
+                      ->whereNotNull('end_date')
+                      ->where('end_date', '<=', Carbon::now()->addDays(30))
+                      ->where('end_date', '>=', Carbon::now()->subDays(1));
             } elseif ($request->status === 'expired') {
-                $query->where(function($q) {
+                $query->where(function($q) use ($now) {
                     $q->where('status', 'expired')
-                      ->orWhere(function($q2) {
+                      ->orWhere(function($q2) use ($now) {
                           $q2->where('status', 'active')
                              ->whereNotNull('end_date')
-                             ->where('end_date', '<', \Carbon\Carbon::now());
+                             ->where('end_date', '<', $now);
                       });
                 });
             } elseif ($request->status === 'active') {
                 $query->where('status', 'active')
-                      ->where(function($q) {
+                      ->where(function($q) use ($now) {
                           $q->whereNull('end_date')
-                            ->orWhere('end_date', '>=', \Carbon\Carbon::now());
+                            ->orWhere('end_date', '>=', $now);
                       });
             } else {
                 $query->where('status', $request->status);
@@ -79,20 +83,53 @@ class EmployeeContractController extends Controller implements HasMiddleware
             ->where('status', 'active')
             ->whereNotNull('end_date')
             ->where('end_date', '<=', Carbon::now()->addDays(30))
-            ->where('end_date', '>=', Carbon::now()->subDays(1)) // Termasuk yang expired kemarin tapi belum di update
+            ->where('end_date', '>=', Carbon::now()->subDays(1))
             ->get();
+
+        // Calculate live counts for TabSwitcher
+        $counts = [
+            'all' => EmployeeContract::count(),
+            'active' => EmployeeContract::where('status', 'active')
+                ->where(function($q) use ($now) {
+                    $q->whereNull('end_date')
+                      ->orWhere('end_date', '>=', $now);
+                })->count(),
+            'expiring' => $expiringContracts->count(),
+            'pending' => EmployeeContract::where('status', 'pending')->count(),
+            'draft' => EmployeeContract::where('status', 'draft')->count(),
+            'expired' => EmployeeContract::where(function($q) use ($now) {
+                $q->where('status', 'expired')
+                  ->orWhere(function($q2) use ($now) {
+                      $q2->where('status', 'active')
+                         ->whereNotNull('end_date')
+                         ->where('end_date', '<', $now);
+                  });
+            })->count(),
+            'trashed' => EmployeeContract::onlyTrashed()->count(),
+        ];
+
+        // Executive KPIs
+        $kpis = [
+            'total_contracts' => $counts['all'],
+            'active_contracts' => $counts['active'],
+            'expiring_contracts' => $counts['expiring'],
+            'pending_approval' => $counts['pending'] + $counts['draft'],
+            'new_this_month' => EmployeeContract::whereMonth('start_date', $now->month)
+                ->whereYear('start_date', $now->year)
+                ->count(),
+        ];
 
         return Inertia::render('EmployeeContracts/Index', [
             'contracts' => $contracts,
             'filters' => $request->only(['search', 'status', 'type']),
+            'counts' => $counts,
+            'kpis' => $kpis,
             'expiringContracts' => $expiringContracts,
         ]);
     }
 
     public function create(): Response
     {
-        Gate::authorize('create-employee-contracts');
-
         $employees = Employee::orderBy('first_name')->get();
         $departments = Department::orderBy('name')->get();
         $jobTitles = JobTitle::orderBy('name')->get();
@@ -106,7 +143,6 @@ class EmployeeContractController extends Controller implements HasMiddleware
 
     public function store(Request $request)
     {
-        Gate::authorize('create-employee-contracts');
 
         $validator = Validator::make($request->all(), [
             'employee_id' => 'required|exists:employees,id',
@@ -181,7 +217,6 @@ class EmployeeContractController extends Controller implements HasMiddleware
 
     public function show(EmployeeContract $employee_contract): Response
     {
-        Gate::authorize('view-employee-contracts');
         $employee_contract->load(['employee', 'department', 'jobTitle', 'parentContract', 'childContracts']);
 
         // Build contract chain for timeline display
@@ -195,8 +230,6 @@ class EmployeeContractController extends Controller implements HasMiddleware
 
     public function edit(EmployeeContract $employee_contract): Response
     {
-        Gate::authorize('edit-employee-contracts');
-
         $employees = Employee::orderBy('first_name')->get();
         $departments = Department::orderBy('name')->get();
         $jobTitles = JobTitle::orderBy('name')->get();
@@ -211,8 +244,6 @@ class EmployeeContractController extends Controller implements HasMiddleware
 
     public function update(Request $request, EmployeeContract $employee_contract)
     {
-        Gate::authorize('edit-employee-contracts');
-
         $validator = Validator::make($request->all(), [
             'employee_id' => 'required|exists:employees,id',
             'parent_contract_id' => 'nullable|exists:employee_contracts,contract_id',
@@ -290,8 +321,6 @@ class EmployeeContractController extends Controller implements HasMiddleware
 
     public function destroy(EmployeeContract $employee_contract)
     {
-        Gate::authorize('delete-employee-contracts');
-
         $employee_contract->delete();
 
         $this->syncEmployeeStatus($employee_contract->employee_id);
@@ -301,8 +330,6 @@ class EmployeeContractController extends Controller implements HasMiddleware
 
     public function submit(EmployeeContract $employee_contract)
     {
-        Gate::authorize('edit-employee-contracts');
-        
         $employee_contract->update(['status' => 'pending']);
         
         return redirect()->back()->with('success', 'Kontrak diajukan untuk persetujuan.');
@@ -310,8 +337,6 @@ class EmployeeContractController extends Controller implements HasMiddleware
 
     public function approve(EmployeeContract $employee_contract)
     {
-        Gate::authorize('edit-employee-contracts');
-        
         $employee_contract->update(['status' => 'active']);
         $this->syncEmployeeStatus($employee_contract->employee_id);
         
@@ -320,8 +345,6 @@ class EmployeeContractController extends Controller implements HasMiddleware
 
     public function reject(Request $request, EmployeeContract $employee_contract)
     {
-        Gate::authorize('edit-employee-contracts');
-        
         $employee_contract->update(['status' => 'rejected']);
         
         return redirect()->back()->with('success', 'Kontrak ditolak.');
@@ -329,8 +352,6 @@ class EmployeeContractController extends Controller implements HasMiddleware
 
     public function revertToDraft(EmployeeContract $employee_contract)
     {
-        Gate::authorize('edit-employee-contracts');
-        
         $employee_contract->update(['status' => 'draft']);
         $this->syncEmployeeStatus($employee_contract->employee_id);
         
@@ -339,8 +360,6 @@ class EmployeeContractController extends Controller implements HasMiddleware
 
     public function restore($id)
     {
-        Gate::authorize('delete-employee-contracts');
-        
         $contract = EmployeeContract::withTrashed()->findOrFail($id);
         $contract->restore();
         
@@ -351,8 +370,6 @@ class EmployeeContractController extends Controller implements HasMiddleware
 
     public function forceDestroy($id)
     {
-        Gate::authorize('delete-employee-contracts');
-        
         $contract = EmployeeContract::withTrashed()->findOrFail($id);
 
         if ($contract->document_path && is_array($contract->document_path)) {
@@ -458,8 +475,6 @@ class EmployeeContractController extends Controller implements HasMiddleware
 
     public function renew(EmployeeContract $employee_contract)
     {
-        Gate::authorize('create-employee-contracts');
-        
         $newContract = $employee_contract->replicate(['contract_id', 'contract_number', 'document_path', 'status', 'created_at', 'updated_at', 'deleted_at']);
         $newContract->status = 'draft';
         $newContract->parent_contract_id = $employee_contract->contract_id;
@@ -499,8 +514,6 @@ class EmployeeContractController extends Controller implements HasMiddleware
      */
     public function createAddendum(EmployeeContract $employee_contract)
     {
-        Gate::authorize('create-employee-contracts');
-        
         $newContract = $employee_contract->replicate(['contract_id', 'contract_number', 'document_path', 'status', 'created_at', 'updated_at', 'deleted_at']);
         $newContract->status = 'draft';
         $newContract->parent_contract_id = $employee_contract->contract_id;

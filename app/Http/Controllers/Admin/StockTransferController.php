@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\StockTransfer\StoreStockTransferRequest;
+use App\Http\Requests\Admin\StockTransfer\UpdateStockTransferRequest;
 use App\Models\StockTransfer;
 use App\Models\StockTransferItem;
 use App\Models\Branch;
@@ -46,15 +48,28 @@ class StockTransferController extends Controller implements HasMiddleware
             });
         }
 
+        $countsRaw = (clone $baseQuery)
+            ->selectRaw("
+                COUNT(*) as all_count,
+                COUNT(CASE WHEN status = 'draft' THEN 1 END) as draft_count,
+                COUNT(CASE WHEN status = 'pending_approval' THEN 1 END) as pending_approval_count,
+                COUNT(CASE WHEN status = 'approved' THEN 1 END) as approved_count,
+                COUNT(CASE WHEN status = 'in_transit' THEN 1 END) as in_transit_count,
+                COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed_count,
+                COUNT(CASE WHEN status = 'partially_received' THEN 1 END) as partially_received_count,
+                COUNT(CASE WHEN status = 'cancelled' THEN 1 END) as cancelled_count
+            ")
+            ->first();
+
         $counts = [
-            'all' => (clone $baseQuery)->count(),
-            'draft' => (clone $baseQuery)->where('status', 'draft')->count(),
-            'pending_approval' => (clone $baseQuery)->where('status', 'pending_approval')->count(),
-            'approved' => (clone $baseQuery)->where('status', 'approved')->count(),
-            'in_transit' => (clone $baseQuery)->where('status', 'in_transit')->count(),
-            'completed' => (clone $baseQuery)->where('status', 'completed')->count(),
-            'partially_received' => (clone $baseQuery)->where('status', 'partially_received')->count(),
-            'cancelled' => (clone $baseQuery)->where('status', 'cancelled')->count(),
+            'all' => (int) ($countsRaw->all_count ?? 0),
+            'draft' => (int) ($countsRaw->draft_count ?? 0),
+            'pending_approval' => (int) ($countsRaw->pending_approval_count ?? 0),
+            'approved' => (int) ($countsRaw->approved_count ?? 0),
+            'in_transit' => (int) ($countsRaw->in_transit_count ?? 0),
+            'completed' => (int) ($countsRaw->completed_count ?? 0),
+            'partially_received' => (int) ($countsRaw->partially_received_count ?? 0),
+            'cancelled' => (int) ($countsRaw->cancelled_count ?? 0),
         ];
 
         $query = StockTransfer::with(['originBranch', 'destinationBranch', 'creator', 'approver']);
@@ -147,21 +162,11 @@ class StockTransferController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreStockTransferRequest $request): RedirectResponse
     {
         $user = Auth::user();
 
-        $validated = $request->validate([
-            'transfer_date' => 'required|date',
-            'origin_branch_id' => 'nullable|exists:branches,id', // null = HQ
-            'destination_branch_id' => 'nullable|exists:branches,id|different:origin_branch_id',
-            'notes' => 'nullable|string',
-            'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,product_id',
-            'items.*.quantity' => 'required|numeric|min:0.01',
-        ], [
-            'destination_branch_id.different' => 'Cabang tujuan tidak boleh sama dengan cabang asal.'
-        ]);
+        $validated = $request->validated();
 
         if (!$user->isGlobal()) {
             $validated['origin_branch_id'] = $user->branch_id;
@@ -266,7 +271,7 @@ class StockTransferController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function update(Request $request, $id): RedirectResponse
+    public function update(UpdateStockTransferRequest $request, $id): RedirectResponse
     {
         $transfer = StockTransfer::findOrFail($id);
         $this->authorize('update', $transfer);
@@ -283,17 +288,7 @@ class StockTransferController extends Controller implements HasMiddleware
             return back()->with('error', 'Anda tidak memiliki akses untuk mengubah dokumen ini. Dokumen hanya bisa diubah oleh Gudang Asal.');
         }
 
-        $validated = $request->validate([
-            'transfer_date' => 'required|date',
-            'origin_branch_id' => 'nullable|exists:branches,id',
-            'destination_branch_id' => 'nullable|exists:branches,id|different:origin_branch_id',
-            'notes' => 'nullable|string',
-            'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,product_id',
-            'items.*.quantity' => 'required|numeric|min:0.01',
-        ], [
-            'destination_branch_id.different' => 'Cabang tujuan tidak boleh sama dengan cabang asal.'
-        ]);
+        $validated = $request->validated();
 
         if (!$user->isGlobal()) {
             $validated['origin_branch_id'] = $user->branch_id;

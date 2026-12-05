@@ -348,6 +348,7 @@ const hasPastRevision = computed(() => {
 });
 
 const submitInternal = () => {
+    if (isSubmitting.value) return;
     isSubmitting.value = true;
     router.post(route('admin.sales-quotations.submit-internal', props.quotation.quotation_id), {}, {
         preserveScroll: true,
@@ -359,6 +360,7 @@ const submitInternal = () => {
 };
 
 const approveInternal = () => {
+    if (isSubmitting.value) return;
     isSubmitting.value = true;
     router.post(route('admin.sales-quotations.approve-internal', props.quotation.quotation_id), {}, {
         preserveScroll: true,
@@ -370,6 +372,7 @@ const approveInternal = () => {
 };
 
 const postToClient = () => {
+    if (isSubmitting.value) return;
     isSubmitting.value = true;
     router.post(route('admin.sales-quotations.post-to-client', props.quotation.quotation_id), {}, {
         preserveScroll: true,
@@ -381,6 +384,7 @@ const postToClient = () => {
 };
 
 const revertDraft = () => {
+    if (isSubmitting.value) return;
     isSubmitting.value = true;
     router.post(route('admin.sales-quotations.revert-draft', props.quotation.quotation_id), {}, {
         preserveScroll: true,
@@ -392,6 +396,7 @@ const revertDraft = () => {
 };
 
 const approveQuotation = () => {
+    if (isSubmitting.value) return;
     isSubmitting.value = true;
     router.post(route('admin.sales-quotations.approve', props.quotation.quotation_id), {}, {
         preserveScroll: true,
@@ -403,6 +408,7 @@ const approveQuotation = () => {
 };
 
 const convertToOrder = () => {
+    if (isSubmitting.value) return;
     isSubmitting.value = true;
     router.post(route('admin.sales-quotations.convert', props.quotation.quotation_id), {}, {
         preserveScroll: true,
@@ -430,6 +436,7 @@ const printQuotation = () => {
 };
 
 const submitReject = () => {
+    if (isSubmitting.value) return;
     isSubmitting.value = true;
     router.post(route('admin.sales-quotations.reject', props.quotation.quotation_id), {
         notes: rejectReason.value,
@@ -447,6 +454,7 @@ const submitReject = () => {
 };
 
 const submitRejectRevision = () => {
+    if (isSubmitting.value) return;
     if (!rejectRevisionReason.value.trim()) return;
     isSubmitting.value = true;
     router.post(route('admin.sales-quotations.reject-revision', props.quotation.quotation_id), {
@@ -464,6 +472,7 @@ const submitRejectRevision = () => {
 };
 
 const submitCancel = () => {
+    if (isSubmitting.value) return;
     isSubmitting.value = true;
     router.post(route('admin.sales-quotations.cancel', props.quotation.quotation_id), {
         reason: cancelReason.value,
@@ -661,9 +670,9 @@ const actionMenuItems = computed(() => {
         <!-- BANNER DOKUMEN DIBATALKAN / VOID JIKA ADA -->
         <div 
             v-if="quotation.is_cancelled || quotation.status === 'cancelled'" 
-            class="mb-6 bg-rose-50/95 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/80 rounded-xl p-4 sm:p-5 flex items-start gap-3.5 shadow-sm"
+            class="mb-6 bg-rose-50/95 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/80 rounded-md p-4 sm:p-5 flex items-start gap-3.5 shadow-2xs"
         >
-            <div class="p-2.5 bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 rounded-xl shrink-0">
+            <div class="p-2.5 bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 rounded-md shrink-0">
                 <Ban class="w-5 h-5" />
             </div>
             <div class="flex-1 min-w-0">
@@ -713,13 +722,13 @@ const actionMenuItems = computed(() => {
         <!-- BANNER TANGGAPAN / CATATAN DARI KLIEN (REVISI ATAU PENOLAKAN) -->
         <div 
             v-if="quotation.client_note || (revisionData && revisionData.note)" 
-            class="mb-6 rounded-xl p-4 sm:p-5 flex items-start gap-3.5 shadow-sm border"
+            class="mb-6 rounded-md p-4 sm:p-5 flex items-start gap-3.5 shadow-2xs border"
             :class="quotation.status === 'rejected' 
                 ? 'bg-rose-50/95 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/80' 
                 : 'bg-amber-50/95 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/80'"
         >
             <div 
-                class="p-2.5 rounded-xl shrink-0"
+                class="p-2.5 rounded-md shrink-0"
                 :class="quotation.status === 'rejected'
                     ? 'bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300'
                     : 'bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300'"
@@ -1001,9 +1010,9 @@ const actionMenuItems = computed(() => {
                                 <div 
                                     v-for="(log, lIdx) in [...quotation.logs].reverse()" 
                                     :key="lIdx"
-                                    class="p-3 bg-gray-50/70 dark:bg-gray-800/40 rounded-xl border border-gray-200/80 dark:border-gray-700/60 text-xs flex items-start gap-3"
+                                    class="p-3 bg-gray-50/70 dark:bg-gray-800/40 rounded-md border border-gray-200/80 dark:border-gray-700/60 text-xs flex items-start gap-3"
                                 >
-                                    <div class="p-1.5 rounded-lg bg-white dark:bg-gray-800 shadow-xs text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5 border border-gray-200/60 dark:border-gray-700">
+                                    <div class="p-1.5 rounded-md bg-white dark:bg-gray-800 shadow-2xs text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5 border border-gray-200/60 dark:border-gray-700">
                                         <History :size="14" />
                                     </div>
                                     <div class="flex-1 min-w-0 space-y-1">
@@ -1065,7 +1074,7 @@ const actionMenuItems = computed(() => {
                             </div>
 
                             <!-- Perbandingan Total Jika Status Revisi Aktif -->
-                            <div v-if="quotation.status === 'revision_requested' && Math.abs(totalAmountDifference) > 0" class="mt-3 p-3 bg-amber-50 dark:bg-amber-950/40 rounded-lg border border-amber-200 dark:border-amber-800 space-y-1.5 text-xs">
+                            <div v-if="quotation.status === 'revision_requested' && Math.abs(totalAmountDifference) > 0" class="mt-3 p-3 bg-amber-50 dark:bg-amber-950/40 rounded-md border border-amber-200 dark:border-amber-800 space-y-1.5 text-xs">
                                 <div class="flex justify-between items-center text-amber-800 dark:text-amber-300 font-medium">
                                     <span>Total Usulan Klien:</span>
                                     <span class="font-mono font-bold">{{ formatCurrency(proposedTotalAmount) }}</span>
@@ -1104,7 +1113,7 @@ const actionMenuItems = computed(() => {
             </div>
             <template #footer>
                 <SecondaryButton label="Batal" @click="showRejectModal = false" :disabled="isSubmitting" />
-                <DangerButton label="Konfirmasi Tolak" @click="submitReject" :disabled="!rejectReason.trim() || isSubmitting" />
+                <DangerButton label="Konfirmasi Tolak" @click="submitReject" :loading="isSubmitting" :disabled="!rejectReason.trim() || isSubmitting" />
             </template>
         </BottomSheet>
 
@@ -1128,7 +1137,7 @@ const actionMenuItems = computed(() => {
             </div>
             <template #footer>
                 <SecondaryButton label="Batal" @click="showRejectRevisionModal = false" :disabled="isSubmitting" />
-                <DangerButton label="Konfirmasi Tolak Revisi" @click="submitRejectRevision" :disabled="!rejectRevisionReason.trim() || isSubmitting" />
+                <DangerButton label="Konfirmasi Tolak Revisi" @click="submitRejectRevision" :loading="isSubmitting" :disabled="!rejectRevisionReason.trim() || isSubmitting" />
             </template>
         </BottomSheet>
 
@@ -1152,7 +1161,7 @@ const actionMenuItems = computed(() => {
             </div>
             <template #footer>
                 <SecondaryButton label="Tutup" @click="showCancelModal = false" :disabled="isSubmitting" />
-                <DangerButton label="Batalkan Penawaran" @click="submitCancel" :disabled="isSubmitting" />
+                <DangerButton label="Batalkan Penawaran" @click="submitCancel" :loading="isSubmitting" :disabled="isSubmitting" />
             </template>
         </BottomSheet>
 
@@ -1164,8 +1173,8 @@ const actionMenuItems = computed(() => {
             @close="showConvertModal = false"
         >
             <div class="space-y-4">
-                <div class="p-3.5 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 rounded-xl flex items-start gap-3">
-                    <div class="p-2 bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 rounded-lg shrink-0 mt-0.5">
+                <div class="p-3.5 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 rounded-md flex items-start gap-3">
+                    <div class="p-2 bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 rounded-md shrink-0 mt-0.5">
                         <ShoppingCart class="w-5 h-5" />
                     </div>
                     <div class="text-xs space-y-1 text-indigo-900 dark:text-indigo-200">
@@ -1176,7 +1185,7 @@ const actionMenuItems = computed(() => {
                     </div>
                 </div>
 
-                <div class="bg-gray-50 dark:bg-gray-800/60 p-3 rounded-lg space-y-2 text-xs">
+                <div class="bg-gray-50 dark:bg-gray-800/60 p-3 rounded-md space-y-2 text-xs">
                     <div class="flex justify-between">
                         <span class="text-gray-500">Nomor Penawaran:</span>
                         <span class="font-mono font-bold text-gray-800 dark:text-gray-200">{{ quotation.quotation_number }}</span>
@@ -1196,8 +1205,9 @@ const actionMenuItems = computed(() => {
                 <PrimaryButton 
                     label="Konfirmasi Konversi ke SO" 
                     :icon="ArrowRight" 
-                    class="!bg-indigo-600 hover:!bg-indigo-700 !border-indigo-600 shadow-sm" 
+                    class="!bg-indigo-600 hover:!bg-indigo-700 !border-indigo-600 shadow-2xs" 
                     @click="convertToOrder" 
+                    :loading="isSubmitting"
                     :disabled="isSubmitting" 
                 />
             </template>
@@ -1211,8 +1221,8 @@ const actionMenuItems = computed(() => {
             @close="showSubmitInternalModal = false"
         >
             <div class="space-y-3">
-                <div class="p-3.5 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 rounded-xl flex items-start gap-3">
-                    <div class="p-2 bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300 rounded-lg shrink-0 mt-0.5">
+                <div class="p-3.5 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 rounded-md flex items-start gap-3">
+                    <div class="p-2 bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300 rounded-md shrink-0 mt-0.5">
                         <Send class="w-5 h-5" />
                     </div>
                     <div class="text-xs text-sky-900 dark:text-sky-200 leading-relaxed">
@@ -1226,8 +1236,9 @@ const actionMenuItems = computed(() => {
                 <PrimaryButton 
                     label="Ajukan Sekarang" 
                     :icon="Send" 
-                    class="!bg-sky-600 hover:!bg-sky-700 !border-sky-600 shadow-sm" 
+                    class="!bg-sky-600 hover:!bg-sky-700 !border-sky-600 shadow-2xs" 
                     @click="submitInternal" 
+                    :loading="isSubmitting"
                     :disabled="isSubmitting" 
                 />
             </template>
@@ -1241,8 +1252,8 @@ const actionMenuItems = computed(() => {
             @close="showApproveInternalModal = false"
         >
             <div class="space-y-3">
-                <div class="p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-xl flex items-start gap-3">
-                    <div class="p-2 bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 rounded-lg shrink-0 mt-0.5">
+                <div class="p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-md flex items-start gap-3">
+                    <div class="p-2 bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 rounded-md shrink-0 mt-0.5">
                         <Check class="w-5 h-5" />
                     </div>
                     <div class="text-xs text-emerald-900 dark:text-emerald-200 leading-relaxed">
@@ -1256,8 +1267,9 @@ const actionMenuItems = computed(() => {
                 <PrimaryButton 
                     label="Setujui Internal (ACC)" 
                     :icon="Check" 
-                    class="!bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600 shadow-sm" 
+                    class="!bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600 shadow-2xs" 
                     @click="approveInternal" 
+                    :loading="isSubmitting"
                     :disabled="isSubmitting" 
                 />
             </template>
@@ -1271,8 +1283,8 @@ const actionMenuItems = computed(() => {
             @close="showPostToClientModal = false"
         >
             <div class="space-y-3">
-                <div class="p-3.5 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 rounded-xl flex items-start gap-3">
-                    <div class="p-2 bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300 rounded-lg shrink-0 mt-0.5">
+                <div class="p-3.5 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 rounded-md flex items-start gap-3">
+                    <div class="p-2 bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300 rounded-md shrink-0 mt-0.5">
                         <Send class="w-5 h-5" />
                     </div>
                     <div class="text-xs text-sky-900 dark:text-sky-200 leading-relaxed">
@@ -1286,8 +1298,9 @@ const actionMenuItems = computed(() => {
                 <PrimaryButton 
                     label="Posting ke Portal Klien" 
                     :icon="Send" 
-                    class="!bg-sky-600 hover:!bg-sky-700 !border-sky-600 shadow-sm" 
+                    class="!bg-sky-600 hover:!bg-sky-700 !border-sky-600 shadow-2xs" 
                     @click="postToClient" 
+                    :loading="isSubmitting"
                     :disabled="isSubmitting" 
                 />
             </template>
@@ -1301,8 +1314,8 @@ const actionMenuItems = computed(() => {
             @close="showApproveQuotationModal = false"
         >
             <div class="space-y-3">
-                <div class="p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-xl flex items-start gap-3">
-                    <div class="p-2 bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 rounded-lg shrink-0 mt-0.5">
+                <div class="p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-md flex items-start gap-3">
+                    <div class="p-2 bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 rounded-md shrink-0 mt-0.5">
                         <CheckCircle2 class="w-5 h-5" />
                     </div>
                     <div class="text-xs text-emerald-900 dark:text-emerald-200 leading-relaxed">
@@ -1316,8 +1329,9 @@ const actionMenuItems = computed(() => {
                 <PrimaryButton 
                     label="Setujui Penawaran" 
                     :icon="CheckCircle2" 
-                    class="!bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600 shadow-sm" 
+                    class="!bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600 shadow-2xs" 
                     @click="approveQuotation" 
+                    :loading="isSubmitting"
                     :disabled="isSubmitting" 
                 />
             </template>
@@ -1331,8 +1345,8 @@ const actionMenuItems = computed(() => {
             @close="showRevertDraftModal = false"
         >
             <div class="space-y-3">
-                <div class="p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-xl flex items-start gap-3">
-                    <div class="p-2 bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 rounded-lg shrink-0 mt-0.5">
+                <div class="p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-md flex items-start gap-3">
+                    <div class="p-2 bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 rounded-md shrink-0 mt-0.5">
                         <Undo2 class="w-5 h-5" />
                     </div>
                     <div class="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
@@ -1346,8 +1360,9 @@ const actionMenuItems = computed(() => {
                 <PrimaryButton 
                     label="Tarik ke Draf" 
                     :icon="Undo2" 
-                    class="!bg-amber-600 hover:!bg-amber-700 !border-amber-600 text-white shadow-sm" 
+                    class="!bg-amber-600 hover:!bg-amber-700 !border-amber-600 text-white shadow-2xs" 
                     @click="revertDraft" 
+                    :loading="isSubmitting"
                     :disabled="isSubmitting" 
                 />
             </template>

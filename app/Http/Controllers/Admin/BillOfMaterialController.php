@@ -12,6 +12,8 @@ use App\Models\Branch;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use App\Http\Requests\Admin\BillOfMaterial\StoreBillOfMaterialRequest;
+use App\Http\Requests\Admin\BillOfMaterial\UpdateBillOfMaterialRequest;
 
 class BillOfMaterialController extends Controller
 {
@@ -64,14 +66,26 @@ class BillOfMaterialController extends Controller
         $perPage = $request->input('per_page', 10);
         $boms = $query->paginate($perPage)->withQueryString();
 
+        $countsRaw = BillOfMaterial::query()
+            ->selectRaw("
+                COUNT(*) as `all`,
+                SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) as `draft`,
+                SUM(CASE WHEN status = 'waiting_approval' THEN 1 ELSE 0 END) as `waiting_approval`,
+                SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as `approved`,
+                SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as `active`,
+                SUM(CASE WHEN status = 'inactive' THEN 1 ELSE 0 END) as `inactive`,
+                SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as `rejected`
+            ")
+            ->first();
+
         $counts = [
-            'all' => BillOfMaterial::count(),
-            'draft' => BillOfMaterial::where('status', 'draft')->count(),
-            'waiting_approval' => BillOfMaterial::where('status', 'waiting_approval')->count(),
-            'approved' => BillOfMaterial::where('status', 'approved')->count(),
-            'active' => BillOfMaterial::where('status', 'active')->count(),
-            'inactive' => BillOfMaterial::where('status', 'inactive')->count(),
-            'rejected' => BillOfMaterial::where('status', 'rejected')->count(),
+            'all' => (int) ($countsRaw->all ?? 0),
+            'draft' => (int) ($countsRaw->draft ?? 0),
+            'waiting_approval' => (int) ($countsRaw->waiting_approval ?? 0),
+            'approved' => (int) ($countsRaw->approved ?? 0),
+            'active' => (int) ($countsRaw->active ?? 0),
+            'inactive' => (int) ($countsRaw->inactive ?? 0),
+            'rejected' => (int) ($countsRaw->rejected ?? 0),
         ];
         
         return Inertia::render('BillOfMaterials/Index', [
@@ -95,21 +109,10 @@ class BillOfMaterialController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(StoreBillOfMaterialRequest $request)
     {
         Gate::authorize('create-boms');
-        $validated = $request->validate([
-            'bom_date' => 'required|date',
-            'branch_id' => 'nullable|exists:branches,id',
-            'product_id' => 'required|exists:products,product_id',
-            'name' => 'required|string|max:255',
-            'notes' => 'nullable|string',
-            'status' => 'required|in:draft,waiting_approval',
-            'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,product_id',
-            'items.*.quantity' => 'required|numeric|min:0.0001',
-            'items.*.unit_id' => 'required|exists:units,unit_id',
-        ]);
+        $validated = $request->validated();
 
         DB::beginTransaction();
         try {
@@ -157,7 +160,7 @@ class BillOfMaterialController extends Controller
         ]);
     }
 
-    public function update(Request $request, $id)
+    public function update(UpdateBillOfMaterialRequest $request, $id)
     {
         Gate::authorize('edit-boms');
         $bom = BillOfMaterial::findOrFail($id);
@@ -166,18 +169,7 @@ class BillOfMaterialController extends Controller
             return back()->with('error', 'BOM tidak dapat diedit karena sedang diproses atau sudah aktif.');
         }
         
-        $validated = $request->validate([
-            'bom_date' => 'required|date',
-            'branch_id' => 'nullable|exists:branches,id',
-            'product_id' => 'required|exists:products,product_id',
-            'name' => 'required|string|max:255',
-            'notes' => 'nullable|string',
-            'status' => 'required|in:draft,waiting_approval',
-            'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,product_id',
-            'items.*.quantity' => 'required|numeric|min:0.0001',
-            'items.*.unit_id' => 'required|exists:units,unit_id',
-        ]);
+        $validated = $request->validated();
 
         DB::beginTransaction();
         try {

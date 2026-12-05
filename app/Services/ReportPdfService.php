@@ -18,7 +18,7 @@ class ReportPdfService
 
         // Document Information
         $pdf->SetCreator(PDF_CREATOR);
-        $pdf->SetAuthor('Sistem ERP Veloxa');
+        $pdf->SetAuthor('Sistem ERP Trois Dinamika Sentosa');
         $pdf->SetTitle($title);
 
         // Remove default header/footer
@@ -450,7 +450,7 @@ class ReportPdfService
         }
 
         $pdf->SetCreator(PDF_CREATOR);
-        $pdf->SetAuthor('Sistem ERP Veloxa');
+        $pdf->SetAuthor('Sistem ERP Trois Dinamika Sentosa');
         $pdf->SetTitle($title);
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(false);
@@ -562,7 +562,7 @@ class ReportPdfService
                 // Left Side: Company Name & Contact Info
                 $pdf->SetFont('helvetica', 'B', 15);
                 $pdf->SetTextColor(15, 23, 42); // slate-900
-                $pdf->Cell(120, 6, $settings['company_name'] ?? 'VELOXA ERP SYSTEM', 0, 1, 'L');
+                $pdf->Cell(120, 6, $settings['company_name'] ?? 'TROIS DINAMIKA SENTOSA', 0, 1, 'L');
 
                 $pdf->SetFont('helvetica', '', 8.5);
                 $pdf->SetTextColor(71, 85, 105); // slate-600
@@ -639,7 +639,7 @@ class ReportPdfService
             // Left: Company Name & Info
             $pdf->SetFont('helvetica', 'B', 16);
             $pdf->SetTextColor(33, 37, 41);
-            $pdf->Cell(100, 7, $settings['company_name'] ?? 'VELOXA ERP SYSTEM', 0, 1, 'L');
+            $pdf->Cell(100, 7, $settings['company_name'] ?? 'TROIS DINAMIKA SENTOSA', 0, 1, 'L');
             
             $pdf->SetFont('helvetica', '', 9);
             $pdf->SetTextColor(73, 80, 87);
@@ -746,7 +746,7 @@ class ReportPdfService
             // Dot Matrix Header (Faktur Half/Full)
             $pdf->SetFont('helvetica', 'B', 11);
             $pdf->SetTextColor(0, 0, 0);
-            $pdf->Cell(110, 5, $settings['company_name'] ?? 'VELOXA ERP SYSTEM', 0, 1, 'L');
+            $pdf->Cell(110, 5, $settings['company_name'] ?? 'TROIS DINAMIKA SENTOSA', 0, 1, 'L');
             
             $pdf->SetFont('helvetica', '', 8);
             $pdf->Cell(110, 4, 'Telp: ' . ($settings['company_phone'] ?? '-'), 0, 1, 'L');
@@ -1180,7 +1180,7 @@ class ReportPdfService
                     
                     $pdf->SetXY($midX, $yFoot + 18);
                     $pdf->SetFont('helvetica', 'B', 9);
-                    $companyName = $settings['company_name'] ?? 'PT. VELOXA';
+                    $companyName = $settings['company_name'] ?? 'PT. TROIS DINAMIKA SENTOSA';
                     $pdf->Cell(30, 4, $companyName, 0, 0, 'C');
                     $pdf->SetFont('helvetica', '', 8.5);
                     $pdf->Cell(30, 4, '(_________________)', 0, 1, 'C');
@@ -1247,7 +1247,7 @@ class ReportPdfService
                 // Modern Clean Header for Surat Jalan (5.5 in)
                 $pdf->SetFont('helvetica', 'B', 15);
                 $pdf->SetTextColor(15, 23, 42); // slate-900
-                $pdf->Cell(120, 6, $settings['company_name'] ?? 'VELOXA ERP SYSTEM', 0, 1, 'L');
+                $pdf->Cell(120, 6, $settings['company_name'] ?? 'TROIS DINAMIKA SENTOSA', 0, 1, 'L');
                 
                 $pdf->SetFont('helvetica', '', 8.5);
                 $pdf->SetTextColor(71, 85, 105); // slate-600
@@ -1308,7 +1308,7 @@ class ReportPdfService
                 // A4 Standard Clean Header
             $pdf->SetFont('helvetica', 'B', 16);
             $pdf->SetTextColor(33, 37, 41);
-            $pdf->Cell(100, 7, $settings['company_name'] ?? 'VELOXA ERP SYSTEM', 0, 1, 'L');
+            $pdf->Cell(100, 7, $settings['company_name'] ?? 'TROIS DINAMIKA SENTOSA', 0, 1, 'L');
             
             $pdf->SetFont('helvetica', '', 9);
             $pdf->SetTextColor(73, 80, 87);
@@ -1383,7 +1383,7 @@ class ReportPdfService
             }
         } else {
             $pdf->SetFont('helvetica', 'B', 11);
-            $pdf->Cell(110, 5, $settings['company_name'] ?? 'VELOXA ERP SYSTEM', 0, 1, 'L');
+            $pdf->Cell(110, 5, $settings['company_name'] ?? 'TROIS DINAMIKA SENTOSA', 0, 1, 'L');
             
             $pdf->SetFont('helvetica', '', 8);
             $pdf->Cell(110, 4, 'Telp: ' . ($settings['company_phone'] ?? '-'), 0, 1, 'L');
@@ -1554,7 +1554,7 @@ class ReportPdfService
                 
                 $pdf->SetXY($startX, $yFoot + 22);
                 $pdf->SetFont('helvetica', 'B', 9);
-                $companyName = $settings['company_name'] ?? 'PT. VELOXA';
+                $companyName = $settings['company_name'] ?? 'PT. TROIS DINAMIKA SENTOSA';
                 
                 $pdf->Cell($w3, 4, '(_________________)', 0, 0, 'C');
                 $pdf->Cell($w3, 4, $companyName, 0, 0, 'C');
@@ -1575,7 +1575,7 @@ class ReportPdfService
 
         $pdf = new \TCPDF($orientation, 'mm', PDF_PAGE_FORMAT, true, 'UTF-8', false);
         $pdf->SetCreator(PDF_CREATOR);
-        $pdf->SetAuthor($setting['company_name'] ?? 'Veloxa System');
+        $pdf->SetAuthor($setting['company_name'] ?? 'Trois Dinamika Sentosa');
         $pdf->SetTitle('Surat Jalan - ' . $deliveryOrder->delivery_order_number);
 
         $pdf->setPrintHeader(false);
@@ -2282,7 +2282,8 @@ Hormat Kami (Pengirim),'.$sigGap.'
 
             // 3. Render Company Stamp if enabled for this signature
             if (!empty($sig['has_stamp']) && $stampImgPath) {
-                $stampSize = (float)($sig['stamp_size'] ?? $defaultStampSize);
+                $customSize = isset($sig['stamp_size']) && is_numeric($sig['stamp_size']) ? (float)$sig['stamp_size'] : 0;
+                $stampSize = ($customSize > 0) ? $customSize : $defaultStampSize;
                 if ($stampSize <= 0) $stampSize = 28;
                 $stampOffsetX = (float)($sig['stamp_offset_x'] ?? 0);
                 $stampOffsetY = (float)($sig['stamp_offset_y'] ?? -10);
@@ -2407,7 +2408,7 @@ Hormat Kami (Pengirim),'.$sigGap.'
         }
 
         $settings = Setting::getAllSettings();
-        $companyName = $settings['company_name'] ?? 'VELOXA ERP SYSTEM';
+        $companyName = $settings['company_name'] ?? 'TROIS DINAMIKA SENTOSA';
         $companyAddress = $settings['company_address'] ?? '';
         $companyPhone = $settings['company_phone'] ?? '';
 
@@ -2423,7 +2424,7 @@ Hormat Kami (Pengirim),'.$sigGap.'
             }
         };
 
-        $pdf->SetCreator('Veloxa ERP');
+        $pdf->SetCreator('Trois Dinamika Sentosa ERP');
         $pdf->SetAuthor($companyName);
         $pdf->SetTitle($docTitle . ' - ' . ($product->product_code ?? $product->product_name));
         $pdf->setPrintHeader(false);

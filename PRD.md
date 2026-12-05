@@ -1,4 +1,4 @@
-# Product Requirements Document (PRD) - Veloxa ERP
+# Product Requirements Document (PRD) - Trois Dinamika Sentosa (TDS) ERP
 
 ## SECTION 1: Problem Statement
 
@@ -10,7 +10,7 @@ Perusahaan seringkali menggunakan perangkat lunak yang terpisah-pisah untuk meng
 - Klien kesulitan melacak riwayat transaksi dan faktur mereka secara mandiri.
 
 **Solusi:**
-Veloxa hadir sebagai sistem ERP (Enterprise Resource Planning) berbasis web yang mensentralisasi seluruh proses bisnis utama (Finance, HR, Sales, Inventory, dan CRM) ke dalam satu platform yang saling terintegrasi dengan akses portal khusus untuk staf internal dan klien.
+Trois Dinamika Sentosa (TDS) hadir sebagai sistem ERP (Enterprise Resource Planning) berbasis web yang mensentralisasi seluruh proses bisnis utama (Finance, HR, Sales, Inventory, dan CRM) ke dalam satu platform yang saling terintegrasi dengan akses portal khusus untuk staf internal dan klien.
 
 ---
 
@@ -20,7 +20,7 @@ Produk dinyatakan sukses jika mencapai hasil berikut:
 
 | ID | Tujuan | Metrik Kesuksesan |
 |----|--------|------------------|
-| G1 | Sentralisasi Operasional | Seluruh pencatatan HR, Sales, dan Finance menggunakan satu sistem terpadu (Veloxa). |
+| G1 | Sentralisasi Operasional | Seluruh pencatatan HR, Sales, dan Finance menggunakan satu sistem terpadu (TDS). |
 | G2 | Otomatisasi Akuntansi | 90% transaksi operasional (seperti pembayaran invoice) otomatis terjurnal ke *General Ledger* tanpa input manual. |
 | G3 | Kemandirian Klien | Klien dapat melihat faktur, riwayat transaksi (*Client Ledger*), dan membayar langsung via portal tanpa bantuan staf. |
 | G4 | Keterlacakan (Traceability)| 100% tindakan krusial (tambah, ubah, hapus) terekam di sistem *Audit Log*. |

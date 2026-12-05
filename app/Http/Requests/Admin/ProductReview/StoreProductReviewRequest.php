@@ -1,17 +1,17 @@
 <?php
 
-namespace App\Http\Requests\Admin;
+namespace App\Http\Requests\Admin\ProductReview;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-class UpdateProductReviewRequest extends FormRequest
+class StoreProductReviewRequest extends FormRequest
 {
     /**
      * Determine if the user is authorized to make this request.
      */
     public function authorize(): bool
     {
-        return $this->user()->can('edit-product-reviews');
+        return $this->user()->can('create-product-reviews');
     }
 
     /**

@@ -1,100 +1,160 @@
 <script setup>
 import {
     LayoutDashboard, Kanban, ArrowRight, HelpCircle, Users,
-    AlertTriangle, Info, Target, TrendingUp, PhoneCall, CheckCircle2, Zap
+    AlertTriangle, Info, Target, TrendingUp, PhoneCall, CheckCircle2, Zap, Layers
 } from 'lucide-vue-next';
 </script>
 
 <template>
     <div class="space-y-6 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-        <!-- Overview Header -->
-        <div class="bg-sky-50 dark:bg-sky-900/20 border border-sky-200 dark:border-sky-800/50 rounded-xl p-4 flex gap-3.5 items-start">
-            <div class="bg-sky-600 rounded-lg p-2 text-white shrink-0 mt-0.5 shadow-sm">
-                <LayoutDashboard :size="20" />
+        <!-- 1. Overview Header -->
+        <div class="bg-sky-50 dark:bg-sky-950/20 border border-sky-200 dark:border-sky-800/50 rounded-xl p-4 flex gap-3.5 items-start">
+            <div class="bg-sky-600 rounded-lg p-2.5 text-white shrink-0 mt-0.5 shadow-sm">
+                <LayoutDashboard :size="22" />
             </div>
             <div>
-                <h4 class="text-sm font-bold text-sky-950 dark:text-sky-200">Modul CRM — Lead Management (Kanban Board)</h4>
+                <h4 class="text-sm font-bold text-sky-950 dark:text-sky-200">
+                    Modul CRM — Manajemen Prospek Penjualan (Leads Pipeline)
+                </h4>
                 <p class="text-xs text-sky-800 dark:text-sky-300 mt-1 leading-relaxed">
-                    Sistem manajemen prospek penjualan (leads) berbasis Kanban yang memvisualisasikan pipeline penjualan dari tahap pertama kontak hingga konversi menjadi Klien aktif. Dirancang untuk membantu tim sales memantau dan mengelola peluang bisnis secara real-time.
+                    Papan visualisasi interaktif alur saluran penjualan (<em>sales pipeline</em>) berbasis Kanban Board. Membantu tim sales memetakan setiap peluang bisnis mulai dari kontak pendahuluan, negosiasi komersial, hingga konversi instan menjadi entitas Klien resmi.
                 </p>
             </div>
         </div>
 
-        <!-- Pipeline Visual -->
-        <div class="bg-sky-50/60 dark:bg-sky-900/10 p-4 rounded-xl border border-sky-200/80 dark:border-sky-800/40 space-y-3">
-            <h5 class="font-bold text-sky-900 dark:text-sky-300 flex items-center gap-1.5 text-xs">
-                <ArrowRight :size="16" class="text-sky-600" /> Tahapan Pipeline CRM (Kanban Stages)
-            </h5>
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
-                <div class="bg-gray-100 dark:bg-gray-800 rounded-lg p-2.5 text-center border border-gray-200 dark:border-gray-700">
-                    <div class="text-[10px] font-bold text-gray-600 dark:text-gray-300 uppercase">NEW LEAD</div>
-                    <div class="text-[9px] text-gray-500 dark:text-gray-400 mt-0.5">Prospek baru masuk</div>
-                </div>
-                <div class="bg-blue-100 dark:bg-blue-900/40 rounded-lg p-2.5 text-center border border-blue-200 dark:border-blue-700">
-                    <div class="text-[10px] font-bold text-blue-700 dark:text-blue-300 uppercase">CONTACTED</div>
-                    <div class="text-[9px] text-blue-600 dark:text-blue-400 mt-0.5">Sudah dihubungi</div>
-                </div>
-                <div class="bg-amber-100 dark:bg-amber-900/40 rounded-lg p-2.5 text-center border border-amber-200 dark:border-amber-700">
-                    <div class="text-[10px] font-bold text-amber-700 dark:text-amber-300 uppercase">NEGOTIATING</div>
-                    <div class="text-[9px] text-amber-600 dark:text-amber-400 mt-0.5">Tahap negosiasi</div>
-                </div>
-                <div class="bg-green-100 dark:bg-green-900/40 rounded-lg p-2.5 text-center border border-green-200 dark:border-green-700">
-                    <div class="text-[10px] font-bold text-green-700 dark:text-green-300 uppercase">CONVERTED</div>
-                    <div class="text-[9px] text-green-600 dark:text-green-400 mt-0.5">Jadi Klien</div>
-                </div>
-            </div>
-        </div>
-
-        <!-- 5W + 1H -->
+        <!-- 2. Analisis Konseptual 5W + 1H -->
         <div class="space-y-3">
             <h5 class="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider flex items-center gap-1.5">
-                <HelpCircle :size="14" class="text-sky-500" /> Analisis 5W + 1H — CRM Lead Management
+                <HelpCircle :size="14" class="text-sky-500" /> Analisis Konseptual 5W + 1H — CRM Leads Management
             </h5>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <!-- WHAT -->
                 <div class="bg-white dark:bg-gray-800 p-3.5 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-1">
-                    <span class="inline-block px-2 py-0.5 text-[10px] font-extrabold rounded bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300 uppercase">WHAT (Apa)</span>
-                    <h6 class="font-bold text-gray-900 dark:text-white text-xs pt-1">Manajemen Prospek Penjualan</h6>
-                    <p class="text-gray-600 dark:text-gray-300 leading-relaxed">Sistem pencatatan dan pelacakan prospek/calon klien. Setiap Lead berisi: nama kontak, perusahaan, nilai estimasi deal, Sales PIC yang bertanggung jawab, riwayat aktivitas (log telepon, email, meeting), dan tahap pipeline saat ini.</p>
+                    <span class="inline-block px-2 py-0.5 text-[10px] font-extrabold rounded bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300 uppercase">
+                        WHAT (Apa)
+                    </span>
+                    <h6 class="font-bold text-gray-900 dark:text-white text-xs pt-1">Pelacakan Calon Pelanggan & Potensi Deal</h6>
+                    <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                        Kartu rekaman prospek yang memuat kontak narahubung, asal sumber lead, estimasi nilai nominal transaksi, catatan kebutuhan proyek, dan penunjukan Sales PIC.
+                    </p>
                 </div>
+
+                <!-- WHY -->
                 <div class="bg-white dark:bg-gray-800 p-3.5 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-1">
-                    <span class="inline-block px-2 py-0.5 text-[10px] font-extrabold rounded bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 uppercase">WHY (Mengapa)</span>
-                    <h6 class="font-bold text-gray-900 dark:text-white text-xs pt-1">Visibilitas Pipeline & Akuntabilitas Sales</h6>
-                    <p class="text-gray-600 dark:text-gray-300 leading-relaxed">Mencegah leads "jatuh" tanpa tindak lanjut, memberikan visibilitas kepada manajer tentang pipeline tim sales, dan menyediakan data historis interaksi untuk strategi closing yang lebih efektif.</p>
+                    <span class="inline-block px-2 py-0.5 text-[10px] font-extrabold rounded bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 uppercase">
+                        WHY (Mengapa)
+                    </span>
+                    <h6 class="font-bold text-gray-900 dark:text-white text-xs pt-1">Transparansi Pipeline & Pencegahan Kebocoran</h6>
+                    <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                        Mencegah calon pelanggan terbengkalai tanpa tindak lanjut, mengukur tingkat konversi (<em>win rate</em>) tim sales, dan memberikan estimasi perkiraan omzet masa depan.
+                    </p>
                 </div>
+
+                <!-- WHO -->
                 <div class="bg-white dark:bg-gray-800 p-3.5 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-1">
-                    <span class="inline-block px-2 py-0.5 text-[10px] font-extrabold rounded bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300 uppercase">WHO (Siapa)</span>
-                    <h6 class="font-bold text-gray-900 dark:text-white text-xs pt-1">Tim Sales & Manajer Sales</h6>
-                    <p class="text-gray-600 dark:text-gray-300 leading-relaxed">Staff Sales mengelola leads mereka sendiri. Manajer Sales memiliki akses visibilitas ke seluruh leads tim untuk coaching dan monitoring KPI. Diperlukan izin <code>view-leads</code>.</p>
+                    <span class="inline-block px-2 py-0.5 text-[10px] font-extrabold rounded bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300 uppercase">
+                        WHO (Siapa)
+                    </span>
+                    <h6 class="font-bold text-gray-900 dark:text-white text-xs pt-1">Sales Executive & Manajer Penjualan</h6>
+                    <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                        Dikelola harian oleh staf sales untuk mencatat log percakapan/meeting dan dipantau Manajer Penjualan melalui metrik target konversi.
+                    </p>
                 </div>
+
+                <!-- WHEN -->
                 <div class="bg-white dark:bg-gray-800 p-3.5 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-1">
-                    <span class="inline-block px-2 py-0.5 text-[10px] font-extrabold rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 uppercase">HOW (Bagaimana) — Konversi Lead ke Klien</span>
-                    <h6 class="font-bold text-gray-900 dark:text-white text-xs pt-1">Convert Lead → Client (Satu Klik)</h6>
-                    <p class="text-gray-600 dark:text-gray-300 leading-relaxed">Saat Lead berhasil dikonversi, sistem otomatis membuat record <b>Klien baru</b> di Modul Master Klien menggunakan data Lead sebagai prefill. Tim Admin kemudian melengkapi informasi bisnis (NPWP, limit kredit, dll).</p>
+                    <span class="inline-block px-2 py-0.5 text-[10px] font-extrabold rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 uppercase">
+                        WHEN (Kapan)
+                    </span>
+                    <h6 class="font-bold text-gray-900 dark:text-white text-xs pt-1">Siklus Awal Interaksi Bisnis</h6>
+                    <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                        Dibuat sejak pertama kali pertanyaan atau panggilan telepon masuk dari calon klien, hingga deal berhasil dimenangkan (Won) atau dinyatakan batal (Lost).
+                    </p>
+                </div>
+
+                <!-- WHERE -->
+                <div class="bg-white dark:bg-gray-800 p-3.5 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-1">
+                    <span class="inline-block px-2 py-0.5 text-[10px] font-extrabold rounded bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300 uppercase">
+                        WHERE (Di mana)
+                    </span>
+                    <h6 class="font-bold text-gray-900 dark:text-white text-xs pt-1">Menu CRM > Prospek Penjualan (Leads)</h6>
+                    <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                        Dikelola melalui rute <code>/admin/crm-leads</code>. Mendukung tampilan Kanban interaktif dengan fitur drag-and-drop antar kolom status.
+                    </p>
+                </div>
+
+                <!-- HOW -->
+                <div class="bg-white dark:bg-gray-800 p-3.5 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-1">
+                    <span class="inline-block px-2 py-0.5 text-[10px] font-extrabold rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 uppercase">
+                        HOW (Bagaimana)
+                    </span>
+                    <h6 class="font-bold text-gray-900 dark:text-white text-xs pt-1">Papan Kanban & Konversi Satu Klik</h6>
+                    <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                        Seret kartu dari tahap <em>New Lead</em> hingga <em>Negotiating</em>, lalu tekan tombol <em>Convert to Client</em> untuk menerbitkan akun Klien baru secara instan.
+                    </p>
                 </div>
             </div>
         </div>
 
-        <!-- Fitur Log Aktivitas -->
-        <div class="bg-indigo-50 dark:bg-indigo-900/20 p-4 rounded-xl border border-indigo-200 dark:border-indigo-800/50 space-y-1.5">
-            <h5 class="font-bold text-indigo-800 dark:text-indigo-400 flex items-center gap-1.5 text-xs">
-                <PhoneCall :size="16" /> Log Aktivitas Interaksi
-            </h5>
-            <p class="text-indigo-700 dark:text-indigo-300">Setiap Lead memiliki log aktivitas yang merekam setiap interaksi: telepon, email, pertemuan, proposal dikirim, dll. Log ini memberikan konteks kepada sales pengganti jika ada pergantian PIC, memastikan kelanjutan follow-up tanpa kehilangan informasi.</p>
+        <!-- 3. Tahapan Pipeline Kanban -->
+        <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-4 shadow-sm space-y-3">
+            <div class="flex items-center gap-2 text-gray-900 dark:text-white font-bold text-xs">
+                <Kanban :size="16" class="text-sky-600 dark:text-sky-400" />
+                <span>Empat Tahapan Saluran Pipeline CRM (Kanban Stages)</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
+                <div class="bg-gray-50 dark:bg-gray-900 p-2.5 rounded-lg border border-gray-200 dark:border-gray-800">
+                    <span class="text-[10px] font-bold text-gray-500 uppercase block">1. New Lead</span>
+                    <p class="text-[11px] text-gray-700 dark:text-gray-300 mt-0.5 font-medium">Prospek Mentah Masuk</p>
+                </div>
+                <div class="bg-blue-50/60 dark:bg-blue-950/30 p-2.5 rounded-lg border border-blue-200 dark:border-blue-900">
+                    <span class="text-[10px] font-bold text-blue-600 uppercase block">2. Contacted</span>
+                    <p class="text-[11px] text-blue-800 dark:text-blue-300 mt-0.5 font-medium">Telepon / Pertemuan Awal</p>
+                </div>
+                <div class="bg-amber-50/60 dark:bg-amber-950/30 p-2.5 rounded-lg border border-amber-200 dark:border-amber-900">
+                    <span class="text-[10px] font-bold text-amber-600 uppercase block">3. Negotiating</span>
+                    <p class="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5 font-medium">Pengajuan Proposal & Harga</p>
+                </div>
+                <div class="bg-emerald-50/60 dark:bg-emerald-950/30 p-2.5 rounded-lg border border-emerald-200 dark:border-emerald-900">
+                    <span class="text-[10px] font-bold text-emerald-600 uppercase block">4. Converted</span>
+                    <p class="text-[11px] text-emerald-800 dark:text-emerald-300 mt-0.5 font-medium">Menjadi Klien Tetap</p>
+                </div>
+            </div>
         </div>
 
-        <!-- Drag & Drop -->
-        <div class="bg-sky-50 dark:bg-sky-900/20 p-4 rounded-xl border border-sky-200 dark:border-sky-800/50 space-y-1.5">
-            <h5 class="font-bold text-sky-800 dark:text-sky-400 flex items-center gap-1.5 text-xs">
-                <Zap :size="16" /> Fitur Drag & Drop Kanban
-            </h5>
-            <p class="text-sky-700 dark:text-sky-300">Anda dapat <b>menyeret kartu Lead</b> dari satu kolom ke kolom lain untuk memperbarui tahap pipeline secara visual dan intuitif. Perubahan tahap langsung tersimpan ke database secara real-time.</p>
+        <!-- 4. Log Aktivitas & Konversi Otomatis -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-4 shadow-sm space-y-2">
+                <div class="flex items-center gap-2 text-gray-900 dark:text-white font-bold text-xs">
+                    <PhoneCall :size="16" class="text-indigo-600 dark:text-indigo-400" />
+                    <span>Rekam Jejak Log Interaksi Sales</span>
+                </div>
+                <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                    Setiap panggilan, pengiriman dokumen penawaran harga, atau jadwal demo dicatat kronologis di kartu Lead, menjamin kontinuitas penanganan bila terjadi pergantian PIC.
+                </p>
+            </div>
+
+            <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-4 shadow-sm space-y-2">
+                <div class="flex items-center gap-2 text-gray-900 dark:text-white font-bold text-xs">
+                    <Zap :size="16" class="text-emerald-600 dark:text-emerald-400" />
+                    <span>Konversi Prefill ke Master Klien</span>
+                </div>
+                <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                    Saat deal closing, tombol konversi memindahkan nama perusahaan, kontak, dan alamat ke Master Klien tanpa perlu input ulang dari nol, siap untuk penerbitan Invoice.
+                </p>
+            </div>
         </div>
 
-        <div class="bg-amber-50 dark:bg-amber-900/20 p-4 rounded-xl border border-amber-200 dark:border-amber-800/50">
-            <h5 class="font-bold text-amber-800 dark:text-amber-400 flex items-center gap-1.5 text-xs mb-1.5">
-                <AlertTriangle :size="16" /> Catatan: CRM vs Modul Klien
-            </h5>
-            <p class="text-amber-700 dark:text-amber-300">Data Lead di CRM bersifat <b>prospek/calon klien</b> dan terpisah dari Modul Master Klien. Setelah Lead berhasil dikonversi menjadi Klien aktif, ia akan muncul di modul <b>Data Klien (Clients)</b> dan dapat menerima Invoice, melakukan pemesanan, serta mengakses portal klien.</p>
+        <!-- 5. Bottom Amber Alert -->
+        <div class="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/40 rounded-xl p-3.5 space-y-1 text-xs">
+            <div class="flex items-center gap-2 font-bold text-amber-900 dark:text-amber-200">
+                <AlertTriangle :size="16" class="text-amber-600 dark:text-amber-400 shrink-0" />
+                Penting: Pemisahan Data Prospek (CRM) vs Entitas Master Klien
+            </div>
+            <p class="text-amber-800 dark:text-amber-300 leading-relaxed">
+                Data di modul CRM Leads berstatus prospek komersial dan belum memiliki akun buku besar akuntansi maupun limit kredit. Faktur Penjualan resmi hanya dapat diterbitkan setelah Lead dikonversi dan disetujui (Approved) pada modul <b>Data Klien (Clients)</b>.
+            </p>
         </div>
     </div>
 </template>

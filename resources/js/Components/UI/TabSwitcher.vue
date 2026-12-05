@@ -13,7 +13,26 @@ const props = defineProps({
     tabs: {
         type: Array,
         default: null
+    },
+    size: {
+        type: String,
+        default: 'md', // 'sm' | 'md'
     }
+});
+
+const sizeClasses = computed(() => {
+    if (props.size === 'sm') {
+        return {
+            button: 'px-2.5 py-1 text-xs font-semibold rounded-md gap-1.5',
+            icon: 14,
+            badge: 'min-w-[18px] h-4.5 px-1 text-[10px]'
+        };
+    }
+    return {
+        button: 'px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-md gap-2',
+        icon: 16,
+        badge: 'min-w-[20px] h-5 px-1.5 text-[11px]'
+    };
 });
 
 const resolvedOptions = computed(() => {
@@ -103,7 +122,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div class="w-full min-w-0">
+    <div class="w-full sm:w-auto sm:max-w-full min-w-0">
         <!-- MODE MOBILE (Hamburger Menu) -->
         <div class="sm:hidden relative w-full" ref="dropdownRef">
             <button
@@ -196,21 +215,23 @@ onUnmounted(() => {
                     :key="String(option.value)"
                     @click="handleOptionClick(option.value)"
                     type="button"
-                    class="flex items-center justify-center gap-2 px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-md transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary-500 whitespace-nowrap shrink-0"
+                    class="flex items-center justify-center transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary-500 whitespace-nowrap shrink-0"
                     :class="[
+                        sizeClasses.button,
                         modelValue === option.value
                             ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-xs ring-1 ring-gray-200/80 dark:ring-gray-700 font-bold'
-                            : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100 hover:bg-gray-200/60 dark:hover:bg-gray-800/60'
+                            : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100 hover:bg-gray-200/60 dark:hover:bg-gray-800/60 font-medium'
                     ]"
                 >
-                    <component v-if="option.icon" :is="option.icon" :size="16" class="shrink-0" />
+                    <component v-if="option.icon" :is="option.icon" :size="sizeClasses.icon" class="shrink-0" />
                     <span>{{ option.label }}</span>
 
                     <!-- INDIKATOR BADGE SISA TUGAS BELUM SELESAI / COUNTER -->
                     <span 
                         v-if="option.count !== undefined && option.count !== null" 
-                        class="ml-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-[11px] font-bold font-mono rounded-full shrink-0 leading-none transition-all"
+                        class="ml-0.5 inline-flex items-center justify-center font-bold font-mono rounded-full shrink-0 leading-none transition-all"
                         :class="[
+                            sizeClasses.badge,
                             option.badgeColor ? option.badgeColor : (modelValue === option.value ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'),
                             option.pulse && option.count > 0 ? 'ring-2 ring-amber-400/50 shadow-xs' : ''
                         ]"

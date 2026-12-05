@@ -17,6 +17,7 @@ import DateInput from '@/Components/Form/DateInput.vue';
 import TextareaInput from '@/Components/Form/TextareaInput.vue';
 import BottomSheet from '@/Components/UI/BottomSheet.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
+import FolderTabCounter from '@/Components/UI/FolderTabCounter.vue';
 import Badge from '@/Components/Badge.vue';
 import Column from 'primevue/column';
 
@@ -233,104 +234,106 @@ const executeReorganize = () => {
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 
                 <!-- Total Dokumen Opname -->
-                <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex items-center justify-between">
+                <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/90 dark:border-gray-800 shadow-2xs flex items-center justify-between">
                     <div class="space-y-1">
                         <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Total Dokumen</p>
-                        <p class="text-2xl font-black font-mono text-gray-900 dark:text-white">{{ counts?.all || 0 }}</p>
-                        <p class="text-[11px] text-gray-400">Semua riwayat opname</p>
+                        <p class="text-2xl font-bold font-mono text-gray-900 dark:text-white">{{ counts?.all || 0 }}</p>
+                        <p class="text-[11px] text-gray-400 dark:text-gray-500">Semua riwayat opname</p>
                     </div>
-                    <div class="w-11 h-11 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-900/50 flex items-center justify-center shrink-0">
-                        <ClipboardList :size="22" />
+                    <div class="w-10 h-10 rounded-md bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-900/50 flex items-center justify-center shrink-0 shadow-2xs">
+                        <ClipboardList :size="20" />
                     </div>
                 </div>
 
                 <!-- Draf Dalam Pengerjaan -->
-                <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex items-center justify-between">
+                <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/90 dark:border-gray-800 shadow-2xs flex items-center justify-between">
                     <div class="space-y-1">
                         <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Draf Pengerjaan</p>
-                        <p class="text-2xl font-black font-mono text-slate-700 dark:text-slate-300">{{ counts?.draft || 0 }}</p>
+                        <p class="text-2xl font-bold font-mono text-slate-700 dark:text-slate-300">{{ counts?.draft || 0 }}</p>
                         <p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Hitung fisik / freeze</p>
                     </div>
-                    <div class="w-11 h-11 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0">
-                        <FileEdit :size="22" />
+                    <div class="w-10 h-10 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0 shadow-2xs">
+                        <FileEdit :size="20" />
                     </div>
                 </div>
 
                 <!-- Menunggu Approval -->
-                <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex items-center justify-between">
+                <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/90 dark:border-gray-800 shadow-2xs flex items-center justify-between">
                     <div class="space-y-1">
                         <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Menunggu Approval</p>
-                        <p class="text-2xl font-black font-mono text-amber-600 dark:text-amber-400">{{ counts?.pending_approval || 0 }}</p>
+                        <p class="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">{{ counts?.pending_approval || 0 }}</p>
                         <p class="text-[11px] text-amber-600 dark:text-amber-400 font-medium">Perlu review manajer</p>
                     </div>
-                    <div class="w-11 h-11 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50 flex items-center justify-center shrink-0">
-                        <Clock :size="22" />
+                    <div class="w-10 h-10 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50 flex items-center justify-center shrink-0 shadow-2xs">
+                        <Clock :size="20" />
                     </div>
                 </div>
 
                 <!-- Selesai (Posted) -->
-                <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex items-center justify-between">
+                <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/90 dark:border-gray-800 shadow-2xs flex items-center justify-between">
                     <div class="space-y-1">
                         <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Selesai Diposting</p>
-                        <p class="text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400">{{ counts?.completed || 0 }}</p>
+                        <p class="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">{{ counts?.completed || 0 }}</p>
                         <p class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">Stok & jurnal tercatat</p>
                     </div>
-                    <div class="w-11 h-11 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50 flex items-center justify-center shrink-0">
-                        <CheckCircle2 :size="22" />
+                    <div class="w-10 h-10 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50 flex items-center justify-center shrink-0 shadow-2xs">
+                        <CheckCircle2 :size="20" />
                     </div>
                 </div>
 
             </div>
 
-            <!-- CONTAINER TABLE WITH HIERARCHICAL TOOLBAR (RULES 4 & 5 DESIGN.MD) -->
-            <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 overflow-hidden">
-                
-                <!-- HIERARKI TOOLBAR - BARIS 1: TAB SWITCHER (GLOBAL SCOPE FILTER) -->
-                <div class="p-4 bg-gray-50/70 dark:bg-gray-800/40">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <TabSwitcher v-model="statusTab" :options="tabOptions" />
-                        <div class="text-xs text-gray-500 dark:text-gray-400 font-medium hidden sm:block">
-                            Total Dokumen: <strong class="text-gray-900 dark:text-white font-mono">{{ opnames.total || 0 }}</strong>
+            <!-- TABLE SECTION WITH FOLDER TAB COUNTER (RULE 8 DESIGN.MD) -->
+            <div>
+                <FolderTabCounter 
+                    :current="opnames.data?.length || 0"
+                    :total="opnames.total || 0" 
+                    unit="Dokumen"
+                />
+
+                <!-- CONTAINER TABLE WITH HIERARCHICAL TOOLBAR (RULES 4 & 5 DESIGN.MD) -->
+                <div class="bg-white dark:bg-gray-900 rounded-b-md rounded-tl-md rounded-tr-none shadow-2xs border border-gray-200/90 dark:border-gray-800 overflow-hidden">
+                    
+                    <!-- HIERARKI TOOLBAR - BARIS 1: TAB SWITCHER (GLOBAL SCOPE FILTER) -->
+                    <div class="p-4 bg-gray-50/70 dark:bg-gray-800/40">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <TabSwitcher v-model="statusTab" :options="tabOptions" />
                         </div>
                     </div>
-                </div>
 
-                <!-- DIVIDER LINE BETWEEN FILTER LEVELS (RULES 4 & 5 DESIGN.MD) -->
-                <div class="border-t border-gray-200 dark:border-gray-800"></div>
+                    <!-- DIVIDER LINE BETWEEN FILTER LEVELS (RULES 4 & 5 DESIGN.MD) -->
+                    <div class="border-t border-gray-200/90 dark:border-gray-800"></div>
 
-                <!-- HIERARKI TOOLBAR - BARIS 2: SEARCH & ADVANCE FILTERS -->
-                <div class="p-4 flex flex-col md:flex-row gap-3 items-center justify-between">
-                    <div class="flex flex-col sm:flex-row gap-3 w-full md:w-auto flex-1 flex-wrap">
-                        <TextInput v-model="search" :leftIcon="Search" placeholder="Cari No. Referensi Opname..." class="w-full sm:max-w-xs" />
-                        
-                        <div v-if="branches && branches.length > 0" class="w-full sm:w-48">
-                            <SelectInput 
-                                v-model="branchId" 
-                                :options="[{label: 'Semua Gudang / Cabang', value: ''}, ...branches]" 
-                                placeholder="Pilih Gudang"
+                    <!-- HIERARKI TOOLBAR - BARIS 2: SEARCH & ADVANCE FILTERS -->
+                    <div class="p-4 flex flex-col md:flex-row gap-3 items-center justify-between">
+                        <div class="flex flex-col sm:flex-row gap-3 w-full md:w-auto flex-1 flex-wrap">
+                            <TextInput v-model="search" :leftIcon="Search" placeholder="Cari No. Referensi Opname..." class="w-full sm:max-w-xs" />
+                            
+                            <div v-if="branches && branches.length > 0" class="w-full sm:w-48">
+                                <SelectInput 
+                                    v-model="branchId" 
+                                    :options="[{label: 'Semua Gudang / Cabang', value: ''}, ...branches]" 
+                                    placeholder="Pilih Gudang"
+                                />
+                            </div>
+
+                            <div class="w-full sm:w-36">
+                                <DateInput v-model="dateFrom" placeholder="Tanggal Dari" />
+                            </div>
+
+                            <div class="w-full sm:w-36">
+                                <DateInput v-model="dateTo" placeholder="Tanggal Sampai" />
+                            </div>
+
+                            <SecondaryButton 
+                                v-if="hasActiveFilters"
+                                @click="resetFilters" 
+                                :icon="FilterX" 
+                                label="Reset"
+                                class="!px-3 text-xs shrink-0" 
                             />
                         </div>
-
-                        <div class="w-full sm:w-36">
-                            <DateInput v-model="dateFrom" placeholder="Tanggal Dari" />
-                        </div>
-
-                        <div class="w-full sm:w-36">
-                            <DateInput v-model="dateTo" placeholder="Tanggal Sampai" />
-                        </div>
-
-                        <SecondaryButton 
-                            v-if="hasActiveFilters"
-                            @click="resetFilters" 
-                            :icon="FilterX" 
-                            label="Reset"
-                            class="!px-3 text-xs shrink-0" 
-                        />
                     </div>
-                    <div class="text-xs text-gray-500 font-medium shrink-0 self-end md:self-center">
-                        Menampilkan: <span class="font-bold text-gray-900 dark:text-white font-mono">{{ opnames.data?.length || 0 }}</span> dari <span class="font-bold text-gray-900 dark:text-white font-mono">{{ opnames.total || 0 }}</span> Dokumen
-                    </div>
-                </div>
 
                 <!-- RESPONSIVE DATA TABLE -->
                 <ResponsiveTable :items="opnames.data">
@@ -341,7 +344,7 @@ const executeReorganize = () => {
                             <Column field="opname_number" header="Nomor Referensi & Tanggal" sortable>
                                 <template #body="{ data }">
                                     <div class="flex items-center gap-3 py-1">
-                                        <div class="w-10 h-10 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-900/40 flex items-center justify-center shrink-0 shadow-sm">
+                                        <div class="w-10 h-10 rounded-md bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-900/40 flex items-center justify-center shrink-0 shadow-2xs">
                                             <ClipboardList :size="18" />
                                         </div>
                                         <div class="flex flex-col">
@@ -490,6 +493,7 @@ const executeReorganize = () => {
                 />
             </div>
         </div>
+        </div>
 
         <!-- PRINT WORKSHEET BOTTOM SHEET -->
         <BottomSheet 
@@ -509,7 +513,7 @@ const executeReorganize = () => {
                     </div>
                 </div>
 
-                <div class="p-3.5 bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/50 rounded-lg text-xs text-sky-800 dark:text-sky-300 leading-relaxed space-y-1">
+                <div class="p-3.5 bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/50 rounded-md text-xs text-sky-800 dark:text-sky-300 leading-relaxed space-y-1">
                     <p class="font-bold flex items-center gap-1.5">
                         <Filter :size="14" class="shrink-0" />
                         Metode Cycle Counting:
@@ -555,7 +559,7 @@ const executeReorganize = () => {
                                 type="number" 
                                 min="1" 
                                 v-model.number="printFilters.batch_num" 
-                                class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500 focus:outline-none"
+                                class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-700 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500 focus:outline-none"
                                 :placeholder="`Batch ke (1 = item 1-${printFilters.batch_mode})`"
                             />
                             <p class="text-[11px] text-gray-500 mt-1">
@@ -599,7 +603,7 @@ const executeReorganize = () => {
                         </p>
                     </div>
 
-                    <div v-if="printFilters.batch_mode === 'all'" class="p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/40 rounded-lg text-xs text-amber-800 dark:text-amber-300">
+                    <div v-if="printFilters.batch_mode === 'all'" class="p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/40 rounded-md text-xs text-amber-800 dark:text-amber-300">
                         <p class="font-medium flex items-center gap-1.5">
                             <AlertCircle :size="13" class="shrink-0" />
                             Katalog Besar (> 6.000 SKU):
@@ -640,7 +644,7 @@ const executeReorganize = () => {
                     </div>
                 </div>
 
-                <div class="p-3.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/50 rounded-lg text-xs text-red-800 dark:text-red-300 leading-relaxed space-y-1">
+                <div class="p-3.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/50 rounded-md text-xs text-red-800 dark:text-red-300 leading-relaxed space-y-1">
                     <p class="font-bold flex items-center gap-1.5">
                         <AlertCircle :size="14" class="shrink-0" />
                         Konsekuensi Pembatalan:
@@ -690,7 +694,7 @@ const executeReorganize = () => {
                     </div>
                 </div>
 
-                <div class="p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg text-xs text-amber-800 dark:text-amber-300 leading-relaxed space-y-1.5">
+                <div class="p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-md text-xs text-amber-800 dark:text-amber-300 leading-relaxed space-y-1.5">
                     <p class="font-bold flex items-center gap-1.5">
                         <AlertCircle :size="14" class="shrink-0" />
                         Perhatian Penggunaan Fitur:

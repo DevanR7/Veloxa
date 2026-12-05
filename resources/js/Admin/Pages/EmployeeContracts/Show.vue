@@ -195,16 +195,16 @@ const getCategoryLabel = (category) => {
                 </Link>
 
                 <template v-if="['draft', 'rejected'].includes(props.contract.status)">
-                    <PrimaryButton v-if="$can('edit-employee-contracts')" label="Ajukan Approval" :icon="Send" @click="executeSubmit" />
+                    <PrimaryButton v-if="hasPermission('edit-employee-contracts')" label="Ajukan Approval" :icon="Send" @click="executeSubmit" />
                 </template>
 
                 <template v-if="props.contract.status === 'pending'">
-                    <PrimaryButton v-if="$can('edit-employee-contracts')" label="Setujui" :icon="Check" severity="success" @click="executeApprove" />
-                    <PrimaryButton v-if="$can('edit-employee-contracts')" label="Tolak" :icon="XCircle" severity="danger" @click="executeReject" />
+                    <PrimaryButton v-if="hasPermission('edit-employee-contracts')" label="Setujui" :icon="Check" severity="success" @click="executeApprove" />
+                    <PrimaryButton v-if="hasPermission('edit-employee-contracts')" label="Tolak" :icon="XCircle" severity="danger" @click="executeReject" />
                 </template>
 
                 <template v-if="['expired', 'active', 'terminated'].includes(props.contract.status)">
-                    <PrimaryButton v-if="$can('create-employee-contracts')" label="Perpanjang" :icon="FileSignature" severity="info" @click="executeRenew" />
+                    <PrimaryButton v-if="hasPermission('create-employee-contracts')" label="Perpanjang" :icon="FileSignature" severity="info" @click="executeRenew" />
                 </template>
 
                 <ActionMenu v-if="actionMenuItems.length > 0" :items="actionMenuItems" label="Aksi" />

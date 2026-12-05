@@ -11,120 +11,159 @@ import {
     CheckCircle2, 
     UserCheck, 
     MapPin, 
-    Clock 
+    Clock,
+    Package,
+    Tag,
+    Boxes
 } from 'lucide-vue-next';
 </script>
 
 <template>
-    <div class="space-y-6 text-sm text-gray-700 dark:text-gray-300">
-        <p>Pusat definisi entitas barang dagangan sebelum digunakan pada seluruh siklus transaksi operasional (PO, SO, Invoice, BOM, dan Stok Opname).</p>
+    <div class="space-y-6 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
         
-        <!-- Panduan 5W + 1H Modul Produk -->
-        <div class="bg-indigo-50/70 dark:bg-indigo-950/30 p-5 rounded-xl border border-indigo-200 dark:border-indigo-800/60 space-y-4">
-            <h5 class="font-bold text-indigo-900 dark:text-indigo-300 flex items-center gap-2 text-base">
-                <HelpCircle :size="18" class="text-indigo-600 dark:text-indigo-400" /> Panduan Komprehensif Modul Produk (5W + 1H)
+        <!-- 1. Overview Header -->
+        <div class="bg-indigo-50 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-800/50 rounded-xl p-4 flex gap-3.5 items-start">
+            <div class="bg-indigo-600 rounded-lg p-2.5 text-white shrink-0 mt-0.5 shadow-sm">
+                <Package :size="22" />
+            </div>
+            <div>
+                <h4 class="text-sm font-bold text-indigo-950 dark:text-indigo-200">
+                    Modul Data Induk Produk (Master Products)
+                </h4>
+                <p class="text-xs text-indigo-800 dark:text-indigo-300 mt-1 leading-relaxed">
+                    Pusat pendefinisian entitas barang dagangan, spesifikasi teknis, merek, kategori, satuan konversi, kuantitas stok multi-cabang, ambang batas pemesanan ulang (Reorder Point), dan pemetaan pemasok utama.
+                </p>
+            </div>
+        </div>
+
+        <!-- 2. Analisis Konseptual 5W + 1H -->
+        <div class="space-y-3">
+            <h5 class="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider flex items-center gap-1.5">
+                <HelpCircle :size="14" class="text-indigo-500" /> Analisis Konseptual 5W + 1H — Master Produk
             </h5>
-            
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                 <!-- WHAT -->
-                <div class="bg-white dark:bg-gray-900 p-3.5 rounded-lg border border-indigo-100 dark:border-gray-800 shadow-sm space-y-1.5">
-                    <span class="font-bold text-indigo-700 dark:text-indigo-400 flex items-center gap-1.5">
-                        <Layers :size="14" /> WHAT (Apa itu Modul Produk?)
+                <div class="bg-white dark:bg-gray-800 p-3.5 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-1">
+                    <span class="inline-block px-2 py-0.5 text-[10px] font-extrabold rounded bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300 uppercase">
+                        WHAT (Apa)
                     </span>
-                    <p class="text-gray-600 dark:text-gray-400">Modul Master Produk menyimpan seluruh identitas teknis dan finansial barang dagangan, meliputi Kode Produk, Nama, Merek, Kategori, Satuan (Unit), Deskripsi, Status Aktif (`is_active`), Batas Pemesanan Ulang (`reorder_point`), serta Pemetaan Pemasok Terdaftar (`ProductSupplier`).</p>
-                </div>
-
-                <!-- WHO -->
-                <div class="bg-white dark:bg-gray-900 p-3.5 rounded-lg border border-indigo-100 dark:border-gray-800 shadow-sm space-y-1.5">
-                    <span class="font-bold text-indigo-700 dark:text-indigo-400 flex items-center gap-1.5">
-                        <UserCheck :size="14" /> WHO (Siapa yang Mengelola & Melihat?)
-                    </span>
-                    <p class="text-gray-600 dark:text-gray-400">Dikelola oleh Staff Inventaris/Admin dengan izin khusus (`create-products`, `edit-products`). Pengaksesan stok berskala cabang: <b>Administrator HQ</b> melihat total stok konsolidasi seluruh cabang, sedangkan <b>Staff Cabang</b> hanya mengakses stok di lokasi cabang gudangnya.</p>
-                </div>
-
-                <!-- WHERE -->
-                <div class="bg-white dark:bg-gray-900 p-3.5 rounded-lg border border-indigo-100 dark:border-gray-800 shadow-sm space-y-1.5">
-                    <span class="font-bold text-indigo-700 dark:text-indigo-400 flex items-center gap-1.5">
-                        <MapPin :size="14" /> WHERE (Di mana Data Produk Terhubung?)
-                    </span>
-                    <p class="text-gray-600 dark:text-gray-400">Terintegrasi secara real-time ke Modul Pembelian (PO & GRN), Penjualan (SO & Invoice), Produksi (Bill of Materials/BOM), Surat Jalan (DO), Mutasi Stok antar Cabang, dan Jurnal Otomatis Akuntansi.</p>
-                </div>
-
-                <!-- WHEN -->
-                <div class="bg-white dark:bg-gray-900 p-3.5 rounded-lg border border-indigo-100 dark:border-gray-800 shadow-sm space-y-1.5">
-                    <span class="font-bold text-indigo-700 dark:text-indigo-400 flex items-center gap-1.5">
-                        <Clock :size="14" /> WHEN (Kapan Data Diperbarui?)
-                    </span>
-                    <p class="text-gray-600 dark:text-gray-400">Data master diperbarui saat penambahan/perubahan barang (UI/Import Excel). Kuantitas stok dan Harga Pokok Penjualan (HPP) diperbarui secara otomatis setiap kali ada transaksi fisik (Penerimaan Barang/Penjualan/Opname).</p>
+                    <h6 class="font-bold text-gray-900 dark:text-white text-xs pt-1">Katalog Master Barang & Parameter Finansial</h6>
+                    <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                        Menyimpan identitas teknis dan finansial produk: Kode SKU, Barcode, Nama, Merek, Kategori, Satuan Unit, Status Aktif, Reorder Point, dan Pemasok Utama.
+                    </p>
                 </div>
 
                 <!-- WHY -->
-                <div class="bg-white dark:bg-gray-900 p-3.5 rounded-lg border border-indigo-100 dark:border-gray-800 shadow-sm space-y-1.5">
-                    <span class="font-bold text-indigo-700 dark:text-indigo-400 flex items-center gap-1.5">
-                        <ShieldCheck :size="14" /> WHY (Mengapa Aturan Produk Dibuat Ketat?)
+                <div class="bg-white dark:bg-gray-800 p-3.5 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-1">
+                    <span class="inline-block px-2 py-0.5 text-[10px] font-extrabold rounded bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 uppercase">
+                        WHY (Mengapa)
                     </span>
-                    <p class="text-gray-600 dark:text-gray-400">Untuk mencegah terjadinya <i>ghost stock</i> (stok siluman), ketidakcocokan neraca keuangan, serta keterlambatan pengadaan. Sistem melarang edit stok kuantitas secara manual di menu produk dan mewajibkan alur mutasi/opname resmi.</p>
+                    <h6 class="font-bold text-gray-900 dark:text-white text-xs pt-1">Pencegahan Ghost Stock & Akurasi HPP</h6>
+                    <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                        Mencegah perbedaan nama barang, menghindari stok siluman (ghost stock), dan menjamin perhitungan Harga Pokok Penjualan (HPP) Moving Average berjalan otomatis.
+                    </p>
+                </div>
+
+                <!-- WHO -->
+                <div class="bg-white dark:bg-gray-800 p-3.5 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-1">
+                    <span class="inline-block px-2 py-0.5 text-[10px] font-extrabold rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 uppercase">
+                        WHO (Siapa)
+                    </span>
+                    <h6 class="font-bold text-gray-900 dark:text-white text-xs pt-1">Staf Inventaris & Purchasing</h6>
+                    <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                        Dikelola oleh Staf Inventaris/Admin dengan wewenang <code>create-products</code> dan <code>edit-products</code>. Admin HQ melihat konsolidasi, staf cabang melihat stok lokal.
+                    </p>
+                </div>
+
+                <!-- WHEN -->
+                <div class="bg-white dark:bg-gray-800 p-3.5 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-1">
+                    <span class="inline-block px-2 py-0.5 text-[10px] font-extrabold rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 uppercase">
+                        WHEN (Kapan)
+                    </span>
+                    <h6 class="font-bold text-gray-900 dark:text-white text-xs pt-1">Sebelum Transaksi Operasional Dimulai</h6>
+                    <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                        Wajib didaftarkan sebelum digunakan dalam siklus pembelian (PO), penjualan (SO/Invoice), maupun Bill of Material (BOM) perakitan manufaktur.
+                    </p>
+                </div>
+
+                <!-- WHERE -->
+                <div class="bg-white dark:bg-gray-800 p-3.5 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-1">
+                    <span class="inline-block px-2 py-0.5 text-[10px] font-extrabold rounded bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300 uppercase">
+                        WHERE (Di mana)
+                    </span>
+                    <h6 class="font-bold text-gray-900 dark:text-white text-xs pt-1">Pusat Rujukan Seluruh Siklus ERP</h6>
+                    <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                        Terintegrasi ke modul Pembelian (PO & GRN), Penjualan (SO & Invoice), Surat Jalan (DO), Mutasi Antar-Gudang, dan Jurnal Otomatis Buku Besar.
+                    </p>
                 </div>
 
                 <!-- HOW -->
-                <div class="bg-white dark:bg-gray-900 p-3.5 rounded-lg border border-indigo-100 dark:border-gray-800 shadow-sm space-y-1.5">
-                    <span class="font-bold text-indigo-700 dark:text-indigo-400 flex items-center gap-1.5">
-                        <FileSpreadsheet :size="14" /> HOW (Bagaimana Alur Import Data Excel?)
+                <div class="bg-white dark:bg-gray-800 p-3.5 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-1">
+                    <span class="inline-block px-2 py-0.5 text-[10px] font-extrabold rounded bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 uppercase">
+                        HOW (Bagaimana)
                     </span>
-                    <p class="text-gray-600 dark:text-gray-400">Data dapat di-import via file Excel (.xlsx). Sistem otomatis mencocokkan Kode Produk/Nama, mengaitkan Kategori & Merek, mendaftarkan Supplier Utama ke tab Pemasok Terdaftar, serta mencatat stok awal cabang.</p>
+                    <h6 class="font-bold text-gray-900 dark:text-white text-xs pt-1">Input Manual Form atau Impor Excel</h6>
+                    <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                        Dapat diinput manual per produk atau di-import massal via file spreadsheet Excel (.xlsx) dengan pemetaan kolom otomatis oleh sistem backend.
+                    </p>
                 </div>
             </div>
         </div>
 
-        <!-- Penjelasan Perilaku Import is_active & reorder_point -->
-        <div class="bg-emerald-50 dark:bg-emerald-900/20 p-4 rounded-xl border border-emerald-200 dark:border-emerald-800/50 space-y-2 text-xs">
-            <h5 class="font-bold text-emerald-800 dark:text-emerald-400 flex items-center gap-1.5 text-sm">
-                <CheckCircle2 :size="16" /> Ketentuan Isian 'is_active' & 'reorder_point' Saat Import Excel
+        <!-- 3. Ketentuan Impor Massal Excel -->
+        <div class="space-y-3">
+            <h5 class="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider flex items-center gap-1.5">
+                <FileSpreadsheet :size="14" class="text-indigo-500" /> Ketentuan Isian Saat Impor Excel (.xlsx)
             </h5>
-            <p class="text-emerald-700 dark:text-emerald-300">Berikut adalah penjelasan detail mengenai perilakunya jika kolom diisi atau dikosongkan pada template Excel:</p>
-            <ul class="list-disc list-inside text-emerald-800 dark:text-emerald-300 space-y-1.5 pl-1">
-                <li><b>Produk Baru (Insert):</b> Jika kolom `is_active` <b>tidak diisi / dikosongkan</b>, sistem secara otomatis memberikan nilai default <span class="font-semibold bg-emerald-100 dark:bg-emerald-800/60 px-1 rounded text-emerald-900 dark:text-emerald-100">true (Aktif)</span>.</li>
-                <li><b>Produk Lama (Update):</b> Jika mengunggah Excel untuk memperbarui produk yang sudah ada dan kolom `is_active` <b>KOSONG</b>, status aktif sebelumnya <b>TETAP DIPERTAHANKAN</b> (tidak berubah atau ter-overwrite secara tidak sengaja).</li>
-                <li><b>Format Nilai `is_active`:</b> Kolom menerima nilai `yes`/`1`/`true`/`aktif` untuk Aktif, atau `no`/`0`/`false`/`tidak`/`nonaktif` untuk Non-Aktif.</li>
-                <li><b>Format Nilai `reorder_point`:</b> Jika dikosongkan saat import produk baru, otomatis diisi angka `0`. Jika dikosongkan saat update, nilai lama tetap dipertahankan.</li>
-                <li><b>Sinkronisasi Supplier:</b> Supplier yang dicantumkan pada Excel otomatis terdaftar sebagai <b>Pemasok Utama (Primary Supplier)</b> pada tab "Pemasok Terdaftar".</li>
-            </ul>
+
+            <div class="bg-white dark:bg-gray-800 p-3.5 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-2">
+                <ul class="list-disc list-inside text-gray-600 dark:text-gray-300 space-y-1 pl-1">
+                    <li><b>Produk Baru:</b> Jika kolom <code>is_active</code> dikosongkan, sistem otomatis mengisinya dengan status <b>Aktif (true)</b>. Kolom <code>reorder_point</code> kosong otomatis diisi 0.</li>
+                    <li><b>Produk Lama (Pembaruan):</b> Jika kolom status atau reorder point kosong saat update, <b>nilai lama tetap dipertahankan</b> (tidak tertimpa atau ter-reset).</li>
+                    <li><b>Nilai Kolom Status:</b> Menerima format <code>yes</code>, <code>1</code>, <code>true</code>, <code>aktif</code> atau <code>no</code>, <code>0</code>, <code>false</code>, <code>nonaktif</code>.</li>
+                    <li><b>Pemasok Utama:</b> Pemasok yang dicantumkan pada Excel otomatis terdaftar sebagai <b>Pemasok Utama (Primary Supplier)</b> pada tab Pemasok Terdaftar.</li>
+                </ul>
+            </div>
         </div>
 
-        <div class="bg-purple-50 dark:bg-purple-900/20 p-4 rounded-lg border border-purple-200 dark:border-purple-800/50 space-y-3 text-xs">
-            <h5 class="font-bold text-purple-800 dark:text-purple-400 flex items-center gap-1.5">
-                <Network :size="16" /> Arsitektur Stok Multi-Cabang
+        <!-- 4. Arsitektur Stok Multi-Cabang & Larangan Ubah Stok Manual -->
+        <div class="space-y-3">
+            <h5 class="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider flex items-center gap-1.5">
+                <Boxes :size="14" class="text-indigo-500" /> Arsitektur Stok Multi-Cabang & Proteksi Nilai Persediaan
             </h5>
-            <p class="text-purple-700 dark:text-purple-300">Sistem ini memisahkan data stok berdasarkan cabang (Branch). Jika Anda Administrator, Anda melihat konsolidasi. Jika Anda Admin Cabang, Anda hanya melihat stok gudang Anda.</p>
-            <ul class="list-disc list-inside text-purple-800 dark:text-purple-300 space-y-1">
-                <li><b>Stok & Harga Dinamis:</b> Harga jual barang yang sama bisa berbeda antara Cabang Jakarta dan Surabaya.</li>
-                <li><b>HPP (Harga Pokok) Pintar:</b> Dihitung otomatis per cabang menggunakan metode <i>Moving Average</i> setiap kali ada penerimaan barang baru dari Supplier atau Transfer antar Cabang.</li>
-            </ul>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div class="bg-white dark:bg-gray-800 p-3.5 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-1.5">
+                    <span class="font-bold text-xs text-gray-900 dark:text-white flex items-center gap-1.5">
+                        <Network :size="14" class="text-blue-500" /> Isolasi Stok & Harga per Cabang
+                    </span>
+                    <p class="text-gray-500 dark:text-gray-400 leading-relaxed text-[11px]">
+                        Stok dihitung terpisah per cabang gudang. HPP rata-rata (Moving Average) dihitung independen setiap ada barang masuk dari supplier atau transfer cabang.
+                    </p>
+                </div>
+
+                <div class="bg-white dark:bg-gray-800 p-3.5 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-1.5">
+                    <span class="font-bold text-xs text-gray-900 dark:text-white flex items-center gap-1.5">
+                        <ShieldCheck :size="14" class="text-emerald-500" /> Larangan Edit Kuantitas Manual
+                    </span>
+                    <p class="text-gray-500 dark:text-gray-400 leading-relaxed text-[11px]">
+                        Form master produk tidak menyediakan input angka stok langsung. Penambahan atau pengurangan kuantitas <b>wajib melalui transaksi resmi</b> (PO, SO, atau Stock Opname).
+                    </p>
+                </div>
+            </div>
         </div>
 
-        <div class="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg border border-blue-200 dark:border-blue-800/50 space-y-2 text-xs">
-            <h5 class="font-bold text-blue-800 dark:text-blue-400 flex items-center gap-1.5">
-                <Info :size="16" /> Edit Stok vs. Reorder Point
-            </h5>
-            <p class="text-blue-700 dark:text-blue-300">Pahami perbedaan antara Stok Fisik dan Batas Minimum Pemesanan (Reorder Point):</p>
-            <ul class="list-disc list-inside text-blue-800 dark:text-blue-300 space-y-1">
-                <li><b>Stok Fisik (Kuantitas Stok):</b> Jumlah riil barang di gudang. Tidak bisa diedit langsung saat edit produk demi keandalan laporan keuangan.</li>
-                <li><b>Reorder Point (Batas Minimum):</b> Konfigurasi batas stok minimum untuk memicu pengadaan ulang. Boleh diedit kapan saja karena tidak memengaruhi nilai keuangan/stok fisik.</li>
-            </ul>
+        <!-- 5. Bottom Amber Alert -->
+        <div class="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/40 rounded-xl p-3.5 space-y-1 text-xs">
+            <div class="flex items-center gap-2 font-bold text-amber-900 dark:text-amber-200">
+                <AlertTriangle :size="16" class="text-amber-600 dark:text-amber-400 shrink-0" />
+                <span>Peringatan Larangan Pengarsipan Produk dengan Transaksi Aktif atau Stok > 0</span>
+            </div>
+            <p class="text-amber-800 dark:text-amber-300 leading-relaxed pl-6">
+                Produk yang masih memiliki <b>stok fisik &gt; 0</b> di gudang mana pun atau sedang terikat pada transaksi berjalan (PO/Invoice yang belum selesai) tidak dapat dihapus atau diarsipkan demi menjaga keseimbangan neraca persediaan dan jejak audit akuntansi.
+            </p>
         </div>
 
-        <div class="bg-red-50 dark:bg-red-900/20 p-4 rounded-lg border border-red-200 dark:border-red-800/50 text-xs">
-            <h5 class="font-bold text-red-800 dark:text-red-400 flex items-center gap-1.5 mb-1.5">
-                <AlertTriangle :size="16" /> Dilarang Ubah Stok Manual
-            </h5>
-            <p class="text-red-700 dark:text-red-300">Anda tidak akan menemukan form untuk mengedit angka kuantitas stok di sini! Ini adalah fitur keamanan sistem. Untuk mengubah stok, Anda WAJIB menggunakan modul <b>Stok Opname</b>, <b>Pembelian</b>, atau <b>Mutasi</b> agar tercipta jejak audit dan Jurnal Akuntansi yang valid.</p>
-        </div>
-
-        <div class="bg-amber-50 dark:bg-amber-900/20 p-4 rounded-lg border border-amber-200 dark:border-amber-800/50 text-xs">
-            <h5 class="font-bold text-amber-800 dark:text-amber-400 flex items-center gap-1.5 mb-1.5">
-                <Archive :size="16" /> Aturan Pengarsipan Produk
-            </h5>
-            <p class="text-amber-700 dark:text-amber-300">Produk tidak dapat diarsipkan jika masih memiliki <b>stok fisik (stok > 0)</b> atau sedang dalam <b>transaksi aktif (Invoice/PO yang belum selesai)</b>. Hal ini bertujuan mencegah munculnya <i>ghost stock</i> (stok siluman) yang tidak dapat dilacak secara akuntansi.</p>
-        </div>
     </div>
 </template>

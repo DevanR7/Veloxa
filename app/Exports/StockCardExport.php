@@ -35,7 +35,7 @@ class StockCardExport implements FromArray, WithStyles, ShouldAutoSize, WithTitl
         $startDate,
         $endDate,
         $branchName,
-        $companyName = 'VELOXA ERP SYSTEM'
+        $companyName = 'TROIS DINAMIKA SENTOSA'
     ) {
         $this->product = $product;
         $this->stockCardData = $stockCardData;

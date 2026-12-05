@@ -55,6 +55,12 @@ class CompanyBankAccountController extends Controller implements HasMiddleware
 
         $accounts = $query->orderBy('bank_name')->paginate(request('per_page', 15))->withQueryString();
         
+        $accounts->getCollection()->transform(function ($account) {
+            $account->can_force_delete = $account->canBeForceDeleted();
+            $account->activity_count = $account->getActivityHistoryCount();
+            return $account;
+        });
+        
         return Inertia::render('CompanyBankAccounts/Index', [
             'accounts' => $accounts,
             'filters' => $request->only(['search', 'status'])
@@ -91,6 +97,7 @@ class CompanyBankAccountController extends Controller implements HasMiddleware
             'show_in_invoice' => 'required|boolean',
             'show_in_purchase_order' => 'required|boolean',
             'show_in_client_portal' => 'required|boolean',
+            'show_in_web' => 'required|boolean',
             'show_in_pdf' => 'required|boolean',
             'chart_of_account_id' => 'required|exists:chart_of_accounts,account_id',
         ]);
@@ -131,6 +138,7 @@ class CompanyBankAccountController extends Controller implements HasMiddleware
             'show_in_purchase_order' => 'required|boolean',
             'show_in_pdf' => 'required|boolean',
             'show_in_client_portal' => 'required|boolean',
+            'show_in_web' => 'required|boolean',
             'chart_of_account_id' => 'required|exists:chart_of_accounts,account_id',
         ]);
 
@@ -156,8 +164,8 @@ class CompanyBankAccountController extends Controller implements HasMiddleware
     {
         $account = CompanyBankAccount::onlyTrashed()->findOrFail($id);
 
-        if ($account->salesPayments()->exists() || $account->purchasePayments()->exists()) {
-            return back()->with('error', 'Gagal: Akun ini memiliki riwayat transaksi pembayaran. Tidak bisa dihapus permanen demi integritas laporan.');
+        if (!$account->canBeForceDeleted()) {
+            return back()->with('error', 'Gagal: Akun ini memiliki riwayat transaksi perbankan (' . $account->getActivityHistoryCount() . ' transaksi). Tidak bisa dihapus permanen demi integritas laporan & audit keuangan.');
         }
 
         $account->forceDelete();

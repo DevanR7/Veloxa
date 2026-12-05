@@ -104,8 +104,36 @@ class ClientController extends Controller implements HasMiddleware
             // Fallback
         }
 
+        $baseCountQuery = Client::query();
+        if ($user && !$user->isGlobal()) {
+            $baseCountQuery->where('branch_id', $user->branch_id);
+        }
+
+        $counts = [
+            'active' => (clone $baseCountQuery)->where('is_active', true)->count(),
+            'inactive' => (clone $baseCountQuery)->where('is_active', false)->count(),
+            'unapproved' => (clone $baseCountQuery)->where('is_approved', false)->count(),
+            'locked' => (clone $baseCountQuery)->whereHas('users', fn($q) => $q->where('client_users.is_locked', true))->count(),
+            'deleted' => (clone $baseCountQuery)->onlyTrashed()->count(),
+        ];
+
+        $invoiceQuery = Invoice::whereIn('status', ['unpaid', 'partially_paid']);
+        if ($user && !$user->isGlobal()) {
+            $invoiceQuery->where('branch_id', $user->branch_id);
+        }
+        $totalPiutang = (float) $invoiceQuery->sum(DB::raw('GREATEST(0, total_amount - amount_paid)'));
+
+        $kpis = [
+            'total_clients' => (clone $baseCountQuery)->count(),
+            'active_clients' => $counts['active'],
+            'unapproved_clients' => $counts['unapproved'],
+            'total_piutang' => $totalPiutang,
+        ];
+
         return Inertia::render('Clients/Index', [
             'clients' => $clients,
+            'counts' => $counts,
+            'kpis' => $kpis,
             'filters' => $request->only(['search', 'status', 'branch_id', 'employee_id_sales']),
             'allowRegistration' => $allowClientRegistration,
             'branches' => $branches,
@@ -136,6 +164,11 @@ class ClientController extends Controller implements HasMiddleware
             'npwp' => 'nullable|string|max:30',
             'person_in_charge' => 'nullable|string|max:100',
             'address' => 'nullable|string',
+            'province_name' => 'nullable|string|max:100',
+            'city_name' => 'nullable|string|max:100',
+            'district_name' => 'nullable|string|max:100',
+            'subdistrict_id' => 'nullable|integer',
+            'postal_code' => 'nullable|string|max:10',
             'phone_numbers' => 'nullable|array',
             'phone_numbers.*' => 'nullable|string|max:100',
             'has_credit_limit' => 'nullable|boolean',
@@ -153,7 +186,9 @@ class ClientController extends Controller implements HasMiddleware
         DB::beginTransaction();
         try {
             $clientData = $request->only([
-                'client_name', 'email', 'nik', 'npwp', 'person_in_charge', 'address', 'phone_numbers', 'branch_id', 'employee_id_sales'
+                'client_name', 'email', 'nik', 'npwp', 'person_in_charge', 'address',
+                'province_name', 'city_name', 'district_name', 'subdistrict_id', 'postal_code',
+                'phone_numbers', 'branch_id', 'employee_id_sales'
             ]);
             $clientData['is_approved'] = false;
             
@@ -256,6 +291,11 @@ class ClientController extends Controller implements HasMiddleware
             'npwp' => 'nullable|string|max:30',
             'person_in_charge' => 'nullable|string|max:100',
             'address' => 'nullable|string',
+            'province_name' => 'nullable|string|max:100',
+            'city_name' => 'nullable|string|max:100',
+            'district_name' => 'nullable|string|max:100',
+            'subdistrict_id' => 'nullable|integer',
+            'postal_code' => 'nullable|string|max:10',
             'phone_numbers' => 'nullable|array',
             'phone_numbers.*' => 'nullable|string|max:100',
             'has_credit_limit' => 'nullable|boolean',

@@ -13,7 +13,7 @@ import { RefreshCw, Bot, User, Eye } from 'lucide-vue-next';
 
 import DataTable from '@/Components/UI/DataTable.vue'; 
 import DataTablePaginator from '@/Components/UI/DataTablePaginator.vue';
-import Modal from '@/Components/UI/Modal.vue';
+import BottomSheet from '@/Components/UI/BottomSheet.vue';
 import TableActionButton from '@/Components/UI/TableActionButton.vue';
 import DateInput from '@/Components/Form/DateInput.vue'; 
 import ResponsiveTable from '@/Components/UI/ResponsiveTable.vue';
@@ -128,9 +128,9 @@ const onPageChange = (event) => {
             subtitle="Lacak semua aktivitas sistem dan perubahan data secara real-time."
         />
 
-        <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
+        <div class="bg-white dark:bg-gray-900 rounded-md shadow-sm border border-gray-150 dark:border-gray-800">
             
-            <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 grid grid-cols-1 md:grid-cols-6 gap-4 rounded-t-2xl">
+            <div class="p-4 border-b border-gray-150 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 grid grid-cols-1 md:grid-cols-6 gap-4 rounded-t-md">
                 <Select v-model="form.user_type" :options="userTypeOptions" optionLabel="label" optionValue="value" placeholder="Tipe User" class="w-full" showClear />
                 <Select v-model="form.user_id" :options="users" optionLabel="label" optionValue="value" placeholder="Filter User" class="w-full" showClear filter />
                 <Select v-model="form.subject_type" :options="subjects" optionLabel="label" optionValue="value" placeholder="Filter Modul" class="w-full" showClear filter />
@@ -284,18 +284,18 @@ const onPageChange = (event) => {
             
         </div>
 
-        <Modal :show="isDetailModalOpen" header="Detail Aktivitas Sistem" maxWidth="40rem" @close="isDetailModalOpen = false">
+        <BottomSheet v-model:visible="isDetailModalOpen" title="Detail Aktivitas Sistem">
             <div v-if="selectedLog" class="p-2 space-y-5">
                 <div class="grid grid-cols-2 gap-4 text-sm">
-                    <div class="bg-gray-50 dark:bg-gray-800/50 p-3 rounded-lg border border-gray-100 dark:border-gray-800">
+                    <div class="bg-gray-50 dark:bg-gray-800/50 p-3 rounded-md border border-gray-150 dark:border-gray-800">
                         <span class="block text-[10px] uppercase tracking-widest text-gray-400 mb-1">Waktu Aksi</span>
                         <span class="font-medium text-gray-800 dark:text-gray-200">{{ formatDateTime(selectedLog.created_at) }}</span>
                     </div>
-                    <div class="bg-gray-50 dark:bg-gray-800/50 p-3 rounded-lg border border-gray-100 dark:border-gray-800">
+                    <div class="bg-gray-50 dark:bg-gray-800/50 p-3 rounded-md border border-gray-150 dark:border-gray-800">
                         <span class="block text-[10px] uppercase tracking-widest text-gray-400 mb-1">IP Address</span>
                         <span class="font-mono text-blue-600 dark:text-blue-400">{{ selectedLog.ip_address || 'Tidak Terlacak' }}</span>
                     </div>
-                    <div class="bg-gray-50 dark:bg-gray-800/50 p-3 rounded-lg border border-gray-100 dark:border-gray-800">
+                    <div class="bg-gray-50 dark:bg-gray-800/50 p-3 rounded-md border border-gray-150 dark:border-gray-800">
                         <span class="block text-[10px] uppercase tracking-widest text-gray-400 mb-1">Pengguna (Aktor)</span>
                         <div class="flex items-center gap-2">
                             <span class="font-medium text-gray-800 dark:text-gray-200">{{ selectedLog.user?.full_name || selectedLog.user?.name || 'System Auto' }}</span>
@@ -304,7 +304,7 @@ const onPageChange = (event) => {
                             </span>
                         </div>
                     </div>
-                    <div class="bg-gray-50 dark:bg-gray-800/50 p-3 rounded-lg border border-gray-100 dark:border-gray-800">
+                    <div class="bg-gray-50 dark:bg-gray-800/50 p-3 rounded-md border border-gray-150 dark:border-gray-800">
                         <span class="block text-[10px] uppercase tracking-widest text-gray-400 mb-1">Modul / ID Terpengaruh</span>
                         <span class="font-mono text-gray-800 dark:text-gray-200">
                             {{ selectedLog.subject_type ? selectedLog.subject_type.split('\\').pop() : 'N/A' }} 
@@ -315,30 +315,28 @@ const onPageChange = (event) => {
                 
                 <div>
                     <span class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Keterangan Aktivitas</span>
-                    <p class="text-sm text-gray-600 dark:text-gray-400 border-l-4 border-blue-500 pl-3 py-1 bg-blue-50/50 dark:bg-blue-900/10 rounded-r-md">{{ selectedLog.description }}</p>
+                    <p class="text-sm text-gray-600 dark:text-gray-400 border-l-4 border-skybrand-500 pl-3 py-1 bg-skybrand-50/50 dark:bg-skybrand-900/10 rounded-r-md">{{ selectedLog.description }}</p>
                 </div>
                 
                 <div>
                     <span class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Rekaman Data Mentah (JSON)</span>
                     
                     <div v-if="selectedLog.properties && Object.keys(selectedLog.properties).length > 0" 
-                         class="bg-gray-900 dark:bg-black rounded-lg p-4 overflow-x-auto border border-gray-800 shadow-inner">
-                        <pre class="text-[11px] font-mono text-green-400 leading-relaxed">{{ JSON.stringify(selectedLog.properties, null, 2) }}</pre>
+                         class="bg-gray-900 dark:bg-black rounded-md p-4 overflow-x-auto border border-gray-800 shadow-inner">
+                        <pre class="text-[11px] font-mono text-emerald-400 leading-relaxed">{{ JSON.stringify(selectedLog.properties, null, 2) }}</pre>
                     </div>
                     
                     <div v-else 
-                         class="text-xs text-gray-400 italic bg-gray-50 dark:bg-gray-800/20 p-4 rounded-lg border border-dashed border-gray-200 dark:border-gray-700 text-center select-none">
+                         class="text-xs text-gray-400 italic bg-gray-50 dark:bg-gray-800/20 p-4 rounded-md border border-dashed border-gray-200 dark:border-gray-700 text-center select-none">
                         Tidak ada rekaman perubahan data mentah untuk aktivitas ini.
                     </div>
                 </div>
-            </div>
-            
-            <template #footer>
-                <div class="flex justify-end mt-2">
-                    <Button label="Tutup Jendela" severity="secondary" outlined @click="isDetailModalOpen = false" class="!px-6" />
+
+                <div class="flex justify-end pt-4 border-t border-gray-150 dark:border-gray-800">
+                    <Button label="Tutup" severity="secondary" outlined @click="isDetailModalOpen = false" class="!px-6 !text-xs" />
                 </div>
-            </template>
-        </Modal>
+            </div>
+        </BottomSheet>
 
     </AuthenticatedLayout>
 </template>

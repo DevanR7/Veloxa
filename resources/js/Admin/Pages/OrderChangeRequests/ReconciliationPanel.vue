@@ -118,6 +118,7 @@ watch(() => [form.items, form.reconciled_discount_percentage], () => {
 }, { deep: true, immediate: true });
 
 const submit = () => {
+    if (form.processing) return;
     form.post(route('admin.order-change-requests.reconcile', props.changeRequest.request_id), {
         onSuccess: () => {
             emit('cancel');
@@ -197,7 +198,7 @@ const submit = () => {
                 />
             </div>
             
-            <div class="w-full md:w-1/3 bg-gray-50 dark:bg-gray-800/40 p-4 rounded-xl border border-gray-200 dark:border-gray-700 space-y-3">
+            <div class="w-full md:w-1/3 bg-gray-50 dark:bg-gray-800/40 p-4 rounded-md border border-gray-200 dark:border-gray-700 shadow-2xs space-y-3">
                 <h4 class="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-2 mb-4 border-b border-gray-200 dark:border-gray-700 pb-2">
                     <Calculator size="18"/> Ringkasan Final
                 </h4>

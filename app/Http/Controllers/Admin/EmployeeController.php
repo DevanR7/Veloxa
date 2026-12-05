@@ -12,17 +12,47 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 
-class EmployeeController extends Controller
+class EmployeeController extends Controller implements HasMiddleware
 {
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('can:view-employees', only: ['index', 'show']),
+            new Middleware('can:create-employees', only: ['create', 'store']),
+            new Middleware('can:edit-employees', only: ['edit', 'update', 'updateStatus']),
+            new Middleware('can:delete-employees', only: ['destroy', 'restore']),
+        ];
+    }
+
     public function index(Request $request)
     {
-        Gate::authorize('view-employees');
-
         $tab = $request->get('tab', 'active');
-        $status = $request->get('status', 'all');
+        $departmentId = $request->get('department_id');
+        $employmentStatus = $request->get('employment_status');
+
+        $counts = [
+            'all' => Employee::count(),
+            'active' => Employee::where('status', 'active')->count(),
+            'probation' => Employee::where('status', 'active')->where('employment_status', 'probation')->count(),
+            'inactive' => Employee::where('status', 'inactive')->count(),
+            'resigned' => Employee::whereIn('status', ['resigned', 'terminated'])->count(),
+            'trashed' => Employee::onlyTrashed()->count(),
+            'logs' => \App\Models\AuditLog::where('subject_type', 'App\Models\Employee')->count(),
+        ];
+
+        $kpis = [
+            'total_employees' => $counts['all'],
+            'active_employees' => $counts['active'],
+            'probation_employees' => $counts['probation'],
+            'contract_employees' => Employee::where('status', 'active')->where('employment_status', 'contract')->count(),
+        ];
+
+        $departments = Department::where('is_active', true)->select('id', 'name')->orderBy('name')->get();
 
         if ($tab === 'logs') {
             $logs = \App\Models\AuditLog::with('user')
@@ -33,27 +63,43 @@ class EmployeeController extends Controller
             
             return Inertia::render('Employees/Index', [
                 'logs' => $logs,
-                'filters' => $request->only(['search', 'tab']),
+                'filters' => $request->only(['search', 'tab', 'department_id', 'employment_status']),
                 'tab' => $tab,
+                'counts' => $counts,
+                'kpis' => $kpis,
+                'departments' => $departments,
             ]);
         }
 
-        $query = Employee::with(['department', 'jobTitle', 'user'])
+        $query = Employee::with(['department', 'jobTitle', 'user', 'branch'])
             ->when($request->search, function ($q, $search) {
                 $q->where(function($sub) use ($search) {
                     $sub->where('first_name', 'like', "%{$search}%")
                         ->orWhere('last_name', 'like', "%{$search}%")
-                        ->orWhere('employee_code', 'like', "%{$search}%");
+                        ->orWhere('employee_code', 'like', "%{$search}%")
+                        ->orWhere('nik', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%");
                 });
+            })
+            ->when($departmentId && $departmentId !== 'all', function ($q) use ($departmentId) {
+                $q->where('department_id', $departmentId);
+            })
+            ->when($employmentStatus && $employmentStatus !== 'all', function ($q) use ($employmentStatus) {
+                $q->where('employment_status', $employmentStatus);
             });
 
         if ($tab === 'trashed') {
             $query->onlyTrashed();
-        } else {
-            if ($status && $status !== 'all') {
-                $query->where('status', $status);
-            }
+        } elseif ($tab === 'probation') {
+            $query->where('status', 'active')->where('employment_status', 'probation');
+        } elseif ($tab === 'inactive') {
+            $query->where('status', 'inactive');
+        } elseif ($tab === 'resigned') {
+            $query->whereIn('status', ['resigned', 'terminated']);
+        } elseif ($tab === 'active') {
+            $query->where('status', 'active');
         }
+        // if $tab === 'all', no status restriction
 
         $employees = $query->latest()
             ->paginate(request('per_page', 10))
@@ -61,14 +107,16 @@ class EmployeeController extends Controller
 
         return Inertia::render('Employees/Index', [
             'employees' => $employees,
-            'filters' => $request->only(['search', 'tab', 'status']),
+            'filters' => $request->only(['search', 'tab', 'department_id', 'employment_status']),
             'tab' => $tab,
+            'counts' => $counts,
+            'kpis' => $kpis,
+            'departments' => $departments,
         ]);
     }
 
     public function create()
     {
-        Gate::authorize('create-employees');
 
         return Inertia::render('Employees/Create', [
             'departments' => Department::where('is_active', true)->get(),
@@ -79,8 +127,6 @@ class EmployeeController extends Controller
 
     public function store(Request $request)
     {
-        Gate::authorize('create-employees');
-
         $validated = $request->validate([
             'employee_code' => 'required|string|unique:employees,employee_code',
             'agent_code' => 'nullable|string|max:10|unique:employees,agent_code',
@@ -167,7 +213,6 @@ class EmployeeController extends Controller
 
     public function show(Employee $employee)
     {
-        Gate::authorize('view-employees');
         $employee->load(['department', 'jobTitle', 'user', 'branch']);
         return Inertia::render('Employees/Show', [
             'employee' => $employee,
@@ -177,8 +222,6 @@ class EmployeeController extends Controller
 
     public function edit(Employee $employee)
     {
-        Gate::authorize('edit-employees');
-
         return Inertia::render('Employees/Edit', [
             'employee' => $employee,
             'departments' => Department::where('is_active', true)->get(),
@@ -190,8 +233,6 @@ class EmployeeController extends Controller
 
     public function update(Request $request, Employee $employee)
     {
-        Gate::authorize('edit-employees');
-
         $validated = $request->validate([
             'employee_code' => 'required|string|unique:employees,employee_code,' . $employee->id,
             'agent_code' => 'nullable|string|max:10|unique:employees,agent_code,' . $employee->id,
@@ -271,8 +312,6 @@ class EmployeeController extends Controller
 
     public function updateStatus(Request $request, Employee $employee)
     {
-        Gate::authorize('edit-employees');
-
         $validated = $request->validate([
             'status' => ['required', Rule::in(['active', 'inactive', 'terminated', 'resigned'])],
             'resignation_date' => 'nullable|date|required_if:status,resigned|required_if:status,terminated',
@@ -294,16 +333,13 @@ class EmployeeController extends Controller
 
     public function destroy(Employee $employee)
     {
-        Gate::authorize('delete-employees');
-
         $employee->delete();
 
-        return redirect()->route('admin.employees.index')->with('success', 'Karyawan berhasil dihapus.');
+        return redirect()->route('admin.employees.index')->with('success', 'Karyawan berhasil dipindahkan ke tempat sampah.');
     }
 
     public function restore($id)
     {
-        Gate::authorize('delete-employees');
         $employee = Employee::withTrashed()->findOrFail($id);
         $employee->restore();
 

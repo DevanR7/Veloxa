@@ -52,13 +52,19 @@ class AnnouncementController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
+        $audience = $request->get('audience', 'client');
+        if (!in_array($audience, ['client', 'staff'])) {
+            $audience = 'client';
+        }
+
         // Format klien untuk PrimeVue Dropdown
         $clients = Client::orderBy('client_name')->get(['client_id as value', 'client_name as label']);
         $users = User::orderBy('full_name')->get(['user_id as value', 'full_name as label']);
 
         return Inertia::render('Announcements/Create', [
+            'initialAudience' => $audience,
             'clients' => $clients,
             'users' => $users
         ]);
@@ -171,18 +177,32 @@ class AnnouncementController extends Controller implements HasMiddleware
 
     public function restore($id): RedirectResponse
     {
-        $announcement = Announcement::onlyTrashed()->findOrFail($id);
-        $announcement->restore();
-        return redirect()->route('admin.announcements.index', ['status' => 'deleted', 'audience' => $announcement->target_audience])->with('success', 'Pengumuman berhasil dipulihkan.');
+        $announcement = $id instanceof Announcement ? $id : Announcement::withTrashed()->findOrFail($id);
+        if ($announcement->trashed()) {
+            $announcement->restore();
+        }
+
+        return redirect()->route('admin.announcements.index', [
+            'status' => 'deleted',
+            'audience' => $announcement->target_audience
+        ])->with('success', 'Pengumuman berhasil dipulihkan.');
     }
 
     public function forceDelete($id): RedirectResponse
     {
-        $announcement = Announcement::onlyTrashed()->findOrFail($id);
+        $announcement = $id instanceof Announcement ? $id : Announcement::withTrashed()->findOrFail($id);
         $audience = $announcement->target_audience;
+        $wasTrashed = $announcement->trashed();
+
         $announcement->clients()->detach(); // Hapus relasi pivot sebelum hapus permanen
         $announcement->users()->detach();
         $announcement->forceDelete();
-        return redirect()->route('admin.announcements.index', ['status' => 'deleted', 'audience' => $audience])->with('success', 'Pengumuman telah dihapus permanen.');
+
+        $params = ['audience' => $audience];
+        if ($wasTrashed || request('status') === 'deleted') {
+            $params['status'] = 'deleted';
+        }
+
+        return redirect()->route('admin.announcements.index', $params)->with('success', 'Pengumuman telah dihapus permanen.');
     }
 }

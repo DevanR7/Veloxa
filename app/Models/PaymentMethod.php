@@ -21,15 +21,19 @@ class PaymentMethod extends Model
         'client_status_default',
         'internal_input_config',
         'internal_status_default',
+        'web_input_config',
+        'web_status_default',
         'is_active',
         'is_available_for_client', // TAMBAHAN
         'is_available_for_admin',  // TAMBAHAN
+        'is_available_for_web',    // Kanal Publik / Marketplace
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
         'is_available_for_client' => 'boolean', // TAMBAHAN
         'is_available_for_admin' => 'boolean',  // TAMBAHAN
+        'is_available_for_web' => 'boolean',    // Kanal Publik / Marketplace
     ];
 
     public function getCurrentInputConfigAttribute(): string

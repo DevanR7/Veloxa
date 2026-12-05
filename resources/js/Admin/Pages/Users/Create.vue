@@ -15,6 +15,7 @@ import PasswordInput from '@/Components/Form/PasswordInput.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import BackButton from '@/Components/UI/BackButton.vue';
 import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
+import UserPermissionManager from './Partials/UserPermissionManager.vue';
 import { 
     Save, User, UserCheck, ShieldCheck, MapPin, 
     Mail, Lock, KeyRound, AlertCircle, X, Phone, CreditCard 
@@ -23,7 +24,8 @@ import {
 const props = defineProps({
     roles: Array,
     branches: Array,
-    permissions: Object,
+    permissionDomains: Array,
+    rolePermissionsMap: Object,
     availableEmployees: Array
 });
 
@@ -75,45 +77,6 @@ watch(() => form.employee_id, (newVal) => {
     }
 });
 
-const formatModuleName = (name) => {
-    if (!name) return '';
-    return name.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
-};
-
-// SELECT ALL LOGIC FOR DIRECT PERMISSIONS
-const allPermissionNames = computed(() => {
-    if (!props.permissions) return [];
-    return Object.values(props.permissions).flatMap(perms => perms.map(p => p.name));
-});
-
-const isAllSelected = computed({
-    get() {
-        return allPermissionNames.value.length > 0 && 
-               allPermissionNames.value.every(name => form.permissions.includes(name));
-    },
-    set(val) {
-        if (val) {
-            form.permissions = [...new Set([...form.permissions, ...allPermissionNames.value])];
-        } else {
-            form.permissions = form.permissions.filter(name => !allPermissionNames.value.includes(name));
-        }
-    }
-});
-
-const isModuleSelected = (perms) => {
-    if (!perms || perms.length === 0) return false;
-    return perms.every(p => form.permissions.includes(p.name));
-};
-
-const toggleModule = (perms, checked) => {
-    const names = perms.map(p => p.name);
-    if (checked) {
-        form.permissions = [...new Set([...form.permissions, ...names])];
-    } else {
-        form.permissions = form.permissions.filter(name => !names.includes(name));
-    }
-};
-
 // Deteksi kecocokan password secara real-time
 const isPasswordMismatch = computed(() => {
     return form.password_confirmation.length > 0 && form.password !== form.password_confirmation;
@@ -157,9 +120,9 @@ const submit = () => {
                                 <ImageCropperInput 
                                     v-model="form.avatar"
                                     label="Unggah Avatar (Opsional)"
+                                    shape="circle"
                                     :errorMessage="form.errors.avatar"
                                 />
-                                <p class="text-[10px] text-gray-400 mt-2 text-center">Rekomendasi rasio 1:1, maks 2MB</p>
                             </div>
 
                             <!-- Fields (Right, lg:col-span-9) -->
@@ -182,6 +145,7 @@ const submit = () => {
                                     placeholder="hurufkeciltanpaspasi" 
                                     required 
                                     :errorMessage="form.errors.username" 
+                                    class="w-full"
                                 />
                                 
                                 <TextInput 
@@ -233,54 +197,19 @@ const submit = () => {
 
             <!-- Tab 2: Hak Akses Khusus Tambahan -->
             <div v-show="activeTab === 'permissions'" class="space-y-6">
-                <CardWrapper>
-                    <CardSection title="Hak Akses Khusus Tambahan (Direct Permissions)" :icon="KeyRound">
-                        <p class="text-xs text-gray-500 mb-6 leading-relaxed">
-                            Gunakan kolom di bawah untuk memberikan hak akses individu tambahan kepada staf ini secara spesifik sejak awal pendaftaran, di luar hak akses yang didapatkan secara otomatis dari Role Utamanya. Hak akses yang dicentang di sini akan melekat langsung secara eksklusif untuk staf ini.
-                        </p>
-
-                        <!-- Checkbox Select All Global -->
-                        <div class="mb-6 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-800">
-                            <CheckboxInput 
-                                label="Pilih Semua Hak Akses (Semua Modul)" 
-                                v-model="isAllSelected" 
-                            />
-                        </div>
-
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div v-for="(perms, module) in permissions" :key="module" class="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-lg border border-gray-100 dark:border-gray-800/80">
-                                <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-gray-200 dark:border-gray-700 pb-2 mb-3 gap-2">
-                                    <h4 class="font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wider text-xs flex items-center gap-1.5">
-                                        <ShieldCheck :size="14" class="text-gray-400" /> Modul: {{ formatModuleName(module) }}
-                                    </h4>
-                                    <div class="shrink-0">
-                                        <CheckboxInput
-                                            label="Pilih Semua di Modul Ini"
-                                            :modelValue="isModuleSelected(perms)"
-                                            @update:modelValue="(val) => toggleModule(perms, val)"
-                                        />
-                                    </div>
-                                </div>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                    <div v-for="permission in perms" :key="permission.id" class="flex items-center">
-                                        <CheckboxInput 
-                                            :label="permission.name" 
-                                            v-model="form.permissions" 
-                                            :value="permission.name"
-                                            :binary="false" 
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </CardSection>
-                </CardWrapper>
+                <UserPermissionManager 
+                    v-model="form.permissions"
+                    :permissionDomains="permissionDomains"
+                    :rolePermissionsMap="rolePermissionsMap"
+                    :selectedRole="form.role"
+                    :errors="form.errors.permissions"
+                />
             </div>
 
             <!-- Floating Actions Footer -->
             <FloatingFormActions 
                 :isProcessing="form.processing"
-                saveLabel="Simpan Akun Staf"
+                saveLabel="Daftarkan Staf"
                 :cancelHref="route('admin.users.index')"
             />
         </form>

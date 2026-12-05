@@ -24,7 +24,8 @@ class Invoice extends Model
         'primary_commission_percentage', 'serving_commission_percentage',
         'invoice_number', 'order_date', 'due_date', 'subtotal', 'discount_percentage',
         'discount_amount', 'total_amount', 'amount_paid', 'status', 
-        'delivery_status', 'pending_snap_token', 'pending_snap_order_id', 'pending_snap_expires_at',
+        'delivery_status', 'shipping_provider_id', 'shipping_cost', 'shipping_courier_code',
+        'shipping_courier_service', 'shipping_tracking_number', 'pending_snap_token', 'pending_snap_order_id', 'pending_snap_expires_at',
         'notes', 'total_coly', 'apply_disc_fee', 'disc_fee_percent',
         'disc_fee_amount', 'apply_rounding_discount', 'rounding_discount_amount',
         'use_custom_dpp_factor', 'custom_dpp_factor', 'taxable_amount',
@@ -45,6 +46,7 @@ class Invoice extends Model
         'primary_commission_percentage' => 'float', 'serving_commission_percentage' => 'float',
         'is_efaktur_exported' => 'boolean', 'efaktur_exported_at' => 'datetime',
         'withholding_tax_amount' => 'float',
+        'shipping_cost' => 'float',
     ];
 
     // public function currency(): BelongsTo { return $this->belongsTo(Currency::class, 'currency_code', 'code'); }
@@ -97,6 +99,7 @@ class Invoice extends Model
     public function additionalCosts(): HasMany { return $this->hasMany(InvoiceAdditionalCost::class, 'invoice_id', 'invoice_id'); }
     public function branch(): BelongsTo { return $this->belongsTo(Branch::class, 'branch_id'); }
     public function project(): BelongsTo { return $this->belongsTo(Project::class, 'project_id', 'project_id'); }
+    public function shippingProvider(): BelongsTo { return $this->belongsTo(ShippingProvider::class, 'shipping_provider_id'); }
     
     public function deliveryOrder()
     {

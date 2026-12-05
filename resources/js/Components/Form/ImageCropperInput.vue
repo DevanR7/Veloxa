@@ -20,8 +20,9 @@ const props = defineProps({
     currentImageUrl: { type: String, default: null }, 
     shape: { type: String, default: 'square' }, // 'circle' | 'square'
     cropperAspectRatio: { type: Number, default: 1 }, 
-    previewContainerClass: { type: String, default: 'w-36 h-36 rounded-xl' },
-    previewObjectFit: { type: String, default: 'contain' },
+    previewContainerClass: { type: String, default: 'w-36 h-36' },
+    previewObjectFit: { type: String, default: 'cover' },
+    outputFormat: { type: String, default: 'auto' }, // 'auto' | 'jpeg' | 'png' | 'webp'
 });
 
 const model = defineModel();
@@ -35,6 +36,8 @@ const isCropping = ref(false);
 const rawImageUrl = ref(null);
 const previewUrl = ref(props.currentImageUrl);
 const activeRatio = ref('1:1');
+const selectedMimeType = ref('image/jpeg');
+const selectedExtension = ref('jpg');
 
 watch(() => props.currentImageUrl, (newUrl) => {
     if (newUrl && !model.value) {
@@ -49,6 +52,17 @@ const triggerFileSelect = () => {
 const onFileSelect = (event) => {
     const file = event.target.files[0];
     if (!file) return;
+
+    if (file.type === 'image/png') {
+        selectedMimeType.value = 'image/png';
+        selectedExtension.value = 'png';
+    } else if (file.type === 'image/webp') {
+        selectedMimeType.value = 'image/webp';
+        selectedExtension.value = 'webp';
+    } else {
+        selectedMimeType.value = 'image/jpeg';
+        selectedExtension.value = 'jpg';
+    }
 
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -117,18 +131,40 @@ const resetCropper = () => {
 const applyCrop = () => {
     if (!cropperInstance.value) return;
 
-    const canvas = cropperInstance.value.getCroppedCanvas({
+    let targetMime = selectedMimeType.value;
+    let targetExt = selectedExtension.value;
+
+    if (props.outputFormat !== 'auto') {
+        if (props.outputFormat === 'png' || props.outputFormat === 'image/png') {
+            targetMime = 'image/png';
+            targetExt = 'png';
+        } else if (props.outputFormat === 'webp' || props.outputFormat === 'image/webp') {
+            targetMime = 'image/webp';
+            targetExt = 'webp';
+        } else {
+            targetMime = 'image/jpeg';
+            targetExt = 'jpg';
+        }
+    }
+
+    const canvasOptions = {
         maxWidth: 1200,
         maxHeight: 1200,
-        fillColor: '#ffffff',
-    });
+    };
+    if (targetMime === 'image/jpeg') {
+        canvasOptions.fillColor = '#ffffff';
+    }
+
+    const canvas = cropperInstance.value.getCroppedCanvas(canvasOptions);
+    const quality = targetMime === 'image/png' ? undefined : 0.9;
 
     canvas.toBlob((blob) => {
-        const file = new File([blob], 'cropped-product.webp', { type: 'image/webp', lastModified: Date.now() });
+        if (!blob) return;
+        const file = new File([blob], `cropped-image.${targetExt}`, { type: targetMime, lastModified: Date.now() });
         model.value = file;
-        previewUrl.value = canvas.toDataURL('image/webp', 0.9);
+        previewUrl.value = canvas.toDataURL(targetMime, quality);
         closeModal();
-    }, 'image/webp', 0.9);
+    }, targetMime, quality);
 };
 
 const closeModal = () => {
@@ -160,32 +196,31 @@ onUnmounted(() => {
     <div class="flex flex-col gap-2 w-full text-left">
         <label v-if="label" 
             :class="[
-                'text-xs font-bold uppercase tracking-wider transition-colors duration-200 flex items-center justify-between',
-                errorMessage ? 'text-rose-600 dark:text-rose-400' : 'text-gray-700 dark:text-gray-300'
+                'text-xs font-semibold uppercase tracking-wider transition-colors duration-200 flex items-center justify-between',
+                errorMessage ? 'text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-300'
             ]"
         >
             <span>{{ label }} <span v-if="required" class="text-rose-500">*</span></span>
-            <span class="text-[11px] text-sky-600 dark:text-sky-400 font-normal lowercase italic">(cropper 1:1 auto webp)</span>
         </label>
 
         <input type="file" ref="fileInput" @change="onFileSelect" accept="image/jpeg, image/png, image/webp" class="hidden" />
 
         <div class="flex flex-col items-center justify-center w-full">
             <div 
-                class="relative shrink-0 overflow-hidden border-2 border-dashed flex items-center justify-center bg-white dark:bg-gray-900/80 transition-all cursor-pointer group shadow-sm hover:shadow-md"
+                class="relative shrink-0 overflow-hidden border-2 border-dashed flex items-center justify-center bg-white dark:bg-slate-900/80 transition-all cursor-pointer group shadow-xs hover:shadow-md"
                 :class="[
                     previewContainerClass,
                     errorMessage ? '!border-rose-500 dark:!border-rose-500' : 'border-slate-300 dark:border-slate-700 hover:border-sky-500 dark:hover:border-sky-400',
-                    shape === 'circle' ? 'rounded-full' : 'rounded-xl'
+                    shape === 'circle' ? 'rounded-full' : 'rounded-md'
                 ]"
                 @click="triggerFileSelect"
             >
                 <template v-if="previewUrl">
-                    <img :src="previewUrl" class="w-full h-full p-1 transition-transform duration-300 group-hover:scale-105" :class="[`object-${previewObjectFit}`]" alt="Preview" />
+                    <img :src="previewUrl" class="w-full h-full p-1 transition-transform duration-300 group-hover:scale-105" :class="[`object-${previewObjectFit}`, shape === 'circle' ? 'rounded-full' : 'rounded-md']" alt="Preview" />
                     
-                    <div class="absolute inset-0 flex flex-col items-center justify-center bg-slate-900/60 opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-white text-[11px] font-bold gap-1 backdrop-blur-xs">
+                    <div class="absolute inset-0 flex flex-col items-center justify-center bg-slate-900/60 opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-white text-[11px] font-bold gap-1 backdrop-blur-xs" :class="shape === 'circle' ? 'rounded-full' : 'rounded-md'">
                         <Crop :size="20" class="text-sky-400" />
-                        <span>Potong / Ubah Foto</span>
+                        <span>Ganti Foto</span>
                     </div>
                 </template>
                 <div v-else class="flex flex-col items-center text-slate-400 dark:text-slate-500 group-hover:text-sky-500 transition-colors duration-200 p-3">
@@ -195,28 +230,33 @@ onUnmounted(() => {
                 </div>
             </div>
 
-            <div class="flex flex-col items-center gap-1.5 mt-2.5 text-center">
-                <div class="flex items-center gap-2">
+            <!-- Action Controls Row -->
+            <div class="flex flex-col items-center gap-1.5 mt-3 w-full">
+                <div class="flex flex-wrap items-center justify-center gap-2 w-full">
+                    <button 
+                        type="button" 
+                        @click="triggerFileSelect" 
+                        class="h-8 px-3 text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-md transition-colors dark:text-sky-300 dark:bg-sky-950/40 dark:border-sky-800 whitespace-nowrap flex items-center gap-1.5 shadow-xs"
+                    >
+                        <Crop :size="13" />
+                        <span>{{ previewUrl ? 'Crop / Ganti' : 'Pilih Foto' }}</span>
+                    </button>
+
                     <button 
                         v-if="previewUrl" 
                         type="button" 
                         @click.stop="removeImage" 
-                        class="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-md transition-colors dark:text-rose-400 dark:bg-rose-950/30 dark:border-rose-900/50"
+                        class="h-8 px-2.5 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-md transition-colors dark:text-rose-400 dark:bg-rose-950/30 dark:border-rose-900/50 whitespace-nowrap flex items-center gap-1 shadow-xs"
                     >
-                        <Trash2 :size="12" /> Hapus
+                        <Trash2 :size="13" />
+                        <span>Hapus</span>
                     </button>
+                </div>
 
-                    <button 
-                        type="button" 
-                        @click="triggerFileSelect" 
-                        class="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-md transition-colors dark:text-sky-300 dark:bg-sky-950/40 dark:border-sky-800"
-                    >
-                        <Crop :size="12" /> {{ previewUrl ? 'Crop Ulang' : 'Upload' }}
-                    </button>
-
-                    <div v-if="model" class="text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 bg-emerald-50 border border-emerald-200 dark:bg-emerald-950/30 dark:border-emerald-900 px-2 py-0.5 rounded-md">
-                        <CheckCircle2 :size="12" /> Cropped
-                    </div>
+                <!-- Status Badge Siap Unggah -->
+                <div v-if="model" class="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 px-2 py-0.5 rounded-md whitespace-nowrap">
+                    <CheckCircle2 :size="12" />
+                    <span>Siap Diunggah</span>
                 </div>
             </div>
         </div>
@@ -230,10 +270,10 @@ onUnmounted(() => {
             <div class="p-2 space-y-4">
                 
                 <!-- TOOLBAR CONTROL BAR -->
-                <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-100 dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
+                <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-100 dark:bg-slate-900 p-2.5 rounded-md border border-slate-200 dark:border-slate-800">
                     
                     <!-- Aspect Ratio Presets -->
-                    <div class="flex items-center gap-1 bg-white dark:bg-slate-800 p-1 rounded-lg border border-slate-200 dark:border-slate-700 shadow-xs">
+                    <div class="flex items-center gap-1 bg-white dark:bg-slate-800 p-1 rounded-md border border-slate-200 dark:border-slate-700 shadow-xs">
                         <button 
                             type="button" 
                             @click="setAspectRatio(1, '1:1')" 
@@ -269,7 +309,7 @@ onUnmounted(() => {
                     </div>
 
                     <!-- Rotate & Zoom Controls -->
-                    <div class="flex items-center gap-1 bg-white dark:bg-slate-800 p-1 rounded-lg border border-slate-200 dark:border-slate-700 shadow-xs">
+                    <div class="flex items-center gap-1 bg-white dark:bg-slate-800 p-1 rounded-md border border-slate-200 dark:border-slate-700 shadow-xs">
                         <button type="button" @click="rotateImage(-90)" title="Putar 90° Kiri" class="p-1.5 text-slate-600 hover:text-sky-600 hover:bg-sky-50 rounded-md transition-colors dark:text-slate-300 dark:hover:bg-slate-700">
                             <RotateCcw :size="15" />
                         </button>
@@ -291,7 +331,7 @@ onUnmounted(() => {
                 </div>
 
                 <!-- CANVAS CONTAINER -->
-                <div class="relative w-full h-[55dvh] bg-slate-950 rounded-xl overflow-hidden shadow-inner flex items-center justify-center border border-slate-800">
+                <div class="relative w-full h-[55dvh] bg-slate-950 rounded-md overflow-hidden shadow-inner flex items-center justify-center border border-slate-800">
                     <img ref="imageRef" :src="rawImageUrl" class="max-w-full max-h-full block mx-auto object-contain" alt="Gambar Crop" />
                 </div>
             </div>

@@ -9,6 +9,7 @@ use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Http\RedirectResponse;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
+use App\Services\PermissionMatrixService;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -36,16 +37,10 @@ class RoleController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function create(): Response
+    public function create(PermissionMatrixService $matrixService): Response
     {
-        // Mengelompokkan berdasarkan modul (misal: 'view-users' -> grup 'users')
-        $permissions = Permission::all()->groupBy(function ($permission) {
-            $parts = explode('-', $permission->name);
-            return count($parts) > 1 ? $parts[1] : $parts[0];
-        });
-
         return Inertia::render('Roles/Create', [
-            'permissions' => $permissions
+            'permissionDomains' => $matrixService->getGroupedPermissions(),
         ]);
     }
 
@@ -69,19 +64,14 @@ class RoleController extends Controller implements HasMiddleware
         return redirect()->route('admin.roles.index')->with('success', 'Role baru berhasil dibuat.');
     }
 
-    public function edit(Role $role): Response
+    public function edit(Role $role, PermissionMatrixService $matrixService): Response
     {
-        $permissions = Permission::all()->groupBy(function ($permission) {
-            $parts = explode('-', $permission->name);
-            return count($parts) > 1 ? $parts[1] : $parts[0];
-        });
-
         // Hanya kirim array of strings berisi nama permission yang dimiliki role
         $roleHasPermissions = $role->permissions->pluck('name')->all();
 
         return Inertia::render('Roles/Edit', [
             'role' => $role,
-            'permissions' => $permissions,
+            'permissionDomains' => $matrixService->getGroupedPermissions(),
             'roleHasPermissions' => $roleHasPermissions
         ]);
     }
@@ -117,5 +107,13 @@ class RoleController extends Controller implements HasMiddleware
         $role->delete();
 
         return redirect()->route('admin.roles.index')->with('success', 'Role berhasil dihapus.');
+    }
+
+    /**
+     * Mengelompokkan seluruh permission ke dalam 10 Domain Bisnis ERP & Modul Spesifik
+     */
+    protected function getGroupedPermissions(): array
+    {
+        return app(PermissionMatrixService::class)->getGroupedPermissions();
     }
 }

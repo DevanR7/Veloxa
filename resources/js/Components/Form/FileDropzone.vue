@@ -171,7 +171,7 @@ const getObjectUrl = (file) => {
             @select="onSelect"
             :invalid="!!errorMessage"
             v-bind="{ ...$attrs, class: undefined }"
-            class="veloxa-dropzone-uploader"
+            class="tds-dropzone-uploader"
         >
             <template #header>
                 <div class="hidden"></div>
@@ -270,13 +270,13 @@ export default { inheritAttrs: false };
 
 <style>
 /* Reset default PrimeVue FileUpload panel padding for dropzone */
-.veloxa-dropzone-uploader .p-fileupload-content {
+.tds-dropzone-uploader .p-fileupload-content {
     padding: 0 !important;
     border: none !important;
     background: transparent !important;
 }
 
-.veloxa-dropzone-uploader .p-fileupload-header {
+.tds-dropzone-uploader .p-fileupload-header {
     display: none !important;
 }
 </style>

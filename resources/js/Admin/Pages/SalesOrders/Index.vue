@@ -18,6 +18,7 @@ import SelectInput from '@/Components/Form/SelectInput.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import BottomSheet from '@/Components/UI/BottomSheet.vue';
 import TextareaInput from '@/Components/Form/TextareaInput.vue';
+import FolderTabCounter from '@/Components/UI/FolderTabCounter.vue';
 import Column from 'primevue/column';
 
 import { 
@@ -216,64 +217,70 @@ const submitCancel = () => {
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
             
             <!-- Total Pesanan -->
-            <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex items-center justify-between">
+            <div class="p-4 sm:p-5 bg-white dark:bg-gray-900 rounded-md border border-gray-200/80 dark:border-gray-700/60 shadow-2xs relative overflow-hidden transition-all duration-200 hover:shadow-xs flex items-center justify-between">
                 <div class="space-y-1">
-                    <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Total Pesanan</p>
+                    <p class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Total Pesanan</p>
                     <p class="text-2xl font-black font-mono text-gray-900 dark:text-white">{{ metrics?.totalOrders || 0 }}</p>
                     <p class="text-xs font-mono font-bold text-gray-600 dark:text-gray-300">{{ formatCurrency(metrics?.totalAmount || 0) }}</p>
                 </div>
-                <div class="w-11 h-11 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0">
+                <div class="w-11 h-11 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0">
                     <FileText :size="22" />
                 </div>
             </div>
 
             <!-- Draft -->
-            <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex items-center justify-between">
+            <div class="p-4 sm:p-5 bg-white dark:bg-gray-900 rounded-md border border-gray-200/80 dark:border-gray-700/60 shadow-2xs relative overflow-hidden transition-all duration-200 hover:shadow-xs flex items-center justify-between">
                 <div class="space-y-1">
-                    <p class="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">Draf Pesanan</p>
+                    <p class="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Draf Pesanan</p>
                     <p class="text-2xl font-black font-mono text-amber-600 dark:text-amber-400">{{ metrics?.draftOrders || 0 }}</p>
                     <p class="text-[11px] text-amber-500/80 font-mono">Belum diajukan / proses</p>
                 </div>
-                <div class="w-11 h-11 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50 flex items-center justify-center shrink-0">
+                <div class="w-11 h-11 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50 flex items-center justify-center shrink-0">
                     <Clock :size="22" />
                 </div>
             </div>
 
             <!-- Menunggu Persetujuan -->
-            <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex items-center justify-between">
+            <div class="p-4 sm:p-5 bg-white dark:bg-gray-900 rounded-md border border-gray-200/80 dark:border-gray-700/60 shadow-2xs relative overflow-hidden transition-all duration-200 hover:shadow-xs flex items-center justify-between">
                 <div class="space-y-1">
-                    <p class="text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">Menunggu Persetujuan</p>
+                    <p class="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">Menunggu Persetujuan</p>
                     <p class="text-2xl font-black font-mono text-sky-600 dark:text-sky-400">{{ metrics?.pendingOrders || 0 }}</p>
                     <p class="text-[11px] text-sky-500/80 font-mono">Pending & review kredit</p>
                 </div>
-                <div class="w-11 h-11 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-900/50 flex items-center justify-center shrink-0">
+                <div class="w-11 h-11 rounded-md bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-900/50 flex items-center justify-center shrink-0">
                     <Send :size="22" />
                 </div>
             </div>
 
             <!-- Disetujui / Omset -->
-            <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex items-center justify-between">
+            <div class="p-4 sm:p-5 bg-white dark:bg-gray-900 rounded-md border border-gray-200/80 dark:border-gray-700/60 shadow-2xs relative overflow-hidden transition-all duration-200 hover:shadow-xs flex items-center justify-between">
                 <div class="space-y-1">
-                    <p class="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Pesanan Disetujui</p>
+                    <p class="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Pesanan Disetujui</p>
                     <p class="text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400">{{ metrics?.approvedOrders || 0 }}</p>
                     <p class="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">{{ formatCurrency(metrics?.approvedAmount || 0) }}</p>
                 </div>
-                <div class="w-11 h-11 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50 flex items-center justify-center shrink-0">
+                <div class="w-11 h-11 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50 flex items-center justify-center shrink-0">
                     <CheckCircle2 :size="22" />
                 </div>
             </div>
 
         </div>
 
-        <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800">
-            <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col gap-4 rounded-t-2xl">
+        <!-- FolderTabCounter (Rule 8: Flush dengan wrapper tabel) -->
+        <div class="flex justify-end -mb-px relative z-10">
+            <FolderTabCounter
+                :current-count="orders?.data?.length || 0"
+                :total-count="orders?.total || 0"
+                unit="Pesanan"
+            />
+        </div>
+
+        <div class="bg-white dark:bg-gray-900 rounded-md shadow-2xs border border-gray-200/80 dark:border-gray-700/60">
+            <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex flex-col gap-4 rounded-t-md">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <TabSwitcher v-model="activeTab" :options="tabOptions" />
                     <div class="flex items-center gap-3">
-                        <div class="text-xs text-gray-500 dark:text-gray-400 hidden sm:block">
-                            <span>{{ orders?.total || 0 }} dokumen ditemukan</span>
-                        </div>
-                        <SecondaryButton @click="resetFilter" :icon="RotateCcw" label="Reset Filter" class="shrink-0 !text-xs !px-3" />
+                        <SecondaryButton @click="resetFilter" :icon="RotateCcw" label="Reset Filter" class="shrink-0 !text-xs !px-3 shadow-2xs" />
                     </div>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-5 gap-4 pt-3 border-t border-gray-200/70 dark:border-gray-800">
@@ -382,10 +389,10 @@ const submitCancel = () => {
         </div>
 
         <!-- BottomSheet Cancel Order Modal -->
-        <BottomSheet :show="showCancelModal" header="Batalkan Client Order" maxWidth="32rem" @close="showCancelModal = false">
+        <BottomSheet :show="showCancelModal" header="Batalkan Client Order (Void)" maxWidth="32rem" @close="showCancelModal = false">
             <div class="p-2 space-y-4">
                 <p class="text-sm text-gray-600 dark:text-gray-400">
-                    Apakah Anda yakin ingin membatalkan pesanan ini? Dokumen akan dikunci menjadi <span class="font-bold text-red-500">Rejected (Void)</span>.
+                    Apakah Anda yakin ingin membatalkan pesanan ini? Dokumen akan dikunci menjadi <span class="font-bold text-red-500">Rejected (Void)</span> dan nomor urut transaksi akan dibebaskan kembali (*gapless numbering*).
                 </p>
 
                 <form @submit.prevent="submitCancel">
@@ -401,13 +408,14 @@ const submitCancel = () => {
                     </div>
                     
                     <div class="flex justify-end gap-3 mt-6">
-                        <SecondaryButton type="button" @click="showCancelModal = false" label="Tutup" />
+                        <SecondaryButton type="button" @click="showCancelModal = false" label="Tutup" :disabled="cancelForm.processing" />
                         <PrimaryButton 
                             type="submit" 
-                            label="Konfirmasi Batal" 
+                            label="Konfirmasi Batal (Void)" 
                             :icon="Ban"
-                            :isLoading="cancelForm.processing"
-                            class="!bg-red-600 hover:!bg-red-700 !border-red-600"
+                            :loading="cancelForm.processing"
+                            :disabled="cancelForm.processing || !cancelForm.cancel_reason.trim()"
+                            class="!bg-red-600 hover:!bg-red-700 !border-red-600 shadow-2xs"
                         />
                     </div>
                 </form>

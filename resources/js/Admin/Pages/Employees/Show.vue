@@ -8,7 +8,7 @@ import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import ActionMenu from '@/Components/UI/ActionMenu.vue';
 import Tag from 'primevue/tag';
-import Dialog from 'primevue/dialog';
+import BottomSheet from '@/Components/UI/BottomSheet.vue';
 import SelectInput from '@/Components/Form/SelectInput.vue';
 import DateInput from '@/Components/Form/DateInput.vue';
 import { 
@@ -273,10 +273,10 @@ const actionItems = [
             </div>
         </div>
 
-        <!-- Dialog Ubah Status -->
-        <Dialog v-model:visible="showStatusModal" modal header="Ubah Status Karyawan" :style="{ width: '25rem' }">
-            <form @submit.prevent="submitStatus" class="mt-2 space-y-4">
-                <p class="text-sm text-gray-600 dark:text-gray-400 mb-2">
+        <!-- Modal Ubah Status (BottomSheet) -->
+        <BottomSheet :show="showStatusModal" @update:show="val => showStatusModal = val" title="Ubah Status Karyawan" maxWidth="28rem">
+            <form @submit.prevent="submitStatus" class="space-y-4">
+                <p class="text-sm text-gray-600 dark:text-gray-400">
                     Perubahan status kepegawaian. Jika diubah menjadi Resign/Diberhentikan, akun akses login portal akan otomatis diblokir.
                 </p>
                 <div>
@@ -285,7 +285,7 @@ const actionItems = [
                         label="Status Baru *" 
                         :options="statusOptions" 
                         optionLabel="label" 
-                        optionValue="value"
+                        optionValue="value" 
                         :showClear="false" 
                         required 
                         :errorMessage="statusForm.errors.status"
@@ -301,12 +301,12 @@ const actionItems = [
                     />
                 </div>
                 
-                <div class="flex justify-end gap-2 pt-4 mt-2 border-t border-gray-150 dark:border-gray-800">
+                <div class="flex justify-end gap-2 pt-3 border-t border-gray-150 dark:border-gray-800">
                     <SecondaryButton label="Batal" @click="showStatusModal = false" type="button" />
-                    <PrimaryButton label="Simpan" type="submit" :loading="statusForm.processing" />
+                    <PrimaryButton label="Simpan Perubahan" type="submit" :loading="statusForm.processing" />
                 </div>
             </form>
-        </Dialog>
+        </BottomSheet>
 
     </AuthenticatedLayout>
 </template>

@@ -15,6 +15,8 @@ use Illuminate\Http\RedirectResponse;
 use Carbon\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
+use App\Http\Requests\Admin\OrderChangeRequest\ProcessOrderChangeRequest;
+use App\Http\Requests\Admin\OrderChangeRequest\ReconcileOrderChangeRequest;
 
 class OrderChangeRequestController extends Controller implements HasMiddleware
 {
@@ -22,7 +24,7 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('can:view-order-change-requests', only: ['index', 'show']),
-            new Middleware('can:process-order-change-requests', only: ['process']),
+            new Middleware('can:process-order-change-requests', only: ['process', 'reconcile']),
         ];
     }
     
@@ -102,9 +104,26 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
         
         $changeRequests = $query->paginate(request('per_page', 20))->appends($request->query());
 
+        $metricsAgg = OrderChangeRequest::when($sourceFilter, fn($q) => $q->whereHas('order', fn($sq) => $sq->where('order_source', $sourceFilter)))
+            ->selectRaw("
+                COUNT(*) as total_count,
+                COUNT(CASE WHEN status = 'pending' THEN 1 END) as pending_count,
+                COUNT(CASE WHEN status = 'approved' THEN 1 END) as approved_count,
+                COUNT(CASE WHEN status = 'rejected' THEN 1 END) as rejected_count,
+                COUNT(CASE WHEN status != 'pending' THEN 1 END) as history_count
+            ")
+            ->first();
+
         $counts = [
-            'pending' => OrderChangeRequest::when($sourceFilter, fn($q) => $q->whereHas('order', fn($sq) => $sq->where('order_source', $sourceFilter)))->where('status', 'pending')->count(),
-            'history' => OrderChangeRequest::when($sourceFilter, fn($q) => $q->whereHas('order', fn($sq) => $sq->where('order_source', $sourceFilter)))->where('status', '!=', 'pending')->count(),
+            'pending' => (int) ($metricsAgg->pending_count ?? 0),
+            'history' => (int) ($metricsAgg->history_count ?? 0),
+        ];
+
+        $metrics = [
+            'total' => (int) ($metricsAgg->total_count ?? 0),
+            'pending' => (int) ($metricsAgg->pending_count ?? 0),
+            'approved' => (int) ($metricsAgg->approved_count ?? 0),
+            'rejected' => (int) ($metricsAgg->rejected_count ?? 0),
         ];
 
         return Inertia::render('OrderChangeRequests/Index', [
@@ -112,6 +131,7 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
             'uniqueDates' => $uniqueDates,
             'viewTab' => $viewTab,
             'counts' => $counts,
+            'metrics' => $metrics,
             'filters' => array_merge($request->only(['search', 'date_filter', 'type_filter', 'status_filter', 'sort']), ['source' => $sourceFilter])
         ]);
     }
@@ -124,12 +144,9 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function process(Request $request, OrderChangeRequest $changeRequest): RedirectResponse
+    public function process(ProcessOrderChangeRequest $request, OrderChangeRequest $changeRequest): RedirectResponse
     {
-        $validated = $request->validate([
-            'action' => 'required|in:approve,reject',
-            'admin_notes' => 'nullable|string|max:1000',
-        ]);
+        $validated = $request->validated();
 
         if ($changeRequest->status !== 'pending') {
             return back()->with('error', 'Permintaan ini sudah diproses sebelumnya.');
@@ -263,21 +280,9 @@ class OrderChangeRequestController extends Controller implements HasMiddleware
         }
     }
 
-    public function reconcile(Request $request, OrderChangeRequest $changeRequest): RedirectResponse
+    public function reconcile(ReconcileOrderChangeRequest $request, OrderChangeRequest $changeRequest): RedirectResponse
     {
-        $validated = $request->validate([
-            'admin_notes' => 'nullable|string|max:1000',
-            'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,product_id',
-            'items.*.quantity' => 'required|numeric|min:0.01',
-            'items.*.price_per_unit' => 'required|numeric|min:0',
-            'items.*.discounts' => 'nullable|array',
-            'items.*.subtotal' => 'required|numeric|min:0',
-            'reconciled_subtotal' => 'required|numeric|min:0',
-            'reconciled_discount_percentage' => 'nullable|numeric|min:0|max:100',
-            'reconciled_discount_amount' => 'nullable|numeric|min:0',
-            'reconciled_total' => 'required|numeric|min:0',
-        ]);
+        $validated = $request->validated();
 
         if ($changeRequest->status !== 'pending' && $changeRequest->status !== 'negotiation') {
             return back()->with('error', 'Permintaan ini tidak dalam status yang dapat direkonsiliasi.');

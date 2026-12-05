@@ -29,9 +29,18 @@ return new class extends Migration
             ])->default('none');
             $table->enum('internal_status_default', ['completed', 'pending_verification'])
                 ->default('completed');
+            $table->enum('web_input_config', [
+                'none',                 
+                'proof_only',           
+                'reference_only',       
+                'proof_and_reference'   
+            ])->default('proof_only');
+            $table->enum('web_status_default', ['completed', 'pending_verification'])
+                ->default('pending_verification');
             $table->boolean('is_active')->default(true);
             $table->boolean('is_available_for_client')->default(true);
             $table->boolean('is_available_for_admin')->default(true);
+            $table->boolean('is_available_for_web')->default(false);
             $table->softDeletes();
             $table->timestamps();
         });

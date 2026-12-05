@@ -159,6 +159,7 @@ class DashboardController extends Controller
 
         // Ambil pengumuman aktif untuk klien
         $announcements = \App\Models\Announcement::where('is_active', true)
+            ->where('target_audience', 'client')
             ->where(function ($query) use ($clientId) {
                 $query->where('type', 'broadcast')
                       ->orWhereHas('clients', function ($q) use ($clientId) {

@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Admin\StoreProductReviewRequest;
-use App\Http\Requests\Admin\UpdateProductReviewRequest;
+use App\Http\Requests\Admin\ProductReview\StoreProductReviewRequest;
+use App\Http\Requests\Admin\ProductReview\UpdateProductReviewRequest;
 use App\Models\ProductReview;
 use App\Models\Product;
 use App\Models\Client;
@@ -21,8 +21,8 @@ class ProductReviewController extends Controller implements HasMiddleware
         return [
             new Middleware('can:viewAny,App\Models\ProductReview', only: ['index']),
             new Middleware('can:create,App\Models\ProductReview', only: ['create', 'store']),
-            new Middleware('can:update,product_review', only: ['edit', 'update', 'toggleVisibility']),
-            new Middleware('can:delete,product_review', only: ['destroy']),
+            new Middleware('can:update,productReview', only: ['edit', 'update', 'toggleVisibility']),
+            new Middleware('can:delete,productReview', only: ['destroy']),
         ];
     }
 
@@ -72,22 +72,29 @@ class ProductReviewController extends Controller implements HasMiddleware
         $perPage = $request->get('per_page', 10);
         $reviews = $query->latest()->paginate($perPage)->withQueryString();
 
-        // 5. Agregasi Statistik / Metrik Ringkasan ERP
-        $totalCount = ProductReview::count();
-        $visibleCount = ProductReview::where('is_visible', true)->count();
-        $hiddenCount = ProductReview::where('is_visible', false)->count();
-        $avgRating = round((float) (ProductReview::where('is_visible', true)->avg('rating') ?: 0), 1);
+        // 5. Agregasi Statistik / Metrik Ringkasan ERP (1 Kueri Efisien)
+        $stats = ProductReview::selectRaw("
+            COUNT(*) as total_count,
+            COUNT(CASE WHEN is_visible = 1 THEN 1 END) as visible_count,
+            COUNT(CASE WHEN is_visible = 0 THEN 1 END) as hidden_count,
+            AVG(CASE WHEN is_visible = 1 THEN rating END) as avg_rating,
+            COUNT(CASE WHEN rating = 5 THEN 1 END) as star_5,
+            COUNT(CASE WHEN rating = 4 THEN 1 END) as star_4,
+            COUNT(CASE WHEN rating = 3 THEN 1 END) as star_3,
+            COUNT(CASE WHEN rating = 2 THEN 1 END) as star_2,
+            COUNT(CASE WHEN rating = 1 THEN 1 END) as star_1
+        ")->first();
 
         $counts = [
-            'all'        => $totalCount,
-            'visible'    => $visibleCount,
-            'hidden'     => $hiddenCount,
-            'avg_rating' => $avgRating,
-            'star_5'     => ProductReview::where('rating', 5)->count(),
-            'star_4'     => ProductReview::where('rating', 4)->count(),
-            'star_3'     => ProductReview::where('rating', 3)->count(),
-            'star_2'     => ProductReview::where('rating', 2)->count(),
-            'star_1'     => ProductReview::where('rating', 1)->count(),
+            'all'        => (int) ($stats->total_count ?? 0),
+            'visible'    => (int) ($stats->visible_count ?? 0),
+            'hidden'     => (int) ($stats->hidden_count ?? 0),
+            'avg_rating' => round((float) ($stats->avg_rating ?? 0), 1),
+            'star_5'     => (int) ($stats->star_5 ?? 0),
+            'star_4'     => (int) ($stats->star_4 ?? 0),
+            'star_3'     => (int) ($stats->star_3 ?? 0),
+            'star_2'     => (int) ($stats->star_2 ?? 0),
+            'star_1'     => (int) ($stats->star_1 ?? 0),
         ];
 
         return Inertia::render('ProductReviews/Index', [
@@ -141,6 +148,18 @@ class ProductReviewController extends Controller implements HasMiddleware
     {
         $validated = $request->validated();
 
+        // 1. Tangani opsi hapus gambar tanpa mengunggah berkas baru
+        if ($request->boolean('delete_image')) {
+            if ($productReview->image_path) {
+                $oldPath = str_replace('/storage/', '', $productReview->image_path);
+                if (Storage::disk('public')->exists($oldPath)) {
+                    Storage::disk('public')->delete($oldPath);
+                }
+                $validated['image_path'] = null;
+            }
+        }
+
+        // 2. Tangani unggah gambar baru (menggantikan gambar lama jika ada)
         if ($request->hasFile('image')) {
             if ($productReview->image_path) {
                 $oldPath = str_replace('/storage/', '', $productReview->image_path);

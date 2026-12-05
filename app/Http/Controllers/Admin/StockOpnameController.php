@@ -23,6 +23,8 @@ use Illuminate\Support\Facades\Gate;
 use App\Models\Setting;
 use App\Exports\StockOpnameWorksheetExport;
 use Maatwebsite\Excel\Facades\Excel;
+use App\Http\Requests\Admin\StockOpname\StoreStockOpnameRequest;
+use App\Http\Requests\Admin\StockOpname\UpdateStockOpnameRequest;
 
 class StockOpnameController extends Controller implements HasMiddleware
 {
@@ -55,12 +57,22 @@ class StockOpnameController extends Controller implements HasMiddleware
             $baseQuery->where('branch_id', $user->branch_id);
         }
 
+        $countsRaw = (clone $baseQuery)
+            ->selectRaw("
+                COUNT(*) as `all`,
+                SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) as `draft`,
+                SUM(CASE WHEN status = 'pending_approval' THEN 1 ELSE 0 END) as `pending_approval`,
+                SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as `completed`,
+                SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) as `cancelled`
+            ")
+            ->first();
+
         $counts = [
-            'all' => (clone $baseQuery)->count(),
-            'draft' => (clone $baseQuery)->where('status', 'draft')->count(),
-            'pending_approval' => (clone $baseQuery)->where('status', 'pending_approval')->count(),
-            'completed' => (clone $baseQuery)->where('status', 'completed')->count(),
-            'cancelled' => (clone $baseQuery)->where('status', 'cancelled')->count(),
+            'all' => (int) ($countsRaw->all ?? 0),
+            'draft' => (int) ($countsRaw->draft ?? 0),
+            'pending_approval' => (int) ($countsRaw->pending_approval ?? 0),
+            'completed' => (int) ($countsRaw->completed ?? 0),
+            'cancelled' => (int) ($countsRaw->cancelled ?? 0),
         ];
 
         $query = StockOpname::with('user', 'branch');
@@ -128,15 +140,9 @@ class StockOpnameController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreStockOpnameRequest $request): RedirectResponse
     {   
-        $validated = $request->validate([
-            'opname_date' => 'required|date',
-            'notes' => 'nullable|string',
-            'category_id' => 'nullable|exists:categories,category_id',
-            'brand_id' => 'nullable|exists:brands,brand_id',
-            'branch_id' => 'nullable|exists:branches,id',
-        ]);
+        $validated = $request->validated();
         
         $validated['opname_date'] = \Carbon\Carbon::parse($validated['opname_date'])->format('Y-m-d H:i:s');
         
@@ -229,19 +235,13 @@ class StockOpnameController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function update(Request $request, StockOpname $stockOpname): RedirectResponse
+    public function update(UpdateStockOpnameRequest $request, StockOpname $stockOpname): RedirectResponse
     {
         if ($stockOpname->status !== 'draft') {
             return back()->with('error', 'Opname ini tidak bisa diubah karena bukan draft.');
         }
 
-        $validated = $request->validate([
-            'action' => 'required|in:save_draft,submit_approval,complete',
-            'notes' => 'nullable|string',
-            'items' => 'required|array',
-            'items.*.opname_item_id' => 'required|exists:stock_opname_items,opname_item_id',
-            'items.*.physical_qty' => 'required|numeric|min:0',
-        ]);
+        $validated = $request->validated();
 
         if ($validated['action'] === 'save_draft') {
             Gate::authorize('update', $stockOpname);

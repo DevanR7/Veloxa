@@ -10,7 +10,7 @@ import DateInput from '@/Components/Form/DateInput.vue';
 import SelectInput from '@/Components/Form/SelectInput.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
 
-import { Undo2 } from 'lucide-vue-next';
+import { Undo2, Banknote } from 'lucide-vue-next';
 
 const props = defineProps({
     show: Boolean,
@@ -86,41 +86,73 @@ const close = () => {
 </script>
 
 <template>
-    <BottomSheet :show="show" header="Tarik Tunai Deposit Klien (Refund)" maxWidth="40rem" @close="close">
+    <BottomSheet :show="show" header="Tarik Tunai Deposit Klien (Refund)" maxWidth="38rem" @close="close">
         <form @submit.prevent="submit" class="p-4 sm:p-6 space-y-5">
             
-            <div class="bg-emerald-50 dark:bg-emerald-900/20 p-4 rounded-lg border border-emerald-200 dark:border-emerald-800 flex justify-between items-center">
-                <span class="text-sm font-semibold text-emerald-800 dark:text-emerald-400">Total Saldo Bisa Ditarik:</span>
-                <span class="text-xl font-black text-emerald-600">{{ formatCurrency(availableBalance) }}</span>
+            <div class="bg-emerald-50/70 dark:bg-emerald-950/30 p-4 rounded-md border border-emerald-200 dark:border-emerald-800 flex justify-between items-center">
+                <div class="flex items-center gap-2 text-emerald-800 dark:text-emerald-300">
+                    <Banknote :size="18" />
+                    <span class="text-xs font-semibold uppercase tracking-wider">Total Saldo Bisa Ditarik:</span>
+                </div>
+                <span class="text-xl font-bold font-mono text-emerald-700 dark:text-emerald-300">{{ formatCurrency(availableBalance) }}</span>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div class="md:col-span-2">
-                    <CurrencyInput v-model="form.refund_amount" label="Nominal Ditarik (Rp) *" :errorMessage="form.errors.refund_amount" required />
-                    <p class="text-xs text-red-500 mt-1" v-if="form.refund_amount > availableBalance">Peringatan: Nominal melebihi saldo yang tersedia.</p>
+                    <CurrencyInput 
+                        v-model="form.refund_amount" 
+                        label="Nominal Ditarik (Rp) *" 
+                        :errorMessage="form.errors.refund_amount" 
+                        required 
+                    />
+                    <p class="text-xs text-red-500 mt-1" v-if="form.refund_amount > availableBalance">
+                        Peringatan: Nominal melebihi saldo yang tersedia.
+                    </p>
                 </div>
 
-                <DateInput v-model="form.refund_date" label="Tanggal Penarikan *" :errorMessage="form.errors.refund_date" required />
+                <div>
+                    <DateInput 
+                        v-model="form.refund_date" 
+                        label="Tanggal Penarikan *" 
+                        :errorMessage="form.errors.refund_date" 
+                        required 
+                    />
+                </div>
 
-                <SelectInput v-model="form.company_bank_account_id" label="Keluar dari Akun Kas/Bank Perusahaan *" :options="formattedBankAccounts" optionLabel="display_label" optionValue="company_bank_account_id" :errorMessage="form.errors.company_bank_account_id" required />
+                <div>
+                    <SelectInput 
+                        v-model="form.company_bank_account_id" 
+                        label="Kas / Bank Perusahaan *" 
+                        :options="formattedBankAccounts" 
+                        optionLabel="display_label" 
+                        optionValue="company_bank_account_id" 
+                        :errorMessage="form.errors.company_bank_account_id" 
+                        placeholder="Pilih Rekening Kas/Bank"
+                        required 
+                    />
+                </div>
 
                 <div class="md:col-span-2">
-                    <TextInput v-model="form.notes" label="Catatan (Opsional)" :errorMessage="form.errors.notes" placeholder="Contoh: Tarik tunai saldo overpayment via transfer Bank Mandiri" />
+                    <TextInput 
+                        v-model="form.notes" 
+                        label="Catatan / Referensi (Opsional)" 
+                        :errorMessage="form.errors.notes" 
+                        placeholder="Contoh: Pengembalian dana overpayment via transfer Bank Mandiri" 
+                    />
                 </div>
             </div>
 
-            <div class="pt-4 border-t border-gray-100 dark:border-gray-800 flex justify-end gap-3 mt-6">
-                <SecondaryButton label="Batal" @click="close" type="button" />
+            <div class="pt-4 border-t border-gray-150 dark:border-gray-800 flex justify-end gap-3 mt-6">
+                <SecondaryButton label="Batal" @click="close" type="button" :disabled="form.processing" />
                 <PrimaryButton 
                     :label="form.processing ? 'Memproses...' : 'Proses Pencairan'" 
                     :icon="Undo2" 
                     type="submit" 
-                    :isLoading="form.processing"
+                    :loading="form.processing"
+                    severity="success"
                     :disabled="form.processing || form.refund_amount <= 0 || form.refund_amount > availableBalance"
-                    class="!bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600 shadow-sm" 
                 />
             </div>
         </form>
     </BottomSheet>
 </template>
-

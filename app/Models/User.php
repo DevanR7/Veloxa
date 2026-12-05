@@ -87,4 +87,85 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         $this->notify(new \App\Notifications\AdminResetPasswordNotification($token));
     }
+
+    /**
+     * Periksa apakah pengguna memiliki riwayat keterlibatan dalam data/transaksi ERP.
+     */
+    public function getActivityHistoryCount(): int
+    {
+        $userId = $this->user_id;
+        $checks = [
+            ['table' => 'general_ledgers', 'column' => 'user_id'],
+            ['table' => 'manual_journals', 'column' => 'user_id'],
+            ['table' => 'recurring_journals', 'column' => 'created_by'],
+            ['table' => 'recurring_journal_logs', 'column' => 'posted_by'],
+            ['table' => 'payments', 'column' => 'received_by_user_id'],
+            ['table' => 'bulk_invoice_payments', 'column' => 'processed_by_user_id'],
+            ['table' => 'bulk_invoice_payments', 'column' => 'approved_by_user_id'],
+            ['table' => 'bulk_invoice_payments', 'column' => 'rejected_by_user_id'],
+            ['table' => 'bulk_purchase_payments', 'column' => 'processed_by_user_id'],
+            ['table' => 'purchase_order_payments', 'column' => 'received_by_user_id'],
+            ['table' => 'expenses', 'column' => 'user_id'],
+            ['table' => 'expenses', 'column' => 'approved_by'],
+            ['table' => 'equity_transactions', 'column' => 'user_id'],
+            ['table' => 'equity_transactions', 'column' => 'approved_by'],
+            ['table' => 'loans', 'column' => 'user_id'],
+            ['table' => 'loans', 'column' => 'approved_by'],
+            ['table' => 'loan_payments', 'column' => 'user_id'],
+            ['table' => 'bank_reconciliations', 'column' => 'user_id'],
+            ['table' => 'fixed_assets', 'column' => 'user_id'],
+            ['table' => 'internal_transfers', 'column' => 'user_id'],
+            ['table' => 'client_ledgers', 'column' => 'user_id'],
+            ['table' => 'supplier_ledgers', 'column' => 'user_id'],
+            ['table' => 'sales_quotations', 'column' => 'created_by'],
+            ['table' => 'sales_commissions', 'column' => 'sales_person_id'],
+            ['table' => 'sales_targets', 'column' => 'created_by'],
+            ['table' => 'invoice_adjustments', 'column' => 'user_id'],
+            ['table' => 'invoice_returns', 'column' => 'user_id'],
+            ['table' => 'order_change_requests', 'column' => 'processed_by_user_id'],
+            ['table' => 'delivery_orders', 'column' => 'created_by'],
+            ['table' => 'purchase_orders', 'column' => 'user_id_admin'],
+            ['table' => 'purchase_order_adjustments', 'column' => 'user_id'],
+            ['table' => 'purchase_returns', 'column' => 'user_id'],
+            ['table' => 'goods_receipt_notes', 'column' => 'created_by'],
+            ['table' => 'stock_movements', 'column' => 'created_by'],
+            ['table' => 'stock_opnames', 'column' => 'user_id'],
+            ['table' => 'stock_transfers', 'column' => 'created_by'],
+            ['table' => 'stock_transfers', 'column' => 'approved_by'],
+            ['table' => 'stock_transfers', 'column' => 'received_by'],
+            ['table' => 'bill_of_materials', 'column' => 'created_by'],
+            ['table' => 'bill_of_materials', 'column' => 'approved_by'],
+            ['table' => 'production_orders', 'column' => 'created_by'],
+            ['table' => 'production_orders', 'column' => 'approved_by'],
+            ['table' => 'project_material_usages', 'column' => 'issued_by'],
+            ['table' => 'approvals', 'column' => 'approver_id'],
+            ['table' => 'overtime_requests', 'column' => 'approved_by'],
+            ['table' => 'document_cancellation_logs', 'column' => 'cancelled_by'],
+        ];
+
+        $totalCount = 0;
+        foreach ($checks as $c) {
+            if (\Illuminate\Support\Facades\Schema::hasTable($c['table']) && \Illuminate\Support\Facades\Schema::hasColumn($c['table'], $c['column'])) {
+                $count = \Illuminate\Support\Facades\DB::table($c['table'])->where($c['column'], $userId)->count();
+                if ($count > 0) {
+                    $totalCount += $count;
+                    return $totalCount; // Early return for fast check
+                }
+            }
+        }
+
+        return $totalCount;
+    }
+
+    /**
+     * Tentukan apakah akun pengguna aman untuk dihapus secara permanen.
+     */
+    public function canBeForceDeleted(): bool
+    {
+        if ($this->hasRole('administrator')) {
+            return false;
+        }
+
+        return $this->getActivityHistoryCount() === 0;
+    }
 }

@@ -13,6 +13,7 @@ class AnnouncementController extends Controller
     {
         $clientId = session('active_client_id');
         $announcements = Announcement::where('is_active', true)
+            ->where('target_audience', 'client')
             ->where(function ($query) use ($clientId) {
                 $query->where('type', 'broadcast')
                       ->orWhereHas('clients', function ($q) use ($clientId) {

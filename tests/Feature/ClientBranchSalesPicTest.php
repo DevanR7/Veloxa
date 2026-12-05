@@ -9,6 +9,7 @@ use Database\Seeders\DatabaseSeeder;
 use Tests\TestCase;
 
 beforeEach(function () {
+    $this->seed(DatabaseSeeder::class);
     $this->admin = User::first();
     $this->actingAs($this->admin);
 

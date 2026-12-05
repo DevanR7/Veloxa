@@ -36,6 +36,7 @@ import TableActionButton from '@/Components/UI/TableActionButton.vue';
 import DataTablePaginator from '@/Components/UI/DataTablePaginator.vue';
 import Badge from '@/Components/Badge.vue';
 import BottomSheet from '@/Components/UI/BottomSheet.vue';
+import FolderTabCounter from '@/Components/UI/FolderTabCounter.vue';
 import { useConfirm } from 'primevue/useconfirm';
 
 const props = defineProps({
@@ -152,9 +153,9 @@ const executeReorganize = () => {
             subtitle="Kelola dan pantau seluruh penawaran harga kepada klien beserta status persetujuan & konversinya."
         >
             <div class="flex items-center gap-2">
-                <div class="flex items-center bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
-                    <button @click="openReorganizeModal('drafts_only')" class="px-3 py-2 text-xs font-bold text-gray-700 dark:text-gray-300 hover:bg-white dark:hover:bg-gray-700 rounded-md transition shadow-sm" title="Reorganize Draft">Re-organize (Draft)</button>
-                    <button @click="openReorganizeModal('all')" class="px-3 py-2 text-xs font-bold text-red-600 dark:text-red-400 hover:bg-white dark:hover:bg-gray-700 rounded-md transition shadow-sm" title="Reorganize Semua (Bahaya)">Re-organize (All)</button>
+                <div class="flex items-center bg-gray-100 dark:bg-gray-800 rounded-md p-1">
+                    <button @click="openReorganizeModal('drafts_only')" class="px-3 py-2 text-xs font-bold text-gray-700 dark:text-gray-300 hover:bg-white dark:hover:bg-gray-700 rounded-md transition shadow-2xs" title="Reorganize Draft">Re-organize (Draft)</button>
+                    <button @click="openReorganizeModal('all')" class="px-3 py-2 text-xs font-bold text-red-600 dark:text-red-400 hover:bg-white dark:hover:bg-gray-700 rounded-md transition shadow-2xs" title="Reorganize Semua (Bahaya)">Re-organize (All)</button>
                 </div>
                 <Link v-if="hasPermission('create-sales-orders')" :href="route('admin.sales-quotations.create')">
                     <PrimaryButton :icon="Plus" label="Buat Penawaran" />
@@ -166,81 +167,89 @@ const executeReorganize = () => {
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
             
             <!-- Total Penawaran -->
-            <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex items-center justify-between">
+            <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/90 dark:border-gray-800 shadow-2xs flex items-center justify-between">
                 <div class="space-y-1">
                     <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Total Penawaran</p>
-                    <p class="text-2xl font-black font-mono text-gray-900 dark:text-white">{{ metrics?.totalQuotations || 0 }}</p>
+                    <p class="text-2xl font-bold font-mono text-gray-900 dark:text-white">{{ metrics?.totalQuotations || 0 }}</p>
                     <p class="text-xs font-mono font-bold text-gray-600 dark:text-gray-300">{{ formatCurrency(metrics?.totalAmount || 0) }}</p>
                 </div>
-                <div class="w-11 h-11 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0">
-                    <FileText :size="22" />
+                <div class="w-10 h-10 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0 shadow-2xs">
+                    <FileText :size="20" />
                 </div>
             </div>
 
             <!-- Draft -->
-            <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex items-center justify-between">
+            <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/90 dark:border-gray-800 shadow-2xs flex items-center justify-between">
                 <div class="space-y-1">
                     <p class="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">Draf / Menunggu</p>
-                    <p class="text-2xl font-black font-mono text-amber-600 dark:text-amber-400">{{ metrics?.draftQuotations || 0 }}</p>
+                    <p class="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">{{ metrics?.draftQuotations || 0 }}</p>
                     <p class="text-[11px] text-amber-500/80 font-mono">Belum dikirim ke klien</p>
                 </div>
-                <div class="w-11 h-11 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50 flex items-center justify-center shrink-0">
-                    <Clock :size="22" />
+                <div class="w-10 h-10 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50 flex items-center justify-center shrink-0 shadow-2xs">
+                    <Clock :size="20" />
                 </div>
             </div>
 
             <!-- Sent -->
-            <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex items-center justify-between">
+            <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/90 dark:border-gray-800 shadow-2xs flex items-center justify-between">
                 <div class="space-y-1">
                     <p class="text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">Terkirim ke Klien</p>
-                    <p class="text-2xl font-black font-mono text-sky-600 dark:text-sky-400">{{ metrics?.sentQuotations || 0 }}</p>
+                    <p class="text-2xl font-bold font-mono text-sky-600 dark:text-sky-400">{{ metrics?.sentQuotations || 0 }}</p>
                     <p class="text-[11px] text-sky-500/80 font-mono">Menunggu persetujuan klien</p>
                 </div>
-                <div class="w-11 h-11 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-900/50 flex items-center justify-center shrink-0">
-                    <Send :size="22" />
+                <div class="w-10 h-10 rounded-md bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-900/50 flex items-center justify-center shrink-0 shadow-2xs">
+                    <Send :size="20" />
                 </div>
             </div>
 
             <!-- Accepted / Omset Potensial -->
-            <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex items-center justify-between">
+            <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/90 dark:border-gray-800 shadow-2xs flex items-center justify-between">
                 <div class="space-y-1">
                     <p class="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Penawaran Disetujui</p>
-                    <p class="text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400">{{ metrics?.acceptedQuotations || 0 }}</p>
+                    <p class="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">{{ metrics?.acceptedQuotations || 0 }}</p>
                     <p class="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">{{ formatCurrency(metrics?.acceptedAmount || 0) }}</p>
                 </div>
-                <div class="w-11 h-11 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50 flex items-center justify-center shrink-0">
-                    <CheckCircle2 :size="22" />
+                <div class="w-10 h-10 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50 flex items-center justify-center shrink-0 shadow-2xs">
+                    <CheckCircle2 :size="20" />
                 </div>
             </div>
 
         </div>
 
-        <!-- MAIN TABLE CONTAINER WITH HIERARCHICAL TOOLBAR (RULES 4 & 5 DESIGN.MD) -->
-        <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 overflow-hidden">
-            
-            <!-- HIERARKI TOOLBAR - BARIS 1: TAB SWITCHER (STATUS FILTER) -->
-            <div class="p-4 bg-gray-50/70 dark:bg-gray-800/40">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <TabSwitcher v-model="currentStatus" :options="statusOptions" />
-                    <SecondaryButton @click="resetFilter" :icon="RotateCcw" label="Reset Filter" class="shrink-0 !text-xs !px-3" />
-                </div>
+        <!-- TABLE SECTION WITH FLUSH FOLDER TAB COUNTER -->
+        <div>
+            <!-- TAB COUNTER FLUSH (RULE 8 DESIGN.MD) -->
+            <div class="flex justify-end -mb-px relative z-10">
+                <FolderTabCounter 
+                    :current="quotations?.data?.length || 0" 
+                    :total="quotations?.total || 0" 
+                    unit="Penawaran" 
+                />
             </div>
 
-            <!-- DIVIDER PEMBATAS LEVEL TOOLBAR -->
-            <div class="border-t border-gray-200 dark:border-gray-800"></div>
-            
-            <!-- HIERARKI TOOLBAR - BARIS 2: SEARCH, CLIENT, DATE, SORT -->
-            <div class="p-4 flex flex-col md:flex-row gap-3 items-center justify-between">
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full md:w-auto flex-1">
-                    <TextInput v-model="search" :leftIcon="Search" placeholder="Cari nomor / klien..." />
-                    <SelectInput v-model="client_id" :options="clientOptions" placeholder="Semua Klien" :filter="true" />
-                    <SelectInput v-model="date" :options="dateOptions" :filter="false" />
-                    <SelectInput v-model="sort" :options="sortOptions" :filter="false" />
+            <!-- MAIN TABLE CONTAINER WITH HIERARCHICAL TOOLBAR (RULES 4 & 5 DESIGN.MD) -->
+            <div class="bg-white dark:bg-gray-900 rounded-b-md rounded-tl-md rounded-tr-none shadow-2xs border border-gray-200/90 dark:border-gray-800 overflow-hidden">
+                
+                <!-- HIERARKI TOOLBAR - BARIS 1: TAB SWITCHER (STATUS FILTER) -->
+                <div class="p-4 bg-gray-50/70 dark:bg-gray-800/40">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <TabSwitcher v-model="currentStatus" :options="statusOptions" />
+                        <SecondaryButton @click="resetFilter" :icon="RotateCcw" label="Reset Filter" class="shrink-0 !text-xs !px-3" />
+                    </div>
                 </div>
-                <div class="text-xs text-gray-500 font-medium shrink-0 self-end md:self-center">
-                    Menampilkan: <span class="font-bold text-gray-900 dark:text-white font-mono">{{ quotations?.data?.length || 0 }}</span> dari <span class="font-bold text-gray-900 dark:text-white font-mono">{{ quotations?.total || 0 }}</span> Dokumen
+
+                <!-- DIVIDER PEMBATAS LEVEL TOOLBAR -->
+                <div class="border-t border-gray-200 dark:border-gray-800"></div>
+                
+                <!-- HIERARKI TOOLBAR - BARIS 2: SEARCH, CLIENT, DATE, SORT -->
+                <div class="p-4 flex flex-col md:flex-row gap-3 items-center justify-between">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full md:w-auto flex-1">
+                        <TextInput v-model="search" :leftIcon="Search" placeholder="Cari nomor / klien..." />
+                        <SelectInput v-model="client_id" :options="clientOptions" placeholder="Semua Klien" :filter="true" />
+                        <SelectInput v-model="date" :options="dateOptions" :filter="false" />
+                        <SelectInput v-model="sort" :options="sortOptions" :filter="false" />
+                    </div>
                 </div>
-            </div>
 
             <!-- TABEL DATA RESPONSIVE -->
             <ResponsiveTable :items="quotations?.data || []">
@@ -388,6 +397,7 @@ const executeReorganize = () => {
                 @page="(e) => router.get(route('admin.sales-quotations.index', { ...route().params, page: e.page + 1, per_page: e.rows }), {}, { preserveState: true, preserveScroll: true })" 
             />
         </div>
+    </div>
 
         <!-- REORGANIZE CONFIRMATION BOTTOM SHEET (DESKTOP MODAL / MOBILE BOTTOMSHEET) -->
         <BottomSheet 
@@ -397,7 +407,7 @@ const executeReorganize = () => {
             @close="showReorganizeModal = false"
         >
             <div class="space-y-4 py-2">
-                <div v-if="reorganizeScope === 'all'" class="p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl space-y-2.5">
+                <div v-if="reorganizeScope === 'all'" class="p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-md space-y-2.5 shadow-2xs">
                     <div class="flex items-center gap-2 text-rose-700 dark:text-rose-300 font-bold text-sm">
                         <AlertCircle class="w-5 h-5 shrink-0" />
                         <span>PERINGATAN KERAS! Ruang Lingkup Semua (All)</span>
@@ -405,14 +415,14 @@ const executeReorganize = () => {
                     <p class="text-xs text-rose-800 dark:text-rose-200 leading-relaxed font-medium">
                         Fitur ini akan mengurutkan ulang <strong>SELURUH nomor dokumen Sales Quotation yang aktif</strong> (kecuali Batal/Ditolak).
                     </p>
-                    <div class="text-xs font-bold text-rose-800 dark:text-rose-200 bg-rose-100 dark:bg-rose-900/60 p-2.5 rounded-lg border border-rose-200 dark:border-rose-700">
+                    <div class="text-xs font-bold text-rose-800 dark:text-rose-200 bg-rose-100 dark:bg-rose-900/60 p-2.5 rounded-md border border-rose-200 dark:border-rose-700">
                         ⚠️ Dokumen yang sudah DISETUJUI atau DIKIRIM ke Klien juga akan berubah nomornya!
                     </div>
                     <p class="text-[11px] text-rose-600 dark:text-rose-400">
                         Pastikan tim operasional dan klien mengetahui perubahan nomor dokumen ini jika dokumen sudah terlanjur dicetak atau dikirim.
                     </p>
                 </div>
-                <div v-else class="p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl space-y-2">
+                <div v-else class="p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-md space-y-2 shadow-2xs">
                     <div class="flex items-center gap-2 text-amber-700 dark:text-amber-300 font-bold text-sm">
                         <RotateCcw class="w-5 h-5 shrink-0" />
                         <span>Reorganisasi Penomoran Draf</span>
@@ -432,7 +442,7 @@ const executeReorganize = () => {
                     type="button"
                     :disabled="isReorganizing"
                     @click="executeReorganize"
-                    class="px-4 py-2 text-sm font-semibold rounded-lg transition-colors flex items-center justify-center gap-2 shadow-xs text-white disabled:opacity-50"
+                    class="px-4 py-2 text-sm font-semibold rounded-md transition-colors flex items-center justify-center gap-2 shadow-2xs text-white disabled:opacity-50"
                     :class="reorganizeScope === 'all' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white'"
                 >
                     <component :is="reorganizeScope === 'all' ? AlertCircle : CheckCircle2" class="w-4 h-4" />

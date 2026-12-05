@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\PurchaseOrder\StorePurchaseOrderRequest;
+use App\Http\Requests\Admin\PurchaseOrder\UpdatePurchaseOrderRequest;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\Supplier;
@@ -198,42 +200,9 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         return Inertia::render('PurchaseOrders/Create', compact('suppliers', 'products', 'employees', 'taxes', 'currencies', 'projects'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StorePurchaseOrderRequest $request): RedirectResponse
     {
-        if ($this->isDateClosed($request->order_date)) {
-            return back()->with('error', 'Gagal: Tanggal pesanan berada dalam periode tahun buku yang sudah ditutup.')->withInput();
-        }
-
-        $validated = $request->validate([
-            'supplier_id' => 'required|exists:suppliers,supplier_id',
-            'order_date' => 'required|date',
-            'due_date' => 'nullable|date|after_or_equal:order_date',
-            'supplier_invoice_number' => 'nullable|string|max:100',
-            'requester_employee_id' => 'nullable|exists:employees,id',
-            'notes' => 'nullable|string',
-            'products' => 'required|array|min:1',
-            'products.*.product_id' => 'required|exists:products,product_id',
-            'products.*.quantity' => 'required|numeric|min:0.01',
-            'products.*.price_per_unit' => 'required|numeric|min:0',
-            'products.*.discounts' => 'nullable|array',
-            'products.*.update_master_price' => 'nullable|boolean',
-            'apply_disc_fee' => 'sometimes|boolean',
-            'disc_fee_percent' => 'nullable|numeric|min:0|max:100',
-            'disc_fee_amount' => 'nullable|numeric|min:0',
-            'apply_rounding_discount' => 'sometimes|boolean',
-            'rounding_discount_amount' => 'nullable|numeric|min:0',
-            'use_custom_dpp_factor' => 'sometimes|boolean',
-            'custom_dpp_factor' => 'nullable|numeric|min:0',
-            'tax_id' => 'nullable|exists:taxes,id',
-            'withholding_tax_id' => 'nullable|exists:taxes,id',
-            'efaktur_number' => 'nullable|string|max:19',
-            'additional_costs' => 'nullable|array',
-            'additional_costs.*.description' => 'required_with:additional_costs|string|max:255',
-            'additional_costs.*.amount' => 'required_with:additional_costs|numeric|min:0',
-            'currency_code' => 'nullable|string|max:3',
-            'exchange_rate' => 'nullable|numeric|min:0.000001',
-            'project_id' => 'nullable|exists:projects,project_id',
-        ]);
+        $validated = $request->validated();
 
         DB::beginTransaction();
         try {
@@ -546,7 +515,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         return Inertia::render('PurchaseOrders/Edit', compact('purchaseOrder', 'suppliers', 'products', 'employees', 'taxes', 'currencies', 'projects'));
     }
 
-    public function update(Request $request, PurchaseOrder $purchaseOrder): RedirectResponse
+    public function update(UpdatePurchaseOrderRequest $request, PurchaseOrder $purchaseOrder): RedirectResponse
     {
         $journalGroupId = ($purchaseOrder->status === 'completed') ? "PO-" . $purchaseOrder->po_number : null;
 
@@ -554,40 +523,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             return back()->with('error', "Gagal Update: " . $error);
         }
 
-        if ($request->filled('order_date') && $this->isDateClosed($request->order_date)) {
-            return back()->with('error', 'Gagal Update: Tanggal baru berada dalam periode tahun buku yang sudah ditutup.')->withInput();
-        }
-
-        $validated = $request->validate([
-            'supplier_id' => 'required|exists:suppliers,supplier_id',
-            'order_date' => 'required|date',
-            'due_date' => 'nullable|date|after_or_equal:order_date',
-            'supplier_invoice_number' => 'nullable|string|max:100',
-            'requester_employee_id' => 'nullable|exists:employees,id',
-            'notes' => 'nullable|string',
-            'products' => 'required|array|min:1',
-            'products.*.product_id' => 'required|exists:products,product_id',
-            'products.*.item_id' => 'nullable|exists:purchase_order_items,item_id',
-            'products.*.quantity' => 'required|numeric|min:0.01',
-            'products.*.price_per_unit' => 'required|numeric|min:0',
-            'products.*.discounts' => 'nullable|array',
-            'products.*.update_master_price' => 'nullable|boolean',
-            'apply_disc_fee' => 'sometimes|boolean',
-            'disc_fee_percent' => 'nullable|numeric|min:0|max:100',
-            'disc_fee_amount' => 'nullable|numeric|min:0',
-            'apply_rounding_discount' => 'sometimes|boolean',
-            'rounding_discount_amount' => 'nullable|numeric|min:0',
-            'use_custom_dpp_factor' => 'sometimes|boolean',
-            'custom_dpp_factor' => 'nullable|numeric|min:0',
-            'tax_id' => 'nullable|exists:taxes,id',
-            'withholding_tax_id' => 'nullable|exists:taxes,id',
-            'efaktur_number' => 'nullable|string|max:19',
-            'additional_costs' => 'nullable|array',
-            'additional_costs.*.amount' => 'required_with:additional_costs|numeric|min:0',
-            'currency_code' => 'nullable|string|max:3',
-            'exchange_rate' => 'nullable|numeric|min:0.000001',
-            'project_id' => 'nullable|exists:projects,project_id',
-        ]);
+        $validated = $request->validated();
 
         DB::beginTransaction();
         try {

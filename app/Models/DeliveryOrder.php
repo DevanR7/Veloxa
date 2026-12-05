@@ -21,12 +21,17 @@ class DeliveryOrder extends Model
     protected $fillable = [
         'branch_id', 'client_id', 'invoice_id', 'delivery_order_number',
         'delivery_date', 'driver_name', 'license_plate', 'status', 'cuts_stock',
-        'notes', 'system_notes', 'created_by'
+        'shipping_provider_id', 'courier_code', 'courier_service', 'tracking_number',
+        'booking_id', 'shipping_cost', 'shipping_label_url', 'tracking_history',
+        'pickup_scheduled_at', 'notes', 'system_notes', 'created_by'
     ];
 
     protected $casts = [
         'delivery_date' => 'date',
         'cuts_stock' => 'boolean',
+        'shipping_cost' => 'float',
+        'tracking_history' => 'array',
+        'pickup_scheduled_at' => 'datetime',
     ];
 
     protected $appends = [
@@ -51,6 +56,11 @@ class DeliveryOrder extends Model
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class, 'invoice_id');
+    }
+
+    public function shippingProvider(): BelongsTo
+    {
+        return $this->belongsTo(ShippingProvider::class, 'shipping_provider_id');
     }
 
     public function items(): HasMany

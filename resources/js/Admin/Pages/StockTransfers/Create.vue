@@ -189,7 +189,7 @@ const submit = () => {
 
             <!-- RINCIAN BARANG LINES CARD -->
             <CardWrapper>
-                <div class="p-4 border-b border-gray-150 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex justify-between items-center">
+                <div class="p-4 border-b border-gray-200/90 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 flex justify-between items-center">
                     <div class="flex items-center gap-2">
                         <Package :size="18" class="text-sky-500" />
                         <h3 class="font-bold text-gray-800 dark:text-gray-200 text-sm">Rincian Komoditas Barang (Lines)</h3>
@@ -208,7 +208,7 @@ const submit = () => {
                     <!-- VIEW DESKTOP -->
                     <template #desktop>
                         <table class="w-full text-left text-xs border-collapse">
-                            <thead class="text-[11px] uppercase font-bold text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-800/60 border-b border-gray-200 dark:border-gray-700">
+                            <thead class="text-[11px] uppercase font-bold text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-800/60 border-b border-gray-200/90 dark:border-gray-700/80">
                                 <tr>
                                     <th class="p-3 border-r dark:border-gray-700 w-12 text-center">#</th>
                                     <th class="p-3 border-r dark:border-gray-700">Kode & Nama Produk</th>
@@ -217,7 +217,7 @@ const submit = () => {
                                     <th class="p-3 w-14 text-center">Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
+                            <tbody class="divide-y divide-gray-200/90 dark:divide-gray-800">
                                 <tr v-for="(item, index) in form.items" :key="index" class="hover:bg-gray-50/50 dark:hover:bg-gray-800/30">
                                     <td class="p-3 border-r dark:border-gray-800 text-center font-mono text-gray-500 font-medium">{{ index + 1 }}</td>
                                     <td class="p-2 border-r dark:border-gray-800 bg-white dark:bg-gray-900">
@@ -233,7 +233,7 @@ const submit = () => {
                                         />
                                     </td>
                                     <td class="p-3 border-r dark:border-gray-800 text-center bg-gray-50/40 dark:bg-gray-900/40">
-                                        <span v-if="item.product_id" class="text-xs font-mono font-bold px-2 py-0.5 rounded inline-block" :class="item.available_stock > 0 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800' : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800'">
+                                        <span v-if="item.product_id" class="text-xs font-mono font-bold px-2 py-0.5 rounded-md inline-block" :class="item.available_stock > 0 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800' : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800'">
                                             {{ item.available_stock }} {{ item.unit }}
                                         </span>
                                         <span v-else class="text-xs text-gray-400 font-mono">—</span>
@@ -267,10 +267,10 @@ const submit = () => {
 
                     <!-- VIEW MOBILE -->
                     <template #mobile="{ item, index }">
-                        <div class="p-4 space-y-3 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
+                        <div class="p-4 space-y-3 bg-white dark:bg-gray-900 border-b border-gray-200/90 dark:border-gray-800">
                             <div class="flex items-center justify-between">
                                 <span class="text-xs font-bold text-gray-700 dark:text-gray-300">Baris Barang #{{ index + 1 }}</span>
-                                <button type="button" @click="removeRow(index)" :disabled="form.items.length <= 1" class="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded disabled:opacity-30 transition-colors">
+                                <button type="button" @click="removeRow(index)" :disabled="form.items.length <= 1" class="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-md disabled:opacity-30 transition-colors">
                                     <Trash2 :size="16"/>
                                 </button>
                             </div>
@@ -278,7 +278,7 @@ const submit = () => {
                             <div class="grid grid-cols-2 gap-3 items-end">
                                 <div>
                                     <span class="text-[10px] text-gray-500 font-bold uppercase tracking-wider block mb-1">Stok Gudang Asal</span>
-                                    <span v-if="item.product_id" class="text-xs font-mono font-bold px-2 py-1 rounded inline-block" :class="item.available_stock > 0 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'">
+                                    <span v-if="item.product_id" class="text-xs font-mono font-bold px-2 py-1 rounded-md inline-block" :class="item.available_stock > 0 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'">
                                         {{ item.available_stock }} {{ item.unit }}
                                     </span>
                                     <span v-else class="text-xs text-gray-400 font-mono">—</span>

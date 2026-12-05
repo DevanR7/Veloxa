@@ -3,9 +3,9 @@ import { computed } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import CardWrapper from '@/Components/Card/CardWrapper.vue';
 import CardSection from '@/Components/Card/CardSection.vue';
+import PasswordInput from '@/Components/Form/PasswordInput.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
-import Password from 'primevue/password';
-import { Lock, Save, KeyRound, AlertCircle, X } from 'lucide-vue-next';
+import { Lock, KeyRound, ShieldCheck, CheckCircle2, Info, ShieldAlert } from 'lucide-vue-next';
 
 const form = useForm({
     current_password: '',
@@ -13,7 +13,7 @@ const form = useForm({
     password_confirmation: '',
 });
 
-// Deteksi kecocokan password secara real-time
+// Deteksi ketidakcocokan password secara real-time
 const isPasswordMismatch = computed(() => {
     return form.password_confirmation.length > 0 && form.password !== form.password_confirmation;
 });
@@ -23,7 +23,7 @@ const updatePassword = () => {
     
     let hasError = false;
     if (isPasswordMismatch.value) {
-        form.setError('password_confirmation', 'Konfirmasi password tidak cocok.');
+        form.setError('password_confirmation', 'Konfirmasi kata sandi tidak cocok.');
         hasError = true;
     }
     if (hasError) return;
@@ -44,108 +44,111 @@ const updatePassword = () => {
 </script>
 
 <template>
-    <CardWrapper>
-        <CardSection title="Keamanan Kata Sandi" :icon="Lock">
-            <form @submit.prevent="updatePassword" class="space-y-6">
-                <div class="max-w-xl space-y-5">
-                    
-                    <!-- Password Lama -->
-                    <div class="flex flex-col gap-1.5 w-full">
-                        <label for="current_password" class="text-sm font-medium text-gray-700 dark:text-gray-300">
-                            Kata Sandi Saat Ini <span class="text-red-500">*</span>
-                        </label>
-                        <div class="relative w-full">
-                            <span class="absolute left-3 top-1/2 -translate-y-1/2 z-10 flex items-center pointer-events-none">
-                                <div class="flex items-center border-r border-gray-200 dark:border-gray-700 pr-2.5 py-0.5">
-                                    <Lock :size="20" class="text-gray-400 dark:text-gray-500" />
-                                </div>
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        
+        <!-- KOLOM KIRI (lg:col-span-2): Formulir Kata Sandi -->
+        <div class="lg:col-span-2">
+            <CardWrapper>
+                <CardSection title="Keamanan Kata Sandi" :icon="Lock">
+                    <form @submit.prevent="updatePassword" class="space-y-5">
+                        
+                        <!-- Kata Sandi Saat Ini -->
+                        <PasswordInput 
+                            label="Kata Sandi Saat Ini" 
+                            v-model="form.current_password" 
+                            :showStrengthMeter="false"
+                            :errorMessage="form.errors.current_password" 
+                            placeholder="Masukkan kata sandi lama Anda..." 
+                            required 
+                        />
+
+                        <!-- Kata Sandi Baru -->
+                        <PasswordInput 
+                            label="Kata Sandi Baru" 
+                            v-model="form.password" 
+                            :showStrengthMeter="true"
+                            :errorMessage="form.errors.password" 
+                            placeholder="Minimal 8 karakter kombinasi..." 
+                            required 
+                        />
+
+                        <!-- Konfirmasi Kata Sandi Baru -->
+                        <PasswordInput 
+                            label="Konfirmasi Kata Sandi Baru" 
+                            v-model="form.password_confirmation" 
+                            :showStrengthMeter="false"
+                            :errorMessage="isPasswordMismatch ? 'Konfirmasi kata sandi tidak cocok.' : form.errors.password_confirmation" 
+                            placeholder="Ulangi kata sandi baru Anda..." 
+                            required 
+                        />
+
+                        <div class="flex items-center justify-between gap-4 border-t border-gray-150 dark:border-gray-800 pt-5 mt-6">
+                            <p v-if="form.recentlySuccessful" class="text-xs text-emerald-600 dark:text-emerald-400 font-bold inline-flex items-center gap-1.5">
+                                <CheckCircle2 :size="16" /> Kata sandi berhasil diperbarui.
+                            </p>
+                            <span v-else class="text-xs text-gray-500 dark:text-gray-400">
+                                Jangan pernah membagikan kata sandi akun Anda kepada siapapun.
                             </span>
-                            <Password 
-                                v-model="form.current_password" 
-                                inputId="current_password" 
-                                :feedback="false" 
-                                toggleMask 
-                                :invalid="!!form.errors.current_password" 
-                                placeholder="Masukkan kata sandi lama Anda" 
-                                required 
-                                fluid 
-                                class="w-full"
-                                inputClass="!pl-12 !text-sm" 
+
+                            <PrimaryButton 
+                                type="submit" 
+                                :icon="KeyRound" 
+                                label="Perbarui Sandi" 
+                                :isLoading="form.processing" 
                             />
                         </div>
-                        <small v-if="form.errors.current_password" class="text-red-500 flex items-center gap-1 mt-1 font-medium">
-                            <AlertCircle :size="14" class="shrink-0" /> {{ form.errors.current_password }}
-                        </small>
-                    </div>
+                    </form>
+                </CardSection>
+            </CardWrapper>
+        </div>
 
-                    <!-- Password Baru -->
-                    <div class="flex flex-col gap-1.5 w-full">
-                        <label for="password" class="text-sm font-medium text-gray-700 dark:text-gray-300">
-                            Kata Sandi Baru <span class="text-red-500">*</span>
-                        </label>
-                        <div class="relative w-full">
-                            <span class="absolute left-3 top-1/2 -translate-y-1/2 z-10 flex items-center pointer-events-none">
-                                <div class="flex items-center border-r border-gray-200 dark:border-gray-700 pr-2.5 py-0.5">
-                                    <KeyRound :size="20" class="text-gray-400 dark:text-gray-500" />
-                                </div>
-                            </span>
-                            <Password 
-                                v-model="form.password" 
-                                inputId="password" 
-                                :feedback="true" 
-                                toggleMask 
-                                :invalid="!!form.errors.password" 
-                                placeholder="Minimal 8 karakter" 
-                                required 
-                                fluid 
-                                class="w-full"
-                                inputClass="!pl-12 !text-sm" 
-                            />
+        <!-- KOLOM KANAN (lg:col-span-1): Panduan Keamanan Kredensial -->
+        <div class="lg:col-span-1 space-y-5">
+            
+            <!-- Card 1: Rekomendasi Kata Sandi Kuat -->
+            <CardWrapper>
+                <CardSection title="Kriteria Sandi Kuat" :icon="ShieldCheck">
+                    <div class="space-y-2.5 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+                        <p class="text-gray-500 dark:text-gray-400">
+                            Untuk melindungi akun Anda dari potensi akses ilegal, pastikan kata sandi memenuhi kriteria:
+                        </p>
+                        <ul class="space-y-1.5 text-[11.5px] pl-1">
+                            <li class="flex items-center gap-2">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                                <span>Panjang minimal 8 karakter (disarankan 12+)</span>
+                            </li>
+                            <li class="flex items-center gap-2">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                                <span>Kombinasi huruf besar (A-Z) & kecil (a-z)</span>
+                            </li>
+                            <li class="flex items-center gap-2">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                                <span>Memuat angka (0-9) dan simbol (@, #, $, dll)</span>
+                            </li>
+                            <li class="flex items-center gap-2">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                                <span>Bukan tanggal lahir atau nama anggota keluarga</span>
+                            </li>
+                        </ul>
+                    </div>
+                </CardSection>
+            </CardWrapper>
+
+            <!-- Card 2: Kebijakan Keamanan Akun ERP -->
+            <CardWrapper>
+                <CardSection title="Kebijakan Keamanan" :icon="Info">
+                    <div class="space-y-2.5 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+                        <div class="p-2.5 bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/60 rounded-md">
+                            <strong class="text-amber-800 dark:text-amber-300 block mb-1 text-[11.5px]">Rotasi Berkala</strong>
+                            <p class="text-[11px]">
+                                Pengguna dengan hak akses Administrator dan Finansial disarankan melakukan rotasi kata sandi minimal setiap 90 hari sekali demi menjaga keamanan audit perusahaan.
+                            </p>
                         </div>
-                        <small v-if="form.errors.password" class="text-red-500 flex items-center gap-1 mt-1 font-medium">
-                            <AlertCircle :size="14" class="shrink-0" /> {{ form.errors.password }}
-                        </small>
                     </div>
+                </CardSection>
+            </CardWrapper>
 
-                    <!-- Konfirmasi Password Baru -->
-                    <div class="flex flex-col gap-1.5 w-full">
-                        <label for="password_confirmation" class="text-sm font-medium text-gray-700 dark:text-gray-300">
-                            Konfirmasi Kata Sandi Baru <span class="text-red-500">*</span>
-                        </label>
-                        <div class="relative w-full">
-                            <span class="absolute left-3 top-1/2 -translate-y-1/2 z-10 flex items-center pointer-events-none">
-                                <div class="flex items-center border-r border-gray-200 dark:border-gray-700 pr-2.5 py-0.5">
-                                    <KeyRound :size="20" class="text-gray-400 dark:text-gray-500" />
-                                </div>
-                            </span>
-                            <Password 
-                                v-model="form.password_confirmation" 
-                                inputId="password_confirmation" 
-                                :feedback="false" 
-                                toggleMask 
-                                :invalid="!!form.errors.password_confirmation || isPasswordMismatch" 
-                                placeholder="Ulangi kata sandi baru" 
-                                required 
-                                fluid 
-                                class="w-full"
-                                inputClass="!pl-12 !text-sm" 
-                            />
-                        </div>
-                        <small v-if="isPasswordMismatch" class="text-red-500 flex items-center gap-1 mt-1 font-medium transition-all">
-                            <X :size="15" class="shrink-0" /> Password tidak cocok!
-                        </small>
-                        <small v-else-if="form.errors.password_confirmation" class="text-red-500 flex items-center gap-1 mt-1 font-medium">
-                            <AlertCircle :size="14" class="shrink-0" /> {{ form.errors.password_confirmation }}
-                        </small>
-                    </div>
+        </div>
 
-                </div>
-
-                <div class="flex items-center gap-4 border-t border-gray-100 dark:border-gray-800 pt-4 max-w-xl">
-                    <PrimaryButton type="submit" :icon="Save" label="Perbarui Sandi" :isLoading="form.processing" />
-                    <p v-if="form.recentlySuccessful" class="text-sm text-green-600 dark:text-green-400 font-bold transition ease-in-out">Sandi Berhasil Diubah.</p>
-                </div>
-            </form>
-        </CardSection>
-    </CardWrapper>
+    </div>
 </template>

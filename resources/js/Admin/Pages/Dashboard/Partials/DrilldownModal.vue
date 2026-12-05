@@ -40,16 +40,16 @@ const formatDate = (dateString) => {
 
             <div v-if="loading" class="flex justify-center items-center py-12">
                 <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
-                <span class="ml-3 text-gray-500 dark:text-zinc-400">Memuat rincian data...</span>
+                <span class="ml-3 text-gray-500 dark:text-gray-400">Memuat rincian data...</span>
             </div>
             
             <div v-else>
-                <div v-if="data.length === 0" class="text-center py-8 text-gray-500 dark:text-zinc-400">
+                <div v-if="data.length === 0" class="text-center py-8 text-gray-500 dark:text-gray-400">
                     Tidak ada transaksi ditemukan pada periode ini.
                 </div>
                 <div v-else class="overflow-x-auto max-h-[60vh]">
-                    <table class="w-full text-sm text-left text-gray-500 dark:text-zinc-400 relative">
-                        <thead class="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-zinc-800 dark:text-zinc-300 sticky top-0 shadow-sm z-10">
+                    <table class="w-full text-sm text-left text-gray-500 dark:text-gray-400 relative">
+                        <thead class="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-800 dark:text-gray-300 sticky top-0 shadow-sm z-10">
                             <tr>
                                 <th scope="col" class="px-4 py-3">Tanggal</th>
                                 <th scope="col" class="px-4 py-3">Referensi</th>
@@ -59,18 +59,18 @@ const formatDate = (dateString) => {
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="(item, index) in data" :key="index" class="border-b dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800/50">
+                            <tr v-for="(item, index) in data" :key="index" class="border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800/50">
                                 <td class="px-4 py-3">{{ formatDate(item.date) }}</td>
                                 <td class="px-4 py-3 font-medium text-gray-900 dark:text-white">{{ item.reference }}</td>
                                 <td class="px-4 py-3">{{ item.description }}</td>
                                 <td class="px-4 py-3">{{ item.entity }}</td>
-                                <td class="px-4 py-3 text-right font-medium text-gray-900 dark:text-white">{{ formatCurrency(item.amount) }}</td>
+                                <td class="px-4 py-3 text-right font-medium text-gray-900 dark:text-white font-mono">{{ formatCurrency(item.amount) }}</td>
                             </tr>
                         </tbody>
                         <tfoot class="sticky bottom-0">
-                            <tr class="font-bold text-gray-900 dark:text-white bg-gray-100 dark:bg-zinc-900 border-t dark:border-zinc-700 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)]">
+                            <tr class="font-bold text-gray-900 dark:text-white bg-gray-100 dark:bg-gray-900 border-t dark:border-gray-700 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)]">
                                 <td colspan="4" class="px-4 py-3 text-right">Total:</td>
-                                <td class="px-4 py-3 text-right text-primary-600 dark:text-primary-400">{{ formatCurrency(totalAmount) }}</td>
+                                <td class="px-4 py-3 text-right text-primary-600 dark:text-primary-400 font-mono">{{ formatCurrency(totalAmount) }}</td>
                             </tr>
                         </tfoot>
                     </table>
@@ -78,7 +78,7 @@ const formatDate = (dateString) => {
             </div>
             
             <div class="mt-6 flex justify-end">
-                <button @click="$emit('close')" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 dark:bg-zinc-700 dark:hover:bg-zinc-600 text-gray-800 dark:text-white rounded-lg transition-colors text-sm font-medium">
+                <button @click="$emit('close')" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-800 dark:text-white rounded-md transition-colors text-sm font-medium">
                     Tutup
                 </button>
             </div>

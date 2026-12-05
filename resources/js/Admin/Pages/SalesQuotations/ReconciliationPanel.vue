@@ -191,7 +191,7 @@ const updateItemDiscount = (index, percent) => {
                             />
                         </div>
 
-                        <div class="p-4 bg-gray-50/70 dark:bg-gray-800/40 rounded-xl border border-gray-200 dark:border-gray-700 space-y-3">
+                        <div class="p-4 bg-gray-50/70 dark:bg-gray-800/40 rounded-md border border-gray-200 dark:border-gray-700 space-y-3">
                             <h4 class="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-2 mb-2">
                                 <Calculator size="18"/> Simulasi Total Counter-Proposal
                             </h4>

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\Expense\StoreExpenseRequest;
+use App\Http\Requests\Admin\Expense\UpdateExpenseRequest;
 use App\Models\Expense;
 use App\Models\ChartOfAccount;
 use App\Models\CostCenter;
@@ -112,24 +114,9 @@ class ExpenseController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreExpenseRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'expense_date' => 'required|date',
-            'amount' => 'required|numeric|min:1',
-            'description' => 'required|string|max:1000',
-            'chart_of_account_id' => 'required|exists:chart_of_accounts,account_id',
-            'cash_bank_account_id' => 'required|exists:chart_of_accounts,account_id',
-            'cost_center_id' => 'nullable|exists:cost_centers,id',
-            'reference_number' => 'nullable|string|max:255',
-            'employee_id' => 'nullable|exists:employees,id',
-            'project_id' => 'nullable|exists:projects,project_id',
-            'attachment' => 'nullable|file|mimes:jpeg,png,jpg,webp,pdf|max:5120', 
-        ]);
-
-        if ($this->isDateClosed($validated['expense_date'])) {
-             return back()->with('error', 'Gagal: Tanggal pengeluaran masuk periode tutup buku.')->withInput();
-        }
+        $validated = $request->validated();
 
         $expenseAccount = ChartOfAccount::find($validated['chart_of_account_id']);
         
@@ -302,22 +289,11 @@ class ExpenseController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function update(Request $request, Expense $expense): RedirectResponse
+    public function update(UpdateExpenseRequest $request, Expense $expense): RedirectResponse
     {   
         if (!in_array($expense->status, ['draft', 'pending_approval'])) return back()->with('error', 'Tidak bisa diupdate.');
 
-        $validated = $request->validate([
-            'expense_date' => 'required|date',
-            'amount' => 'required|numeric|min:1',
-            'description' => 'required|string|max:1000',
-            'chart_of_account_id' => 'required|exists:chart_of_accounts,account_id',
-            'cash_bank_account_id' => 'required|exists:chart_of_accounts,account_id',
-            'cost_center_id' => 'nullable|exists:cost_centers,id',
-            'reference_number' => 'nullable|string|max:255',
-            'employee_id' => 'nullable|exists:employees,id',
-            'project_id' => 'nullable|exists:projects,project_id',
-            'attachment' => 'nullable|file|mimes:jpeg,png,jpg,pdf|max:5120', 
-        ]);
+        $validated = $request->validated();
 
         $expenseAccount = ChartOfAccount::find($validated['chart_of_account_id']);
 
@@ -421,7 +397,7 @@ class ExpenseController extends Controller implements HasMiddleware
 
         $pdf = new \TCPDF('L', 'mm', 'A5', true, 'UTF-8', false);
         
-        $pdf->SetCreator('Veloxa ERP');
+        $pdf->SetCreator('Trois Dinamika Sentosa ERP');
         $pdf->SetAuthor(Auth::user()->full_name ?? 'System');
         $pdf->SetTitle('Bukti Kas Keluar - ' . $expense->expense_number);
         $pdf->SetMargins(15, 15, 15);

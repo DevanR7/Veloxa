@@ -10,7 +10,7 @@ import BackButton from '@/Components/UI/BackButton.vue';
 import FloatingFormActions from '@/Components/Form/FloatingFormActions.vue';
 import Badge from '@/Components/Badge.vue';
 
-import { Award, Image as ImageIcon, Settings, HelpCircle } from 'lucide-vue-next';
+import { Award, Settings, HelpCircle } from 'lucide-vue-next';
 
 const props = defineProps({
     brand: Object
@@ -79,7 +79,7 @@ const submit = () => form.post(route('admin.brands.update', props.brand.brand_id
                     <!-- CARD STATUS KEAKTIFAN -->
                     <CardWrapper>
                         <CardSection title="Status Keaktifan" :icon="Settings">
-                            <div class="p-4 bg-slate-50/80 dark:bg-slate-900/50 rounded-lg border border-slate-200 dark:border-slate-800 space-y-3">
+                            <div class="p-4 bg-slate-50/80 dark:bg-slate-900/50 rounded-md border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-3">
                                 <div class="flex items-center justify-between">
                                     <h5 class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest">Status Merek</h5>
                                     <Badge v-if="form.is_active" variant="success">Merek Aktif</Badge>
@@ -99,14 +99,14 @@ const submit = () => form.post(route('admin.brands.update', props.brand.brand_id
                                 </label>
 
                                 <p class="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">
-                                    Merek yang nonactive tidak akan muncul sebagai opsi pilihan ketika admin mendaftarkan produk baru. Data produk historis tetap aman.
+                                    Merek yang nonaktif tidak akan muncul sebagai opsi pilihan ketika admin mendaftarkan produk baru. Data produk historis tetap aman.
                                 </p>
                             </div>
                         </CardSection>
                     </CardWrapper>
 
                     <!-- PANDUAN LOGO MEREK (HELP CARD) -->
-                    <div class="p-5 bg-sky-50/80 dark:bg-sky-950/30 rounded-lg border border-sky-200/70 dark:border-sky-900/40 space-y-3">
+                    <div class="p-5 bg-sky-50/80 dark:bg-sky-950/30 rounded-md border border-sky-200/80 dark:border-sky-900/40 shadow-2xs space-y-3">
                         <div class="flex items-center gap-2 text-sky-800 dark:text-sky-300">
                             <HelpCircle :size="18" class="shrink-0 text-sky-600 dark:text-sky-400" />
                             <h4 class="text-xs font-bold uppercase tracking-wider">Tips Format Logo</h4>

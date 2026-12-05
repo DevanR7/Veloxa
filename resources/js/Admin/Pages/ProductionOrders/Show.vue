@@ -90,7 +90,11 @@ const openStatusModal = (status, title, desc) => {
     showStatusModal.value = true;
 };
 
+const isSubmittingStatus = ref(false);
+
 const executeStatusChange = () => {
+    if (isSubmittingStatus.value) return;
+    isSubmittingStatus.value = true;
     router.patch(route('admin.production-orders.status', props.order.id), {
         action: targetStatus.value,
         reason: statusReason.value
@@ -98,6 +102,9 @@ const executeStatusChange = () => {
         preserveScroll: true,
         onSuccess: () => {
             showStatusModal.value = false;
+        },
+        onFinish: () => {
+            isSubmittingStatus.value = false;
         }
     });
 };
@@ -132,10 +139,17 @@ const submitCompleteProduction = () => {
 
 // Modal Hapus SPK
 const showDeleteModal = ref(false);
+const isDeleting = ref(false);
+
 const executeDelete = () => {
+    if (isDeleting.value) return;
+    isDeleting.value = true;
     router.delete(route('admin.production-orders.destroy', props.order.id), {
         onSuccess: () => {
             showDeleteModal.value = false;
+        },
+        onFinish: () => {
+            isDeleting.value = false;
         }
     });
 };
@@ -355,31 +369,31 @@ const actionMenuItems = computed(() => {
 
             <!-- SUMMARY KEY METRICS CARDS -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex flex-col justify-between">
+                <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/90 dark:border-gray-800 shadow-2xs flex flex-col justify-between">
                     <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Nomor SPK Produksi</p>
-                    <p class="text-lg font-black font-mono text-gray-900 dark:text-white mt-1">{{ order.po_number }}</p>
+                    <p class="text-lg font-bold font-mono text-gray-900 dark:text-white mt-1">{{ order.po_number }}</p>
                     <p class="text-[11px] text-gray-400 font-mono">Tgl: {{ formatDate(order.start_date) }}</p>
                 </div>
 
-                <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex flex-col justify-between">
+                <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/90 dark:border-gray-800 shadow-2xs flex flex-col justify-between">
                     <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Target Kuantitas</p>
-                    <p class="text-lg font-black font-mono text-sky-600 dark:text-sky-400 mt-1">
+                    <p class="text-lg font-bold font-mono text-sky-600 dark:text-sky-400 mt-1">
                         {{ formatNumber(order.quantity) }} {{ order.product?.unit?.name || 'Unit' }}
                     </p>
                     <p class="text-[11px] text-gray-400">Produk Hasil Jadi</p>
                 </div>
 
-                <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex flex-col justify-between">
+                <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/90 dark:border-gray-800 shadow-2xs flex flex-col justify-between">
                     <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Total Biaya Bahan (HPP)</p>
-                    <p class="text-lg font-black font-mono text-gray-900 dark:text-white mt-1">
+                    <p class="text-lg font-bold font-mono text-gray-900 dark:text-white mt-1">
                         {{ formatCurrency(order.total_cost) }}
                     </p>
                     <p class="text-[11px] text-gray-400">Kalkulasi bahan baku</p>
                 </div>
 
-                <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex flex-col justify-between">
+                <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/90 dark:border-gray-800 shadow-2xs flex flex-col justify-between">
                     <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Estimasi HPP Per Unit</p>
-                    <p class="text-lg font-black font-mono text-emerald-600 dark:text-emerald-400 mt-1">
+                    <p class="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">
                         {{ formatCurrency(costPerUnit) }}
                     </p>
                     <p class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">HPP Pokok Satuan</p>
@@ -451,7 +465,7 @@ const actionMenuItems = computed(() => {
 
                 <!-- SECTION: MATERIAL BREAKDOWN -->
                 <CardSection title="Rincian Pemakaian Bahan Baku & Biaya HPP" :icon="Boxes">
-                    <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg">
+                    <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-md">
                         <table class="w-full text-xs text-left">
                             <thead class="text-[11px] font-bold uppercase bg-gray-50 dark:bg-gray-800/80 border-b border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300">
                                 <tr>
@@ -538,7 +552,7 @@ const actionMenuItems = computed(() => {
             <div class="space-y-4">
                 <div class="flex items-center gap-3">
                     <div 
-                        class="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
+                        class="w-10 h-10 rounded-md flex items-center justify-center shrink-0 shadow-2xs"
                         :class="['reject', 'rejected', 'cancelled', 'void'].includes(targetStatus) ? 'bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400' : 'bg-sky-100 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400'"
                     >
                         <PlayCircle v-if="targetStatus === 'in_progress'" :size="20" />
@@ -568,12 +582,14 @@ const actionMenuItems = computed(() => {
                 </div>
 
                 <div class="flex justify-end gap-3 border-t border-gray-150 dark:border-gray-800 pt-4">
-                    <SecondaryButton label="Batal" @click="showStatusModal = false" type="button" />
+                    <SecondaryButton label="Batal" @click="showStatusModal = false" type="button" :disabled="isSubmittingStatus" />
                     <DangerButton 
                         v-if="['reject', 'rejected', 'cancelled', 'void'].includes(targetStatus)"
                         @click="executeStatusChange" 
                         :label="['reject', 'rejected'].includes(targetStatus) ? 'Ya, Tolak SPK' : 'Ya, Batalkan SPK'" 
                         :icon="XCircle"
+                        :loading="isSubmittingStatus"
+                        :disabled="isSubmittingStatus"
                     />
                     <PrimaryButton 
                         v-else
@@ -581,6 +597,8 @@ const actionMenuItems = computed(() => {
                         label="Ya, Konfirmasi" 
                         :icon="CheckCircle2"
                         class="!bg-sky-600 hover:!bg-sky-700 !border-sky-600"
+                        :loading="isSubmittingStatus"
+                        :disabled="isSubmittingStatus"
                     />
                 </div>
             </div>
@@ -647,7 +665,7 @@ const actionMenuItems = computed(() => {
         >
             <div class="space-y-4">
                 <div class="flex items-center gap-3 text-rose-600 dark:text-rose-400">
-                    <div class="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-900/30 flex items-center justify-center shrink-0">
+                    <div class="w-10 h-10 rounded-md bg-rose-100 dark:bg-rose-900/30 flex items-center justify-center shrink-0 shadow-2xs">
                         <Trash2 :size="20" />
                     </div>
                     <div>
@@ -661,8 +679,8 @@ const actionMenuItems = computed(() => {
                 </p>
 
                 <div class="flex justify-end gap-3 border-t border-gray-150 dark:border-gray-800 pt-4">
-                    <SecondaryButton label="Batal" @click="showDeleteModal = false" type="button" />
-                    <DangerButton @click="executeDelete" :icon="Trash2" label="Ya, Hapus SPK" />
+                    <SecondaryButton label="Batal" @click="showDeleteModal = false" type="button" :disabled="isDeleting" />
+                    <DangerButton @click="executeDelete" :icon="Trash2" label="Ya, Hapus SPK" :loading="isDeleting" :disabled="isDeleting" />
                 </div>
             </div>
         </BottomSheet>

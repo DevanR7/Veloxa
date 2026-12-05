@@ -14,6 +14,7 @@ import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
 import BottomSheet from '@/Components/UI/BottomSheet.vue';
+import FolderTabCounter from '@/Components/UI/FolderTabCounter.vue';
 import Badge from '@/Components/Badge.vue';
 import Column from 'primevue/column';
 
@@ -87,6 +88,7 @@ const formatNumber = (val) => {
 // Modal Hapus SPK
 const showDeleteModal = ref(false);
 const selectedOrder = ref(null);
+const isDeleting = ref(false);
 
 const confirmDelete = (order) => {
     selectedOrder.value = order;
@@ -94,11 +96,15 @@ const confirmDelete = (order) => {
 };
 
 const executeDelete = () => {
-    if (!selectedOrder.value) return;
+    if (!selectedOrder.value || isDeleting.value) return;
+    isDeleting.value = true;
     router.delete(route('admin.production-orders.destroy', selectedOrder.value.id), {
         onSuccess: () => {
             showDeleteModal.value = false;
             selectedOrder.value = null;
+        },
+        onFinish: () => {
+            isDeleting.value = false;
         }
     });
 };
@@ -146,86 +152,94 @@ const onSort = (event) => {
             <!-- 4 SUMMARY METRIC CARDS (ERP ANALYTICS) -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <!-- Total SPK Produksi -->
-                <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex items-center justify-between">
+                <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/90 dark:border-gray-800 shadow-2xs flex items-center justify-between">
                     <div class="space-y-1">
                         <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Total SPK Produksi</p>
-                        <p class="text-2xl font-black font-mono text-gray-900 dark:text-white">{{ counts?.all || 0 }}</p>
+                        <p class="text-2xl font-bold font-mono text-gray-900 dark:text-white">{{ counts?.all || 0 }}</p>
                         <p class="text-[11px] text-gray-400">Semua riwayat pesanan</p>
                     </div>
-                    <div class="w-11 h-11 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-900/50 flex items-center justify-center shrink-0">
-                        <ClipboardList :size="22" />
+                    <div class="w-10 h-10 rounded-md bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-900/50 flex items-center justify-center shrink-0 shadow-2xs">
+                        <ClipboardList :size="20" />
                     </div>
                 </div>
 
                 <!-- Draf / Rencana -->
-                <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex items-center justify-between">
+                <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/90 dark:border-gray-800 shadow-2xs flex items-center justify-between">
                     <div class="space-y-1">
                         <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Draf / Menunggu</p>
-                        <p class="text-2xl font-black font-mono text-amber-600 dark:text-amber-400">{{ (counts?.draft || 0) + (counts?.waiting_approval || 0) }}</p>
+                        <p class="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">{{ (counts?.draft || 0) + (counts?.waiting_approval || 0) }}</p>
                         <p class="text-[11px] text-amber-500 font-medium">Perlu verifikasi & SPK</p>
                     </div>
-                    <div class="w-11 h-11 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50 flex items-center justify-center shrink-0">
-                        <Clock :size="22" />
+                    <div class="w-10 h-10 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50 flex items-center justify-center shrink-0 shadow-2xs">
+                        <Clock :size="20" />
                     </div>
                 </div>
 
                 <!-- Sedang Berjalan -->
-                <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex items-center justify-between">
+                <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/90 dark:border-gray-800 shadow-2xs flex items-center justify-between">
                     <div class="space-y-1">
                         <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Sedang Berjalan</p>
-                        <p class="text-2xl font-black font-mono text-sky-600 dark:text-sky-400">{{ counts?.in_progress || 0 }}</p>
+                        <p class="text-2xl font-bold font-mono text-sky-600 dark:text-sky-400">{{ counts?.in_progress || 0 }}</p>
                         <p class="text-[11px] text-sky-500 font-medium">Dalam proses manufaktur</p>
                     </div>
-                    <div class="w-11 h-11 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-900/50 flex items-center justify-center shrink-0">
-                        <PlayCircle :size="22" />
+                    <div class="w-10 h-10 rounded-md bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-900/50 flex items-center justify-center shrink-0 shadow-2xs">
+                        <PlayCircle :size="20" />
                     </div>
                 </div>
 
                 <!-- Selesai Diproduksi -->
-                <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex items-center justify-between">
+                <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/90 dark:border-gray-800 shadow-2xs flex items-center justify-between">
                     <div class="space-y-1">
                         <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Selesai (Completed)</p>
-                        <p class="text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400">{{ counts?.completed || 0 }}</p>
+                        <p class="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">{{ counts?.completed || 0 }}</p>
                         <p class="text-[11px] text-emerald-500 font-medium">Stok barang jadi bertambah</p>
                     </div>
-                    <div class="w-11 h-11 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50 flex items-center justify-center shrink-0">
-                        <CheckCircle2 :size="22" />
+                    <div class="w-10 h-10 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50 flex items-center justify-center shrink-0 shadow-2xs">
+                        <CheckCircle2 :size="20" />
                     </div>
                 </div>
             </div>
 
-            <!-- CONTAINER TABLE WITH HIERARCHICAL TOOLBAR (RULES 4 & 5 DESIGN.MD) -->
-            <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 overflow-hidden">
-                
-                <!-- HIERARKI TOOLBAR - BARIS 1: TAB SWITCHER (GLOBAL STATUS FILTER) -->
-                <div class="px-4 py-3 bg-gray-50/70 dark:bg-gray-800/40">
-                    <TabSwitcher v-model="activeTab" :options="tabOptions" />
+            <!-- TABLE SECTION WITH FLUSH FOLDER TAB COUNTER -->
+            <div>
+                <!-- TAB COUNTER FLUSH (RULE 8 DESIGN.MD) -->
+                <div class="flex justify-end -mb-px relative z-10">
+                    <FolderTabCounter 
+                        :current="orders.data?.length || 0" 
+                        :total="orders.total || 0" 
+                        unit="SPK" 
+                    />
                 </div>
 
-                <!-- DIVIDER LINE -->
-                <div class="border-t border-gray-200 dark:border-gray-800"></div>
+                <!-- CONTAINER TABLE WITH HIERARCHICAL TOOLBAR (RULES 4 & 5 DESIGN.MD) -->
+                <div class="bg-white dark:bg-gray-900 rounded-b-md rounded-tl-md rounded-tr-none shadow-2xs border border-gray-200/90 dark:border-gray-800 overflow-hidden">
+                    
+                    <!-- HIERARKI TOOLBAR - BARIS 1: TAB SWITCHER (GLOBAL STATUS FILTER) -->
+                    <div class="px-4 py-3 bg-gray-50/70 dark:bg-gray-800/40">
+                        <TabSwitcher v-model="activeTab" :options="tabOptions" />
+                    </div>
 
-                <!-- HIERARKI TOOLBAR - BARIS 2: SEARCH & ACTION FILTERS -->
-                <div class="p-4 flex flex-col md:flex-row gap-3 items-center justify-between">
-                    <div class="flex flex-col sm:flex-row gap-3 w-full md:w-auto flex-1">
-                        <TextInput 
-                            v-model="search" 
-                            :leftIcon="Search" 
-                            placeholder="Cari No. SPK / nama produk..." 
-                            class="w-full sm:max-w-md" 
-                        />
-                        <SecondaryButton 
-                            v-if="search || activeTab !== 'all'" 
-                            @click="clearFilters" 
-                            :icon="FilterX" 
-                            label="Reset" 
-                            class="!px-3 text-xs shrink-0" 
-                        />
+                    <!-- DIVIDER LINE -->
+                    <div class="border-t border-gray-200 dark:border-gray-800"></div>
+
+                    <!-- HIERARKI TOOLBAR - BARIS 2: SEARCH & ACTION FILTERS -->
+                    <div class="p-4 flex flex-col md:flex-row gap-3 items-center justify-between">
+                        <div class="flex flex-col sm:flex-row gap-3 w-full md:w-auto flex-1">
+                            <TextInput 
+                                v-model="search" 
+                                :leftIcon="Search" 
+                                placeholder="Cari No. SPK / nama produk..." 
+                                class="w-full sm:max-w-md" 
+                            />
+                            <SecondaryButton 
+                                v-if="search || activeTab !== 'all'" 
+                                @click="clearFilters" 
+                                :icon="FilterX" 
+                                label="Reset" 
+                                class="!px-3 text-xs shrink-0" 
+                            />
+                        </div>
                     </div>
-                    <div class="text-xs text-gray-500 font-medium shrink-0 self-end md:self-center">
-                        Menampilkan: <span class="font-bold text-gray-900 dark:text-white font-mono">{{ orders.data?.length || 0 }}</span> dari <span class="font-bold text-gray-900 dark:text-white font-mono">{{ orders.total || 0 }}</span> SPK
-                    </div>
-                </div>
 
                 <!-- RESPONSIVE DATA TABLE -->
                 <ResponsiveTable :items="orders.data">
@@ -428,6 +442,7 @@ const onSort = (event) => {
                 />
             </div>
         </div>
+    </div>
 
         <!-- BOTTOM SHEET KONFIRMASI HAPUS -->
         <BottomSheet 
@@ -438,7 +453,7 @@ const onSort = (event) => {
         >
             <div class="p-6 space-y-4">
                 <div class="flex items-center gap-3 text-rose-600 dark:text-rose-400">
-                    <div class="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-900/30 flex items-center justify-center shrink-0">
+                    <div class="w-10 h-10 rounded-md bg-rose-100 dark:bg-rose-900/30 flex items-center justify-center shrink-0 shadow-2xs">
                         <Trash2 :size="20" />
                     </div>
                     <div>
@@ -452,8 +467,8 @@ const onSort = (event) => {
                 </p>
 
                 <div class="flex justify-end gap-3 border-t border-gray-150 dark:border-gray-800 pt-4">
-                    <SecondaryButton label="Batal" @click="showDeleteModal = false" type="button" />
-                    <PrimaryButton @click="executeDelete" :icon="Trash2" label="Ya, Hapus SPK" severity="danger" />
+                    <SecondaryButton label="Batal" @click="showDeleteModal = false" type="button" :disabled="isDeleting" />
+                    <PrimaryButton @click="executeDelete" :icon="Trash2" label="Ya, Hapus SPK" severity="danger" :loading="isDeleting" :disabled="isDeleting" />
                 </div>
             </div>
         </BottomSheet>

@@ -17,6 +17,7 @@ import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import Badge from '@/Components/Badge.vue';
 import ImageLightboxModal from '@/Components/UI/ImageLightboxModal.vue';
+import FolderTabCounter from '@/Components/UI/FolderTabCounter.vue';
 import Column from 'primevue/column';
 
 import { 
@@ -185,76 +186,91 @@ const getTruncatedComment = (comment, maxLength = 50) => {
         </PageHeader>
 
         <div class="space-y-6">
-            <!-- 4 SUMMARY METRIC CARDS (ERP ANALYTICS) -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- 4 SUMMARY METRIC CARDS (ERP ANALYTICS - RULE 10 DESIGN.MD) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
                 
                 <!-- Total Ulasan -->
-                <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex items-center justify-between">
+                <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/90 dark:border-gray-800 shadow-2xs flex items-center justify-between">
                     <div class="space-y-1">
                         <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Total Ulasan</p>
-                        <p class="text-2xl font-black font-mono text-gray-900 dark:text-white">{{ counts?.all || 0 }}</p>
+                        <p class="text-2xl font-bold font-mono text-gray-900 dark:text-white">{{ counts?.all || 0 }}</p>
                         <p class="text-[11px] text-gray-400">Semua riwayat masuk</p>
                     </div>
-                    <div class="w-11 h-11 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-900/50 flex items-center justify-center shrink-0">
-                        <MessageSquareQuote :size="22" />
+                    <div class="w-10 h-10 rounded-md bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-900/50 flex items-center justify-center shrink-0">
+                        <MessageSquareQuote :size="20" />
                     </div>
                 </div>
 
                 <!-- Rata-rata Skor Bintang -->
-                <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex items-center justify-between">
+                <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/90 dark:border-gray-800 shadow-2xs flex items-center justify-between">
                     <div class="space-y-1">
                         <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Rata-rata Rating</p>
                         <div class="flex items-center gap-1.5">
-                            <p class="text-2xl font-black font-mono text-amber-500">{{ (counts?.avg_rating || 0).toFixed(1) }}</p>
+                            <p class="text-2xl font-bold font-mono text-amber-500">{{ (counts?.avg_rating || 0).toFixed(1) }}</p>
                             <span class="text-xs text-gray-400 font-mono">/ 5.0</span>
                         </div>
                         <div class="flex text-amber-400">
                             <Star v-for="i in 5" :key="i" class="w-3 h-3" :class="i <= Math.round(counts?.avg_rating || 0) ? 'fill-current' : 'text-gray-200 dark:text-gray-700'" />
                         </div>
                     </div>
-                    <div class="w-11 h-11 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50 flex items-center justify-center shrink-0">
-                        <Sparkles :size="22" />
+                    <div class="w-10 h-10 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50 flex items-center justify-center shrink-0">
+                        <Sparkles :size="20" />
                     </div>
                 </div>
 
                 <!-- Ulasan Ditampilkan (Publik) -->
-                <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex items-center justify-between">
+                <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/90 dark:border-gray-800 shadow-2xs flex items-center justify-between">
                     <div class="space-y-1">
                         <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Ditampilkan Publik</p>
-                        <p class="text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400">{{ counts?.visible || 0 }}</p>
+                        <p class="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">{{ counts?.visible || 0 }}</p>
                         <p class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">Aktif di etalase</p>
                     </div>
-                    <div class="w-11 h-11 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50 flex items-center justify-center shrink-0">
-                        <CheckCircle2 :size="22" />
+                    <div class="w-10 h-10 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50 flex items-center justify-center shrink-0">
+                        <CheckCircle2 :size="20" />
                     </div>
                 </div>
 
                 <!-- Ulasan Disembunyikan (Moderasi) -->
-                <div class="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-150 dark:border-gray-800 shadow-sm flex items-center justify-between">
+                <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/90 dark:border-gray-800 shadow-2xs flex items-center justify-between">
                     <div class="space-y-1">
                         <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Disembunyikan</p>
-                        <p class="text-2xl font-black font-mono text-amber-600 dark:text-amber-400">{{ counts?.hidden || 0 }}</p>
+                        <p class="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">{{ counts?.hidden || 0 }}</p>
                         <p class="text-[11px] text-amber-600 dark:text-amber-400 font-medium">Perlu dimoderasi</p>
                     </div>
-                    <div class="w-11 h-11 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50 flex items-center justify-center shrink-0">
-                        <EyeOff :size="22" />
+                    <div class="w-10 h-10 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50 flex items-center justify-center shrink-0">
+                        <EyeOff :size="20" />
                     </div>
                 </div>
 
             </div>
 
-            <!-- TAB FILTER STATUS & ADVANCED FILTERS -->
-            <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-150 dark:border-gray-800 overflow-hidden">
-                <div class="p-4 bg-gray-50/50 dark:bg-gray-800/30 border-b border-gray-150 dark:border-gray-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <!-- TABEL DENGAN FOLDER TAB COUNTER -->
+            <div>
+                <!-- JENDOLAN FOLDER TAB: INDIKATOR DATA (RULE 8 DESIGN.MD) -->
+                <FolderTabCounter 
+                    v-if="reviews"
+                    :current="reviews.data?.length || 0" 
+                    :total="reviews.total || 0" 
+                    label="Ulasan" 
+                />
+
+                <!-- TABEL WRAPPER MODERN CLASSIC ERP -->
+                <div class="bg-white dark:bg-gray-900 rounded-b-md rounded-tl-md rounded-tr-none border border-gray-200/90 dark:border-gray-800 shadow-xs relative">
+                
+                <!-- TOOLBAR DUA BARIS (RULE 4 DESIGN.MD) -->
+                <!-- Baris 1: TabSwitcher (Filter Status Global) -->
+                <div class="p-4 bg-gray-50/50 dark:bg-gray-800/30 rounded-tl-md flex items-center justify-between flex-wrap gap-3">
                     <TabSwitcher 
                         v-model="status" 
                         :options="statusTabs" 
                         @update:modelValue="onTabChange" 
                     />
+                </div>
 
-                    <!-- Filter Kontrol Cepat -->
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full md:w-auto items-center">
-                        <div class="w-full sm:w-64">
+                <!-- Baris 2: Filter Dinamis Cepat (Dipisahkan Divider Border) -->
+                <div class="p-4 border-t border-gray-200/90 dark:border-gray-800 bg-white dark:bg-gray-900">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+                        <div>
                             <TextInput 
                                 v-model="search" 
                                 :leftIcon="Search" 
@@ -496,6 +512,7 @@ const getTruncatedComment = (comment, maxLength = 50) => {
                     @page="onPageChange" 
                 />
             </div>
+            </div>
 
         </div>
 
@@ -508,7 +525,7 @@ const getTruncatedComment = (comment, maxLength = 50) => {
         >
             <div v-if="selectedReview" class="p-6 space-y-6">
                 <!-- Header Profil Pengulas -->
-                <div class="flex items-center justify-between gap-4 pb-4 border-b border-gray-150 dark:border-gray-800">
+                <div class="flex items-center justify-between gap-4 pb-4 border-b border-gray-200/90 dark:border-gray-800">
                     <div class="flex items-center gap-3">
                         <div class="w-12 h-12 rounded-full bg-sky-50 text-sky-600 dark:bg-sky-950/50 dark:text-sky-400 border border-sky-200 dark:border-sky-800 flex items-center justify-center text-lg font-black">
                             {{ (selectedReview.reviewer_name || 'U').charAt(0).toUpperCase() }}
@@ -530,7 +547,7 @@ const getTruncatedComment = (comment, maxLength = 50) => {
                 </div>
 
                 <!-- Info Produk -->
-                <div class="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-lg border border-slate-200 dark:border-slate-700/60 space-y-1">
+                <div class="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-md border border-slate-200 dark:border-slate-700/60 space-y-1">
                     <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Produk Yang Diulas</span>
                     <p class="text-sm font-bold text-gray-900 dark:text-white">
                         {{ selectedReview.product?.product_name || 'Produk tidak diketahui' }}
@@ -540,7 +557,7 @@ const getTruncatedComment = (comment, maxLength = 50) => {
                 <!-- Isi Ulasan -->
                 <div class="space-y-2">
                     <span class="text-xs font-bold uppercase tracking-wider text-gray-500">Isi Komentar</span>
-                    <div class="p-4 rounded-lg bg-gray-50 dark:bg-gray-800/40 border border-gray-200 dark:border-gray-700/60 text-sm text-gray-800 dark:text-gray-200 leading-relaxed italic">
+                    <div class="p-4 rounded-md bg-gray-50 dark:bg-gray-800/40 border border-gray-200 dark:border-gray-700/60 text-sm text-gray-800 dark:text-gray-200 leading-relaxed italic">
                         "{{ selectedReview.comment || 'Tidak ada teks ulasan yang disertakan oleh pelanggan.' }}"
                     </div>
                 </div>
@@ -551,7 +568,7 @@ const getTruncatedComment = (comment, maxLength = 50) => {
                     <div>
                         <button 
                             @click="openImagePreview(selectedReview)" 
-                            class="relative block w-40 h-40 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden group cursor-zoom-in shadow-sm hover:ring-2 hover:ring-sky-500"
+                            class="relative block w-40 h-40 rounded-md border border-gray-200 dark:border-gray-700 overflow-hidden group cursor-zoom-in shadow-sm hover:ring-2 hover:ring-sky-500"
                         >
                             <img :src="selectedReview.image_path" alt="Foto Ulasan" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" />
                             <div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
@@ -562,7 +579,7 @@ const getTruncatedComment = (comment, maxLength = 50) => {
                 </div>
 
                 <!-- Visibilitas Toggle Action -->
-                <div class="p-4 bg-slate-50/80 dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+                <div class="p-4 bg-slate-50/80 dark:bg-slate-800/40 rounded-md border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
                     <div class="space-y-0.5">
                         <p class="text-xs font-bold text-gray-900 dark:text-white">Status Visibilitas Publik</p>
                         <p class="text-[11px] text-gray-500">
@@ -574,7 +591,7 @@ const getTruncatedComment = (comment, maxLength = 50) => {
                 </div>
 
                 <!-- Footer Aksi -->
-                <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-150 dark:border-gray-800">
+                <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-200/90 dark:border-gray-800">
                     <SecondaryButton label="Tutup" @click="showReviewDetailModal = false" />
                     <PrimaryButton 
                         v-if="$can('edit-product-reviews')" 
@@ -587,7 +604,7 @@ const getTruncatedComment = (comment, maxLength = 50) => {
             </div>
         </BottomSheet>
 
-        <!-- DELETE CONFIRMATION BOTTOM SHEET / MODAL -->
+        <!-- DELETE CONFIRMATION BOTTOM SHEET / MODAL (RULE 7 DESIGN.MD) -->
         <BottomSheet 
             :show="showDeleteModal" 
             header="Konfirmasi Hapus Ulasan" 
@@ -595,23 +612,29 @@ const getTruncatedComment = (comment, maxLength = 50) => {
             @close="showDeleteModal = false"
         >
             <div class="p-6 space-y-4">
-                <div class="flex items-center gap-3 text-red-600 dark:text-red-400">
-                    <div class="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
                         <Trash2 :size="20" />
                     </div>
                     <div>
                         <h4 class="text-sm font-bold text-gray-900 dark:text-white">Hapus Ulasan Secara Permanen?</h4>
-                        <p class="text-xs text-gray-500">Tindakan ini tidak dapat dibatalkan.</p>
+                        <p class="text-xs text-gray-500">Tindakan ini permanen dan tidak dapat dibatalkan.</p>
                     </div>
                 </div>
 
-                <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                    Ulasan dari <strong>"{{ selectedReview?.reviewer_name }}"</strong> untuk produk <strong>"{{ selectedReview?.product?.product_name }}"</strong> beserta foto lampirannya akan dihapus dari sistem. Rata-rata rating produk akan dihitung ulang secara otomatis.
-                </p>
+                <div class="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-md border border-slate-200 dark:border-slate-700/60 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+                    Ulasan dari <strong class="text-gray-900 dark:text-white">"{{ selectedReview?.reviewer_name }}"</strong> untuk produk <strong class="text-gray-900 dark:text-white">"{{ selectedReview?.product?.product_name }}"</strong> beserta foto lampirannya akan dihapus dari sistem. Rata-rata rating produk akan dihitung ulang secara otomatis.
+                </div>
 
                 <div class="flex justify-end gap-3 pt-2">
-                    <SecondaryButton label="Batal" @click="showDeleteModal = false" />
-                    <PrimaryButton label="Ya, Hapus Permanen" severity="danger" @click="deleteReview" />
+                    <SecondaryButton label="Batal" :disabled="isDeleting" @click="showDeleteModal = false" />
+                    <PrimaryButton 
+                        label="Ya, Hapus Permanen" 
+                        severity="danger" 
+                        :disabled="isDeleting"
+                        :loading="isDeleting"
+                        @click="executeDelete" 
+                    />
                 </div>
             </div>
         </BottomSheet>

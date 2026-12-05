@@ -138,10 +138,12 @@ class ProductService
             $file = $request->file('image');
             $filename = 'products/' . uniqid() . '.webp';
             
-            try {
-                $img = Image::read($file);
-            } catch (\Throwable $e) {
+            if (method_exists(Image::getFacadeRoot(), 'decode')) {
                 $img = Image::decode($file);
+            } elseif (method_exists(Image::getFacadeRoot(), 'read')) {
+                $img = Image::read($file);
+            } else {
+                $img = Image::make($file);
             }
 
             $img->scaleDown(800, 800);
@@ -164,10 +166,12 @@ class ProductService
             foreach ($galleryFiles as $index => $file) {
                 $filename = 'products/' . uniqid() . '_' . $index . '.webp';
                 
-                try {
-                    $img = Image::read($file);
-                } catch (\Throwable $e) {
+                if (method_exists(Image::getFacadeRoot(), 'decode')) {
                     $img = Image::decode($file);
+                } elseif (method_exists(Image::getFacadeRoot(), 'read')) {
+                    $img = Image::read($file);
+                } else {
+                    $img = Image::make($file);
                 }
 
                 $img->scaleDown(800, 800);

@@ -147,15 +147,15 @@ const mergedOption = computed(() => {
 </script>
 
 <template>
-    <div class="bg-white dark:bg-zinc-900 rounded-lg shadow-sm border border-gray-100 dark:border-zinc-800 flex flex-col w-full overflow-hidden">
+    <div class="bg-white dark:bg-gray-900 rounded-md shadow-sm border border-gray-100 dark:border-gray-800 flex flex-col w-full overflow-hidden">
         <!-- Card Header (HTML layer — always visible) -->
-        <div class="flex items-start justify-between px-5 pt-4 pb-3 border-b border-gray-100 dark:border-zinc-800 shrink-0">
+        <div class="flex items-start justify-between px-5 pt-4 pb-3 border-b border-gray-100 dark:border-gray-800 shrink-0">
             <div>
                 <h3 class="font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2 text-sm leading-tight">
                     <span class="w-1.5 h-4 bg-primary-600 rounded-full shrink-0"></span>
                     {{ title }}
                 </h3>
-                <p v-if="subtitle" class="text-[11px] text-gray-400 dark:text-zinc-500 mt-0.5 ml-3.5">{{ subtitle }}</p>
+                <p v-if="subtitle" class="text-[11px] text-gray-400 dark:text-gray-500 mt-0.5 ml-3.5">{{ subtitle }}</p>
             </div>
             <slot name="header-actions" />
         </div>
@@ -172,8 +172,8 @@ const mergedOption = computed(() => {
         </div>
         
         <!-- Helper Label untuk DataZoom -->
-        <div v-if="showDataZoom" class="px-5 pb-3 pt-1 text-center border-t border-gray-50 dark:border-zinc-800/50 mt-1">
-            <p class="text-[10px] text-gray-400 dark:text-zinc-500 flex items-center justify-center gap-1.5">
+        <div v-if="showDataZoom" class="px-5 pb-3 pt-1 text-center border-t border-gray-50 dark:border-gray-800/50 mt-1">
+            <p class="text-[10px] text-gray-400 dark:text-gray-500 flex items-center justify-center gap-1.5">
                 <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
                 <span>Geser bar di atas atau gunakan scroll mouse (di dalam grafik) untuk mengatur jangkauan waktu (Zoom In/Out).</span>
             </p>

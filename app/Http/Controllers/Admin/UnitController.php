@@ -87,10 +87,6 @@ class UnitController extends Controller implements HasMiddleware
 
     public function destroy(Unit $unit): RedirectResponse
     {
-        if ($unit->products()->withTrashed()->count() > 0) {
-             return back()->with('error', 'Gagal: Satuan ini digunakan oleh Produk (Aktif/Arsip). Non-aktifkan saja jika tidak ingin digunakan.');
-        }
-
         $unit->delete();
         return redirect()->route('admin.units.index')->with('success', 'Satuan dipindahkan ke arsip.');
     }

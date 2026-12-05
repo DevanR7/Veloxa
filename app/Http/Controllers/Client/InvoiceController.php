@@ -53,6 +53,7 @@ class InvoiceController extends Controller
             ->first();
             
         $companyBankAccounts = CompanyBankAccount::where('is_active', true)
+            ->where('show_in_client_portal', true)
             ->orderBy('bank_name')
             ->get();
 
@@ -92,6 +93,7 @@ class InvoiceController extends Controller
             ->first();
             
         $companyBankAccounts = CompanyBankAccount::where('is_active', true)
+            ->where('show_in_client_portal', true)
             ->orderBy('bank_name')
             ->get();
             

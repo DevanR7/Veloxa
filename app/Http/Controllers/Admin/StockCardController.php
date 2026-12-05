@@ -212,7 +212,7 @@ class StockCardController extends Controller implements HasMiddleware
             }
 
             $settings = Setting::pluck('value', 'key')->all();
-            $companyName = $settings['company_name'] ?? 'VELOXA ERP SYSTEM';
+            $companyName = $settings['company_name'] ?? 'TROIS DINAMIKA SENTOSA';
 
             $cleanCode = preg_replace('/[^A-Za-z0-9_-]/', '', $selectedProduct->product_code ?: $selectedProduct->product_name);
             $fileName = 'Kartu_Stok_' . $cleanCode . '_' . date('Ymd_His') . '.xlsx';

@@ -37,7 +37,7 @@ const isCopied = ref(false);
 
 const generatePassword = () => {
     const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%";
-    let generated = "Veloxa@";
+    let generated = "TDS@";
     for (let i = 0; i < 6; i++) {
         generated += chars.charAt(Math.floor(Math.random() * chars.length));
     }

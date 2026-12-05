@@ -13,6 +13,7 @@ return new class extends Migration
             $table->string('title')->nullable();
             $table->text('content');
             $table->enum('type', ['broadcast', 'targeted', 'internal'])->default('broadcast');
+            $table->enum('target_audience', ['client', 'staff'])->default('client');
             $table->boolean('is_active')->default(false);
             $table->timestamps();
             $table->softDeletes();

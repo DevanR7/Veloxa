@@ -86,6 +86,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: [
             'api/midtrans/*',
             '/api/midtrans/*',
+            'api/kiriminaja/*',
+            '/api/kiriminaja/*',
             'velx/payment/callback',
             'velx/print-templates/preview*',
             'print-templates/preview*',
@@ -93,10 +95,22 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // C. Redirect Login (Pengganti Authenticate.php)
         $middleware->redirectGuestsTo(function (Request $request) {
-            if ($request->is('client') || $request->is('client/*')) {
+            $host = $request->getHost();
+            $clientDomain = env('CLIENT_DOMAIN');
+            $adminDomain = env('ADMIN_DOMAIN');
+
+            $isClient = $request->is('client') || $request->is('client/*') 
+                || ($clientDomain && $host === $clientDomain) 
+                || str_starts_with($host, 'client.');
+
+            $isAdmin = $request->is('velx') || $request->is('velx/*') 
+                || ($adminDomain && $host === $adminDomain) 
+                || str_starts_with($host, 'admin.');
+
+            if ($isClient) {
                 return route('client.login');
             }
-            if ($request->is('velx') || $request->is('velx/*')) {
+            if ($isAdmin) {
                 return route('admin.login');
             }
             
@@ -115,18 +129,45 @@ return Application::configure(basePath: dirname(__DIR__))
         });
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // Helper deteksi konteks portal vs web
+        $checkContext = function (Request $request) {
+            $host = $request->getHost();
+            $clientDomain = env('CLIENT_DOMAIN');
+            $adminDomain = env('ADMIN_DOMAIN');
+
+            $isClient = $request->is('client') || $request->is('client/*') 
+                || ($clientDomain && $host === $clientDomain) 
+                || str_starts_with($host, 'client.');
+
+            $isAdmin = $request->is('velx') || $request->is('velx/*') 
+                || ($adminDomain && $host === $adminDomain) 
+                || str_starts_with($host, 'admin.');
+
+            return ['isClient' => $isClient, 'isAdmin' => $isAdmin, 'isPortal' => ($isClient || $isAdmin)];
+        };
         
         // Mencegat Error 404 (Not Found) & Model Not Found
-        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $e, Request $request) {
-            if ($request->is('velx') || $request->is('velx/*') || $request->is('client') || $request->is('client/*')) {
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $e, Request $request) use ($checkContext) {
+            if ($request->header('X-Inertia')) {
                 return \Inertia\Inertia::render('Error/Index', ['status' => 404])->toResponse($request)->setStatusCode(404);
             }
-            return response()->view('errors.404-web', [], 404);
+
+            $ctx = $checkContext($request);
+            if ($ctx['isClient'] && view()->exists('errors.404-client')) {
+                return response()->view('errors.404-client', [], 404);
+            }
+            if ($ctx['isAdmin'] && view()->exists('errors.404-admin')) {
+                return response()->view('errors.404-admin', [], 404);
+            }
+            if (view()->exists('errors.404-web')) {
+                return response()->view('errors.404-web', [], 404);
+            }
+            return response()->view('errors.404', [], 404);
         });
 
         // Mencegat Error 403 (Forbidden / Akses Ditolak)
         $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException $e, Request $request) {
-            if ($request->is('velx') || $request->is('velx/*') || $request->is('client') || $request->is('client/*')) {
+            if ($request->header('X-Inertia')) {
                 return \Inertia\Inertia::render('Error/Index', ['status' => 403])->toResponse($request)->setStatusCode(403);
             }
             return response()->view('errors.403', [], 403);
@@ -134,28 +175,41 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Mencegat Error 419 (CSRF Token Expired)
         $exceptions->render(function (\Illuminate\Session\TokenMismatchException $e, Request $request) {
-            // Jika terjadi pada route auth / login, redirect back agar form mendapatkan CSRF token baru secara mulus
-            if ($request->is('velx/login') || $request->is('client/login') || $request->is('login') || $request->is('*/login')) {
-                return back()->with('error', 'Sesi login telah diperbarui. Silakan masukkan kembali kredensial Anda.');
-            }
+            $host = $request->getHost();
+            $clientDomain = env('CLIENT_DOMAIN');
+            $isClient = $request->is('client') || $request->is('client/*') || ($clientDomain && $host === $clientDomain) || str_starts_with($host, 'client.');
+            $loginRoute = $isClient ? 'client.login' : 'admin.login';
 
-            // Jika request via Inertia, kembalikan ke halaman sebelumnya dengan flash message
+            // Jika terjadi pada route auth / login atau request via Inertia, refresh ke route login dengan CSRF token segar
             if ($request->header('X-Inertia')) {
-                return back()->with('error', 'Sesi Anda telah kedaluwarsa. Halaman telah diperbarui, silakan coba kembali.');
+                return \Inertia\Inertia::location(route($loginRoute));
             }
 
-            if ($request->is('velx') || $request->is('velx/*') || $request->is('client') || $request->is('client/*')) {
-                return \Inertia\Inertia::render('Error/Index', ['status' => 419])->toResponse($request)->setStatusCode(419);
+            if ($request->is('velx/login') || $request->is('client/login') || $request->is('login') || $request->is('*/login')) {
+                return redirect()->route($loginRoute)->with('error', 'Sesi formulir telah diperbarui. Silakan masukkan kembali kredensial Anda.');
             }
 
             return response()->view('errors.419', [], 419);
         });
 
-        // Mencegat Error 500 (Internal Server Error)
+        // Mencegat Error Server & Status Lainnya
         $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, Request $request) {
             $code = $e->getStatusCode();
-            
-            if ($request->is('velx') || $request->is('velx/*') || $request->is('client') || $request->is('client/*')) {
+
+            // Mencegat 419 (CSRF Mismatch / Sesi Kedaluwarsa)
+            if ($code === 419) {
+                $host = $request->getHost();
+                $clientDomain = env('CLIENT_DOMAIN');
+                $isClient = $request->is('client') || $request->is('client/*') || ($clientDomain && $host === $clientDomain) || str_starts_with($host, 'client.');
+                $loginRoute = $isClient ? 'client.login' : 'admin.login';
+
+                if ($request->header('X-Inertia')) {
+                    return \Inertia\Inertia::location(route($loginRoute));
+                }
+                return redirect()->route($loginRoute)->with('error', 'Sesi formulir telah kedaluwarsa. Silakan login kembali.');
+            }
+
+            if ($request->header('X-Inertia')) {
                 return \Inertia\Inertia::render('Error/Index', ['status' => $code])->toResponse($request)->setStatusCode($code);
             }
 
@@ -164,6 +218,12 @@ return Application::configure(basePath: dirname(__DIR__))
             }
             if ($code === 503 && view()->exists('errors.503')) {
                 return response()->view('errors.503', [], 503);
+            }
+            if ($code === 429 && view()->exists('errors.429')) {
+                return response()->view('errors.429', [], 429);
+            }
+            if ($code === 401 && view()->exists('errors.401')) {
+                return response()->view('errors.401', [], 401);
             }
         });
 

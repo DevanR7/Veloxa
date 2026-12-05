@@ -135,6 +135,7 @@ const rejectForm = useForm({ rejection_notes: '' });
 const revisionForm = useForm({ revision_notes: '' });
 
 const executeApprove = () => {
+    if (approveForm.processing) return;
     approveForm.post(route('admin.client-order-reviews.approve', props.order.order_id), {
         onSuccess: () => {
             isApproveModalOpen.value = false;
@@ -143,10 +144,12 @@ const executeApprove = () => {
 };
 
 const executeProcessToInvoice = () => {
+    if (processInvoiceForm.processing) return;
     processInvoiceForm.post(route('admin.client-order-reviews.processToInvoice', props.order.order_id));
 };
 
 const executeReject = () => {
+    if (rejectForm.processing) return;
     if (!rejectForm.rejection_notes.trim()) return alert("Alasan penolakan wajib diisi.");
     
     rejectForm.post(route('admin.client-order-reviews.reject', props.order.order_id), {
@@ -157,6 +160,7 @@ const executeReject = () => {
 };
 
 const executeRequestRevision = () => {
+    if (revisionForm.processing) return;
     if (!revisionForm.revision_notes.trim()) return alert("Catatan instruksi revisi wajib diisi.");
     
     revisionForm.post(route('admin.client-order-reviews.requestRevision', props.order.order_id), {
@@ -201,37 +205,37 @@ const hasPendingChangeRequest = computed(() => {
         <!-- Executive Stat Summary Banner (Grid 3 Stat Boxes) -->
         <div class="mb-6 grid grid-cols-1 md:grid-cols-3 gap-4">
             <!-- Box 1: Akumulasi Nilai SO -->
-            <div class="p-4 bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-xl border border-slate-800 shadow-xs flex items-center justify-between">
+            <div class="p-4 bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-md border border-slate-800 shadow-2xs flex items-center justify-between">
                 <div>
                     <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Total Tagihan Pesanan (SO)</span>
                     <h3 class="text-2xl font-black font-mono text-emerald-400">{{ formatCurrency(order.total_amount) }}</h3>
                 </div>
-                <div class="p-3 bg-slate-800/80 rounded-xl text-emerald-400 shrink-0">
+                <div class="p-3 bg-slate-800/80 rounded-md text-emerald-400 shrink-0">
                     <Calculator :size="22" />
                 </div>
             </div>
 
             <!-- Box 2: Total Komoditas Item -->
-            <div class="p-4 bg-white dark:bg-gray-900 rounded-xl border border-gray-150 dark:border-gray-800 shadow-xs flex items-center justify-between">
+            <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/80 dark:border-gray-700/60 shadow-2xs flex items-center justify-between">
                 <div>
                     <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1">Rincian Komoditas Item</span>
                     <h3 class="text-lg font-black font-mono text-gray-900 dark:text-white">
                         {{ order.items?.length || 0 }} Varian <span class="text-xs text-gray-400 font-normal">({{ totalUnitsCount }} Unit)</span>
                     </h3>
                 </div>
-                <div class="p-3 bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 rounded-xl shrink-0">
+                <div class="p-3 bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 rounded-md shrink-0">
                     <Package :size="22" />
                 </div>
             </div>
 
             <!-- Box 3: Pelanggan Pemesan -->
-            <div class="p-4 bg-white dark:bg-gray-900 rounded-xl border border-gray-150 dark:border-gray-800 shadow-xs flex items-center justify-between">
+            <div class="p-4 bg-white dark:bg-gray-900 rounded-md border border-gray-200/80 dark:border-gray-700/60 shadow-2xs flex items-center justify-between">
                 <div>
                     <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1">Pemesan (Klien)</span>
                     <h3 class="text-sm font-bold text-gray-900 dark:text-white truncate max-w-[200px]">{{ order.client?.client_name }}</h3>
                     <span class="text-[11px] text-gray-400 font-mono block mt-0.5">{{ formatDate(order.order_date) }}</span>
                 </div>
-                <div class="p-3 bg-amber-50 text-amber-600 dark:bg-amber-950/40 rounded-xl shrink-0">
+                <div class="p-3 bg-amber-50 text-amber-600 dark:bg-amber-950/40 rounded-md shrink-0">
                     <Store :size="22" />
                 </div>
             </div>
@@ -264,7 +268,7 @@ const hasPendingChangeRequest = computed(() => {
                             </div>
                         </div>
 
-                        <div class="p-4 bg-gray-50/70 dark:bg-gray-800/40 rounded-xl border border-gray-150 dark:border-gray-700 flex flex-col gap-1.5">
+                        <div class="p-4 bg-gray-50/70 dark:bg-gray-800/40 rounded-md border border-gray-200 dark:border-gray-700 shadow-2xs flex flex-col gap-1.5">
                             <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1"><Store :size="12"/> Pemesan (Klien)</span>
                             <span class="font-black text-base text-gray-900 dark:text-white">{{ order.client?.client_name }}</span>
                             <span class="text-xs text-gray-500 leading-relaxed">{{ order.client?.address || 'Alamat fisik pelanggan belum diatur.' }}</span>
@@ -273,7 +277,7 @@ const hasPendingChangeRequest = computed(() => {
                 </CardSection>
 
                 <CardSection title="Catatan & Instruksi Klien" :icon="FileText" class="border-t border-gray-100 dark:border-gray-800 pt-4">
-                    <div class="p-4 bg-amber-50/40 dark:bg-amber-900/10 rounded-xl border border-amber-200/60 dark:border-amber-800/50 text-xs text-gray-800 dark:text-gray-200 min-h-[50px] whitespace-pre-wrap font-mono">
+                    <div class="p-4 bg-amber-50/40 dark:bg-amber-900/10 rounded-md border border-amber-200/60 dark:border-amber-800/50 shadow-2xs text-xs text-gray-800 dark:text-gray-200 min-h-[50px] whitespace-pre-wrap font-mono">
                         {{ parsedNotesAndLogs.clientNotes || '[Tidak ada catatan instruksi khusus dari klien]' }}
                     </div>
                 </CardSection>
@@ -283,7 +287,7 @@ const hasPendingChangeRequest = computed(() => {
                         <div 
                             v-for="(log, idx) in parsedNotesAndLogs.systemLogs" 
                             :key="idx"
-                            class="p-3.5 rounded-xl border text-xs leading-relaxed"
+                            class="p-3.5 rounded-md border shadow-2xs text-xs leading-relaxed"
                             :class="{
                                 'bg-rose-50/60 border-rose-200 text-rose-900 dark:bg-rose-950/30 dark:border-rose-900/50 dark:text-rose-300': log.title.includes('Menolak') || log.title.includes('DITOLAK'),
                                 'bg-amber-50/60 border-amber-200 text-amber-900 dark:bg-amber-950/30 dark:border-amber-900/50 dark:text-amber-300': log.title.includes('Revisi'),
@@ -308,7 +312,7 @@ const hasPendingChangeRequest = computed(() => {
                 <CardWrapper v-if="order.status === 'pending_review'" class="border-t-4 border-t-primary-600 shadow-sm">
                     <CardSection title="Keputusan Admin" :icon="PackageCheck">
                         <div v-if="hasPendingChangeRequest" class="flex flex-col gap-3">
-                            <div class="p-4 bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 rounded-xl text-center">
+                            <div class="p-4 bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 rounded-md shadow-2xs text-center">
                                 <AlertCircle :size="28" class="text-rose-600 dark:text-rose-400 mx-auto mb-2" />
                                 <h4 class="font-bold text-rose-900 dark:text-rose-200 text-sm">Menunggu Tinjauan Ajuan Klien</h4>
                                 <p class="text-xs text-rose-700 dark:text-rose-400 mt-1 mb-3 leading-relaxed">
@@ -369,7 +373,7 @@ const hasPendingChangeRequest = computed(() => {
                 </CardWrapper>
 
                 <CardWrapper v-else-if="order.status === 'revision_requested'">
-                    <div class="p-5 bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl flex flex-col items-center justify-center text-center">
+                    <div class="p-5 bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-md shadow-2xs flex flex-col items-center justify-center text-center">
                         <FileEdit :size="28" class="text-amber-600 dark:text-amber-400 mb-2" />
                         <h4 class="font-bold text-amber-900 dark:text-amber-200 text-sm">Menunggu Persetujuan Revisi Klien</h4>
                         <p class="text-xs text-amber-700 dark:text-amber-400 mt-1 leading-relaxed">Instruksi revisi telah dikirimkan ke Klien untuk ditanggapi melalui portal mereka.</p>
@@ -388,7 +392,7 @@ const hasPendingChangeRequest = computed(() => {
                 </CardWrapper>
 
                 <CardWrapper v-else-if="order.status === 'invoiced'">
-                    <div class="p-5 bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-xl flex flex-col items-center justify-center text-center">
+                    <div class="p-5 bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-md shadow-2xs flex flex-col items-center justify-center text-center">
                         <CheckCircle :size="28" class="text-blue-600 dark:text-blue-400 mb-2" />
                         <h4 class="font-bold text-blue-900 dark:text-blue-200 text-sm">Telah Diproses ke Invoice</h4>
                         <p class="text-xs text-blue-700 dark:text-blue-400 mt-1 mb-4">Pesanan ini telah diteruskan menjadi Invoice.</p>
@@ -400,7 +404,7 @@ const hasPendingChangeRequest = computed(() => {
 
                 <CardWrapper v-else class="border-t-4 border-t-amber-500 shadow-xs">
                     <CardSection title="Informasi Status Pesanan" :icon="AlertCircle">
-                        <div class="p-4 bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl text-xs text-amber-800 dark:text-amber-300 leading-relaxed space-y-1.5">
+                        <div class="p-4 bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-md shadow-2xs text-xs text-amber-800 dark:text-amber-300 leading-relaxed space-y-1.5">
                             <h4 class="font-bold text-amber-900 dark:text-amber-200 text-sm">
                                 {{ order.status === 'draft' ? 'Pesanan Dibatalkan Klien (Kembali ke Draft)' : `Status Pesanan: ${order.status}` }}
                             </h4>
@@ -417,7 +421,7 @@ const hasPendingChangeRequest = computed(() => {
             <!-- DAFTAR ITEM BARANG (xl:col-span-3) -->
             <CardWrapper class="xl:col-span-3">
                 <CardSection title="Rincian Komoditas Item Pesanan" :icon="ShoppingBag">
-                    <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg mt-2">
+                    <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-md mt-2">
                         <table class="w-full text-left text-sm text-gray-600 whitespace-nowrap">
                             <thead class="text-[11px] text-gray-500 uppercase bg-gray-50 dark:bg-gray-800 dark:text-gray-300 border-b border-gray-200 dark:border-gray-700">
                                 <tr>
@@ -474,7 +478,7 @@ const hasPendingChangeRequest = computed(() => {
                         <div 
                             v-for="req in order.change_requests" 
                             :key="req.request_id"
-                            class="p-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/40"
+                            class="p-4 rounded-md border border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/40 shadow-2xs"
                         >
                             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                                 <div class="flex items-center gap-2">
@@ -572,7 +576,7 @@ const hasPendingChangeRequest = computed(() => {
     <BottomSheet :show="isApproveModalOpen" header="Konfirmasi Persetujuan Pesanan" maxWidth="32rem" @close="isApproveModalOpen = false">
         <div class="p-2 space-y-4">
             <div class="flex items-start gap-3">
-                <div class="p-2 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 rounded-lg shrink-0 border border-emerald-200 dark:border-emerald-800">
+                <div class="p-2 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 rounded-md shrink-0 border border-emerald-200 dark:border-emerald-800">
                     <CheckCircle :size="24" />
                 </div>
                 <p class="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">

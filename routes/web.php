@@ -51,4 +51,30 @@ Route::get('/setup-storage', function () {
 
 Route::post('/locale', [\App\Http\Controllers\LocaleController::class, 'switch'])->name('locale.switch');
 
+// Route Preview Khusus Pengujian Tampilan Error Blade (Termasuk 401 & 429)
+Route::get('/error-preview/{code}', function ($code) {
+    $views = [
+        '401' => 'errors.401',
+        '403' => 'errors.403',
+        '404' => 'errors.404',
+        '404-admin' => 'errors.404-admin',
+        '404-client' => 'errors.404-client',
+        '404-web' => 'errors.404-web',
+        '419' => 'errors.419',
+        '429' => 'errors.429',
+        '500' => 'errors.500',
+        '503' => 'errors.503',
+    ];
+
+    abort_unless(isset($views[$code]), 404, 'View error tidak ditemukan.');
+
+    return view($views[$code]);
+});
+
+// Route Preview Khusus Pengujian Tampilan Error Inertia Vue SPA
+Route::get('/inertia-error-preview/{code}', function ($code) {
+    return \Inertia\Inertia::render('Error/Index', ['status' => (int)$code]);
+});
+
 require __DIR__.'/auth.php';
+

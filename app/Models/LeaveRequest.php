@@ -8,16 +8,24 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use App\Traits\HasDocumentNumbering;
+use App\Traits\LogsActivity;
 
 class LeaveRequest extends Model
 {
-    use HasFactory, SoftDeletes, HasDocumentNumbering;
+    use HasFactory, SoftDeletes, HasDocumentNumbering, LogsActivity;
 
     protected $primaryKey = 'leave_request_id';
 
     protected $fillable = [
-        'employee_id', 'leave_type_id', 'start_date', 'end_date',
-        'total_days', 'reason', 'status', 'rejection_reason'
+        'request_number',
+        'employee_id',
+        'leave_type_id',
+        'start_date',
+        'end_date',
+        'total_days',
+        'reason',
+        'status',
+        'rejection_reason'
     ];
 
     protected $casts = [

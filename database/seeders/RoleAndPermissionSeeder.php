@@ -58,6 +58,7 @@ class RoleAndPermissionSeeder extends Seeder
             'view-fixed-assets', 'create-fixed-assets', 'edit-fixed-assets', 'delete-fixed-assets',
             'view-bank-accounts', 'create-bank-accounts', 'edit-bank-accounts', 'delete-bank-accounts',
             'view-payment-methods', 'create-payment-methods', 'edit-payment-methods', 'delete-payment-methods',
+            'view-shipping-providers', 'create-shipping-providers', 'edit-shipping-providers', 'delete-shipping-providers',
             'view-taxes', 'create-taxes', 'edit-taxes', 'delete-taxes',
             
             // --- Payments & Clearance (Pembayaran) ---
@@ -97,9 +98,9 @@ class RoleAndPermissionSeeder extends Seeder
             'view-job-titles', 'create-job-titles', 'edit-job-titles', 'delete-job-titles',
             'view-employees', 'create-employees', 'edit-employees', 'delete-employees',
             'view-employee-contracts', 'create-employee-contracts', 'edit-employee-contracts', 'delete-employee-contracts',
-            'view-payroll', 'generate-payroll', 'approve-payroll', 'pay-payroll', 'void-payroll',
-            'view-reimbursements', 'create-reimbursements', 'approve-reimbursements', 'pay-reimbursements',
-            'view-leaves', 'create-leaves', 'approve-leaves',
+            'view-payroll', 'create-payroll', 'edit-payroll', 'delete-payroll', 'generate-payroll', 'approve-payroll', 'pay-payroll', 'void-payroll',
+            'view-reimbursements', 'create-reimbursements', 'edit-reimbursements', 'delete-reimbursements', 'approve-reimbursements', 'reject-reimbursements', 'pay-reimbursements', 'void-reimbursements',
+            'view-leaves', 'create-leaves', 'edit-leaves', 'delete-leaves', 'approve-leaves', 'reject-leaves', 'cancel-leaves',
             'view-shifts', 'create-shifts', 'edit-shifts', 'delete-shifts',
             'view-overtime-requests', 'create-overtime-requests', 'approve-overtime-requests',
 

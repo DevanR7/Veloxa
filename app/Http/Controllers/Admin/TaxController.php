@@ -26,10 +26,11 @@ class TaxController extends Controller implements HasMiddleware
 
     public function index(Request $request): Response
     {
+        $status = $request->query('status', 'active');
         $query = Tax::query();
 
         // Filter Sampah
-        if ($request->get('status') === 'trash') {
+        if ($status === 'trash') {
             $query->onlyTrashed();
         }
 
@@ -38,11 +39,31 @@ class TaxController extends Controller implements HasMiddleware
             $query->where('name', 'like', '%' . $request->search . '%');
         }
 
-        $taxes = $query->latest()->paginate(request('per_page', 10))->withQueryString();
+        $taxes = $query->orderBy('name', 'asc')
+            ->paginate($request->query('per_page', 10))
+            ->withQueryString()
+            ->through(function ($tax) {
+                $activityCount = $tax->getActivityHistoryCount();
+                return [
+                    'id' => $tax->id,
+                    'name' => $tax->name,
+                    'rate' => (float) $tax->rate,
+                    'tax_type' => $tax->tax_type,
+                    'is_withholding' => (bool) $tax->is_withholding,
+                    'is_active' => (bool) $tax->is_active,
+                    'deleted_at' => $tax->deleted_at?->format('d/m/Y H:i'),
+                    'activity_count' => $activityCount,
+                    'can_force_delete' => $activityCount === 0,
+                    'created_at' => $tax->created_at?->format('d/m/Y H:i'),
+                ];
+            });
 
         return Inertia::render('Taxes/Index', [
             'taxes' => $taxes,
-            'filters' => $request->only(['search', 'status'])
+            'filters' => [
+                'search' => $request->query('search', ''),
+                'status' => $status,
+            ]
         ]);
     }
 
@@ -96,30 +117,38 @@ class TaxController extends Controller implements HasMiddleware
 
     public function destroy(Tax $tax): RedirectResponse
     {
+        $name = $tax->name;
         $tax->delete();
-        return redirect()->route('admin.taxes.index')->with('success', 'Tarif pajak dipindahkan ke sampah.');
+        return redirect()->route('admin.taxes.index')->with('success', "Tarif pajak [{$name}] berhasil dipindahkan ke Arsip.");
     }
 
     public function restore($id): RedirectResponse
     {
         $tax = Tax::onlyTrashed()->findOrFail($id);
+        $name = $tax->name;
         $tax->restore();
 
         return redirect()->route('admin.taxes.index', ['status' => 'trash'])
-            ->with('success', 'Tarif pajak berhasil dipulihkan.');
+            ->with('success', "Tarif pajak [{$name}] berhasil dipulihkan.");
     }
 
     public function forceDelete($id): RedirectResponse
     {
-        $tax = Tax::onlyTrashed()->findOrFail($id);
+        $tax = Tax::withTrashed()->findOrFail($id);
+
+        if (!$tax->trashed()) {
+            return back()->with('error', 'Gagal Hapus Permanen: Tarif pajak harus diarsipkan terlebih dahulu sebelum dapat dihapus permanen.');
+        }
         
-        if ($tax->invoices()->count() > 0) {
-            return back()->with('error', 'Gagal: Pajak ini masih terikat dengan data Invoice historis. Tidak bisa dihapus permanen.');
+        if (!$tax->canBeForceDeleted()) {
+            $count = $tax->getActivityHistoryCount();
+            return back()->with('error', "Gagal Hapus Permanen: Tarif pajak [{$tax->name}] masih terikat dengan data transaksi Invoice atau Purchase Order historis ({$count} dokumen). Demi kepatuhan audit perpajakan, tarif ini hanya boleh diarsipkan.");
         }
 
+        $name = $tax->name;
         $tax->forceDelete();
 
         return redirect()->route('admin.taxes.index', ['status' => 'trash'])
-            ->with('success', 'Tarif pajak dihapus permanen.');
+            ->with('success', "Tarif pajak [{$name}] berhasil dihapus permanen dari sistem.");
     }
 }

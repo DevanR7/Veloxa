@@ -20,6 +20,13 @@
     <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 15px;">
         <tr>
             <td width="55%" valign="top">
+                @php
+                    $soLogo = \App\Models\Setting::getValue('company_logo_full');
+                    $soLogoUrl = !empty($soLogo) && \Illuminate\Support\Facades\Storage::disk('public')->exists($soLogo)
+                        ? asset('storage/' . $soLogo)
+                        : asset('images/TDS-side-text.png');
+                @endphp
+                <img src="{{ $soLogoUrl }}" alt="Logo" style="height: 32px; max-width: 180px; object-fit: contain; margin-bottom: 4px;" onerror="this.style.display='none'"><br>
                 <span class="company-name">{{ \App\Models\Setting::getValue('company_name', 'Trois Dinamika Sentosa') }}</span><br>
                 <span style="font-size: 8.5pt; color: #475569;">
                     {{ \App\Models\Setting::getValue('company_address', 'Permata Batursari Blok K3 No. 15, Plamongan Indah') }}<br>

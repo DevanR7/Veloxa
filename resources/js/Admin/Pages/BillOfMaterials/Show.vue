@@ -76,7 +76,11 @@ const openStatusModal = (status, title, desc) => {
     showStatusModal.value = true;
 };
 
+const isSubmittingStatus = ref(false);
+const isDeleting = ref(false);
+
 const executeStatusChange = () => {
+    isSubmittingStatus.value = true;
     router.patch(route('admin.bill-of-materials.status', props.bom.id), {
         action: targetStatus.value,
         reason: statusReason.value
@@ -84,6 +88,10 @@ const executeStatusChange = () => {
         preserveScroll: true,
         onSuccess: () => {
             showStatusModal.value = false;
+            isSubmittingStatus.value = false;
+        },
+        onError: () => {
+            isSubmittingStatus.value = false;
         }
     });
 };
@@ -91,9 +99,14 @@ const executeStatusChange = () => {
 // Modal Hapus BOM
 const showDeleteModal = ref(false);
 const executeDelete = () => {
+    isDeleting.value = true;
     router.delete(route('admin.bill-of-materials.destroy', props.bom.id), {
         onSuccess: () => {
             showDeleteModal.value = false;
+            isDeleting.value = false;
+        },
+        onError: () => {
+            isDeleting.value = false;
         }
     });
 };
@@ -286,7 +299,7 @@ const actionMenuItems = computed(() => {
                     variant="rose"
                     :icon="XCircle"
                 >
-                    <div v-if="bom.rejection_reason" class="mt-3 p-3 bg-rose-50 dark:bg-rose-900/20 border border-rose-100 dark:border-rose-900/30 rounded-lg text-xs">
+                    <div v-if="bom.rejection_reason" class="mt-3 p-3 bg-rose-50 dark:bg-rose-900/20 border border-rose-100 dark:border-rose-900/30 rounded-md text-xs">
                         <strong class="text-rose-700 dark:text-rose-400 block mb-1">Catatan Penolakan:</strong>
                         <span class="text-rose-600 dark:text-rose-300">{{ bom.rejection_reason }}</span>
                     </div>
@@ -380,7 +393,7 @@ const actionMenuItems = computed(() => {
 
                 <!-- SECTION: MATERIAL BREAKDOWN -->
                 <CardSection title="Komposisi Bahan Baku (BOM Items)" :icon="Boxes">
-                    <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg">
+                    <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-md">
                         <table class="w-full text-xs text-left">
                             <thead class="text-[11px] font-bold uppercase bg-gray-50 dark:bg-gray-800/80 border-b border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300">
                                 <tr>
@@ -420,7 +433,7 @@ const actionMenuItems = computed(() => {
             <CardWrapper v-if="bom.approvals && bom.approvals.length > 0">
                 <CardSection title="Riwayat Persetujuan (Approval Logs)" :icon="Clock">
                     <div class="space-y-4">
-                        <div v-for="approval in bom.approvals" :key="approval.approval_id" class="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-800 text-sm">
+                        <div v-for="approval in bom.approvals" :key="approval.approval_id" class="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-md border border-gray-100 dark:border-gray-800 text-sm">
                             <div class="flex items-center gap-2 mb-2 font-bold">
                                 <span v-if="approval.status === 'approved'" class="text-emerald-600"><CheckCircle2 :size="16" class="inline" /> Disetujui</span>
                                 <span v-else-if="approval.status === 'rejected'" class="text-rose-600"><XCircle :size="16" class="inline" /> Ditolak</span>
@@ -474,18 +487,22 @@ const actionMenuItems = computed(() => {
                 </div>
 
                 <div class="flex justify-end gap-3 border-t border-gray-150 dark:border-gray-800 pt-4">
-                    <SecondaryButton label="Batal" @click="showStatusModal = false" type="button" />
+                    <SecondaryButton label="Batal" @click="showStatusModal = false" :disabled="isSubmittingStatus" type="button" />
                     <DangerButton 
                         v-if="['rejected', 'inactive', 'void'].includes(targetStatus)"
                         @click="executeStatusChange" 
                         :label="targetStatus === 'rejected' ? 'Ya, Tolak Dokumen' : 'Ya, Batalkan Formula'"
                         :icon="XCircle"
+                        :isLoading="isSubmittingStatus"
+                        :disabled="isSubmittingStatus"
                     />
                     <PrimaryButton 
                         v-else
                         @click="executeStatusChange" 
                         label="Ya, Lanjutkan" 
                         :icon="CheckCircle2"
+                        :isLoading="isSubmittingStatus"
+                        :disabled="isSubmittingStatus"
                         class="!bg-sky-600 hover:!bg-sky-700 !border-sky-600"
                     />
                 </div>
@@ -515,8 +532,8 @@ const actionMenuItems = computed(() => {
                 </p>
 
                 <div class="flex justify-end gap-3 border-t border-gray-150 dark:border-gray-800 pt-4">
-                    <SecondaryButton label="Batal" @click="showDeleteModal = false" type="button" />
-                    <DangerButton @click="executeDelete" :icon="Trash2" label="Ya, Hapus Formula" />
+                    <SecondaryButton label="Batal" @click="showDeleteModal = false" :disabled="isDeleting" type="button" />
+                    <DangerButton @click="executeDelete" :icon="Trash2" label="Ya, Hapus Formula" :isLoading="isDeleting" :disabled="isDeleting" />
                 </div>
             </div>
         </BottomSheet>

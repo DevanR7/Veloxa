@@ -6,7 +6,6 @@ import throttle from 'lodash/throttle';
 
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
-import CardWrapper from '@/Components/Card/CardWrapper.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
 import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import DataTable from '@/Components/UI/DataTable.vue';
@@ -16,10 +15,25 @@ import TableActionButton from '@/Components/UI/TableActionButton.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
 import SelectInput from '@/Components/Form/SelectInput.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
+import FolderTabCounter from '@/Components/UI/FolderTabCounter.vue';
 import Modal from '@/Components/UI/Modal.vue';
 import BottomSheet from '@/Components/UI/BottomSheet.vue';
 import Column from 'primevue/column';
-import { Plus, Edit, Trash2, Ban, Search, FileText, Globe, MapPin, CheckCircle, Clock, Eye } from 'lucide-vue-next';
+import { 
+    Plus, 
+    Edit, 
+    Trash2, 
+    Ban, 
+    Search, 
+    FileText, 
+    Globe, 
+    MapPin, 
+    CheckCircle2, 
+    Clock, 
+    Eye, 
+    FilterX, 
+    AlertTriangle 
+} from 'lucide-vue-next';
 
 const props = defineProps({
     logs: Object,
@@ -43,50 +57,56 @@ const viewDetail = (item) => {
 
 const statusOptions = [
     { label: 'Semua', value: null, icon: FileText },
-    { label: 'Tepat Waktu', value: 'on_time', icon: CheckCircle },
+    { label: 'Tepat Waktu', value: 'on_time', icon: CheckCircle2 },
     { label: 'Terlambat', value: 'late', icon: Clock },
     { label: 'Dibatalkan', value: 'cancelled', icon: Ban },
 ];
 
-// Build session options for SelectInput
-const sessionOptions = computed(() => [
-    { label: 'Semua Sesi', value: null },
-    ...(props.sessions ?? []).map(s => ({ label: s.name, value: s.id })),
-]);
+// Standardized branch options
+const branchOptions = computed(() => (props.branches ?? []).map(b => ({ label: b.name, value: b.id })));
+
+// Standardized session options
+const sessionOptions = computed(() => (props.sessions ?? []).map(s => ({ label: s.name, value: s.id })));
+
+const clearFilters = () => {
+    search.value = '';
+    sessionFilter.value = null;
+    branchId.value = '';
+};
 
 watch(search, throttle((val) => {
     router.get(route('admin.presence-logs.index'), {
-        search: val,
-        session_id: sessionFilter.value,
-        status: statusFilter.value,
-        branch_id: branchId.value || null,
+        search: val || undefined,
+        session_id: sessionFilter.value || undefined,
+        status: statusFilter.value || undefined,
+        branch_id: branchId.value || undefined,
     }, { preserveState: true, replace: true });
 }, 300));
 
 watch(sessionFilter, (val) => {
     router.get(route('admin.presence-logs.index'), {
-        search: search.value,
-        session_id: val,
-        status: statusFilter.value,
-        branch_id: branchId.value || null,
+        search: search.value || undefined,
+        session_id: val || undefined,
+        status: statusFilter.value || undefined,
+        branch_id: branchId.value || undefined,
     }, { preserveState: true });
 });
 
 watch(statusFilter, (val) => {
     router.get(route('admin.presence-logs.index'), {
-        search: search.value,
-        session_id: sessionFilter.value,
-        status: val,
-        branch_id: branchId.value || null,
+        search: search.value || undefined,
+        session_id: sessionFilter.value || undefined,
+        status: val || undefined,
+        branch_id: branchId.value || undefined,
     }, { preserveState: true });
 });
 
 watch(branchId, (val) => {
     router.get(route('admin.presence-logs.index'), {
-        search: search.value,
-        session_id: sessionFilter.value,
-        status: statusFilter.value,
-        branch_id: val || null,
+        search: search.value || undefined,
+        session_id: sessionFilter.value || undefined,
+        status: statusFilter.value || undefined,
+        branch_id: val || undefined,
     }, { preserveState: true });
 });
 
@@ -94,14 +114,14 @@ const onPageChange = (event) => {
     router.get(route('admin.presence-logs.index'), {
         page: event.page + 1,
         per_page: event.rows,
-        search: search.value,
-        session_id: sessionFilter.value,
-        status: statusFilter.value,
-        branch_id: branchId.value || null,
+        search: search.value || undefined,
+        session_id: sessionFilter.value || undefined,
+        status: statusFilter.value || undefined,
+        branch_id: branchId.value || undefined,
     }, { preserveState: true, preserveScroll: true });
 };
 
-const paginatorFirst = computed(() => ((props.logs.current_page - 1) * props.logs.per_page));
+const paginatorFirst = computed(() => ((props.logs?.current_page - 1) * props.logs?.per_page));
 
 const deleteForm = useForm({});
 const showDeleteModal = ref(false);
@@ -168,43 +188,57 @@ const getLogStatusLabel = (status) => {
             </Link>
         </PageHeader>
 
-        <CardWrapper>
-            <!-- Toolbar -->
-            <div class="p-4 border-b border-gray-150 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 space-y-4 rounded-t-2xl">
-                <!-- Switcher Row -->
+        <!-- Jendolan Folder Tab: Indikator Data (Melandai di Kiri, Rata Kanan) -->
+        <FolderTabCounter
+            v-if="logs"
+            :current="logs.data?.length || 0"
+            :total="logs.total || 0"
+            label="Log Presensi"
+        />
+
+        <!-- Container Utama Modern Classic ERP (rounded-b-md rounded-tl-md rounded-tr-none) -->
+        <div class="bg-white dark:bg-gray-900 rounded-b-md rounded-tl-md rounded-tr-none border border-gray-200/90 dark:border-gray-800 shadow-xs relative">
+            <!-- Filter Toolbar (Two-tier layout: TabSwitcher on top, Filters on bottom) -->
+            <div class="p-4 bg-gray-50/50 dark:bg-gray-800/30 rounded-tl-md space-y-3">
+                <!-- Baris 1: Switcher Status Row -->
                 <div class="flex items-center">
                     <TabSwitcher v-model="statusFilter" :options="statusOptions" />
                 </div>
                 
-                <!-- Divider -->
-                <div class="border-t border-gray-150 dark:border-gray-850/60 -mx-4"></div>
+                <!-- Divider tipis memisahkan kategori global & filter kondisional -->
+                <div class="border-t border-gray-150 dark:border-gray-800 -mx-4"></div>
                 
-                <!-- Filters Row -->
-                <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
-                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
-                        <SelectInput
-                            v-if="branches && branches.length > 0"
-                            v-model="branchId"
-                            :options="branches"
-                            optionLabel="name"
-                            optionValue="id"
-                            placeholder="Semua Cabang"
-                            class="!w-full sm:!w-44 text-xs"
-                            showClear
-                            filter
-                        />
-                        <div class="w-full sm:w-64 shrink-0">
+                <!-- Baris 2: Filters Row (Search, Cabang, Sesi, Reset) -->
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto flex-1">
+                        <div class="w-full sm:w-72">
+                            <TextInput v-model="search" :leftIcon="Search" placeholder="Cari nama karyawan..." />
+                        </div>
+                        <div v-if="branches && branches.length > 0" class="w-full sm:w-48">
+                            <SelectInput
+                                v-model="branchId"
+                                :options="branchOptions"
+                                placeholder="Semua Cabang"
+                                showClear
+                                filter
+                            />
+                        </div>
+                        <div class="w-full sm:w-56">
                             <SelectInput
                                 v-model="sessionFilter"
                                 :options="sessionOptions"
-                                optionLabel="label"
-                                optionValue="value"
-                                placeholder="Filter Sesi..."
+                                placeholder="Semua Sesi"
+                                showClear
+                                filter
                             />
                         </div>
-                    </div>
-                    <div class="w-full sm:w-80 shrink-0">
-                        <TextInput v-model="search" :leftIcon="Search" placeholder="Cari nama karyawan..." />
+                        <SecondaryButton
+                            v-if="branchId || sessionFilter || search"
+                            @click="clearFilters"
+                            :icon="FilterX"
+                            label="Reset"
+                            class="!px-3 text-xs shrink-0"
+                        />
                     </div>
                 </div>
             </div>
@@ -215,7 +249,7 @@ const getLogStatusLabel = (status) => {
                     <DataTable :value="logs.data" dataKey="id" :paginator="false" hoverableRows>
                         <Column header="Karyawan / Staf">
                             <template #body="{ data }">
-                                <div class="font-semibold text-gray-950 dark:text-gray-100">{{ data.employee ? `${data.employee.first_name} ${data.employee.last_name || ''}`.trim() : 'Unknown' }}</div>
+                                <div class="font-semibold text-gray-955 dark:text-gray-100">{{ data.employee ? `${data.employee.first_name} ${data.employee.last_name || ''}`.trim() : 'Unknown' }}</div>
                             </template>
                         </Column>
                         <Column v-if="branches && branches.length > 0" header="Cabang" style="min-width: 10rem">
@@ -336,52 +370,94 @@ const getLogStatusLabel = (status) => {
 
             <!-- Paginator -->
             <DataTablePaginator
-                v-if="logs.total > 0"
+                v-if="logs && logs.total > 0"
                 :totalRecords="logs.total"
                 :rows="logs.per_page"
                 :first="paginatorFirst"
                 @page="onPageChange"
             />
-        </CardWrapper>
+        </div>
 
-        <!-- Delete Modal -->
-        <BottomSheet :show="showDeleteModal" header="Hapus Data Presensi" maxWidth="32rem" @close="showDeleteModal = false">
-            <p class="text-slate-600 dark:text-slate-400 text-sm">
-                Apakah Anda yakin ingin menghapus data presensi ini secara permanen?
-                Tindakan ini tidak dapat dibatalkan.
-            </p>
-            <template #footer>
-                <div class="flex justify-end gap-3 w-full">
-                    <SecondaryButton label="Batal" @click="showDeleteModal = false" />
-                    <PrimaryButton label="Hapus Permanen" :isLoading="deleteForm.processing" @click="executeDelete" severity="danger" />
+        <!-- MODAL KONFIRMASI HAPUS PERMANEN (Rule 7: Red Danger Dialog) -->
+        <BottomSheet
+            :show="showDeleteModal"
+            header="Hapus Data Presensi"
+            maxWidth="30rem"
+            @close="showDeleteModal = false"
+        >
+            <div class="p-5 space-y-4">
+                <div class="flex items-center gap-3 text-red-600 dark:text-red-400">
+                    <div class="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center shrink-0">
+                        <Trash2 :size="20" />
+                    </div>
+                    <div>
+                        <h4 class="text-sm font-bold text-gray-900 dark:text-white">Hapus Log Presensi Permanen?</h4>
+                        <p class="text-xs text-gray-500">Tindakan ini permanen dan tidak dapat dibatalkan</p>
+                    </div>
                 </div>
-            </template>
-        </BottomSheet>
 
-        <!-- Cancel Modal -->
-        <BottomSheet :show="showCancelModal" header="Batalkan Presensi" maxWidth="32rem" @close="showCancelModal = false">
-            <div class="space-y-3 text-left">
-                <p class="text-sm text-gray-650 dark:text-gray-400">
-                    Apakah Anda yakin ingin membatalkan data kehadiran staf ini?
-                </p>
-                <div v-if="itemToCancel" class="p-3 bg-gray-50 dark:bg-gray-800/40 rounded-lg border border-gray-150 dark:border-gray-800 text-xs">
-                    <p class="font-semibold text-gray-955 dark:text-white">
-                        {{ itemToCancel.employee ? `${itemToCancel.employee.first_name} ${itemToCancel.employee.last_name || ''}`.trim() : 'Unknown' }}
+                <div class="p-3.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/50 rounded-md text-xs text-red-800 dark:text-red-300 leading-relaxed space-y-1">
+                    <p class="font-bold flex items-center gap-1.5">
+                        <AlertTriangle :size="14" class="shrink-0" />
+                        Peringatan Berbahaya:
                     </p>
-                    <p class="text-gray-550 dark:text-gray-400 mt-1">
-                        Sesi: {{ itemToCancel.session?.name ?? '-' }}
+                    <p v-if="itemToDelete">
+                        Catatan kehadiran staf <strong>"{{ itemToDelete.employee ? `${itemToDelete.employee.first_name} ${itemToDelete.employee.last_name || ''}`.trim() : 'Unknown' }}"</strong> pada sesi <strong>"{{ itemToDelete.session?.name ?? '-' }}"</strong> ({{ formatDateTime(itemToDelete.attended_at) }}) akan dihapus secara permanen dari basis data.
                     </p>
-                    <p class="text-gray-550 dark:text-gray-550 font-mono mt-0.5">
-                        Waktu: {{ formatDateTime(itemToCancel.attended_at) }}
-                    </p>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-2 border-t border-gray-150 dark:border-gray-800">
+                    <SecondaryButton label="Batal" @click="showDeleteModal = false" :disabled="deleteForm.processing" />
+                    <PrimaryButton
+                        label="Ya, Hapus Permanen"
+                        :icon="Trash2"
+                        severity="danger"
+                        :isLoading="deleteForm.processing"
+                        @click="executeDelete"
+                    />
                 </div>
             </div>
-            <template #footer>
-                <div class="flex justify-end gap-3">
-                    <SecondaryButton label="Batal" @click="showCancelModal = false" />
-                    <PrimaryButton label="Ya, Batalkan" :isLoading="cancelForm.processing" @click="executeCancel" severity="warn" />
+        </BottomSheet>
+
+        <!-- MODAL BATALKAN PRESENSI (Rule 7: Amber Warning Dialog) -->
+        <BottomSheet
+            :show="showCancelModal"
+            header="Batalkan Presensi"
+            maxWidth="30rem"
+            @close="showCancelModal = false"
+        >
+            <div class="p-5 space-y-4">
+                <div class="flex items-center gap-3 text-amber-600 dark:text-amber-400">
+                    <div class="w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center shrink-0">
+                        <Ban :size="20" />
+                    </div>
+                    <div>
+                        <h4 class="text-sm font-bold text-gray-900 dark:text-white">Batalkan Presensi Staf?</h4>
+                        <p class="text-xs text-gray-500">Status kehadiran akan diubah menjadi Dibatalkan</p>
+                    </div>
                 </div>
-            </template>
+
+                <div class="p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-md text-xs text-amber-800 dark:text-amber-300 leading-relaxed space-y-1">
+                    <p class="font-bold flex items-center gap-1.5">
+                        <AlertTriangle :size="14" class="shrink-0" />
+                        Konfirmasi Pembatalan:
+                    </p>
+                    <p v-if="itemToCancel">
+                        Kehadiran staf <strong>"{{ itemToCancel.employee ? `${itemToCancel.employee.first_name} ${itemToCancel.employee.last_name || ''}`.trim() : 'Unknown' }}"</strong> untuk sesi <strong>"{{ itemToCancel.session?.name ?? '-' }}"</strong> pada <strong>{{ formatDateTime(itemToCancel.attended_at) }}</strong> akan dibatalkan.
+                    </p>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-2 border-t border-gray-150 dark:border-gray-800">
+                    <SecondaryButton label="Batal" @click="showCancelModal = false" :disabled="cancelForm.processing" />
+                    <PrimaryButton
+                        label="Ya, Batalkan Presensi"
+                        :icon="Ban"
+                        severity="warn"
+                        :isLoading="cancelForm.processing"
+                        @click="executeCancel"
+                    />
+                </div>
+            </div>
         </BottomSheet>
 
         <!-- Detail Modal -->

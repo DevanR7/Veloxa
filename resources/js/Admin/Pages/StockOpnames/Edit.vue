@@ -73,7 +73,7 @@ const handleSaveDraft = () => {
                 
                 <!-- Sidebar Metadata Draft (lg:col-span-1) -->
                 <div class="lg:col-span-1 space-y-4">
-                    <CardWrapper class="p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
+                    <CardWrapper class="p-5 bg-white dark:bg-slate-900 border border-gray-200/90 dark:border-gray-800 rounded-md shadow-2xs">
                         <h3 class="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-4 border-b border-slate-100 dark:border-slate-800 pb-2">Informasi Dokumen</h3>
                         
                         <div class="space-y-4 text-xs">
@@ -102,7 +102,7 @@ const handleSaveDraft = () => {
                     </CardWrapper>
 
                     <!-- Catatan Dokumen Card -->
-                    <CardWrapper class="p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
+                    <CardWrapper class="p-5 bg-white dark:bg-slate-900 border border-gray-200/90 dark:border-gray-800 rounded-md shadow-2xs">
                         <div class="flex items-center gap-2 mb-3 border-b border-slate-100 dark:border-slate-800 pb-2">
                             <FileText :size="14" class="text-slate-400" />
                             <h3 class="text-[11px] font-bold uppercase tracking-widest text-slate-400">Catatan / Keterangan</h3>
@@ -116,7 +116,7 @@ const handleSaveDraft = () => {
                         />
                     </CardWrapper>
 
-                    <div class="p-4 bg-amber-50 dark:bg-amber-950/30 rounded-lg border border-amber-200 dark:border-amber-900/50 flex flex-col gap-2.5">
+                    <div class="p-4 bg-amber-50 dark:bg-amber-950/30 rounded-md border border-amber-200 dark:border-amber-900/50 shadow-2xs flex flex-col gap-2.5">
                         <div class="flex items-center gap-2 text-amber-700 dark:text-amber-400">
                             <AlertCircle :size="16" class="shrink-0" />
                             <h4 class="font-bold text-xs">Status: Stock Freeze Aktif</h4>

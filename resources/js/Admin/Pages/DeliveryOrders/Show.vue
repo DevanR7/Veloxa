@@ -16,16 +16,21 @@ import WorkflowActionCard from '@/Components/UI/WorkflowActionCard.vue';
 import DOStatusTracker from '@/Components/UI/DOStatusTracker.vue';
 import BottomSheet from '@/Components/UI/BottomSheet.vue';
 import TextareaInput from '@/Components/Form/TextareaInput.vue';
+import SelectInput from '@/Components/Form/SelectInput.vue';
+import TextInput from '@/Components/Form/TextInput.vue';
+import axios from 'axios';
 
 import { 
     Printer, Edit, Trash2, ArrowLeft, Truck, Send, CheckCircle2, 
     XCircle, Clock, FileEdit, Calendar, User, MapPin, Phone, 
-    FileText, Package, AlertTriangle, RotateCcw 
+    FileText, Package, AlertTriangle, RotateCcw, Cpu, ExternalLink,
+    Copy, Navigation, RotateCw, RefreshCw
 } from 'lucide-vue-next';
 import { usePermissions } from '@/Admin/Composables/usePermissions';
 
 const props = defineProps({
-    deliveryOrder: Object
+    deliveryOrder: Object,
+    shippingProviders: Array,
 });
 
 const { hasPermission } = usePermissions();
@@ -35,6 +40,86 @@ const isPrintModalOpen = ref(false);
 const isCancelModalOpen = ref(false);
 const isStatusModalOpen = ref(false);
 const isDeleteModalOpen = ref(false);
+
+// KiriminAja Gateway States
+const isPickupModalOpen = ref(false);
+const isTrackingModalOpen = ref(false);
+const isSubmittingPickup = ref(false);
+const isLoadingTracking = ref(false);
+const trackingData = ref(null);
+
+const pickupForm = ref({
+    courier_code: props.deliveryOrder.courier_code || 'jne',
+    courier_service: props.deliveryOrder.courier_service || 'REG',
+    weight: 1000,
+    shipping_cost: props.deliveryOrder.shipping_cost || 0,
+    pickup_time: '',
+});
+
+const courierOptions = [
+    { label: 'JNE Express', value: 'jne' },
+    { label: 'J&T Express', value: 'jnt' },
+    { label: 'SiCepat Ekspres', value: 'sicepat' },
+    { label: 'Anteraja', value: 'anteraja' },
+    { label: 'Ninja Xpress', value: 'ninja' },
+    { label: 'ID Express', value: 'idexpress' },
+    { label: 'SAP Express', value: 'sap' },
+];
+
+const openPickupModal = () => {
+    let totalWeight = 0;
+    if (props.deliveryOrder.items) {
+        props.deliveryOrder.items.forEach(item => {
+            const w = item.product?.weight_gram || 250;
+            totalWeight += (w * (item.quantity || 1));
+        });
+    }
+    pickupForm.value.weight = Math.max(100, Math.round(totalWeight));
+    isPickupModalOpen.value = true;
+};
+
+const submitRequestPickup = async () => {
+    isSubmittingPickup.value = true;
+    try {
+        const response = await axios.post(route('admin.delivery-orders.request-pickup', props.deliveryOrder.delivery_order_id), pickupForm.value);
+        if (response.data.status === 'success') {
+            toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Request pickup KiriminAja berhasil dibuat!', life: 4000 });
+            isPickupModalOpen.value = false;
+            router.reload({ preserveScroll: true });
+        } else {
+            toast.add({ severity: 'error', summary: 'Gagal', detail: response.data.message || 'Gagal request pickup', life: 4000 });
+        }
+    } catch (err) {
+        const msg = err.response?.data?.message || err.message || 'Terjadi kesalahan saat memproses booking';
+        toast.add({ severity: 'error', summary: 'Error', detail: msg, life: 4000 });
+    } finally {
+        isSubmittingPickup.value = false;
+    }
+};
+
+const openTrackingModal = async () => {
+    isTrackingModalOpen.value = true;
+    isLoadingTracking.value = true;
+    try {
+        const response = await axios.post(route('admin.delivery-orders.track', props.deliveryOrder.delivery_order_id));
+        if (response.data.status === 'success') {
+            trackingData.value = response.data.data;
+        } else {
+            toast.add({ severity: 'warn', summary: 'Info Lacak', detail: response.data.message || 'Status resi belum terupdate', life: 4000 });
+        }
+    } catch (err) {
+        const msg = err.response?.data?.message || err.message || 'Gagal mengambil data tracking';
+        toast.add({ severity: 'error', summary: 'Error', detail: msg, life: 4000 });
+    } finally {
+        isLoadingTracking.value = false;
+    }
+};
+
+const copyToClipboard = (text) => {
+    if (!text) return;
+    navigator.clipboard.writeText(text);
+    toast.add({ severity: 'info', summary: 'Tersalin', detail: `Nomor resi ${text} disalin ke clipboard`, life: 2000 });
+};
 
 const targetStatus = ref('');
 const cancelReason = ref('');
@@ -98,6 +183,10 @@ const formatDate = (dateString) => {
     return new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
 };
 
+const formatCurrency = (val) => {
+    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
+};
+
 const getStatusLabel = (statusKey) => {
     const labels = {
         draft: 'Draft',
@@ -113,6 +202,27 @@ const actionMenuItems = computed(() => {
     const items = [];
     if (!['draft', 'cancelled'].includes(props.deliveryOrder.status)) {
         items.push({ label: 'Cetak Surat Jalan', icon: Printer, command: openPrintModal });
+    }
+    if (props.deliveryOrder.shipping_label_url) {
+        items.push({
+            label: 'Cetak Label Resi Thermal',
+            icon: ExternalLink,
+            command: () => window.open(props.deliveryOrder.shipping_label_url, '_blank'),
+        });
+    }
+    if (props.deliveryOrder.tracking_number) {
+        items.push({
+            label: 'Lacak Pengiriman (Live)',
+            icon: Navigation,
+            command: openTrackingModal,
+        });
+    }
+    if (!props.deliveryOrder.booking_id && !['delivered', 'cancelled'].includes(props.deliveryOrder.status)) {
+        items.push({
+            label: 'Request Pickup (KiriminAja)',
+            icon: Cpu,
+            command: openPickupModal,
+        });
     }
     if (props.deliveryOrder.status === 'draft' && hasPermission('edit-delivery-orders')) {
         items.push({
@@ -303,6 +413,83 @@ const actionMenuItems = computed(() => {
                 </div>
             </CardSection>
 
+            <!-- Shipping / Courier & Tracking Details -->
+            <CardSection title="Informasi Ekspedisi & Logistik" :icon="Truck">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-100 dark:border-slate-800">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Metode Pengiriman</p>
+                        <div class="mt-1 flex items-center gap-2">
+                            <span class="text-sm font-bold text-slate-900 dark:text-white">
+                                {{ deliveryOrder.shipping_provider?.provider_name || 'Kurir Internal / Manual' }}
+                            </span>
+                            <span v-if="deliveryOrder.shipping_provider?.provider_code === 'kiriminaja'" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
+                                KiriminAja
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-100 dark:border-slate-800">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Kurir & Layanan</p>
+                        <p class="mt-1 text-sm font-semibold text-slate-800 dark:text-slate-200">
+                            {{ deliveryOrder.courier_code ? `${deliveryOrder.courier_code.toUpperCase()} - ${deliveryOrder.courier_service || 'REG'}` : '-' }}
+                        </p>
+                    </div>
+
+                    <div class="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-100 dark:border-slate-800">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Nomor Resi / AWB</p>
+                        <div v-if="deliveryOrder.tracking_number" class="mt-1 flex items-center gap-2">
+                            <span class="font-mono font-bold text-sm text-sky-600 dark:text-sky-400 select-all">
+                                {{ deliveryOrder.tracking_number }}
+                            </span>
+                            <button @click="copyToClipboard(deliveryOrder.tracking_number)" type="button" class="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" title="Salin Resi">
+                                <Copy :size="14" />
+                            </button>
+                        </div>
+                        <p v-else class="mt-1 text-xs text-slate-400 italic">Belum tersedia</p>
+                    </div>
+
+                    <div class="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-100 dark:border-slate-800">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Ongkos Kirim</p>
+                        <p class="mt-1 text-sm font-bold text-slate-900 dark:text-white">
+                            {{ formatCurrency(deliveryOrder.shipping_cost) }}
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Action buttons for Shipping / Tracking / Thermal Label -->
+                <div v-if="deliveryOrder.tracking_number || deliveryOrder.shipping_label_url || deliveryOrder.shipping_provider?.provider_code === 'kiriminaja'" class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-3">
+                    <button
+                        v-if="deliveryOrder.tracking_number"
+                        @click="openTrackingModal"
+                        type="button"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 text-sky-700 hover:bg-sky-100 dark:bg-sky-900/30 dark:text-sky-300 dark:hover:bg-sky-900/50 border border-sky-200 dark:border-sky-800 transition-colors"
+                    >
+                        <Navigation :size="14" />
+                        <span>Lacak Resi (Live Tracking)</span>
+                    </button>
+
+                    <a
+                        v-if="deliveryOrder.shipping_label_url"
+                        :href="deliveryOrder.shipping_label_url"
+                        target="_blank"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-300 dark:hover:bg-indigo-900/50 border border-indigo-200 dark:border-indigo-800 transition-colors"
+                    >
+                        <ExternalLink :size="14" />
+                        <span>Cetak Label Pengiriman Thermal</span>
+                    </a>
+
+                    <button
+                        v-if="!deliveryOrder.booking_id && !['delivered', 'cancelled'].includes(deliveryOrder.status)"
+                        @click="openPickupModal"
+                        type="button"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300 dark:hover:bg-emerald-900/50 border border-emerald-200 dark:border-emerald-800 transition-colors"
+                    >
+                        <Cpu :size="14" />
+                        <span>Request Pickup KiriminAja</span>
+                    </button>
+                </div>
+            </CardSection>
+
             <!-- Items Table Section -->
             <CardSection title="Daftar Barang Yang Dikirim" :icon="Package">
                 <div class="overflow-x-auto border border-slate-200 dark:border-slate-700 rounded-lg">
@@ -443,6 +630,157 @@ const actionMenuItems = computed(() => {
                 <div class="flex justify-end gap-2 w-full">
                     <SecondaryButton label="Kembali" @click="isDeleteModalOpen = false" />
                     <DangerButton label="Hapus Permanen" @click="confirmDelete" :icon="Trash2" />
+                </div>
+            </template>
+        </BottomSheet>
+
+        <!-- KiriminAja Request Pickup Modal -->
+        <BottomSheet :show="isPickupModalOpen" header="Request Pickup Ekspedisi (KiriminAja)" maxWidth="32rem" @close="isPickupModalOpen = false">
+            <form @submit.prevent="submitRequestPickup" class="space-y-4 py-1">
+                <div class="p-3 bg-indigo-50 dark:bg-indigo-950/40 rounded-lg border border-indigo-100 dark:border-indigo-900/60 text-xs text-indigo-900 dark:text-indigo-300 flex items-start gap-2">
+                    <Cpu :size="16" class="shrink-0 mt-0.5 text-indigo-600 dark:text-indigo-400" />
+                    <p>Sistem akan mengirim instruksi pickup ke kurir terpilih via gateway KiriminAja. Pastikan paket siap dijemput di lokasi gudang / cabang pengirim.</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <SelectInput
+                        v-model="pickupForm.courier_code"
+                        label="Pilih Ekspedisi *"
+                        :options="courierOptions"
+                        optionLabel="label"
+                        optionValue="value"
+                        required
+                    />
+                    <TextInput
+                        v-model="pickupForm.courier_service"
+                        label="Kode Layanan *"
+                        placeholder="Contoh: REG, OKE, EZ"
+                        required
+                    />
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <TextInput
+                        v-model.number="pickupForm.weight"
+                        type="number"
+                        label="Estimasi Berat Total (gram) *"
+                        min="50"
+                        step="50"
+                        required
+                    />
+                    <TextInput
+                        v-model.number="pickupForm.shipping_cost"
+                        type="number"
+                        label="Ongkos Kirim (Rp)"
+                        min="0"
+                    />
+                </div>
+
+                <div>
+                    <TextInput
+                        v-model="pickupForm.pickup_time"
+                        type="datetime-local"
+                        label="Jadwal Waktu Pickup (Opsional)"
+                    />
+                    <p class="text-[11px] text-slate-400 mt-1">Kosongkan jika ingin dijadwalkan pickup secepatnya oleh kurir.</p>
+                </div>
+            </form>
+            <template #footer>
+                <div class="flex justify-end gap-2 w-full">
+                    <SecondaryButton label="Batal" @click="isPickupModalOpen = false" />
+                    <PrimaryButton
+                        :label="isSubmittingPickup ? 'Memproses Booking...' : 'Kirim Request Pickup'"
+                        :disabled="isSubmittingPickup"
+                        @click="submitRequestPickup"
+                        :icon="Cpu"
+                    />
+                </div>
+            </template>
+        </BottomSheet>
+
+        <!-- Live Tracking Modal -->
+        <BottomSheet :show="isTrackingModalOpen" header="Lacak Pengiriman (Live Tracking)" maxWidth="34rem" @close="isTrackingModalOpen = false">
+            <div class="space-y-4 py-1">
+                <!-- Loading State -->
+                <div v-if="isLoadingTracking" class="py-12 flex flex-col items-center justify-center text-slate-400">
+                    <RotateCw :size="32" class="animate-spin text-sky-500 mb-3" />
+                    <p class="text-sm font-medium">Menghubungi server ekspedisi...</p>
+                    <p class="text-xs text-slate-400 mt-1">Mengambil status posisi terkini nomor resi</p>
+                </div>
+
+                <!-- Tracking Content -->
+                <div v-else-if="trackingData" class="space-y-4">
+                    <!-- Status Header Card -->
+                    <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Status Terkini</span>
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-700 dark:bg-sky-900/50 dark:text-sky-300">
+                                {{ trackingData.status || 'IN TRANSIT' }}
+                            </span>
+                        </div>
+                        <div class="mt-3 grid grid-cols-2 gap-3 text-xs">
+                            <div>
+                                <span class="text-slate-400 block">Kurir:</span>
+                                <span class="font-bold text-slate-900 dark:text-white uppercase">{{ trackingData.courier || deliveryOrder.courier_code || '-' }}</span>
+                            </div>
+                            <div>
+                                <span class="text-slate-400 block">Nomor Resi:</span>
+                                <span class="font-mono font-bold text-slate-900 dark:text-white">{{ trackingData.tracking_number || deliveryOrder.tracking_number }}</span>
+                            </div>
+                            <div v-if="trackingData.pod_receiver">
+                                <span class="text-slate-400 block">Penerima:</span>
+                                <span class="font-bold text-slate-900 dark:text-white">{{ trackingData.pod_receiver }}</span>
+                            </div>
+                            <div v-if="trackingData.pod_date">
+                                <span class="text-slate-400 block">Waktu Diterima:</span>
+                                <span class="text-slate-700 dark:text-slate-300">{{ trackingData.pod_date }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Timeline History -->
+                    <div>
+                        <h5 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Histori Perjalanan Paket</h5>
+                        <div v-if="trackingData.history && trackingData.history.length > 0" class="relative pl-6 space-y-4 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200 dark:before:bg-slate-700">
+                            <div v-for="(item, idx) in trackingData.history" :key="idx" class="relative">
+                                <div class="absolute -left-6 mt-1 w-4 h-4 rounded-full border-2 border-white dark:border-slate-900" :class="idx === 0 ? 'bg-sky-500 ring-4 ring-sky-100 dark:ring-sky-900/40' : 'bg-slate-300 dark:bg-slate-600'"></div>
+                                <div class="text-xs">
+                                    <div class="flex items-center gap-2 text-slate-400 text-[11px]">
+                                        <Clock :size="12" />
+                                        <span>{{ item.date || item.created_at || item.datetime || '-' }}</span>
+                                        <span v-if="item.location || item.city" class="text-slate-500 font-semibold">&bull; {{ item.location || item.city }}</span>
+                                    </div>
+                                    <p class="mt-0.5 font-medium text-slate-800 dark:text-slate-200 leading-snug">
+                                        {{ item.desc || item.description || item.note || '-' }}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                        <div v-else class="text-center py-6 text-slate-400 text-xs italic">
+                            Belum ada riwayat manifes/checkpoint perjalanan dari pihak ekspedisi.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Empty or Error State -->
+                <div v-else class="py-8 text-center text-slate-400">
+                    <AlertTriangle :size="32" class="mx-auto text-amber-500 mb-2" />
+                    <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">Data tracking belum tersedia</p>
+                    <p class="text-xs text-slate-400 mt-1">Resi mungkin baru diterbitkan dan belum tercatat di sistem manifes kurir.</p>
+                </div>
+            </div>
+            <template #footer>
+                <div class="flex justify-between items-center w-full">
+                    <button
+                        @click="openTrackingModal"
+                        type="button"
+                        :disabled="isLoadingTracking"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                    >
+                        <RefreshCw :size="14" :class="{ 'animate-spin': isLoadingTracking }" />
+                        <span>Refresh</span>
+                    </button>
+                    <SecondaryButton label="Tutup" @click="isTrackingModalOpen = false" />
                 </div>
             </template>
         </BottomSheet>

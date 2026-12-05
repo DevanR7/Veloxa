@@ -50,6 +50,19 @@ const defaultStampSize = computed(() => {
     return Number(props.companyStamp?.width) || 28;
 });
 
+const isOverridingStampSize = computed(() => {
+    return Boolean(props.sig.stamp_size && Number(props.sig.stamp_size) > 0);
+});
+
+const effectiveStampSize = computed(() => {
+    const custom = Number(props.sig.stamp_size);
+    return (custom && custom > 0) ? custom : defaultStampSize.value;
+});
+
+const resetStampSizeToDefault = () => {
+    props.sig.stamp_size = null;
+};
+
 const applyStampPreset = (preset) => {
     if (preset === 'left') {
         props.sig.stamp_offset_x = -8;
@@ -73,18 +86,18 @@ const resetSigOffset = () => {
 </script>
 
 <template>
-    <div class="bg-white dark:bg-gray-850 rounded-xl border border-gray-200 dark:border-gray-700 shadow-xs overflow-hidden transition-all duration-200">
+    <div class="bg-white dark:bg-slate-800 rounded-md border border-slate-200 dark:border-slate-700 shadow-xs overflow-hidden transition-all duration-200">
         <!-- HEADER KARTU PENANDA TANGAN -->
-        <div class="px-4 py-3 bg-gray-50/90 dark:bg-gray-800/80 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between gap-3">
+        <div class="px-4 py-3 bg-slate-50/90 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
             <div class="flex items-center gap-2.5 min-w-0">
                 <span class="w-6 h-6 rounded-md bg-sky-600 dark:bg-sky-500 text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-xs">
                     #{{ index + 1 }}
                 </span>
                 <div class="min-w-0">
-                    <h5 class="text-xs font-bold text-gray-900 dark:text-white truncate">
+                    <h5 class="text-xs font-bold text-slate-900 dark:text-white truncate">
                         {{ sig.title || `Kolom Penanda Tangan ${index + 1}` }}
                     </h5>
-                    <p class="text-[11px] text-gray-500 truncate">
+                    <p class="text-[11px] text-slate-500 truncate">
                         {{ sig.subtitle || 'Belum ada keterangan subtitle' }}
                     </p>
                 </div>
@@ -103,14 +116,14 @@ const resetSigOffset = () => {
                     v-if="sig.has_stamp"
                     class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-200 dark:border-rose-800"
                 >
-                    <Stamp :size="10" /> Ada Cap
+                    <Stamp :size="10" /> Cap Aktif ({{ effectiveStampSize }}mm)
                 </span>
 
                 <!-- Tombol Hapus Penanda Tangan -->
                 <button
                     type="button"
                     @click="emit('remove-signer', index)"
-                    class="p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-md border border-transparent hover:border-rose-200 transition-colors ml-1"
+                    class="p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-md border border-transparent hover:border-rose-200 cursor-pointer transition-colors ml-1"
                     title="Hapus Kolom Penanda Tangan Ini"
                 >
                     <Trash2 :size="14" />
@@ -368,14 +381,14 @@ const resetSigOffset = () => {
             <!-- SISI KANAN: PENGATURAN CAP & LIVE SIMULASI VISUAL -->
             <div class="space-y-4">
                 <!-- Checkbox Cap & Pengaturan Posisi Cap -->
-                <div class="p-3.5 bg-gray-50/75 dark:bg-gray-800/40 rounded-lg border border-gray-200 dark:border-gray-700 space-y-3">
+                <div class="p-3.5 bg-slate-50/80 dark:bg-slate-800/40 rounded-md border border-slate-200 dark:border-slate-700 space-y-3">
                     <CheckboxInput 
                         v-model="sig.has_stamp"
                         label="Bubuhkan Cap Perusahaan pada Kolom Ini"
                     />
 
                     <!-- Panel Posisi Cap (Jika Aktif) -->
-                    <div v-if="sig.has_stamp" class="p-3 bg-white dark:bg-gray-900 rounded-lg border border-rose-100 dark:border-rose-900/40 space-y-2.5">
+                    <div v-if="sig.has_stamp" class="p-3 bg-white dark:bg-slate-900 rounded-md border border-rose-100 dark:border-rose-900/40 space-y-2.5">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
                             <span class="text-[11px] font-bold text-rose-900 dark:text-rose-300 flex items-center gap-1">
                                 <Sliders :size="12" /> Posisi Cap Stempel:
@@ -384,35 +397,35 @@ const resetSigOffset = () => {
                                 <button 
                                     type="button" 
                                     @click="applyStampPreset('left')"
-                                    class="px-2 py-0.5 text-[10px] font-medium bg-gray-100 dark:bg-gray-800 rounded border border-gray-200 dark:border-gray-700 hover:bg-gray-200"
+                                    class="px-2 py-0.5 text-[10px] font-medium bg-slate-100 dark:bg-slate-800 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-200 cursor-pointer"
                                 >
                                     Menimpa Kiri
                                 </button>
                                 <button 
                                     type="button" 
                                     @click="applyStampPreset('center')"
-                                    class="px-2 py-0.5 text-[10px] font-medium bg-gray-100 dark:bg-gray-800 rounded border border-gray-200 dark:border-gray-700 hover:bg-gray-200"
+                                    class="px-2 py-0.5 text-[10px] font-medium bg-slate-100 dark:bg-slate-800 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-200 cursor-pointer"
                                 >
                                     Tengah
                                 </button>
                                 <button 
                                     type="button" 
                                     @click="applyStampPreset('right')"
-                                    class="px-2 py-0.5 text-[10px] font-medium bg-gray-100 dark:bg-gray-800 rounded border border-gray-200 dark:border-gray-700 hover:bg-gray-200"
+                                    class="px-2 py-0.5 text-[10px] font-medium bg-slate-100 dark:bg-slate-800 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-200 cursor-pointer"
                                 >
                                     Menimpa Kanan
                                 </button>
                                 <button 
                                     type="button" 
                                     @click="applyStampPreset('beside')"
-                                    class="px-2 py-0.5 text-[10px] font-medium bg-gray-100 dark:bg-gray-800 rounded border border-gray-200 dark:border-gray-700 hover:bg-gray-200"
+                                    class="px-2 py-0.5 text-[10px] font-medium bg-slate-100 dark:bg-slate-800 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-200 cursor-pointer"
                                 >
                                     Samping Kiri
                                 </button>
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-start">
                             <TextInput 
                                 v-model.number="sig.stamp_offset_x" 
                                 type="number" 
@@ -431,36 +444,47 @@ const resetSigOffset = () => {
                                 helpText="(-) Atas | (+) Bawah"
                                 class="!text-xs"
                             />
-                            <TextInput 
-                                v-model.number="sig.stamp_size" 
-                                type="number" 
-                                step="1" 
-                                min="15" 
-                                max="80" 
-                                label="Ukuran Cap (mm)" 
-                                :placeholder="String(defaultStampSize)" 
-                                helpText="Default: 28 mm"
-                                class="!text-xs"
-                            />
+                            <div>
+                                <TextInput 
+                                    v-model.number="sig.stamp_size" 
+                                    type="number" 
+                                    step="1" 
+                                    min="15" 
+                                    max="80" 
+                                    label="Ukuran Cap (mm)" 
+                                    :placeholder="String(defaultStampSize)" 
+                                    :helpText="isOverridingStampSize ? 'Override aktif' : `Ikut standar: ${defaultStampSize} mm`"
+                                    class="!text-xs"
+                                />
+                                <button 
+                                    v-if="isOverridingStampSize"
+                                    type="button" 
+                                    @click="resetStampSizeToDefault" 
+                                    class="text-[10px] text-amber-600 hover:text-amber-700 dark:text-amber-400 underline font-medium cursor-pointer mt-1 block"
+                                    title="Kembalikan ke ukuran standar cap"
+                                >
+                                    Ikut Standar ({{ defaultStampSize }}mm)
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
 
                 <!-- LIVE SIMULASI VISUAL TANDA TANGAN & CAP -->
-                <div class="p-3 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-750 rounded-lg space-y-2">
-                    <div class="flex items-center justify-between text-[11px] font-semibold text-gray-500">
+                <div class="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-md space-y-2">
+                    <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500">
                         <span>Simulasi Letak Visual (1:1 dengan Cetak PDF):</span>
                         <span class="text-[10px] text-sky-600 dark:text-sky-400 font-mono font-medium">
                             TTD: {{ sig.signature_width || 38 }}mm (X={{ sig.signature_offset_x || 0 }}, Y={{ sig.signature_offset_y || 0 }}) 
-                            <span v-if="sig.has_stamp">| Cap: (X={{ sig.stamp_offset_x || 0 }}, Y={{ sig.stamp_offset_y || 0 }})</span>
+                            <span v-if="sig.has_stamp">| Cap: {{ effectiveStampSize }}mm (X={{ sig.stamp_offset_x || 0 }}, Y={{ sig.stamp_offset_y || 0 }})</span>
                         </span>
                     </div>
 
                     <!-- KOTAK SIMULASI VISUAL BERSIH DENGAN UKURAN PROPORSIONAL -->
-                    <div class="relative w-full min-h-[175px] bg-slate-50 dark:bg-slate-900/60 rounded-lg border border-dashed border-gray-300 dark:border-gray-700 flex flex-col items-center justify-between p-3 select-none overflow-hidden">
+                    <div class="relative w-full min-h-[175px] bg-slate-50 dark:bg-slate-900/60 rounded-md border border-dashed border-slate-300 dark:border-slate-700 flex flex-col items-center justify-between p-3 select-none overflow-hidden">
                         
                         <!-- Judul Jabatan di Atas -->
-                        <span class="text-xs font-bold text-gray-900 dark:text-gray-100 text-center truncate max-w-full z-30">
+                        <span class="text-xs font-bold text-slate-900 dark:text-slate-100 text-center truncate max-w-full z-30">
                             {{ sig.title || 'Penanggung Jawab,' }}
                         </span>
 
@@ -479,11 +503,11 @@ const resetSigOffset = () => {
                                 class="object-contain select-none pointer-events-none z-10 transition-all duration-150" 
                                 alt="Signature Scan"
                             />
-                            <div v-else class="text-gray-400 dark:text-gray-500 text-xs italic tracking-widest font-mono">
+                            <div v-else class="text-slate-400 dark:text-slate-500 text-xs italic tracking-widest font-mono">
                                 [ Tanda Tangan ]
                             </div>
 
-                            <!-- Cap Perusahaan Menimpa TTD pada Anchor Origin Bersama -->
+                            <!-- Cap Perusahaan Menimpa TTD pada Anchor Origin Bersama (Menggunakan effectiveStampSize) -->
                             <div 
                                 v-if="sig.has_stamp && companyStamp?.image_path && !stampImgError"
                                 class="absolute pointer-events-none transition-all duration-150 z-20 flex items-center justify-center"
@@ -496,8 +520,8 @@ const resetSigOffset = () => {
                                     :src="getAssetUrl(companyStamp.image_path)" 
                                     @error="emit('stamp-error')"
                                     :style="{
-                                        width: `${((sig.stamp_size || defaultStampSize) * 2.4)}px`,
-                                        height: `${((sig.stamp_size || defaultStampSize) * 2.4)}px`
+                                        width: `${(effectiveStampSize * 2.4)}px`,
+                                        height: `${(effectiveStampSize * 2.4)}px`
                                     }"
                                     class="object-contain"
                                     alt="Company Stamp"
@@ -510,8 +534,8 @@ const resetSigOffset = () => {
                                 class="absolute pointer-events-none transition-all duration-150 z-20 border-2 border-dashed border-rose-400 text-rose-500 rounded-full flex items-center justify-center text-[10px] font-bold"
                                 :style="{
                                     transform: `translate(${((sig.stamp_offset_x ?? 0) * 2.8)}px, ${((sig.stamp_offset_y ?? -10) * 2.8)}px)`,
-                                    width: `${((sig.stamp_size || defaultStampSize) * 2.4)}px`,
-                                    height: `${((sig.stamp_size || defaultStampSize) * 2.4)}px`
+                                    width: `${(effectiveStampSize * 2.4)}px`,
+                                    height: `${(effectiveStampSize * 2.4)}px`
                                 }"
                             >
                                 CAP
@@ -520,10 +544,10 @@ const resetSigOffset = () => {
 
                         <!-- Garis Nama & Subtitle di Bawah -->
                         <div class="text-center w-full z-30">
-                            <div class="text-xs font-bold text-gray-900 dark:text-white border-t border-gray-400 dark:border-gray-500 pt-0.5 mx-auto max-w-[180px]">
+                            <div class="text-xs font-bold text-slate-900 dark:text-white border-t border-slate-400 dark:border-slate-500 pt-0.5 mx-auto max-w-[180px]">
                                 ( ___________________ )
                             </div>
-                            <div class="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5 truncate max-w-full">
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-full">
                                 {{ sig.subtitle || 'Keterangan Jabatan' }}
                             </div>
                         </div>

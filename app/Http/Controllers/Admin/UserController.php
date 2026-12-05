@@ -13,6 +13,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
+use App\Services\PermissionMatrixService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
@@ -26,7 +27,7 @@ class UserController extends Controller implements HasMiddleware
         return [
             new Middleware('can:view-users', only: ['index', 'show']),
             new Middleware('can:create-users', only: ['create', 'store']),
-            new Middleware('can:edit-users', only: ['edit', 'update', 'approve']),
+            new Middleware('can:edit-users', only: ['edit', 'update', 'approve', 'toggleLock']),
             new Middleware('can:delete-users', only: ['archive', 'restore']),
         ];
     }
@@ -80,6 +81,15 @@ class UserController extends Controller implements HasMiddleware
         }
 
         $users = $query->paginate(request('per_page', 10))->withQueryString(); 
+
+        if ($isTrashMode) {
+            $users->getCollection()->transform(function ($user) {
+                $user->can_force_delete = $user->canBeForceDeleted();
+                $user->has_transactions = !$user->can_force_delete && !$user->hasRole('administrator');
+                return $user;
+            });
+        }
+
         // Format Roles & Branches untuk dropdown PrimeVue
         $roles = Role::orderBy('name')->get(['name as value', 'name as label']);
         
@@ -103,17 +113,11 @@ class UserController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function create(): Response
+    public function create(PermissionMatrixService $matrixService): Response
     {
         $roles = Role::orderBy('name')->get(['name as value', 'name as label']);
         $branches = Branch::orderBy('name')->get(['id as value', 'name as label']); 
         
-        // Ambil semua permission yang ada dan dikelompokkan berdasarkan modul
-        $permissions = Permission::all()->groupBy(function ($permission) {
-            $parts = explode('-', $permission->name);
-            return count($parts) > 1 ? $parts[1] : 'other';
-        });
-
         $availableEmployees = \App\Models\Employee::whereNull('user_id')
             ->orderBy('first_name')
             ->get()
@@ -138,7 +142,8 @@ class UserController extends Controller implements HasMiddleware
         return Inertia::render('Users/Create', [
             'roles' => $roles,
             'branches' => $branches,
-            'permissions' => $permissions,
+            'permissionDomains' => $matrixService->getGroupedPermissions(),
+            'rolePermissionsMap' => $matrixService->getRolePermissionsMap(),
             'availableEmployees' => $availableEmployees
         ]);
     }
@@ -152,7 +157,7 @@ class UserController extends Controller implements HasMiddleware
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
             'role' => ['required', 'string', 'exists:roles,name'],
             'branch_id' => ['nullable', 'exists:branches,id'],
-            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
+            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'permissions' => ['nullable', 'array'],
             'permissions.*' => ['string', 'exists:permissions,name'],
             'employee_id' => ['nullable', 'exists:employees,id'],
@@ -184,7 +189,7 @@ class UserController extends Controller implements HasMiddleware
         return redirect()->route('admin.users.index')->with('success', 'Staf baru berhasil didaftarkan.');
     }
 
-    public function edit(User $user): Response
+    public function edit(User $user, PermissionMatrixService $matrixService): Response
     {
         $roles = Role::orderBy('name')->get(['name as value', 'name as label']);
         $branches = Branch::orderBy('name')->get(['id as value', 'name as label']); 
@@ -193,12 +198,6 @@ class UserController extends Controller implements HasMiddleware
         
         // Ambil role pertama (karena 1 user biasanya 1 role utama di sistem ini)
         $userRole = $user->roles->first()->name ?? null;
-
-        // Ambil semua permission yang ada dan dikelompokkan berdasarkan modul
-        $permissions = Permission::all()->groupBy(function ($permission) {
-            $parts = explode('-', $permission->name);
-            return count($parts) > 1 ? $parts[1] : 'other';
-        });
 
         // Ambil direct permissions (hak akses langsung) milik user tersebut
         $userHasPermissions = $user->getDirectPermissions()->pluck('name')->all();
@@ -215,7 +214,8 @@ class UserController extends Controller implements HasMiddleware
             'roles' => $roles,
             'branches' => $branches,
             'userRole' => $userRole,
-            'permissions' => $permissions,
+            'permissionDomains' => $matrixService->getGroupedPermissions(),
+            'rolePermissionsMap' => $matrixService->getRolePermissionsMap(),
             'userHasPermissions' => $userHasPermissions,
             'availableEmployees' => $availableEmployees
         ]);
@@ -250,7 +250,7 @@ class UserController extends Controller implements HasMiddleware
             'password' => ['nullable', 'confirmed', Rules\Password::defaults()],
             'role' => ['required', 'string', 'exists:roles,name'],
             'branch_id' => ['nullable', 'exists:branches,id'],
-            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
+            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'remove_avatar' => ['nullable', 'boolean'],
             'is_locked' => ['nullable', 'boolean'],
             'permissions' => ['nullable', 'array'],
@@ -345,6 +345,57 @@ class UserController extends Controller implements HasMiddleware
         $user->restore();
         
         return back()->with('success', 'Akun staf ' . $user->full_name . ' telah dipulihkan dan diaktifkan kembali.');
+    }
+
+    /**
+     * Hapus akun staf secara permanen (hanya jika bersih tanpa riwayat transaksi ERP).
+     */
+    public function forceDelete($id): RedirectResponse
+    {
+        if (!Auth::user()->can('delete-users')) {
+            abort(403, 'Anda tidak memiliki hak akses untuk menghapus staf secara permanen.');
+        }
+
+        $user = User::withTrashed()->findOrFail($id);
+
+        if ($user->user_id === Auth::id()) {
+            return back()->with('error', 'Sistem menolak! Anda tidak dapat menghapus akun Anda sendiri.');
+        }
+
+        if ($user->hasRole('administrator')) {
+            return back()->with('error', 'Sistem menolak! Akun dengan role Administrator tidak dapat dihapus.');
+        }
+
+        if ($user->hasRole('executive_admin') && User::role('executive_admin')->count() === 1) {
+            return back()->with('error', 'Sistem membutuhkan setidaknya satu Executive Admin yang aktif.');
+        }
+
+        if (!$user->canBeForceDeleted()) {
+            return back()->with('error', 'Sistem menolak! Akun staf "' . $user->full_name . '" tidak dapat dihapus permanen karena telah memiliki riwayat data/transaksi dalam sistem ERP (jejak audit akuntansi). Akun ini hanya dapat diarsipkan/dinonaktifkan.');
+        }
+
+        // 1. Lepaskan relasi ke data Employee jika tertaut
+        \App\Models\Employee::where('user_id', $user->user_id)->update(['user_id' => null]);
+
+        // 2. Bersihkan pivot announcement jika ada
+        if (\Illuminate\Support\Facades\Schema::hasTable('announcement_user')) {
+            \Illuminate\Support\Facades\DB::table('announcement_user')->where('user_id', $user->user_id)->delete();
+        }
+
+        // 3. Hapus foto avatar dari storage
+        if ($user->avatar_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($user->avatar_path)) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($user->avatar_path);
+        }
+
+        // 4. Lepaskan role dan direct permission
+        $user->roles()->detach();
+        $user->permissions()->detach();
+
+        // 5. Eksekusi force delete
+        $fullName = $user->full_name;
+        $user->forceDelete();
+
+        return back()->with('success', 'Akun staf "' . $fullName . '" berhasil dihapus secara permanen dari sistem.');
     }
 
     /**

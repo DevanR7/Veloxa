@@ -75,6 +75,8 @@ use App\Http\Controllers\Admin\BulkInvoicePaymentController;
 use App\Http\Controllers\Admin\BulkPurchasePaymentController;
 use App\Http\Controllers\Admin\CompanyBankAccountController;
 use App\Http\Controllers\Admin\PaymentMethodController;
+use App\Http\Controllers\Admin\ShippingProviderController;
+use App\Http\Controllers\Admin\ShippingGatewayController;
 use App\Http\Controllers\Admin\TaxController;
 use App\Http\Controllers\Admin\EfakturRangeController;
 use App\Http\Controllers\Admin\EfakturExportController;
@@ -155,11 +157,6 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/inventory', 'getInventoryData')->name('inventory');
         Route::get('/drilldown', 'getDrilldownData')->name('drilldown');
     });
-    
-    Route::controller(SettingController::class)->group(function () {
-        Route::get('/settings', 'index')->name('settings.index');
-        Route::post('/settings', 'update')->name('settings.update');
-    });
 
     Route::controller(App\Http\Controllers\Admin\SalesTargetController::class)->group(function () {
         Route::get('/settings/sales-targets', 'index')->name('sales-targets.index');
@@ -226,6 +223,7 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('units')->name('units.')->controller(UnitController::class)->group(function () {
         Route::patch('/{unit}/restore', 'restore')->name('restore')->withTrashed();
         Route::delete('/{unit}/force-delete', 'forceDelete')->name('forceDelete')->withTrashed();
+        Route::delete('/{unit}/force-delete-alias', 'forceDelete')->name('force-delete')->withTrashed();
     });
     Route::resource('units', UnitController::class)->except(['show']);
 
@@ -266,6 +264,7 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('announcements')->name('announcements.')->controller(AnnouncementController::class)->group(function(){
         Route::patch('/{announcement}/restore', 'restore')->name('restore')->withTrashed();
         Route::delete('/{announcement}/force-delete', 'forceDelete')->name('force-delete')->withTrashed();
+        Route::delete('/{announcement}/forceDelete', 'forceDelete')->name('forceDelete')->withTrashed();
     });
     Route::resource('announcements', AnnouncementController::class);
 
@@ -586,8 +585,10 @@ Route::middleware(['auth'])->group(function () {
     // --- G. SETTINGS, HR & SYSTEM ---
     
     // --- HUMAN RESOURCES (HR) ---
-    Route::resource('departments', DepartmentController::class)->except(['show', 'create', 'edit']);
-    Route::resource('job-titles', JobTitleController::class)->except(['show', 'create', 'edit']);
+    Route::patch('departments/{department}/toggle-status', [DepartmentController::class, 'toggleStatus'])->name('departments.toggle-status');
+    Route::resource('departments', DepartmentController::class);
+    Route::patch('job-titles/{job_title}/toggle-status', [JobTitleController::class, 'toggleStatus'])->name('job-titles.toggle-status');
+    Route::resource('job-titles', JobTitleController::class);
     Route::post('employees/{employee}/restore', [EmployeeController::class, 'restore'])->name('employees.restore');
     Route::put('employees/{employee}/status', [EmployeeController::class, 'updateStatus'])->name('employees.update-status');
     Route::resource('employees', EmployeeController::class);
@@ -617,7 +618,7 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('settings')->name('settings.')->controller(SettingController::class)->group(function() {
         Route::get('/', 'index')->name('index');
         Route::get('/edit', 'edit')->name('edit'); 
-        Route::put('/', 'update')->name('update'); 
+        Route::match(['put', 'post'], '/', 'update')->name('update'); 
     });
 
     // --- PRINT TEMPLATES (MODULAR DOCUMENT LAYOUT CONFIGURATOR) ---
@@ -637,6 +638,11 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // --- MASTER DATA COST CENTER ---
+    Route::prefix('cost-centers')->name('cost-centers.')->controller(CostCenterController::class)->group(function () {
+        Route::patch('/{id}/restore', 'restore')->name('restore')->withTrashed();
+        Route::delete('/{id}/force-delete', 'forceDelete')->name('force-delete')->withTrashed();
+        Route::delete('/{id}/forceDelete', 'forceDelete')->name('forceDelete')->withTrashed();
+    });
     Route::resource('cost-centers', CostCenterController::class)->except(['show']);
 
     // --- COMPANY GALLERY ---
@@ -651,6 +657,7 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('branches')->name('branches.')->controller(BranchController::class)->group(function () {
         Route::patch('/{id}/restore', 'restore')->name('restore')->withTrashed();
         Route::delete('/{id}/force-delete', 'forceDelete')->name('forceDelete')->withTrashed();
+        Route::delete('/{id}/force-delete-alias', 'forceDelete')->name('force-delete')->withTrashed();
     });
 
     Route::resource('branches', BranchController::class)->except(['show']);
@@ -660,6 +667,8 @@ Route::middleware(['auth'])->group(function () {
         Route::patch('/{user}/approve', 'approve')->name('approve');
         Route::patch('/{user}/restore', 'restore')->name('restore')->withTrashed();
         Route::delete('/{user}/archive', 'archive')->name('archive');
+        Route::delete('/{id}/force-delete', 'forceDelete')->name('force-delete')->withTrashed();
+        Route::delete('/{id}/forceDelete', 'forceDelete')->name('forceDelete')->withTrashed();
         Route::patch('/{user}/toggle-lock', 'toggleLock')->name('toggle-lock');
         Route::post('/toggle-registration', 'toggleRegistration')->name('toggle-registration');
     });
@@ -671,6 +680,7 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('company-bank-accounts')->name('company-bank-accounts.')->controller(CompanyBankAccountController::class)->group(function () {
         Route::patch('/{id}/restore', 'restore')->name('restore')->withTrashed();
         Route::delete('/{id}/force-delete', 'forceDelete')->name('forceDelete')->withTrashed();
+        Route::delete('/{id}/force-delete-alias', 'forceDelete')->name('force-delete')->withTrashed();
     });
     Route::resource('company-bank-accounts', CompanyBankAccountController::class)->except(['show']);
 
@@ -684,6 +694,7 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('taxes')->name('taxes.')->controller(TaxController::class)->group(function () {
         Route::patch('/{tax}/restore', 'restore')->name('restore')->withTrashed();
         Route::delete('/{tax}/force-delete', 'forceDelete')->name('force-delete')->withTrashed();
+        Route::delete('/{tax}/forceDelete', 'forceDelete')->name('forceDelete')->withTrashed();
     });
     Route::resource('taxes', TaxController::class)->except(['show']);
 
@@ -701,6 +712,29 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('{id}/force-delete', [PaymentMethodController::class, 'forceDelete'])->name('force-delete');
     });
     Route::resource('payment-methods', PaymentMethodController::class);
+
+    // Shipping Providers
+    Route::prefix('shipping-providers')->name('shipping-providers.')->group(function () {
+        Route::patch('{id}/restore', [ShippingProviderController::class, 'restore'])->name('restore');
+        Route::delete('{id}/force-delete', [ShippingProviderController::class, 'forceDelete'])->name('force-delete');
+        Route::patch('{id}/toggle-status', [ShippingProviderController::class, 'toggleStatus'])->name('toggle-status');
+    });
+    Route::resource('shipping-providers', ShippingProviderController::class);
+
+    // Shipping Gateway Operations
+    Route::prefix('shipping')->name('shipping.')->group(function () {
+        Route::post('check-rates', [ShippingGatewayController::class, 'checkRates'])->name('check-rates');
+        Route::get('provinces', [ShippingGatewayController::class, 'getProvinces'])->name('provinces');
+        Route::get('cities', [ShippingGatewayController::class, 'getCities'])->name('cities');
+        Route::get('districts', [ShippingGatewayController::class, 'getDistricts'])->name('districts');
+        Route::get('subdistricts', [ShippingGatewayController::class, 'getSubdistricts'])->name('subdistricts');
+    });
+
+    Route::prefix('delivery-orders/{id}')->name('delivery-orders.')->group(function () {
+        Route::post('request-pickup', [ShippingGatewayController::class, 'requestPickup'])->name('request-pickup');
+        Route::post('track', [ShippingGatewayController::class, 'track'])->name('track');
+        Route::post('cancel-shipment', [ShippingGatewayController::class, 'cancelShipment'])->name('cancel-shipment');
+    });
 
     // 4. Data Migration
     Route::prefix('migration')->name('migration.')->controller(DataMigrationController::class)->group(function() {
@@ -805,9 +839,6 @@ Route::middleware(['auth'])->group(function () {
     // HR & PAYROLL
     // ==========================================
     Route::prefix('hr')->name('hr.')->group(function () {
-        Route::resource('employees', \App\Http\Controllers\Admin\EmployeeController::class);
-        Route::resource('employee-contracts', \App\Http\Controllers\Admin\EmployeeContractController::class);
-        
         // Attendance & Shift
         Route::resource('presence-schedules', \App\Http\Controllers\Admin\PresenceScheduleController::class);
         Route::resource('presence-sessions', \App\Http\Controllers\Admin\PresenceSessionController::class);
@@ -817,14 +848,6 @@ Route::middleware(['auth'])->group(function () {
         // Overtime
         Route::patch('overtime-requests/{id}/status', [\App\Http\Controllers\Admin\HR\OvertimeRequestController::class, 'updateStatus'])->name('overtime-requests.status');
         Route::resource('overtime-requests', \App\Http\Controllers\Admin\HR\OvertimeRequestController::class);
-        
-        // Payroll
-        Route::resource('payroll', \App\Http\Controllers\Admin\PayrollController::class);
-        Route::resource('payroll-components', \App\Http\Controllers\Admin\PayrollComponentController::class);
-        
-        // Organizational
-        Route::resource('departments', \App\Http\Controllers\Admin\DepartmentController::class);
-        Route::resource('job-titles', \App\Http\Controllers\Admin\JobTitleController::class);
     });
 
     // ==========================================
@@ -835,7 +858,11 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/create', [\App\Http\Controllers\Admin\HR\ReimbursementController::class, 'create'])->name('create');
         Route::post('/', [\App\Http\Controllers\Admin\HR\ReimbursementController::class, 'store'])->name('store');
         Route::get('/{reimbursement}', [\App\Http\Controllers\Admin\HR\ReimbursementController::class, 'show'])->name('show');
+        Route::get('/{reimbursement}/edit', [\App\Http\Controllers\Admin\HR\ReimbursementController::class, 'edit'])->name('edit');
+        Route::match(['put', 'patch'], '/{reimbursement}', [\App\Http\Controllers\Admin\HR\ReimbursementController::class, 'update'])->name('update');
+        Route::delete('/{reimbursement}', [\App\Http\Controllers\Admin\HR\ReimbursementController::class, 'destroy'])->name('destroy');
         Route::post('/{reimbursement}/submit', [\App\Http\Controllers\Admin\HR\ReimbursementController::class, 'submit'])->name('submit');
+        Route::post('/{reimbursement}/revert-to-draft', [\App\Http\Controllers\Admin\HR\ReimbursementController::class, 'revertToDraft'])->name('revert-to-draft');
         Route::post('/{reimbursement}/approve', [\App\Http\Controllers\Admin\HR\ReimbursementController::class, 'approve'])->name('approve');
         Route::post('/{reimbursement}/reject', [\App\Http\Controllers\Admin\HR\ReimbursementController::class, 'reject'])->name('reject');
         Route::post('/{reimbursement}/pay', [\App\Http\Controllers\Admin\HR\ReimbursementController::class, 'pay'])->name('pay');
@@ -844,6 +871,9 @@ Route::middleware(['auth'])->group(function () {
 
     Route::prefix('leaves')->name('leaves.')->group(function () {
         // Master Leave Types
+        Route::patch('/types/{id}/toggle-status', [\App\Http\Controllers\Admin\HR\LeaveTypeController::class, 'toggleStatus'])->name('types.toggle-status');
+        Route::patch('/types/{id}/restore', [\App\Http\Controllers\Admin\HR\LeaveTypeController::class, 'restore'])->name('types.restore')->withTrashed();
+        Route::delete('/types/{id}/force-delete', [\App\Http\Controllers\Admin\HR\LeaveTypeController::class, 'forceDelete'])->name('types.force-delete')->withTrashed();
         Route::get('/types', [\App\Http\Controllers\Admin\HR\LeaveTypeController::class, 'index'])->name('types.index');
         Route::post('/types', [\App\Http\Controllers\Admin\HR\LeaveTypeController::class, 'store'])->name('types.store');
         Route::put('/types/{id}', [\App\Http\Controllers\Admin\HR\LeaveTypeController::class, 'update'])->name('types.update');
@@ -854,31 +884,46 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/requests/create', [\App\Http\Controllers\Admin\HR\LeaveRequestController::class, 'create'])->name('requests.create');
         Route::post('/requests', [\App\Http\Controllers\Admin\HR\LeaveRequestController::class, 'store'])->name('requests.store');
         Route::get('/requests/{id}', [\App\Http\Controllers\Admin\HR\LeaveRequestController::class, 'show'])->name('requests.show');
+        Route::get('/requests/{id}/edit', [\App\Http\Controllers\Admin\HR\LeaveRequestController::class, 'edit'])->name('requests.edit');
+        Route::put('/requests/{id}', [\App\Http\Controllers\Admin\HR\LeaveRequestController::class, 'update'])->name('requests.update');
+        Route::delete('/requests/{id}', [\App\Http\Controllers\Admin\HR\LeaveRequestController::class, 'destroy'])->name('requests.destroy');
         Route::post('/requests/{id}/submit', [\App\Http\Controllers\Admin\HR\LeaveRequestController::class, 'submit'])->name('requests.submit');
         Route::post('/requests/{id}/approve', [\App\Http\Controllers\Admin\HR\LeaveRequestController::class, 'approve'])->name('requests.approve');
         Route::post('/requests/{id}/reject', [\App\Http\Controllers\Admin\HR\LeaveRequestController::class, 'reject'])->name('requests.reject');
+        Route::post('/requests/{id}/cancel', [\App\Http\Controllers\Admin\HR\LeaveRequestController::class, 'cancel'])->name('requests.cancel');
     });
     Route::prefix('payroll')->name('payroll.')->group(function () {
         // Payroll Components
+        Route::patch('/components/{id}/toggle-status', [\App\Http\Controllers\Admin\PayrollComponentController::class, 'toggleStatus'])->name('components.toggle-status');
+        Route::patch('/components/{id}/restore', [\App\Http\Controllers\Admin\PayrollComponentController::class, 'restore'])->name('components.restore')->withTrashed();
+        Route::delete('/components/{id}/force-delete', [\App\Http\Controllers\Admin\PayrollComponentController::class, 'forceDelete'])->name('components.force-delete')->withTrashed();
         Route::get('/components', [\App\Http\Controllers\Admin\PayrollComponentController::class, 'index'])->name('components.index');
         Route::post('/components', [\App\Http\Controllers\Admin\PayrollComponentController::class, 'store'])->name('components.store');
-        Route::put('/components/{payrollComponent}', [\App\Http\Controllers\Admin\PayrollComponentController::class, 'update'])->name('components.update');
-        Route::delete('/components/{payrollComponent}', [\App\Http\Controllers\Admin\PayrollComponentController::class, 'destroy'])->name('components.destroy');
+        Route::put('/components/{id}', [\App\Http\Controllers\Admin\PayrollComponentController::class, 'update'])->name('components.update');
+        Route::delete('/components/{id}', [\App\Http\Controllers\Admin\PayrollComponentController::class, 'destroy'])->name('components.destroy');
         
         // Payroll Data
         Route::get('/', [\App\Http\Controllers\Admin\PayrollController::class, 'index'])->name('index');
         Route::post('/generate', [\App\Http\Controllers\Admin\PayrollController::class, 'generate'])->name('generate');
+        Route::post('/batch-approve', [\App\Http\Controllers\Admin\PayrollController::class, 'batchApprove'])->name('batch-approve');
+        Route::post('/batch-pay', [\App\Http\Controllers\Admin\PayrollController::class, 'batchPay'])->name('batch-pay');
         Route::get('/{payroll}', [\App\Http\Controllers\Admin\PayrollController::class, 'show'])->name('show');
+        Route::get('/{payroll}/pdf', [\App\Http\Controllers\Admin\PayrollController::class, 'exportPdf'])->name('pdf');
+        Route::post('/{payroll}/recalculate', [\App\Http\Controllers\Admin\PayrollController::class, 'recalculate'])->name('recalculate');
         Route::post('/{payroll}/approve', [\App\Http\Controllers\Admin\PayrollController::class, 'approve'])->name('approve');
         Route::post('/{payroll}/pay', [\App\Http\Controllers\Admin\PayrollController::class, 'pay'])->name('pay');
         Route::post('/{payroll}/void', [\App\Http\Controllers\Admin\PayrollController::class, 'void'])->name('void');
+        Route::delete('/{payroll}', [\App\Http\Controllers\Admin\PayrollController::class, 'destroy'])->name('destroy');
     });
 
     // ==========================================
     // PROJECTS & JOB COSTING
     // ==========================================
     // Projects
+    Route::patch('projects/{id}/cancel', [\App\Http\Controllers\Admin\ProjectController::class, 'cancel'])->name('projects.cancel');
     Route::resource('projects', \App\Http\Controllers\Admin\ProjectController::class);
+    Route::patch('project-material-usages/{id}/post', [\App\Http\Controllers\Admin\ProjectMaterialUsageController::class, 'post'])->name('project-material-usages.post');
+    Route::patch('project-material-usages/{id}/cancel', [\App\Http\Controllers\Admin\ProjectMaterialUsageController::class, 'cancel'])->name('project-material-usages.cancel');
     Route::resource('project-material-usages', \App\Http\Controllers\Admin\ProjectMaterialUsageController::class);
 
     // --- MANUFAKTUR (BOM & PRODUKSI) ---

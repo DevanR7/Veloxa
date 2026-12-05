@@ -9,7 +9,7 @@ import {
     Landmark, Shield, Megaphone, HardDriveDownload, ChevronLeft, Banknote,
     CalendarClock, Clock, UserCheck, FileSignature, Building, Images, BadgeCheck, DatabaseBackup,
     FileEdit, Truck, PackageCheck, MessageSquareQuote, FileSpreadsheet, ClipboardList,
-    FolderKanban, MessageSquare, Undo2, FileOutput, Star
+    FolderKanban, MessageSquare, Undo2, FileOutput, Star, History, Printer, Ruler
 } from 'lucide-vue-next';
 
 // IMPORT INDIVIDUAL MODULAR HELP COMPONENTS
@@ -40,8 +40,11 @@ import ClosingBookHelp from './HelpPartials/ClosingBookHelp.vue';
 import ReportsHelp from './HelpPartials/ReportsHelp.vue';
 import SettingsHelp from './HelpPartials/SettingsHelp.vue';
 import BranchesHelp from './HelpPartials/BranchesHelp.vue';
-import BankMethodsHelp from './HelpPartials/BankMethodsHelp.vue';
-import RbacHelp from './HelpPartials/RbacHelp.vue';
+import CompanyBankAccountsHelp from './HelpPartials/CompanyBankAccountsHelp.vue';
+import PaymentMethodsHelp from './HelpPartials/PaymentMethodsHelp.vue';
+import ShippingProvidersHelp from './HelpPartials/ShippingProvidersHelp.vue';
+import UsersHelp from './HelpPartials/UsersHelp.vue';
+import RolesHelp from './HelpPartials/RolesHelp.vue';
 import AnnouncementsHelp from './HelpPartials/AnnouncementsHelp.vue';
 import MigrationHelp from './HelpPartials/MigrationHelp.vue';
 import CostCentersHelp from './HelpPartials/CostCentersHelp.vue';
@@ -73,12 +76,17 @@ import ReimbursementsHelp from './HelpPartials/ReimbursementsHelp.vue';
 import LeaveRequestsHelp from './HelpPartials/LeaveRequestsHelp.vue';
 import EfakturHelp from './HelpPartials/EfakturHelp.vue';
 import ChatCenterHelp from './HelpPartials/ChatCenterHelp.vue';
+import TaxesHelp from './HelpPartials/TaxesHelp.vue';
+import AuditLogsHelp from './HelpPartials/AuditLogsHelp.vue';
+import PrintTemplatesHelp from './HelpPartials/PrintTemplatesHelp.vue';
+import UnitsHelp from './HelpPartials/UnitsHelp.vue';
 
 const helpComponents = {
     dashboard: DashboardHelp,
     profile: ProfileHelp,
     products: ProductsHelp,
     categories_units: CategoriesUnitsHelp,
+    units: UnitsHelp,
     relations: RelationsHelp,
     sales_orders: SalesOrdersHelp,
     invoices: InvoicesHelp,
@@ -101,9 +109,13 @@ const helpComponents = {
     closing_book: ClosingBookHelp,
     reports: ReportsHelp,
     settings: SettingsHelp,
+    print_templates: PrintTemplatesHelp,
     branches: BranchesHelp,
-    bank_methods: BankMethodsHelp,
-    rbac: RbacHelp,
+    company_bank_accounts: CompanyBankAccountsHelp,
+    payment_methods: PaymentMethodsHelp,
+    shipping_providers: ShippingProvidersHelp,
+    users: UsersHelp,
+    roles: RolesHelp,
     announcements: AnnouncementsHelp,
     migration: MigrationHelp,
     cost_centers: CostCentersHelp,
@@ -134,11 +146,14 @@ const helpComponents = {
     reimbursements: ReimbursementsHelp,
     leave_requests: LeaveRequestsHelp,
     efaktur: EfakturHelp,
-    chat_center: ChatCenterHelp
+    chat_center: ChatCenterHelp,
+    taxes: TaxesHelp,
+    audit_logs: AuditLogsHelp
 };
 
 const isOpen = ref(false);
 const searchQuery = ref('');
+const searchInputRef = ref(null);
 const selectedModuleKey = ref(null);
 const activeCategoryFilter = ref('Semua');
 
@@ -172,10 +187,10 @@ const modules = [
     },
     {
         key: 'categories_units',
-        title: 'Kategori & Satuan',
+        title: 'Kategori & Merek Produk',
         category: 'Inventori',
         icon: FolderOpen,
-        routes: ['admin.categories.*', 'admin.units.*', 'admin.brands.*'],
+        routes: ['admin.categories.*', 'admin.brands.*'],
         color: 'text-purple-600 dark:text-purple-400',
         bg: 'bg-purple-100 dark:bg-purple-900/30'
     },
@@ -211,7 +226,7 @@ const modules = [
         title: 'Sales Orders (SO)',
         category: 'Transaksi Jual',
         icon: ShoppingCart,
-        routes: ['admin.sales-orders.*', 'admin.sales-orders.*'],
+        routes: ['admin.sales-orders.*', 'admin.sales-commissions.*'],
         color: 'text-blue-600 dark:text-blue-400',
         bg: 'bg-blue-100 dark:bg-blue-900/30'
     },
@@ -301,7 +316,7 @@ const modules = [
         title: 'Pos Pemeriksaan Kliring',
         category: 'Pembayaran',
         icon: CheckCircle,
-        routes: ['admin.payment-clearance.*', 'admin.bulk-sales-payments.*', 'admin.bulk-purchase-payments.*'],
+        routes: ['admin.payment-clearance.*', 'admin.bulk-invoice-payments.*', 'admin.bulk-purchase-payments.*', 'admin.payments.*'],
         color: 'text-teal-600 dark:text-teal-400',
         bg: 'bg-teal-100 dark:bg-teal-900/30'
     },
@@ -382,7 +397,7 @@ const modules = [
         title: 'Brankas Aset Tetap',
         category: 'Akuntansi',
         icon: Building2,
-        routes: ['admin.fixed-assets.*'],
+        routes: ['admin.fixed-assets.*', 'admin.depreciation.*'],
         color: 'text-indigo-600 dark:text-indigo-400',
         bg: 'bg-indigo-100 dark:bg-indigo-900/30'
     },
@@ -415,12 +430,30 @@ const modules = [
     },
     {
         key: 'settings',
-        title: 'Jeroan Sistem Operasi',
+        title: 'Profil Perusahaan & Konfigurasi Sistem',
         category: 'Konfigurasi',
         icon: Settings,
-        routes: ['admin.settings.*', 'admin.taxes.*'],
+        routes: ['admin.settings.*', 'admin.sales-targets.*'],
         color: 'text-red-600 dark:text-red-400',
         bg: 'bg-red-100 dark:bg-red-900/30'
+    },
+    {
+        key: 'print_templates',
+        title: 'Format Cetak Dokumen (Print Templates)',
+        category: 'Konfigurasi',
+        icon: Printer,
+        routes: ['admin.print-templates.*'],
+        color: 'text-sky-600 dark:text-sky-400',
+        bg: 'bg-sky-100 dark:bg-sky-900/30'
+    },
+    {
+        key: 'taxes',
+        title: 'Tarif & Manajemen Pajak',
+        category: 'Konfigurasi',
+        icon: Receipt,
+        routes: ['admin.taxes.*'],
+        color: 'text-emerald-600 dark:text-emerald-400',
+        bg: 'bg-emerald-100 dark:bg-emerald-900/30'
     },
     {
         key: 'branches',
@@ -432,29 +465,56 @@ const modules = [
         bg: 'bg-indigo-100 dark:bg-indigo-900/30'
     },
     {
-        key: 'bank_methods',
-        title: 'Metode & Bank Pembayaran',
+        key: 'company_bank_accounts',
+        title: 'Rekening Bank Perusahaan',
         category: 'Konfigurasi',
         icon: Landmark,
-        routes: ['admin.company-bank-accounts.*', 'admin.payment-methods.*'],
+        routes: ['admin.company-bank-accounts.*'],
         color: 'text-teal-600 dark:text-teal-400',
         bg: 'bg-teal-100 dark:bg-teal-900/30'
     },
     {
-        key: 'currencies',
-        title: 'Mata Uang & Kurs (Currencies)',
+        key: 'payment_methods',
+        title: 'Metode Pembayaran',
         category: 'Konfigurasi',
-        icon: Banknote,
-        routes: ['admin.currencies.*'],
+        icon: CreditCard,
+        routes: ['admin.payment-methods.*'],
         color: 'text-emerald-600 dark:text-emerald-400',
         bg: 'bg-emerald-100 dark:bg-emerald-900/30'
     },
     {
-        key: 'rbac',
-        title: 'Otoritas & Keamanan RBAC',
+        key: 'shipping_providers',
+        title: 'Metode Pengiriman (Ekspedisi & API)',
+        category: 'Konfigurasi',
+        icon: Truck,
+        routes: ['admin.shipping-providers.*', 'admin.shipping.*'],
+        color: 'text-purple-600 dark:text-purple-400',
+        bg: 'bg-purple-100 dark:bg-purple-900/30'
+    },
+    {
+        key: 'units',
+        title: 'Satuan Produk (Units)',
+        category: 'Konfigurasi',
+        icon: Ruler,
+        routes: ['admin.units.*'],
+        color: 'text-amber-600 dark:text-amber-400',
+        bg: 'bg-amber-100 dark:bg-amber-900/30'
+    },
+    {
+        key: 'users',
+        title: 'Daftar Pengguna (Users)',
+        category: 'Konfigurasi',
+        icon: Users,
+        routes: ['admin.users.*'],
+        color: 'text-indigo-600 dark:text-indigo-400',
+        bg: 'bg-indigo-100 dark:bg-indigo-900/30'
+    },
+    {
+        key: 'roles',
+        title: 'Peran & Hak Akses (Roles)',
         category: 'Konfigurasi',
         icon: Shield,
-        routes: ['admin.users.*', 'admin.roles.*', 'admin.audit-logs.*'],
+        routes: ['admin.roles.*'],
         color: 'text-slate-600 dark:text-slate-400',
         bg: 'bg-slate-100 dark:bg-slate-900/30'
     },
@@ -477,11 +537,20 @@ const modules = [
         bg: 'bg-blue-100 dark:bg-blue-900/30'
     },
     {
+        key: 'audit_logs',
+        title: 'Jejak Rekam Aktivitas (Audit Logs)',
+        category: 'Utilities',
+        icon: History,
+        routes: ['admin.audit-logs.*'],
+        color: 'text-amber-600 dark:text-amber-400',
+        bg: 'bg-amber-100 dark:bg-amber-900/30'
+    },
+    {
         key: 'presence_schedules',
         title: 'Jadwal Presensi',
         category: 'Kehadiran',
         icon: CalendarClock,
-        routes: ['admin.presence-schedules.*'],
+        routes: ['admin.presence-schedules.*', 'admin.hr.presence-schedules.*', 'admin.hr.shifts.*'],
         color: 'text-blue-600 dark:text-blue-400',
         bg: 'bg-blue-100 dark:bg-blue-900/30'
     },
@@ -490,7 +559,7 @@ const modules = [
         title: 'Sesi Presensi',
         category: 'Kehadiran',
         icon: Clock,
-        routes: ['admin.presence-sessions.*'],
+        routes: ['admin.presence-sessions.*', 'admin.hr.presence-sessions.*'],
         color: 'text-purple-600 dark:text-purple-400',
         bg: 'bg-purple-100 dark:bg-purple-900/30'
     },
@@ -499,7 +568,7 @@ const modules = [
         title: 'Data Presensi (Logs)',
         category: 'Kehadiran',
         icon: ClipboardCheck,
-        routes: ['admin.presence-logs.*'],
+        routes: ['admin.presence-logs.*', 'admin.hr.presence-logs.*', 'admin.hr.overtime-requests.*'],
         color: 'text-emerald-600 dark:text-emerald-400',
         bg: 'bg-emerald-100 dark:bg-emerald-900/30'
     },
@@ -508,7 +577,7 @@ const modules = [
         title: 'Presensi Saya',
         category: 'Kehadiran',
         icon: UserCheck,
-        routes: ['admin.my-presence.*'],
+        routes: ['admin.my-presence.*', 'admin.hr.my-presence.*'],
         color: 'text-teal-600 dark:text-teal-400',
         bg: 'bg-teal-100 dark:bg-teal-900/30'
     },
@@ -517,7 +586,7 @@ const modules = [
         title: 'Daftar Karyawan',
         category: 'HR',
         icon: Users,
-        routes: ['admin.employees.*'],
+        routes: ['admin.employees.*', 'admin.hr.employees.*'],
         color: 'text-blue-600 dark:text-blue-400',
         bg: 'bg-blue-100 dark:bg-blue-900/30'
     },
@@ -526,7 +595,7 @@ const modules = [
         title: 'Kontrak Kerja',
         category: 'HR',
         icon: FileSignature,
-        routes: ['admin.employee-contracts.*'],
+        routes: ['admin.employee-contracts.*', 'admin.hr.employee-contracts.*'],
         color: 'text-amber-600 dark:text-amber-400',
         bg: 'bg-amber-100 dark:bg-amber-900/30'
     },
@@ -535,7 +604,7 @@ const modules = [
         title: 'Jabatan Karyawan',
         category: 'HR',
         icon: BadgeCheck,
-        routes: ['admin.job-titles.*'],
+        routes: ['admin.job-titles.*', 'admin.hr.job-titles.*'],
         color: 'text-emerald-600 dark:text-emerald-400',
         bg: 'bg-emerald-100 dark:bg-emerald-900/30'
     },
@@ -544,7 +613,7 @@ const modules = [
         title: 'Departemen / Divisi',
         category: 'HR',
         icon: Building,
-        routes: ['admin.departments.*'],
+        routes: ['admin.departments.*', 'admin.hr.departments.*'],
         color: 'text-purple-600 dark:text-purple-400',
         bg: 'bg-purple-100 dark:bg-purple-900/30'
     },
@@ -553,7 +622,7 @@ const modules = [
         title: 'Galeri Perusahaan',
         category: 'Konfigurasi',
         icon: Images,
-        routes: ['admin.company-gallery.*'],
+        routes: ['admin.company-gallery.*', 'admin.company-galleries.*'],
         color: 'text-teal-600 dark:text-teal-400',
         bg: 'bg-teal-100 dark:bg-teal-900/30'
     },
@@ -634,7 +703,7 @@ const modules = [
         title: 'Manajemen Proyek',
         category: 'Produksi',
         icon: FolderKanban,
-        routes: ['admin.projects.*'],
+        routes: ['admin.projects.*', 'admin.project-material-usages.*'],
         color: 'text-indigo-600 dark:text-indigo-400',
         bg: 'bg-indigo-100 dark:bg-indigo-900/30'
     },
@@ -643,7 +712,7 @@ const modules = [
         title: 'Penggajian (Payroll)',
         category: 'HR',
         icon: Banknote,
-        routes: ['admin.payrolls.*', 'admin.payroll.*'],
+        routes: ['admin.payrolls.*', 'admin.payroll.*', 'admin.hr.payroll.*', 'admin.hr.payroll-components.*'],
         color: 'text-emerald-600 dark:text-emerald-400',
         bg: 'bg-emerald-100 dark:bg-emerald-900/30'
     },
@@ -661,7 +730,7 @@ const modules = [
         title: 'Pengajuan Cuti (Leave Requests)',
         category: 'HR',
         icon: CalendarClock,
-        routes: ['admin.leave-requests.*', 'admin.leave-types.*'],
+        routes: ['admin.leave-requests.*', 'admin.leave-types.*', 'admin.leaves.*'],
         color: 'text-teal-600 dark:text-teal-400',
         bg: 'bg-teal-100 dark:bg-teal-900/30'
     },
@@ -670,7 +739,7 @@ const modules = [
         title: 'e-Faktur Pajak (NSFP & Export)',
         category: 'Akuntansi',
         icon: FileOutput,
-        routes: ['admin.e-faktur.*', 'admin.nsfp.*', 'admin.tax-invoices.*'],
+        routes: ['admin.e-faktur.*', 'admin.nsfp.*', 'admin.tax-invoices.*', 'admin.efaktur-export.*', 'admin.efaktur-ranges.*'],
         color: 'text-slate-600 dark:text-slate-400',
         bg: 'bg-slate-100 dark:bg-slate-900/30'
     },
@@ -713,6 +782,15 @@ const selectModule = (key) => {
 
 const goBack = () => {
     selectedModuleKey.value = null;
+};
+
+const goBackAndFocusSearch = () => {
+    selectedModuleKey.value = null;
+    setTimeout(() => {
+        if (searchInputRef.value) {
+            searchInputRef.value.focus();
+        }
+    }, 100);
 };
 
 // Filtered modules grouped by category and filter tab
@@ -814,6 +892,7 @@ onUnmounted(() => {
                                             <div class="relative">
                                                 <Search class="absolute left-3.5 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500" :size="18" />
                                                 <input 
+                                                    ref="searchInputRef"
                                                     v-model="searchQuery" 
                                                     type="text" 
                                                     placeholder="Cari penjelasan modul..." 
@@ -895,15 +974,23 @@ onUnmounted(() => {
 
                                     <!-- DETAIL VIEW: SPECIFIC MODULE GUIDE -->
                                     <div v-else class="relative flex-1 flex flex-col overflow-hidden bg-gray-50 dark:bg-gray-900">
-                                        <!-- Sub Header with Back Button -->
-                                        <div class="px-4 py-3 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/50 flex items-center shrink-0">
+                                        <!-- Sub Header with Back Button & Quick Search -->
+                                        <div class="px-4 py-2.5 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/50 flex items-center justify-between shrink-0">
                                             <button 
                                                 @click="goBack" 
                                                 type="button" 
-                                                class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+                                                class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors cursor-pointer"
                                             >
                                                 <ChevronLeft :size="16" />
-                                                Kembali ke Daftar
+                                                Daftar Semua Modul
+                                            </button>
+                                            <button 
+                                                @click="goBackAndFocusSearch" 
+                                                type="button" 
+                                                class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors cursor-pointer"
+                                            >
+                                                <Search :size="14" />
+                                                Cari Panduan Lain
                                             </button>
                                         </div>
 

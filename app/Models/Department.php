@@ -45,7 +45,7 @@ class Department extends Model
      */
     public function children()
     {
-        return $this->hasMany(self::class, 'parent_department_id');
+        return $this->hasMany(self::class, 'parent_department_id')->orderBy('name');
     }
 
     /**
@@ -53,7 +53,7 @@ class Department extends Model
      */
     public function allChildren()
     {
-        return $this->children()->with('allChildren');
+        return $this->children()->withCount('employees')->with('allChildren');
     }
 
     // ──────────────────────────────────────────

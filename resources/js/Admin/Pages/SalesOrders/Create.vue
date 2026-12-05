@@ -273,7 +273,7 @@ const submitOrder = (isDraft = false) => {
                     <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
                         
                         <!-- Sub-Section 1: Pelanggan & Dokumen -->
-                        <div class="space-y-3.5 bg-gray-50/70 dark:bg-gray-800/40 p-4 rounded-xl border border-gray-200/80 dark:border-gray-700/60 shadow-xs">
+                        <div class="space-y-3.5 bg-gray-50/70 dark:bg-gray-800/40 p-4 rounded-md border border-gray-200/80 dark:border-gray-700/60 shadow-2xs">
                             <div class="flex items-center gap-2 pb-2.5 border-b border-gray-200 dark:border-gray-700">
                                 <User :size="16" class="text-indigo-500 dark:text-indigo-400" />
                                 <h5 class="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Pelanggan & Dokumen</h5>
@@ -288,7 +288,7 @@ const submitOrder = (isDraft = false) => {
                         </div>
 
                         <!-- Sub-Section 2: Waktu Transaksi -->
-                        <div class="space-y-3.5 bg-gray-50/70 dark:bg-gray-800/40 p-4 rounded-xl border border-gray-200/80 dark:border-gray-700/60 shadow-xs">
+                        <div class="space-y-3.5 bg-gray-50/70 dark:bg-gray-800/40 p-4 rounded-md border border-gray-200/80 dark:border-gray-700/60 shadow-2xs">
                             <div class="flex items-center gap-2 pb-2.5 border-b border-gray-200 dark:border-gray-700">
                                 <Calendar :size="16" class="text-blue-500 dark:text-blue-400" />
                                 <h5 class="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Waktu Transaksi</h5>
@@ -298,7 +298,7 @@ const submitOrder = (isDraft = false) => {
                         </div>
 
                         <!-- Sub-Section 3: Tim Sales & Pembagian Komisi -->
-                        <div class="space-y-3.5 bg-gray-50/70 dark:bg-gray-800/40 p-4 rounded-xl border border-gray-200/80 dark:border-gray-700/60 shadow-xs">
+                        <div class="space-y-3.5 bg-gray-50/70 dark:bg-gray-800/40 p-4 rounded-md border border-gray-200/80 dark:border-gray-700/60 shadow-2xs">
                             <div class="flex items-center gap-2 pb-2.5 border-b border-gray-200 dark:border-gray-700">
                                 <Users :size="16" class="text-emerald-500 dark:text-emerald-400" />
                                 <h5 class="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Tim Sales & Komisi</h5>
@@ -456,7 +456,7 @@ const submitOrder = (isDraft = false) => {
                     </div>
 
                     <!-- RINGKASAN TOTAL TRANSAKSI -->
-                    <div class="mt-8 flex flex-col md:flex-row justify-between items-start gap-8 bg-gray-50/50 dark:bg-gray-900/20 p-6 rounded-xl border border-gray-200 dark:border-gray-800">
+                    <div class="mt-8 flex flex-col md:flex-row justify-between items-start gap-8 bg-gray-50/50 dark:bg-gray-900/20 p-6 rounded-md border border-gray-200 dark:border-gray-800 shadow-2xs">
                         <div class="w-full md:w-1/2">
                             <TextareaInput v-model="form.notes" label="Catatan Penjualan" placeholder="Catatan internal atau khusus untuk klien..." rows="4" :errorMessage="form.errors.notes" />
                         </div>

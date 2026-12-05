@@ -5,8 +5,8 @@ import throttle from 'lodash/throttle';
 
 import AuthenticatedLayout from '@/Admin/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/UI/PageHeader.vue';
-import CardWrapper from '@/Components/Card/CardWrapper.vue';
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue';
+import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import DataTable from '@/Components/UI/DataTable.vue';
 import DataTablePaginator from '@/Components/UI/DataTablePaginator.vue';
 import ResponsiveTable from '@/Components/UI/ResponsiveTable.vue';
@@ -14,14 +14,25 @@ import TableActionButton from '@/Components/UI/TableActionButton.vue';
 import TextInput from '@/Components/Form/TextInput.vue';
 import SelectInput from '@/Components/Form/SelectInput.vue';
 import TabSwitcher from '@/Components/UI/TabSwitcher.vue';
+import FolderTabCounter from '@/Components/UI/FolderTabCounter.vue';
 import BottomSheet from '@/Components/UI/BottomSheet.vue';
-import SecondaryButton from '@/Components/UI/SecondaryButton.vue';
 import Column from 'primevue/column';
 import { useForm } from '@inertiajs/vue3';
-import { Plus, Edit, Trash2, CalendarClock, Search, Archive, ArchiveRestore } from 'lucide-vue-next';
+import { 
+    Plus, 
+    Edit, 
+    Trash2, 
+    CalendarClock, 
+    Search, 
+    Archive, 
+    ArchiveRestore, 
+    FilterX, 
+    AlertTriangle 
+} from 'lucide-vue-next';
 
 const props = defineProps({
     schedules: Object,
+    counts: Object,
     filters: Object,
     branches: Array,
 });
@@ -30,32 +41,39 @@ const search = ref(props.filters?.search || '');
 const activeTab = ref(props.filters?.status === 'archived' ? 'archived' : 'active');
 const branchId = ref(props.filters?.branch_id || '');
 
-const tabOptions = [
-    { label: 'Aktif', value: 'active', icon: CalendarClock },
-    { label: 'Diarsipkan', value: 'archived', icon: Archive },
-];
+const tabOptions = computed(() => [
+    { label: 'Aktif', value: 'active', count: props.counts?.active ?? 0, icon: CalendarClock, badgeColor: 'bg-emerald-600 text-white' },
+    { label: 'Diarsipkan', value: 'archived', count: props.counts?.archived ?? 0, icon: Archive, badgeColor: 'bg-slate-600 text-white' },
+]);
+
+const branchOptions = computed(() => (props.branches ?? []).map(b => ({ label: b.name, value: b.id })));
+
+const clearFilters = () => {
+    search.value = '';
+    branchId.value = '';
+};
 
 watch(search, throttle((val) => {
     router.get(route('admin.presence-schedules.index'), {
-        search: val,
-        status: activeTab.value === 'archived' ? 'archived' : null,
-        branch_id: branchId.value || null,
+        search: val || undefined,
+        status: activeTab.value === 'archived' ? 'archived' : undefined,
+        branch_id: branchId.value || undefined,
     }, { preserveState: true, replace: true });
 }, 300));
 
 watch(activeTab, (val) => {
     router.get(route('admin.presence-schedules.index'), {
-        search: search.value,
-        status: val === 'archived' ? 'archived' : null,
-        branch_id: branchId.value || null,
+        search: search.value || undefined,
+        status: val === 'archived' ? 'archived' : undefined,
+        branch_id: branchId.value || undefined,
     }, { preserveState: true });
 });
 
 watch(branchId, (val) => {
     router.get(route('admin.presence-schedules.index'), {
-        search: search.value,
-        status: activeTab.value === 'archived' ? 'archived' : null,
-        branch_id: val || null,
+        search: search.value || undefined,
+        status: activeTab.value === 'archived' ? 'archived' : undefined,
+        branch_id: val || undefined,
     }, { preserveState: true });
 });
 
@@ -63,13 +81,13 @@ const onPageChange = (event) => {
     router.get(route('admin.presence-schedules.index'), {
         page: event.page + 1,
         per_page: event.rows,
-        search: search.value,
-        status: activeTab.value === 'archived' ? 'archived' : null,
-        branch_id: branchId.value || null,
+        search: search.value || undefined,
+        status: activeTab.value === 'archived' ? 'archived' : undefined,
+        branch_id: branchId.value || undefined,
     }, { preserveState: true, preserveScroll: true });
 };
 
-const paginatorFirst = computed(() => ((props.schedules.current_page - 1) * props.schedules.per_page));
+const paginatorFirst = computed(() => ((props.schedules?.current_page - 1) * props.schedules?.per_page));
 
 const deleteForm = useForm({});
 const showDeleteModal = ref(false);
@@ -113,37 +131,48 @@ const getDayName = (day) => DAYS[day] ?? '-';
             </Link>
         </PageHeader>
 
-        <CardWrapper>
-            <!-- Toolbar -->
-            <div class="p-4 border-b border-gray-150 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 space-y-4 rounded-t-2xl">
-                <!-- Switcher Row -->
+        <!-- Jendolan Folder Tab: Indikator Data (Melandai di Kiri, Rata Kanan) -->
+        <FolderTabCounter
+            v-if="schedules"
+            :current="schedules.data?.length || 0"
+            :total="schedules.total || 0"
+            label="Jadwal Presensi"
+        />
+
+        <!-- Container Utama Modern Classic ERP (rounded-b-md rounded-tl-md rounded-tr-none) -->
+        <div class="bg-white dark:bg-gray-900 rounded-b-md rounded-tl-md rounded-tr-none border border-gray-200/90 dark:border-gray-800 shadow-xs relative">
+            <!-- Filter Toolbar (Two-tier layout: TabSwitcher on top, Filters on bottom) -->
+            <div class="p-4 bg-gray-50/50 dark:bg-gray-800/30 rounded-tl-md space-y-3">
+                <!-- Baris 1: Switcher Row -->
                 <div class="flex items-center">
                     <TabSwitcher v-model="activeTab" :options="tabOptions" />
                 </div>
                 
-                <!-- Divider -->
-                <div class="border-t border-gray-150 dark:border-gray-850/60 -mx-4"></div>
+                <!-- Divider tipis memisahkan kategori global & filter kondisional -->
+                <div class="border-t border-gray-150 dark:border-gray-800 -mx-4"></div>
                 
-                <!-- Filters Row -->
-                <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
-                    <div class="text-xs text-slate-500 dark:text-slate-400 font-medium flex items-center">
-                        {{ schedules.total ?? 0 }} jadwal ditemukan
-                    </div>
-                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
-                        <SelectInput
-                            v-if="branches && branches.length > 0"
-                            v-model="branchId"
-                            :options="branches"
-                            optionLabel="name"
-                            optionValue="id"
-                            placeholder="Semua Cabang"
-                            class="!w-full sm:!w-48 text-xs"
-                            showClear
-                            filter
-                        />
-                        <div class="w-full sm:w-80 shrink-0">
+                <!-- Baris 2: Filters Row (Search, Cabang, Reset) -->
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto flex-1">
+                        <div class="w-full sm:w-80">
                             <TextInput v-model="search" :leftIcon="Search" placeholder="Cari nama jadwal..." />
                         </div>
+                        <div v-if="branches && branches.length > 0" class="w-full sm:w-48">
+                            <SelectInput
+                                v-model="branchId"
+                                :options="branchOptions"
+                                placeholder="Semua Cabang"
+                                showClear
+                                filter
+                            />
+                        </div>
+                        <SecondaryButton
+                            v-if="branchId || search"
+                            @click="clearFilters"
+                            :icon="FilterX"
+                            label="Reset"
+                            class="!px-3 text-xs shrink-0"
+                        />
                     </div>
                 </div>
             </div>
@@ -154,17 +183,17 @@ const getDayName = (day) => DAYS[day] ?? '-';
                     <DataTable :value="schedules.data" dataKey="id" :paginator="false" hoverableRows>
                         <Column field="name" header="Nama Jadwal" sortable>
                             <template #body="{ data }">
-                                <div class="flex items-center gap-2.5 font-medium text-gray-950 dark:text-gray-100">
+                                <div class="flex items-center gap-2.5 font-medium text-gray-955 dark:text-gray-100">
                                     <div class="w-7 h-7 rounded bg-indigo-50 dark:bg-indigo-950/20 flex items-center justify-center border border-indigo-100/50 dark:border-indigo-900/30">
                                         <CalendarClock :size="14" class="text-indigo-600 dark:text-indigo-400" />
                                     </div>
-                                    <span>{{ data.name }}</span>
+                                    <span class="font-semibold">{{ data.name }}</span>
                                 </div>
                             </template>
                         </Column>
                         <Column v-if="branches && branches.length > 0" header="Cabang">
                             <template #body="{ data }">
-                                <span class="font-medium text-slate-700 dark:text-slate-300">
+                                <span class="font-medium text-slate-750 dark:text-slate-350 bg-slate-50 dark:bg-slate-900/50 px-2 py-0.5 rounded border border-slate-100 dark:border-slate-800 text-xs whitespace-nowrap">
                                     {{ data.branch?.name ?? 'Global' }}
                                 </span>
                             </template>
@@ -263,25 +292,53 @@ const getDayName = (day) => DAYS[day] ?? '-';
 
             <!-- Paginator -->
             <DataTablePaginator
-                v-if="schedules.total > 0"
+                v-if="schedules && schedules.total > 0"
                 :totalRecords="schedules.total"
                 :rows="schedules.per_page"
                 :first="paginatorFirst"
                 @page="onPageChange"
             />
-        </CardWrapper>
+        </div>
 
-        <!-- Delete Modal -->
-        <BottomSheet :show="showDeleteModal" header="Hapus Jadwal" maxWidth="32rem" @close="showDeleteModal = false">
-            <p class="text-slate-650 dark:text-slate-400 text-sm">
-                Apakah Anda yakin ingin menghapus jadwal <strong>"{{ itemToDelete?.name }}"</strong>? Sesi yang sudah dibuat dari jadwal ini tidak akan terhapus.
-            </p>
-            <template #footer>
-                <div class="flex justify-end gap-3 w-full">
-                    <SecondaryButton label="Batal" @click="showDeleteModal = false" />
-                    <PrimaryButton label="Hapus" :isLoading="deleteForm.processing" @click="executeDelete" severity="danger" />
+        <!-- MODAL KONFIRMASI HAPUS PERMANEN (Rule 7: Red Danger Dialog) -->
+        <BottomSheet
+            :show="showDeleteModal"
+            header="Hapus Jadwal Presensi"
+            maxWidth="30rem"
+            @close="showDeleteModal = false"
+        >
+            <div class="p-5 space-y-4">
+                <div class="flex items-center gap-3 text-red-600 dark:text-red-400">
+                    <div class="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center shrink-0">
+                        <Trash2 :size="20" />
+                    </div>
+                    <div>
+                        <h4 class="text-sm font-bold text-gray-900 dark:text-white">Hapus Jadwal Permanen?</h4>
+                        <p class="text-xs text-gray-500">Tindakan ini permanen dan tidak dapat dibatalkan</p>
+                    </div>
                 </div>
-            </template>
+
+                <div class="p-3.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/50 rounded-md text-xs text-red-800 dark:text-red-300 leading-relaxed space-y-1">
+                    <p class="font-bold flex items-center gap-1.5">
+                        <AlertTriangle :size="14" class="shrink-0" />
+                        Peringatan Berbahaya:
+                    </p>
+                    <p v-if="itemToDelete">
+                        Jadwal presensi <strong>"{{ itemToDelete?.name }}"</strong> ({{ getDayName(itemToDelete?.day_of_week) }}, {{ itemToDelete?.start_time?.substring(0,5) }}–{{ itemToDelete?.end_time?.substring(0,5) }}) akan dihapus permanen. Sesi yang sudah dibuat dari jadwal ini tidak akan terhapus.
+                    </p>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-2 border-t border-gray-150 dark:border-gray-800">
+                    <SecondaryButton label="Batal" @click="showDeleteModal = false" :disabled="deleteForm.processing" />
+                    <PrimaryButton
+                        label="Ya, Hapus Permanen"
+                        :icon="Trash2"
+                        severity="danger"
+                        :isLoading="deleteForm.processing"
+                        @click="executeDelete"
+                    />
+                </div>
+            </div>
         </BottomSheet>
     </AuthenticatedLayout>
 </template>

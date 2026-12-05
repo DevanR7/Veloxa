@@ -40,8 +40,22 @@ class PresenceScheduleController extends Controller
 
         $branches = $user->isGlobal() ? \App\Models\Branch::orderBy('name')->get() : [];
 
+        // Count queries for status tabs
+        $countQuery = PresenceSchedule::query();
+        if ($user->isGlobal() && $request->filled('branch_id')) {
+            $countQuery->where('branch_id', $request->branch_id);
+        }
+        if ($request->filled('search')) {
+            $countQuery->where('name', 'like', '%' . $request->search . '%');
+        }
+        $counts = [
+            'active' => (clone $countQuery)->where('is_active', true)->count(),
+            'archived' => (clone $countQuery)->where('is_active', false)->count(),
+        ];
+
         return Inertia::render('PresenceSchedules/Index', [
             'schedules' => $schedules,
+            'counts'    => $counts,
             'filters'   => $request->only('search', 'status', 'branch_id'),
             'branches'  => $branches,
         ]);

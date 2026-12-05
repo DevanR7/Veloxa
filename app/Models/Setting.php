@@ -29,14 +29,21 @@ class Setting extends Model
         return $settings[$key] ?? $default;
     }
 
+    public static function setValue(string $key, $value): self
+    {
+        return self::updateOrCreate(['key' => $key], ['value' => $value]);
+    }
+
     protected static function booted()
     {
         static::saved(function () {
             Cache::forget('app_settings');
+            Cache::forget('company_branding');
         });
 
         static::deleted(function () {
             Cache::forget('app_settings');
+            Cache::forget('company_branding');
         });
     }
 }
