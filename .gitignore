@@ -186,3 +186,17 @@ test_tcpdf_layout.php
 *.rej
 *.patch
 *.diff
+
+# ==============================================================================
+# 10. Internal Docs, API Specs & AI Agent Configurations (Dokumen & Tooling Lokal)
+# ==============================================================================
+/.agents/
+/.claude/
+/.cursor/
+/.gemini/
+/PRD.md
+/design.md
+/SOP_PENOMORAN_DOKUMEN.md
+/api-*.json
+/api-*.yaml
+/api-*.yml
