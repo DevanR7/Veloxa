@@ -191,7 +191,7 @@ class EmployeeContractController extends Controller implements HasMiddleware
         $documentPaths = [];
         if ($request->hasFile('document_files')) {
             foreach ($request->file('document_files') as $file) {
-                $documentPaths[] = $file->store('contracts', 'public');
+                $documentPaths[] = $file->store('contracts', \App\Support\PrivateStorage::DISK);
             }
         }
         $data['document_path'] = $documentPaths;
@@ -296,14 +296,14 @@ class EmployeeContractController extends Controller implements HasMiddleware
         // Remove documents that are not in the new existing_documents array
         $documentsToDelete = array_diff($currentDocuments, $existingDocuments);
         foreach ($documentsToDelete as $docToDelete) {
-            Storage::disk('public')->delete($docToDelete);
+            \App\Support\PrivateStorage::delete($docToDelete);
         }
 
         $finalDocuments = $existingDocuments;
 
         if ($request->hasFile('document_files')) {
             foreach ($request->file('document_files') as $file) {
-                $finalDocuments[] = $file->store('contracts', 'public');
+                $finalDocuments[] = $file->store('contracts', \App\Support\PrivateStorage::DISK);
             }
         }
         
@@ -374,7 +374,7 @@ class EmployeeContractController extends Controller implements HasMiddleware
 
         if ($contract->document_path && is_array($contract->document_path)) {
             foreach ($contract->document_path as $path) {
-                Storage::disk('public')->delete($path);
+                \App\Support\PrivateStorage::delete($path);
             }
         }
 

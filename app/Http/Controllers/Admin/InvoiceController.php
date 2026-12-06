@@ -512,7 +512,10 @@ class InvoiceController extends Controller implements HasMiddleware
             $msg = $status === 'draft' ? 'Invoice berhasil disimpan sebagai Draf.' : 'Invoice berhasil diajukan untuk persetujuan (Menunggu Persetujuan).';
             return redirect()->route('admin.invoices.show', $invoice->invoice_id)->with('success', $msg);
         } catch (\Exception $e) {
-            dd('STORE ERROR: ' . $e->getMessage());
+            DB::rollBack();
+            Log::error('Invoice store error: ' . $e->getMessage(), ['exception' => $e]);
+
+            return back()->withInput()->with('error', 'Gagal menyimpan invoice. Silakan periksa data dan coba lagi.');
         }
     }
 
@@ -1136,7 +1139,13 @@ class InvoiceController extends Controller implements HasMiddleware
             return redirect()->route('admin.invoices.index')->with('success', 'Invoice berhasil dibatalkan. Nomor dilepaskan dan tersedia kembali.');
 
         } catch (\Exception $e) {
-            dd('CONFIRM ERROR: ' . $e->getMessage());
+            DB::rollBack();
+            Log::error('Invoice cancel error: ' . $e->getMessage(), [
+                'invoice_id' => $invoice->invoice_id,
+                'exception' => $e,
+            ]);
+
+            return back()->with('error', 'Gagal membatalkan invoice. Silakan coba lagi.');
         }
     }
 

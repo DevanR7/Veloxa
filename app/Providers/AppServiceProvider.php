@@ -66,6 +66,15 @@ class AppServiceProvider extends ServiceProvider
         // Register Observers
         ProductReview::observe(ProductReviewObserver::class);
 
+        // Konfigurasi Trusted Proxies secara aman dari config('app.trusted_proxies')
+        if ($trustedProxies = config('app.trusted_proxies')) {
+            \Illuminate\Http\Middleware\TrustProxies::at(
+                $trustedProxies === '*'
+                    ? '*'
+                    : array_values(array_filter(array_map('trim', explode(',', (string) $trustedProxies))))
+            );
+        }
+
         // =====================================================================
         // [PERBAIKAN HTTPS & NGROK] Memaksa penggunaan HTTPS saat diakses via HTTPS / Proxy / Ngrok
         // =====================================================================

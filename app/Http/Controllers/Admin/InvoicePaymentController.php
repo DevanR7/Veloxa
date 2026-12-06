@@ -201,7 +201,7 @@ class InvoicePaymentController extends Controller implements HasMiddleware
         $totalInput = $cashUsed + $overpay;
         if ($totalInput <= 0) return;
 
-        $path = $file ? $file->store('payment_proofs', 'public') : null;
+        $path = $file ? $file->store('payment_proofs', \App\Support\PrivateStorage::DISK) : null;
 
         $pm = PaymentMethod::find($data['payment_method_id']);
         $status = ($pm && $pm->internal_status_default == 'pending_verification') ? 'pending_verification' : 'completed';

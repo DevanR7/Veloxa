@@ -265,7 +265,7 @@ const executeDelete = () => {
     });
 };
 
-const getAssetUrl = (path) => `/storage/${path}`;
+const getAssetUrl = (path) => `/private-files/${path}`;
 </script>
 
 <template>

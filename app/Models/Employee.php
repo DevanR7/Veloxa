@@ -64,8 +64,8 @@ class Employee extends Model
     public function getPhotoUrlAttribute()
     {
         // 1. Own photo
-        if ($this->photo_path && Storage::disk('public')->exists($this->photo_path)) {
-            return asset('storage/' . $this->photo_path);
+        if ($this->photo_path && \App\Support\PrivateStorage::exists($this->photo_path)) {
+            return \App\Support\PrivateStorage::url($this->photo_path);
         }
 
         // 2. User avatar fallback

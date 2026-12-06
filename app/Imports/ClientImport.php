@@ -3,6 +3,7 @@
 namespace App\Imports;
 
 use App\Models\Client;
+use Illuminate\Database\Eloquent\Model;
 use Maatwebsite\Excel\Concerns\ToModel;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Concerns\SkipsEmptyRows; // <-- TAMBAHAN: Untuk abaikan baris kosong
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\Log;
 
 class ClientImport implements ToModel, WithHeadingRow, SkipsEmptyRows
 {
-    public function model(array $row)
+    public function model(array $row): ?Model
     {
         $clientName = $row['client_name'] ?? $row['nama_klien'] ?? $row['nama_perusahaan'] ?? null;
         $clientName = trim((string) $clientName);

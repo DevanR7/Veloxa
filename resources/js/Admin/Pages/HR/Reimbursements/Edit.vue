@@ -79,7 +79,7 @@ const removeExistingAttachment = (attId) => {
     existingAttachments.value = existingAttachments.value.filter(a => a.attachment_id !== attId);
 };
 
-const getAssetUrl = (path) => `/storage/${path}`;
+const getAssetUrl = (path) => `/private-files/${path}`;
 
 const toLocalDate = (dateVal) => {
     if (!dateVal) return null;

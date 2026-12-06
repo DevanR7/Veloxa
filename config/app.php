@@ -54,6 +54,12 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    'admin_domain' => env('ADMIN_DOMAIN'),
+
+    'client_domain' => env('CLIENT_DOMAIN'),
+
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
     'allow_registration' => env('ALLOW_ADMIN_REGISTRATION', false),
 
     /*

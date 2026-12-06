@@ -125,7 +125,7 @@ class StockOpnameWorksheetExport implements FromArray, WithStyles, ShouldAutoSiz
         return $rows;
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): array
     {
         $data = $this->array();
         $lastRow = count($data);
@@ -211,5 +211,7 @@ class StockOpnameWorksheetExport implements FromArray, WithStyles, ShouldAutoSiz
                 ],
             ]);
         }
+
+        return [];
     }
 }

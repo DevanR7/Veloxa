@@ -23,11 +23,7 @@ use App\Http\Middleware\CheckClientLockStatus;
 
 Route::prefix('client')->name('client.')->group(function () {
 
-    Route::get('/', function () {
-        return auth()->guard('client')->check() 
-            ? redirect()->route('client.dashboard') 
-            : redirect()->route('client.login');
-    });
+    Route::get('/', [\App\Http\Controllers\PortalRouteController::class, 'clientRoot']);
     
     // === LOGIN GOOGLE ===
     Route::get('auth/google', [ClientGoogleController::class, 'redirectToGoogle'])->name('auth.google');
@@ -59,9 +55,7 @@ Route::prefix('client')->name('client.')->group(function () {
             Route::get('register', [RegisteredClientController::class, 'create'])->name('register');
             Route::post('register', [RegisteredClientController::class, 'store']);
         } else {
-            Route::get('register', function() {
-                return redirect()->route('client.login')->with('error', 'Pendaftaran klien saat ini ditutup. Silakan hubungi tim kami untuk bantuan.');
-            })->name('register');
+            Route::get('register', [\App\Http\Controllers\PortalRouteController::class, 'clientRegisterClosed'])->name('register');
         }
     });
 

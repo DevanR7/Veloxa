@@ -75,10 +75,8 @@ class ChatController extends Controller
                     'messages' => $messages,
                 ]);
             } catch (\Exception $e) {
-                return response()->json([
-                    'error' => $e->getMessage(),
-                    'trace' => $e->getTraceAsString()
-                ], 500);
+                $message = \App\Support\SafeErrorMessage::reportAndMessage($e, 'Admin chat json error', 'Gagal memuat percakapan. Silakan coba lagi.');
+                return response()->json(['error' => $message], 500);
             }
         }
 
@@ -185,9 +183,9 @@ class ChatController extends Controller
 
         $file = $request->file('file');
         $filename = time() . '_' . preg_replace('/[^a-zA-Z0-9._-]/', '', $file->getClientOriginalName());
-        $path = $file->storeAs('chat_attachments', $filename, 'public');
+        $path = $file->storeAs('chat_attachments', $filename, \App\Support\PrivateStorage::DISK);
 
-        $url = asset('storage/' . $path);
+        $url = \App\Support\PrivateStorage::url($path);
         $mime = $file->getMimeType();
         $type = str_starts_with($mime, 'image/') ? 'image' : 'file';
 

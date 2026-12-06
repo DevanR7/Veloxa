@@ -1,28 +1,22 @@
 <?php
 
+use App\Http\Controllers\PortalRouteController;
 use App\Http\Controllers\Web\FrontController;
 use App\Http\Controllers\ProfileController;
-use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 
-use Inertia\Inertia;
-
-$adminDomain = env('ADMIN_DOMAIN');
-$clientDomain = env('CLIENT_DOMAIN');
+$adminDomain = config('app.admin_domain');
+$clientDomain = config('app.client_domain');
 
 if ($adminDomain) {
     Route::domain($adminDomain)->group(function () {
-        Route::get('/', function () {
-            return redirect()->route('admin.login');
-        });
+        Route::get('/', [PortalRouteController::class, 'adminDomainHome']);
     });
 }
 
 if ($clientDomain) {
     Route::domain($clientDomain)->group(function () {
-        Route::get('/', function () {
-            return redirect()->route('client.login');
-        });
+        Route::get('/', [PortalRouteController::class, 'clientDomainHome']);
     });
 }
 
@@ -34,9 +28,8 @@ Route::get('/profil-perusahaan', [FrontController::class, 'companyProfile'])->na
 Route::get('/tentang-kami', [FrontController::class, 'about'])->name('about');
 Route::post('/inquiry', [FrontController::class, 'submitInquiry'])->name('inquiry.submit');
 
-Route::get('/dashboard', function () {
-    return Inertia::render('Dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
+Route::get('/dashboard', [PortalRouteController::class, 'dashboard'])
+    ->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -44,37 +37,20 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
-Route::get('/setup-storage', function () {
-    \Illuminate\Support\Facades\Artisan::call('storage:link');
-    return 'Terowongan Storage Berhasil Dibuat!';
-});
-
 Route::post('/locale', [\App\Http\Controllers\LocaleController::class, 'switch'])->name('locale.switch');
 
-// Route Preview Khusus Pengujian Tampilan Error Blade (Termasuk 401 & 429)
-Route::get('/error-preview/{code}', function ($code) {
-    $views = [
-        '401' => 'errors.401',
-        '403' => 'errors.403',
-        '404' => 'errors.404',
-        '404-admin' => 'errors.404-admin',
-        '404-client' => 'errors.404-client',
-        '404-web' => 'errors.404-web',
-        '419' => 'errors.419',
-        '429' => 'errors.429',
-        '500' => 'errors.500',
-        '503' => 'errors.503',
-    ];
+// Route Terotorisasi untuk Dokumen Sensitif (Private Storage)
+Route::get('/private-files/{path}', [\App\Http\Controllers\PrivateFileController::class, 'show'])
+    ->where('path', '.*')
+    ->name('private-files.show');
 
-    abort_unless(isset($views[$code]), 404, 'View error tidak ditemukan.');
+if (app()->isLocal()) {
+    // Route Preview Khusus Pengujian Tampilan Error Blade (Hanya aktif di environment local)
+    Route::get('/error-preview/{code}', [PortalRouteController::class, 'errorPreview']);
 
-    return view($views[$code]);
-});
-
-// Route Preview Khusus Pengujian Tampilan Error Inertia Vue SPA
-Route::get('/inertia-error-preview/{code}', function ($code) {
-    return \Inertia\Inertia::render('Error/Index', ['status' => (int)$code]);
-});
+    // Route Preview Khusus Pengujian Tampilan Error Inertia Vue SPA (Hanya aktif di environment local)
+    Route::get('/inertia-error-preview/{code}', [PortalRouteController::class, 'inertiaErrorPreview']);
+}
 
 require __DIR__.'/auth.php';
 

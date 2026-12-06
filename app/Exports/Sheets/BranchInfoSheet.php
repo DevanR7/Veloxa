@@ -3,6 +3,7 @@
 namespace App\Exports\Sheets;
 
 use App\Models\Branch;
+use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -10,7 +11,7 @@ use Maatwebsite\Excel\Concerns\WithTitle;
 
 class BranchInfoSheet implements FromCollection, WithHeadings, ShouldAutoSize, WithTitle
 {
-    public function collection()
+    public function collection(): Collection
     {
         return Branch::select('id', 'name', 'code', 'is_hq')
             ->orderBy('is_hq', 'desc')

@@ -19,6 +19,25 @@ class KiriminAjaCallbackController extends Controller
      */
     public function callback(Request $request): JsonResponse
     {
+        $secret = config('kiriminaja.webhook_secret');
+        if (!is_string($secret) || $secret === '') {
+            Log::critical('KiriminAja Webhook rejected: KIRIMINAJA_WEBHOOK_SECRET is not configured.');
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Konfigurasi autentikasi webhook belum lengkap.',
+            ], 503);
+        }
+
+        if (!$this->isValidWebhookRequest($request, $secret)) {
+            Log::warning('KiriminAja Webhook rejected: invalid or missing signature.', [
+                'ip' => $request->ip(),
+            ]);
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Invalid webhook signature.',
+            ], 403);
+        }
+
         $payload = $request->all();
         Log::info('KiriminAja Webhook Callback Payload:', $payload);
 
@@ -159,8 +178,32 @@ class KiriminAjaCallbackController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'Gagal memproses webhook: ' . $e->getMessage(),
+                'message' => 'Terjadi kesalahan internal saat memproses webhook.',
             ], 500);
         }
+    }
+
+    /**
+     * Validasi autentikasi webhook KiriminAja menggunakan HMAC-SHA256 atau shared secret token.
+     */
+    private function isValidWebhookRequest(Request $request, string $secret): bool
+    {
+        $signatureHeader = $request->header('X-KiriminAja-Signature') ?? $request->header('X-Signature');
+        if (is_string($signatureHeader) && $signatureHeader !== '') {
+            $provided = str_starts_with($signatureHeader, 'sha256=')
+                ? substr($signatureHeader, 7)
+                : $signatureHeader;
+            $expected = hash_hmac('sha256', $request->getContent(), $secret);
+            if (hash_equals($expected, $provided)) {
+                return true;
+            }
+        }
+
+        $secretHeader = $request->header('X-Webhook-Secret') ?? $request->bearerToken();
+        if (is_string($secretHeader) && $secretHeader !== '' && hash_equals($secret, $secretHeader)) {
+            return true;
+        }
+
+        return false;
     }
 }

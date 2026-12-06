@@ -142,7 +142,7 @@ const getStatusBadge = (status) => {
                         Bukti Pembayaran
                     </h3>
                     <div class="max-w-md rounded-lg overflow-hidden border border-gray-200 dark:border-zinc-700">
-                        <img :src="`/storage/${bulkPayment.proof_of_payment_path}`" alt="Bukti Pembayaran" class="w-full object-cover" />
+                        <img :src="`/private-files/${bulkPayment.proof_of_payment_path}`" alt="Bukti Pembayaran" class="w-full object-cover" />
                     </div>
                 </div>
 

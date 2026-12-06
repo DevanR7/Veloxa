@@ -24,8 +24,8 @@ return Application::configure(basePath: dirname(__DIR__))
         
         // 4. Registrasi Route Tambahan (Admin & Client)
         then: function () {
-            $adminDomain = env('ADMIN_DOMAIN');
-            $clientDomain = env('CLIENT_DOMAIN');
+            $adminDomain = config('app.admin_domain');
+            $clientDomain = config('app.client_domain');
 
             // Konfigurasi Route ADMIN — prefix diganti /velx/ untuk keamanan (tidak mudah ditebak)
             $adminRoute = Route::middleware(['web', 'sanitize.money']) 
@@ -53,13 +53,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             \App\Http\Middleware\SetLocale::class,
             \App\Http\Middleware\HandleInertiaRequests::class,
-            \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
-            \Illuminate\Cookie\Middleware\EncryptCookies::class,
+            \App\Http\Middleware\SanitizeErrorResponses::class,
         ]);
 
-        // --- TAMBAHKAN BARIS INI UNTUK NGROK / REVERSE PROXY ---
-        $middleware->trustProxies(at: '*');
-        // --------------------------------------------------------
+        $middleware->api(append: [
+            \App\Http\Middleware\SanitizeErrorResponses::class,
+        ]);
+
+        // Trusted Proxies dikonfigurasi via AppServiceProvider::boot() dari config('app.trusted_proxies')
 
         // A. Alias Middleware (Pengganti $middlewareAliases di Kernel.php lama)
         $middleware->alias([
@@ -96,8 +97,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // C. Redirect Login (Pengganti Authenticate.php)
         $middleware->redirectGuestsTo(function (Request $request) {
             $host = $request->getHost();
-            $clientDomain = env('CLIENT_DOMAIN');
-            $adminDomain = env('ADMIN_DOMAIN');
+            $clientDomain = config('app.client_domain');
+            $adminDomain = config('app.admin_domain');
 
             $isClient = $request->is('client') || $request->is('client/*') 
                 || ($clientDomain && $host === $clientDomain) 
@@ -132,8 +133,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Helper deteksi konteks portal vs web
         $checkContext = function (Request $request) {
             $host = $request->getHost();
-            $clientDomain = env('CLIENT_DOMAIN');
-            $adminDomain = env('ADMIN_DOMAIN');
+            $clientDomain = config('app.client_domain');
+            $adminDomain = config('app.admin_domain');
 
             $isClient = $request->is('client') || $request->is('client/*') 
                 || ($clientDomain && $host === $clientDomain) 
@@ -176,7 +177,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Mencegat Error 419 (CSRF Token Expired)
         $exceptions->render(function (\Illuminate\Session\TokenMismatchException $e, Request $request) {
             $host = $request->getHost();
-            $clientDomain = env('CLIENT_DOMAIN');
+            $clientDomain = config('app.client_domain');
             $isClient = $request->is('client') || $request->is('client/*') || ($clientDomain && $host === $clientDomain) || str_starts_with($host, 'client.');
             $loginRoute = $isClient ? 'client.login' : 'admin.login';
 
@@ -199,7 +200,7 @@ return Application::configure(basePath: dirname(__DIR__))
             // Mencegat 419 (CSRF Mismatch / Sesi Kedaluwarsa)
             if ($code === 419) {
                 $host = $request->getHost();
-                $clientDomain = env('CLIENT_DOMAIN');
+                $clientDomain = config('app.client_domain');
                 $isClient = $request->is('client') || $request->is('client/*') || ($clientDomain && $host === $clientDomain) || str_starts_with($host, 'client.');
                 $loginRoute = $isClient ? 'client.login' : 'admin.login';
 

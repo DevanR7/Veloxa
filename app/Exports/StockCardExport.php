@@ -153,7 +153,7 @@ class StockCardExport implements FromArray, WithStyles, ShouldAutoSize, WithTitl
         return $rows;
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): array
     {
         $lastRow = count($this->array());
 

@@ -108,9 +108,17 @@ class DatabaseSeeder extends Seeder
             'product_stocks', 'product_histories', 'purchase_return_counters', 'invoice_return_counters', 'bulk_payment_counters', 'sales_targets', 'dashboard_daily_snapshots'
         ];
 
+        $isTesting = app()->runningUnitTests();
+
         foreach ($tables as $table) {
             if (Schema::hasTable($table)) {
-                DB::table($table)->truncate();
+                if ($isTesting) {
+                    // Hindari TRUNCATE saat testing karena menyebabkan implicit commit di MySQL
+                    // yang merusak transaksi RefreshDatabase (SAVEPOINT trans2 does not exist)
+                    DB::table($table)->delete();
+                } else {
+                    DB::table($table)->truncate();
+                }
             }
         }
     }
