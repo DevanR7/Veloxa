@@ -207,7 +207,7 @@ class InvoiceController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Gagal menyimpan bukti pembayaran klien: ' . $e->getMessage());
-            return back()->with('error', 'Gagal menyimpan informasi: ' . $e->getMessage());
+            return back()->with('error', \App\Support\SafeErrorMessage::fromException($e, 'Gagal menyimpan bukti pembayaran. Silakan coba lagi.'));
         }
     }
 
@@ -309,7 +309,7 @@ class InvoiceController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Gagal menyimpan bukti batch klien: ' . $e->getMessage());
-            return back()->with('error', 'Gagal menyimpan: ' . $e->getMessage());
+            return back()->with('error', \App\Support\SafeErrorMessage::fromException($e, 'Gagal menyimpan pembayaran batch. Silakan coba lagi.'));
         }
     }
 }

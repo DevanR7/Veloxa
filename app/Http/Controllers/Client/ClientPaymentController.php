@@ -123,7 +123,8 @@ class ClientPaymentController extends Controller
 
         } catch (Exception $e) {
             Log::error('Client Midtrans Error: ' . $e->getMessage());
-            return response()->json(['status' => 'error', 'message' => 'Gagal memproses pembayaran: ' . $e->getMessage()], 500);
+            $message = \App\Support\SafeErrorMessage::fromException($e, 'Gagal memproses pembayaran. Silakan coba lagi.');
+            return response()->json(['status' => 'error', 'message' => $message], 500);
         }
     }
 
@@ -249,7 +250,8 @@ class ClientPaymentController extends Controller
         } catch (Exception $e) {
             DB::rollBack();
             Log::error('Client Bulk Midtrans Error: ' . $e->getMessage());
-            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+            $message = \App\Support\SafeErrorMessage::fromException($e, 'Gagal memproses pembayaran massal. Silakan coba lagi.');
+            return response()->json(['status' => 'error', 'message' => $message], 500);
         }
     }
 

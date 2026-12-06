@@ -63,7 +63,8 @@ class BackupController extends Controller implements HasMiddleware
 
             return redirect()->back()->with('success', 'Backup berhasil dibuat.');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Gagal membuat backup: ' . $e->getMessage());
+            $message = \App\Support\SafeErrorMessage::reportAndMessage($e, 'Backup creation failed', 'Gagal membuat backup. Silakan periksa log server.');
+            return redirect()->back()->with('error', $message);
         }
     }
 

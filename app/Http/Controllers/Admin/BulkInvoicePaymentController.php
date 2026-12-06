@@ -859,7 +859,8 @@ class BulkInvoicePaymentController extends Controller implements HasMiddleware
 
         } catch (\Exception $e) {
             Log::error("Midtrans Bulk Error: " . $e->getMessage());
-            return response()->json(['status' => 'error', 'message' => 'Gateway Error: ' . $e->getMessage()], 500);
+            $message = \App\Support\SafeErrorMessage::fromException($e, 'Gagal menghubungi gateway pembayaran. Silakan coba lagi.');
+            return response()->json(['status' => 'error', 'message' => $message], 500);
         }
     }
 

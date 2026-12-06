@@ -75,10 +75,8 @@ class ChatController extends Controller
                     'messages' => $messages,
                 ]);
             } catch (\Exception $e) {
-                return response()->json([
-                    'error' => $e->getMessage(),
-                    'trace' => $e->getTraceAsString()
-                ], 500);
+                $message = \App\Support\SafeErrorMessage::reportAndMessage($e, 'Admin chat json error', 'Gagal memuat percakapan. Silakan coba lagi.');
+                return response()->json(['error' => $message], 500);
             }
         }
 
