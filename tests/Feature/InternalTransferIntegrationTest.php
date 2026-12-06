@@ -39,13 +39,8 @@ it('tests the procedural flow of Internal Transfer (Draft -> Update -> Cancel)',
     ];
 
     $response = $this->post(route('admin.internal-transfers.store'), $transferData);
-    if (isset($response->exception)) {
-        dd('FATAL ERROR:', $response->exception->getMessage(), $response->exception->getTraceAsString());
-    }
-    if ($response->getSession()->has('error')) {
-        dd('CONTROLLER ERROR:', $response->getSession()->get('error'));
-    }
     $response->assertSessionHasNoErrors();
+    $response->assertSessionMissing('error');
     
     $transfer = InternalTransfer::where('notes', 'Test Draft Transfer')->first();
     expect($transfer)->not->toBeNull();
@@ -71,13 +66,8 @@ it('tests the procedural flow of Internal Transfer (Draft -> Update -> Cancel)',
     ];
     
     $response = $this->put(route('admin.internal-transfers.update', $transfer), $updateData);
-    if (isset($response->exception)) {
-        dd('FATAL ERROR UPDATE:', $response->exception->getMessage(), $response->exception->getTraceAsString());
-    }
-    if ($response->getSession()->has('error')) {
-        dd('CONTROLLER ERROR UPDATE:', $response->getSession()->get('error'));
-    }
     $response->assertSessionHasNoErrors();
+    $response->assertSessionMissing('error');
     
     $transfer->refresh();
     expect($transfer->amount)->toBe(2000000.0);
@@ -96,13 +86,8 @@ it('tests the procedural flow of Internal Transfer (Draft -> Update -> Cancel)',
     $response = $this->delete(route('admin.internal-transfers.destroy', $transfer), [
         'cancel_reason' => 'Batal transfer bos'
     ]);
-    if (isset($response->exception)) {
-        dd('FATAL ERROR DESTROY:', $response->exception->getMessage(), $response->exception->getTraceAsString());
-    }
-    if ($response->getSession()->has('error')) {
-        dd('CONTROLLER ERROR DESTROY:', $response->getSession()->get('error'));
-    }
     $response->assertSessionHasNoErrors();
+    $response->assertSessionMissing('error');
 
     $transfer->refresh();
     expect($transfer->status)->toBe('cancelled');

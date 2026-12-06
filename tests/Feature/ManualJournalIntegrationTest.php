@@ -41,13 +41,8 @@ it('tests the procedural flow of Manual Journal (Create -> Destroy)', function (
     ];
 
     $response = $this->post(route('admin.manual-journals.store'), $journalData);
-    if (isset($response->exception)) {
-        dd('FATAL ERROR:', $response->exception->getMessage(), $response->exception->getTraceAsString());
-    }
-    if ($response->getSession()->has('error')) {
-        dd('CONTROLLER ERROR:', $response->getSession()->get('error'));
-    }
     $response->assertSessionHasNoErrors();
+    $response->assertSessionMissing('error');
     
     $journal = ManualJournal::where('description', 'Test Manual Journal Integration')->first();
     expect($journal)->not->toBeNull();
@@ -61,13 +56,8 @@ it('tests the procedural flow of Manual Journal (Create -> Destroy)', function (
     $response = $this->delete(route('admin.manual-journals.destroy', $journal), [
         'cancel_reason' => 'Batal manual bos'
     ]);
-    if (isset($response->exception)) {
-        dd('FATAL ERROR DESTROY:', $response->exception->getMessage(), $response->exception->getTraceAsString());
-    }
-    if ($response->getSession()->has('error')) {
-        dd('CONTROLLER ERROR DESTROY:', $response->getSession()->get('error'));
-    }
     $response->assertSessionHasNoErrors();
+    $response->assertSessionMissing('error');
 
     $journal->refresh();
     expect($journal->is_cancelled)->toBeTrue();

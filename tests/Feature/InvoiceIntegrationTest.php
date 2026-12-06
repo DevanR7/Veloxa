@@ -21,7 +21,15 @@ beforeEach(function () {
 
     $this->client = Client::first();
     $this->client->update(['has_credit_limit' => false]);
-    $this->product = Product::first();
+    $this->product = Product::first() ?? Product::create([
+        'product_code' => 'PRD-TEST-INV-001',
+        'product_name' => 'Test Product Invoice',
+        'slug' => 'test-product-invoice',
+        'supplier_id' => \App\Models\Supplier::first()->supplier_id,
+        'unit_id' => \App\Models\Unit::firstOrCreate(['name' => 'PCS'])->unit_id,
+        'category_id' => \App\Models\Category::firstOrCreate(['slug' => 'test-cat'], ['name' => 'Test Cat', 'is_active' => true])->category_id,
+        'is_active' => true,
+    ]);
     $this->tax = Tax::first();
 
     // Give enough stock to the product

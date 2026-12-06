@@ -115,9 +115,7 @@ Route::middleware('guest')->group(function() {
 });
 
 // Root Redirect
-Route::get('/', function () {
-    return auth()->check() ? redirect()->route('admin.dashboard') : redirect()->route('admin.login');
-});
+Route::get('/', [\App\Http\Controllers\PortalRouteController::class, 'adminRoot']);
 
 // =============================================================================
 // 2. PROTECTED ROUTES (Require Login & Verified Email)
@@ -125,9 +123,7 @@ Route::get('/', function () {
 Route::middleware(['auth'])->group(function () {
 
     if (app()->isLocal()) {
-        Route::get('/playground', function () {
-            return Inertia::render('Playground');
-        })->name('playground');
+        Route::get('/playground', [\App\Http\Controllers\PortalRouteController::class, 'playground'])->name('playground');
     }
 
     
@@ -761,69 +757,13 @@ Route::middleware(['auth'])->group(function () {
     });
     
     // --- H. INTERNAL API HELPERS (AJAX) ---
-    // API Announcements untuk Notifikasi Lonceng Admin
-    // API Announcements untuk Notifikasi Lonceng Admin
-    Route::get('/api/announcements', function () {
-        // PERBAIKAN: Ambil yang bertipe 'internal', bukan 'broadcast'
-        $announcements = \App\Models\Announcement::where('is_active', true)
-            ->where('type', 'internal')
-            ->orderBy('created_at', 'desc')
-            ->take(10) // Tampilkan 10 terbaru
-            ->get()
-            ->map(function ($item) {
-                return [
-                    'id'      => $item->id,
-                    'title'   => $item->title,
-                    'content' => $item->content,
-                    'date'    => $item->created_at->diffForHumans(),
-                    'type'    => 'internal'
-                ];
-            });
-
-        return response()->json([
-            'count' => $announcements->count(),
-            'data'  => $announcements
-        ]);
-    })->name('api.announcements');
-
-    // Client Details (Helper untuk form input manual)
-    Route::get('/api/clients/{client}/details', function (\App\Models\Client $client) {
-        return response()->json([
-            'client_id' => $client->client_id,
-            'balance' => $client->balance,
-        ]);
-    })->name('api.clients.details');
-
-    // Invoice Items
-    Route::get('/api/invoices/{invoice}/items', function (Illuminate\Http\Request $request, \App\Models\Invoice $invoice) {
-        if ($request->user()->cannot('view', $invoice)) { return response()->json(['message' => 'Unauthorized'], 403); }
-        $invoice->load('items.product');
-        return response()->json(['invoice' => $invoice, 'items' => $invoice->items]);
-    })->name('api.invoices.items');
-
-    // Supplier Details
-    Route::get('/api/suppliers/{supplier}/details', function (\App\Models\Supplier $supplier) {
-        return response()->json([
-            'supplier_id' => $supplier->supplier_id,
-            'balance' => $supplier->balance,
-        ]);
-    })->name('api.suppliers.details');
-
-    // PO Items
-    Route::get('/api/purchase-orders/{purchaseOrder}/items', function (Illuminate\Http\Request $request, \App\Models\PurchaseOrder $purchaseOrder) {
-        if ($request->user()->cannot('view', $purchaseOrder)) { return response()->json(['message' => 'Unauthorized'], 403); }
-        
-        $purchaseOrder->load(['items.product.unit', 'items.discounts', 'tax']);
-        return response()->json([
-            'items' => $purchaseOrder->items,
-            'po' => [
-                'tax_rate' => $purchaseOrder->tax->rate ?? 0,
-                'disc_fee_percent' => $purchaseOrder->disc_fee_percent ?? 0,
-                'use_custom_dpp' => $purchaseOrder->use_custom_dpp_factor,
-                'custom_dpp_factor' => $purchaseOrder->custom_dpp_factor ?? 1,
-            ]
-        ]);
-    })->name('api.purchase-orders.items');
+    Route::controller(\App\Http\Controllers\Admin\InternalLookupApiController::class)->group(function () {
+        Route::get('/api/announcements', 'announcements')->name('api.announcements');
+        Route::get('/api/clients/{client}/details', 'clientDetails')->name('api.clients.details');
+        Route::get('/api/invoices/{invoice}/items', 'invoiceItems')->name('api.invoices.items');
+        Route::get('/api/suppliers/{supplier}/details', 'supplierDetails')->name('api.suppliers.details');
+        Route::get('/api/purchase-orders/{purchaseOrder}/items', 'purchaseOrderItems')->name('api.purchase-orders.items');
+    });
 
     // ==========================================
     // CRM / LEAD MANAGEMENT

@@ -39,9 +39,7 @@ Route::middleware('guest')->group(function () {
     } else {
         // JALUR JEBAKAN: Saat pendaftaran dimatikan
         // Tetap berikan ->name() agar Vue (Ziggy) tidak crash
-        Route::get('register', function() {
-            return redirect()->route('admin.login')->with('error', 'Pendaftaran publik saat ini ditutup. Silakan hubungi IT Support TDS.');
-        })->name('register');
+        Route::get('register', [\App\Http\Controllers\PortalRouteController::class, 'adminRegisterClosed'])->name('register');
     }
 
     Route::get('login', [AuthenticatedSessionController::class, 'create'])

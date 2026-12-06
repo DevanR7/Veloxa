@@ -39,13 +39,8 @@ it('tests the procedural flow of an Expense', function () {
     ];
 
     $response = $this->post(route('admin.expenses.store'), $expenseData);
-    if (isset($response->exception)) {
-        dd($response->exception->getMessage(), $response->exception->getTraceAsString());
-    }
-    if ($response->getSession()->has('error')) {
-        dd($response->getSession()->get('error'));
-    }
     $response->assertSessionHasNoErrors();
+    $response->assertSessionMissing('error');
     
     $expense = Expense::where('description', 'Test Expense Procedural')->first();
     expect($expense)->not->toBeNull();
