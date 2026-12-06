@@ -14,9 +14,9 @@ Aturan pemeliharaan: **setiap item yang sudah selesai diperbaiki wajib dihapus d
 ## P1 — Prioritas Menengah (Hardening & Kebocoran Info)
 
 - [ ] **Verifikasi `.env` & migrasi file privat di Server Production saat deploy**:
-  - Set `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_ENCRYPT=true`, `SESSION_SECURE_COOKIE=true`, `LOG_LEVEL=warning`, `FILESYSTEM_DISK=local`, `BACKUP_ARCHIVE_PASSWORD`, `KIRIMINAJA_WEBHOOK_SECRET`, dan `TRUSTED_PROXIES` (IP proxy/Cloudflare, bukan `*`).
-  - Jalankan `php artisan storage:migrate-private` sekali di server production.
-  - Jalankan `php artisan security:check-production` dan pastikan seluruh 11 pengecekan berstatus **PASS**.
+    - Set `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_ENCRYPT=true`, `SESSION_SECURE_COOKIE=true`, `LOG_LEVEL=warning`, `FILESYSTEM_DISK=local`, `BACKUP_ARCHIVE_PASSWORD`, `KIRIMINAJA_WEBHOOK_SECRET`, dan `TRUSTED_PROXIES` (IP proxy/Cloudflare, bukan `*`).
+    - Jalankan `php artisan storage:migrate-private` sekali di server production.
+    - Jalankan `php artisan security:check-production` dan pastikan seluruh 11 pengecekan berstatus **PASS**.
 
 ---
 
